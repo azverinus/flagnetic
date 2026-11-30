@@ -556,12 +556,13 @@ jobs:
   # this opens the pull request that raises their requirements
   # (bump-requirements.yml). A requirement can only be raised to a version its
   # registry serves, so the job follows the jobs that publish: a Go module is
-  # out with its tag, the gem once RubyGems has it. It is held back when one
-  # of them failed, since a release that went wrong is looked at before
-  # anything is built on it. `flagnetic_flutter`'s requirement on the pub
-  # package is not raised from here: pub.dev is published by publish-dart.yml,
-  # a run of its own that this one does not wait for, and that run calls the
-  # same workflow once the package is out.
+  # out with its tag, the gem once RubyGems has it. This run opens nothing
+  # when one of them failed: a release that went wrong is looked at first,
+  # and a later run of that workflow raises whatever the registries serve
+  # by then. `flagnetic_flutter`'s requirement on the pub package is not
+  # raised from here: pub.dev is published by publish-dart.yml, a run of its
+  # own that this one does not wait for, and that run calls the same workflow
+  # once the package is out.
   requirement-bumps:
     name: requirement bumps
     needs: [release-please, sdk-go-version, sdk-ruby-gem, sdk-ruby-rubygems]

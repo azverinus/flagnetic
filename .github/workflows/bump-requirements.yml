@@ -42,8 +42,11 @@ jobs:
     if: vars.RELEASE_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     # One writer of the branch at a time, in this workflow and in every
-    # workflow that calls it. A run replaced while it waits loses nothing:
-    # the one that replaced it reads the same state.
+    # workflow that calls it. A run replaced while it waits in the queue
+    # loses its place to one that reads the same state; only the versions it
+    # was told to wait for are asked for once by the other, so a registry
+    # that trails its upload just then leaves that requirement to a run by
+    # hand.
     concurrency:
       group: requirement-bumps
       cancel-in-progress: false
