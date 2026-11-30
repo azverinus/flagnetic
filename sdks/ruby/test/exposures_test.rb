@@ -301,19 +301,23 @@ class ExposuresTest < Minitest::Test
   def test_a_full_queue_logs_one_warning_per_flush_with_the_count
     @server.on_events { |_| [500, {}, ""] }
     @server.publish(document(1))
-    c = client(flush_interval: 3600, stream: false)
+    # A backoff of up to decades: after its first refused batch the
+    # background thread sends nothing more. A batch it had in flight would
+    # leave the queue short of full, and the excess would be dropped only
+    # when that batch came back, maybe after the flush that should count it.
+    c = client(flush_interval: 3600, stream: false, timing: { fetch_base: 1e9, fetch_cap: 1e9 })
     c.ready(timeout: 2)
-    10_000.times { |i| c.alias("anonymous", "d-#{i}", "user", "u-#{i}") }
-    # Held up by the failing server, the queue is full and drops one event per enqueue.
+    500.times { |i| c.alias("anonymous", "d-#{i}", "user", "u-#{i}") }
+    assert(eventually(5) { logged(:events_failed).any? })
+    (500...10_000).each { |i| c.alias("anonymous", "d-#{i}", "user", "u-#{i}") }
+    # Waits for that batch to be back, so the queue is full and drops one event per enqueue.
     c.flush(timeout: 2)
-    before = logged(:queue_dropped).count { |(_, f)| f[:cause] == "queue_full" }
+    queue_full = -> { logged(:queue_dropped).select { |(_, f)| f[:cause] == "queue_full" } }
+    assert_empty queue_full.call
     50.times { |i| c.alias("anonymous", "e-#{i}", "user", "u-#{i}") }
-    assert_equal before, logged(:queue_dropped).count { |(_, f)| f[:cause] == "queue_full" },
-                 "a drop logged by itself"
+    assert_empty queue_full.call, "a drop logged by itself"
     c.flush(timeout: 2)
-    dropped = logged(:queue_dropped).select { |(_, f)| f[:cause] == "queue_full" }
-    assert_equal before + 1, dropped.size
-    assert_operator dropped.last[1][:events], :>=, 50
+    assert_equal([50], queue_full.call.map { |(_, f)| f[:events] })
   end
 
   def test_an_exposure_or_alias_after_close_sends_nothing_and_is_logged_once
