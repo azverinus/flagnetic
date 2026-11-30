@@ -80,6 +80,10 @@ func startSampleRatio(t *testing.T, srv *testkit.Server, c *clock.Fake, weightTr
 			t.Errorf("stopping checkout_test = %d: %s", res.StatusCode(), res.Body)
 		}
 	})
+	// A final check waits until the first exposure the rollup has not read was
+	// received after the stop. An earlier test's leftover, received at a later
+	// time of that test's clock, would say so while this test's are unread.
+	srv.TickRollup(t, worker.ExposureRollupName)
 	return f
 }
 
