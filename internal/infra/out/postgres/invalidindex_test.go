@@ -252,3 +252,43 @@ func TestEveryMigrationBuildingAnIndexConcurrentlyCanRunAgain(t *testing.T) {
 		}
 	}
 }
+
+// The drop of what a failed build left waits for the table's users too. One
+// that times out fails the run, releases the migration lock and leaves the
+// index for the next run.
+func TestADropOfAnInvalidIndexThatGaveUpIsRepeatedByTheNextRun(t *testing.T) {
+	pool := emptyPool(t)
+	first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
+	both := fstest.MapFS{
+		"00001_x.sql": first["00001_x.sql"],
+		"00002_i.sql": {Data: []byte("-- +goose NO TRANSACTION\n-- +goose Up\nCREATE INDEX CONCURRENTLY x_id ON x (id);\n")},
+	}
+	if _, err := postgres.Migrate(t.Context(), pool, first); err != nil {
+		t.Fatal(err)
+	}
+
+	// A transaction that has read the table: both the build and the drop wait
+	// for it.
+	reader, err := pool.BeginTx(t.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := func() { _ = reader.Rollback(context.WithoutCancel(t.Context())) }
+	t.Cleanup(release)
+	if _, err = reader.Exec(t.Context(), "SELECT count(*) FROM x"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = postgres.Migrate(t.Context(), pool, both)
+	wantLockTimeout(t, err)
+	_, err = postgres.Migrate(t.Context(), pool, both)
+	wantLockTimeout(t, err)
+	release()
+
+	report, err := postgres.Migrate(t.Context(), pool, both)
+	if err != nil || report.Applied != 1 {
+		t.Fatalf("Migrate after the transaction ended = %+v, %v; want 1 applied", report, err)
+	}
+	if !validIndex(t, pool, "x_id") {
+		t.Error("x_id is invalid after its migration was applied")
+	}
+}
