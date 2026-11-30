@@ -65,13 +65,13 @@ func TestAConcurrentIndexThatGaveUpIsBuiltByTheNextRun(t *testing.T) {
 		if name >= "00072" {
 			continue
 		}
-		data, err := fs.ReadFile(embedded, name)
-		if err != nil {
-			t.Fatal(err)
+		data, readErr := fs.ReadFile(embedded, name)
+		if readErr != nil {
+			t.Fatal(readErr)
 		}
 		before[name] = &fstest.MapFile{Data: data}
 	}
-	if _, err := postgres.Migrate(t.Context(), pool, before); err != nil {
+	if _, err = postgres.Migrate(t.Context(), pool, before); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +152,7 @@ func TestMigratingLeavesAnInvalidIndexOfTheSameNameInAnotherSchema(t *testing.T)
 	}
 	t.Cleanup(own.Close)
 	var schema string
-	if err := own.QueryRow(t.Context(), "SELECT current_schema()").Scan(&schema); err != nil {
+	if err = own.QueryRow(t.Context(), "SELECT current_schema()").Scan(&schema); err != nil {
 		t.Fatal(err)
 	}
 	other := schema + "_other"
@@ -162,12 +162,12 @@ func TestMigratingLeavesAnInvalidIndexOfTheSameNameInAnotherSchema(t *testing.T)
 		"CREATE TABLE " + other + ".x (id int)",
 		"INSERT INTO " + other + ".x VALUES (1), (1)",
 	} {
-		if _, err := own.Exec(t.Context(), statement); err != nil {
+		if _, err = own.Exec(t.Context(), statement); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// A unique index built concurrently over duplicates fails and stays.
-	if _, err := own.Exec(t.Context(), "CREATE UNIQUE INDEX CONCURRENTLY x_id ON "+other+".x (id)"); err == nil {
+	if _, err = own.Exec(t.Context(), "CREATE UNIQUE INDEX CONCURRENTLY x_id ON "+other+".x (id)"); err == nil {
 		t.Fatal("built a unique index over duplicates")
 	}
 
