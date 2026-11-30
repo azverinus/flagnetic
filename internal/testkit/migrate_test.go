@@ -18,7 +18,7 @@ func TestMigratingGoesOnPastATransactionHeldLongerThanTheLockTimeout(t *testing.
 		t.Fatal(err)
 	}
 	// The first read takes the snapshot the index build waits for.
-	if _, err := held.Exec(t.Context(), "SELECT count(*) FROM members"); err != nil {
+	if _, err := held.Exec(t.Context(), "SELECT pg_current_snapshot()"); err != nil {
 		t.Fatal(err)
 	}
 	released := make(chan error, 1)
