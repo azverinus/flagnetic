@@ -110,6 +110,13 @@ updates:
       interval: weekly
     commit-message:
       prefix: build
+    # PostgreSQL does not start on a data directory written by another major
+    # version, and the compose file keeps its database in a named volume, so a
+    # new major needs an upgrade path for existing installations, not a bump
+    # of the tag.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   # The Python SDK has no runtime dependency; its lockfile pins the
   # development tools that run in CI and on developer machines.
   - package-ecosystem: uv
