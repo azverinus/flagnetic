@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+	"github.com/azverinus/flagnetic/internal/testkit"
 )
 
 // holdSnapshot opens a transaction that a concurrent index build in pool's
@@ -118,6 +120,81 @@ func TestEveryFormOfAConcurrentIndexIsBuiltByTheNextRun(t *testing.T) {
 				t.Errorf("%s is invalid after its migration was applied", name)
 			}
 		})
+	}
+}
+
+// A database never migrated, with no record of applied migrations to look up
+// before the first run, is migrated through a concurrent index build too.
+func TestAFreshDatabaseIsMigratedThroughAConcurrentIndex(t *testing.T) {
+	pool := emptyPool(t)
+	migrations := fstest.MapFS{
+		"00001_x.sql": migration("CREATE TABLE x (id int);"),
+		"00002_i.sql": {Data: []byte("-- +goose NO TRANSACTION\n-- +goose Up\nCREATE INDEX CONCURRENTLY x_id ON x (id);\n")},
+	}
+	report, err := postgres.Migrate(t.Context(), pool, migrations)
+	if err != nil || report.Applied != 2 {
+		t.Fatalf("Migrate on a fresh database = %+v, %v; want 2 applied", report, err)
+	}
+	if !validIndex(t, pool, "x_id") {
+		t.Error("x_id is invalid after its migration was applied")
+	}
+}
+
+// An instance whose search_path also lists another instance's schema, as
+// "$user", public does, migrates its own schema only: an invalid index of the
+// same name in the other schema is that instance's, under that instance's lock,
+// and may be one it is building right now.
+func TestMigratingLeavesAnInvalidIndexOfTheSameNameInAnotherSchema(t *testing.T) {
+	dbURL := testkit.EmptyDatabase(t)
+	own, err := pgxpool.New(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Close)
+	var schema string
+	if err := own.QueryRow(t.Context(), "SELECT current_schema()").Scan(&schema); err != nil {
+		t.Fatal(err)
+	}
+	other := schema + "_other"
+	t.Cleanup(func() { _, _ = own.Exec(context.WithoutCancel(t.Context()), "DROP SCHEMA "+other+" CASCADE") })
+	for _, statement := range []string{
+		"CREATE SCHEMA " + other,
+		"CREATE TABLE " + other + ".x (id int)",
+		"INSERT INTO " + other + ".x VALUES (1), (1)",
+	} {
+		if _, err := own.Exec(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A unique index built concurrently over duplicates fails and stays.
+	if _, err := own.Exec(t.Context(), "CREATE UNIQUE INDEX CONCURRENTLY x_id ON "+other+".x (id)"); err == nil {
+		t.Fatal("built a unique index over duplicates")
+	}
+
+	u, err := url.Parse(dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema+","+other)
+	u.RawQuery = q.Encode()
+	pool, err := pgxpool.New(t.Context(), u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	migrations := fstest.MapFS{
+		"00001_x.sql": migration("CREATE TABLE x (id int);"),
+		"00002_i.sql": {Data: []byte("-- +goose NO TRANSACTION\n-- +goose Up\nCREATE INDEX CONCURRENTLY x_id ON x (id);\n")},
+	}
+	if _, err := postgres.Migrate(t.Context(), pool, migrations); err != nil {
+		t.Fatal(err)
+	}
+	if !validIndex(t, pool, schema+".x_id") {
+		t.Error("x_id in the migrated schema is invalid")
+	}
+	if validIndex(t, pool, other+".x_id") {
+		t.Error("x_id in the other schema is valid, want it left invalid")
 	}
 }
 

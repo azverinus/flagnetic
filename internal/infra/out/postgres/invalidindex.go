@@ -94,13 +94,19 @@ func isApplied(ctx context.Context, conn *sql.Conn, version int64) (bool, error)
 	return applied, nil
 }
 
-// dropIfInvalid drops the index name, as SQL would resolve it, if it exists and
-// is invalid. The drop is concurrent too, so it never queues the table's writes
-// behind it; if it times out, the index stays invalid for the next run.
+// dropIfInvalid drops the index name, as written in the migration, from the
+// schema being migrated, where the migration builds it, if it exists there and
+// is invalid. It looks in that schema only: a search_path that also lists
+// another instance's schema (public, say) would otherwise find that instance's
+// index of the same name, which its own lock, not this one, guards and which it
+// may be building right now. The drop is concurrent too, so it never queues the
+// table's writes behind it; if it times out, the index stays invalid for the
+// next run.
 func dropIfInvalid(ctx context.Context, conn *sql.Conn, name string) error {
 	var index string
 	err := conn.QueryRowContext(ctx,
-		`SELECT indexrelid::regclass::text FROM pg_index WHERE indexrelid = to_regclass($1) AND NOT indisvalid`, name).Scan(&index)
+		`SELECT indexrelid::regclass::text FROM pg_index
+		WHERE indexrelid = to_regclass(quote_ident(current_schema()) || '.' || $1) AND NOT indisvalid`, name).Scan(&index)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
