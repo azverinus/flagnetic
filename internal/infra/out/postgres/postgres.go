@@ -126,8 +126,11 @@ type MigrationReport struct {
 // behind every reader of the table, and every query that arrives after it
 // queues behind the ALTER, so without a bound one long reader (a dump, an
 // idle transaction) would stall the replicas still serving until it ends. A
-// migration that times out fails, each migration runs in a transaction of its
-// own, and running it again is safe.
+// migration that times out fails and running it again is safe: each runs in a
+// transaction of its own, which leaves nothing behind, except an index built
+// concurrently, outside one, whose invalid remains Migrate drops first. Such a
+// migration therefore holds that one statement alone, so none before it is
+// left applied and unrecorded.
 const MigrationLockTimeout = 5 * time.Second
 
 // MigrationLockID is the advisory lock that serialises migrations of the
@@ -147,8 +150,9 @@ func MigrationLockID(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 // PostgreSQL session advisory lock of that schema, so each migration is
 // applied exactly once; the lock belongs to the session, so it is released
 // even when a migration fails half way. Statements of a migration wait at most
-// MigrationLockTimeout for a lock. An empty migration set is valid and applies
-// nothing.
+// MigrationLockTimeout for a lock. An invalid index that a pending migration
+// builds concurrently is dropped before it is applied. An empty migration set
+// is valid and applies nothing.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, migrations fs.FS) (MigrationReport, error) {
 	lockID, err := MigrationLockID(ctx, pool)
 	if err != nil {
@@ -168,7 +172,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, migrations fs.FS) (Migrati
 		return execErr
 	}))
 	defer func() { _ = db.Close() }()
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations, goose.WithSessionLocker(locker))
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations, goose.WithSessionLocker(repairingLocker{SessionLocker: locker, migrations: migrations}))
 	if errors.Is(err, goose.ErrNoMigrations) {
 		return MigrationReport{}, nil
 	}

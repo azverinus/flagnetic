@@ -1,0 +1,177 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+)
+
+// holdSnapshot opens a transaction that a concurrent index build in pool's
+// database waits for, and returns what ends it.
+func holdSnapshot(t *testing.T, pool *pgxpool.Pool) (release func()) {
+	t.Helper()
+	held, err := pool.BeginTx(t.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release = func() { _ = held.Rollback(context.WithoutCancel(t.Context())) }
+	t.Cleanup(release)
+	// The first read takes the snapshot.
+	if _, err := held.Exec(t.Context(), "SELECT count(*) FROM pg_class"); err != nil {
+		t.Fatal(err)
+	}
+	return release
+}
+
+func validIndex(t *testing.T, pool *pgxpool.Pool, name string) bool {
+	t.Helper()
+	var valid bool
+	err := pool.QueryRow(t.Context(), "SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass($1)", name).Scan(&valid)
+	if err != nil {
+		t.Fatalf("look up the index %s: %v", name, err)
+	}
+	return valid
+}
+
+func wantLockTimeout(t *testing.T, err error) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
+		t.Fatalf("Migrate beside an open transaction: error = %v, want a lock timeout (55P03)", err)
+	}
+}
+
+func TestAConcurrentIndexThatGaveUpIsBuiltByTheNextRun(t *testing.T) {
+	pool := emptyPool(t)
+	embedded := postgres.Migrations()
+	names, err := fs.Glob(embedded, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := fstest.MapFS{}
+	for _, name := range names {
+		if name >= "00072" {
+			continue
+		}
+		data, err := fs.ReadFile(embedded, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = &fstest.MapFile{Data: data}
+	}
+	if _, err := postgres.Migrate(t.Context(), pool, before); err != nil {
+		t.Fatal(err)
+	}
+
+	release := holdSnapshot(t, pool)
+	_, err = postgres.Migrate(t.Context(), pool, embedded)
+	wantLockTimeout(t, err)
+	release()
+
+	if _, err := postgres.Migrate(t.Context(), pool, embedded); err != nil {
+		t.Fatalf("Migrate after the transaction ended: %v", err)
+	}
+	if !validIndex(t, pool, "audit_entries_project_seq") {
+		t.Error("audit_entries_project_seq is invalid after the migrations were applied")
+	}
+}
+
+// The forms a later migration may take: a quoted or unique index, and IF NOT
+// EXISTS, which would otherwise record the migration and keep the invalid index.
+func TestEveryFormOfAConcurrentIndexIsBuiltByTheNextRun(t *testing.T) {
+	for name, create := range map[string]string{
+		"x_id":     "CREATE INDEX CONCURRENTLY x_id ON x (id);",
+		`"X_Uniq"`: `create unique index concurrently "X_Uniq" on x (id);`,
+		"x_again":  "CREATE INDEX CONCURRENTLY IF NOT EXISTS\n    x_again ON x (id);",
+	} {
+		t.Run(name, func(t *testing.T) {
+			pool := emptyPool(t)
+			first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
+			both := fstest.MapFS{
+				"00001_x.sql": first["00001_x.sql"],
+				"00002_i.sql": {Data: []byte("-- +goose NO TRANSACTION\n-- +goose Up\n" + create + "\n")},
+			}
+			if _, err := postgres.Migrate(t.Context(), pool, first); err != nil {
+				t.Fatal(err)
+			}
+
+			release := holdSnapshot(t, pool)
+			_, err := postgres.Migrate(t.Context(), pool, both)
+			wantLockTimeout(t, err)
+			release()
+
+			report, err := postgres.Migrate(t.Context(), pool, both)
+			if err != nil || report.Applied != 1 {
+				t.Fatalf("Migrate after the transaction ended = %+v, %v; want 1 applied", report, err)
+			}
+			if !validIndex(t, pool, name) {
+				t.Errorf("%s is invalid after its migration was applied", name)
+			}
+		})
+	}
+}
+
+// An invalid index no pending migration creates is not the runner's: nothing
+// would build it again.
+func TestMigratingLeavesAnInvalidIndexNoPendingMigrationCreates(t *testing.T) {
+	pool := emptyPool(t)
+	first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
+	if _, err := postgres.Migrate(t.Context(), pool, first); err != nil {
+		t.Fatal(err)
+	}
+	// A unique index built concurrently over duplicates fails and stays.
+	if _, err := pool.Exec(t.Context(), "INSERT INTO x VALUES (1), (1)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "CREATE UNIQUE INDEX CONCURRENTLY x_other ON x (id)"); err == nil {
+		t.Fatal("built a unique index over duplicates")
+	}
+
+	both := fstest.MapFS{
+		"00001_x.sql": first["00001_x.sql"],
+		"00002_y.sql": migration("ALTER TABLE x ADD COLUMN y int;"),
+	}
+	if _, err := postgres.Migrate(t.Context(), pool, both); err != nil {
+		t.Fatal(err)
+	}
+	if validIndex(t, pool, "x_other") {
+		t.Error("x_other is valid, want it left invalid")
+	}
+}
+
+// Migrate repairs a failed concurrent build only when the migration is that one
+// statement, naming its index: anything before it would stay applied, and a
+// later run would apply it again.
+func TestEveryMigrationBuildingAnIndexConcurrentlyCanRunAgain(t *testing.T) {
+	migrations := postgres.Migrations()
+	names, err := fs.Glob(migrations, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := regexp.MustCompile(`(?i)\bCREATE\s+(UNIQUE\s+)?INDEX\s+CONCURRENTLY\b`)
+	named := regexp.MustCompile(`(?i)^CREATE\s+(UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+(IF\s+NOT\s+EXISTS\s+)?("[^"]+"|\w+)\s+ON\s[^;]*;$`)
+	comment := regexp.MustCompile(`--[^\n]*`)
+	for _, name := range names {
+		data, err := fs.ReadFile(migrations, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		statements := strings.TrimSpace(comment.ReplaceAllString(string(data), ""))
+		if !create.MatchString(statements) {
+			continue
+		}
+		if !strings.Contains(string(data), "-- +goose NO TRANSACTION") || !named.MatchString(statements) {
+			t.Errorf("%s: a migration building an index concurrently is NO TRANSACTION and holds only that statement, naming the index", name)
+		}
+	}
+}

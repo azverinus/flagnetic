@@ -18,6 +18,11 @@ The schema of the server, applied in order by `flagnetic migrate`.
   migration it ships is not. A release that ships new
   migrations appends them: `sha256sum NNNNN_*.sql >> released.sum` for each
   new file, in order.
+- An index on a table that already holds rows is built with `CREATE INDEX
+  CONCURRENTLY`, in a `-- +goose NO TRANSACTION` file that holds that one
+  statement and names the index. A build that fails (it waits for every
+  transaction open in the database, for at most the lock timeout) leaves an
+  invalid index, which the next run drops before it builds it again.
 - A migration runs forward only and loses no data. A change that would break
   the running version (renaming or dropping a column or table, tightening a
   constraint on existing rows) goes expand/contract: one release adds the new
