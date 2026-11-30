@@ -31,7 +31,7 @@ if [[ -z "$unreleased" ]]; then
 fi
 
 status=0
-version="$(jq -r --arg d "$rel" '.[$d] // "0.0.0"' "$root/.release-please-manifest.json")"
+version="$(jq -r --arg d "$rel" '.[$d] // "0.0.0"' "$root/.release-please-manifest.sdks.json")"
 if [[ "$version" != "0.0.0" ]]; then
   echo "$rel is released as $version but requires an unreleased module at v0.0.0:" >&2
   echo "$unreleased" | sed 's/^/  /' >&2
