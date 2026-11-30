@@ -3,9 +3,7 @@ package testkit
 import (
 	"context"
 	"errors"
-	"fmt"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -29,28 +27,5 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if err == nil || attempt == migrateAttempts || !errors.As(err, &pgErr) || pgErr.Code != lockNotAvailable {
 			return err
 		}
-		// An index whose concurrent build gave up stays behind, invalid, and
-		// its migration cannot create it again beside it.
-		if err := dropInvalidIndexes(ctx, pool); err != nil {
-			return err
-		}
 	}
-}
-
-func dropInvalidIndexes(ctx context.Context, pool *pgxpool.Pool) error {
-	rows, err := pool.Query(ctx, `SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-		WHERE NOT i.indisvalid AND c.relkind = 'i' AND c.relnamespace = current_schema()::regnamespace`)
-	if err != nil {
-		return fmt.Errorf("list the invalid indexes: %w", err)
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return fmt.Errorf("list the invalid indexes: %w", err)
-	}
-	for _, name := range names {
-		if _, err := pool.Exec(ctx, "DROP INDEX "+pgx.Identifier{name}.Sanitize()); err != nil {
-			return fmt.Errorf("drop the invalid index %s: %w", name, err)
-		}
-	}
-	return nil
 }
