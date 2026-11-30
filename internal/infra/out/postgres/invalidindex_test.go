@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"io/fs"
 	"net/url"
@@ -17,6 +18,47 @@ import (
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
+
+// ownDatabase creates a database for one test and returns its connection string.
+// A schema is not enough here: a concurrent index build waits for every
+// transaction open in its database, so a test that holds one in the database
+// other packages test against would time out their migrations, and theirs this
+// test's builds.
+func ownDatabase(t *testing.T) string {
+	t.Helper()
+	shared := testkit.EmptyDatabase(t)
+	admin, err := pgxpool.New(t.Context(), shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(admin.Close)
+	name := "test_" + strings.ToLower(rand.Text())
+	if _, err = admin.Exec(t.Context(), "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.WithoutCancel(t.Context()), "DROP DATABASE "+name+" WITH (FORCE)")
+	})
+	u, err := url.Parse(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	q := u.Query()
+	q.Del("search_path")
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func ownPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), ownDatabase(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
 
 // holdSnapshot opens a transaction that a concurrent index build in pool's
 // database waits for, and returns what ends it.
@@ -54,7 +96,7 @@ func wantLockTimeout(t *testing.T, err error) {
 }
 
 func TestAConcurrentIndexThatGaveUpIsBuiltByTheNextRun(t *testing.T) {
-	pool := emptyPool(t)
+	pool := ownPool(t)
 	embedded := postgres.Migrations()
 	names, err := fs.Glob(embedded, "*.sql")
 	if err != nil {
@@ -97,7 +139,7 @@ func TestEveryFormOfAConcurrentIndexIsBuiltByTheNextRun(t *testing.T) {
 		"x_again":  "CREATE INDEX CONCURRENTLY IF NOT EXISTS\n    x_again ON x (id);",
 	} {
 		t.Run(name, func(t *testing.T) {
-			pool := emptyPool(t)
+			pool := ownPool(t)
 			first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
 			both := fstest.MapFS{
 				"00001_x.sql": first["00001_x.sql"],
@@ -126,7 +168,7 @@ func TestEveryFormOfAConcurrentIndexIsBuiltByTheNextRun(t *testing.T) {
 // A database never migrated, with no record of applied migrations to look up
 // before the first run, is migrated through a concurrent index build too.
 func TestAFreshDatabaseIsMigratedThroughAConcurrentIndex(t *testing.T) {
-	pool := emptyPool(t)
+	pool := ownPool(t)
 	migrations := fstest.MapFS{
 		"00001_x.sql": migration("CREATE TABLE x (id int);"),
 		"00002_i.sql": {Data: []byte("-- +goose NO TRANSACTION\n-- +goose Up\nCREATE INDEX CONCURRENTLY x_id ON x (id);\n")},
@@ -145,7 +187,7 @@ func TestAFreshDatabaseIsMigratedThroughAConcurrentIndex(t *testing.T) {
 // same name in the other schema is that instance's, under that instance's lock,
 // and may be one it is building right now.
 func TestMigratingLeavesAnInvalidIndexOfTheSameNameInAnotherSchema(t *testing.T) {
-	dbURL := testkit.EmptyDatabase(t)
+	dbURL := ownDatabase(t)
 	own, err := pgxpool.New(t.Context(), dbURL)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +243,7 @@ func TestMigratingLeavesAnInvalidIndexOfTheSameNameInAnotherSchema(t *testing.T)
 // An invalid index no pending migration creates is not the runner's: nothing
 // would build it again.
 func TestMigratingLeavesAnInvalidIndexNoPendingMigrationCreates(t *testing.T) {
-	pool := emptyPool(t)
+	pool := ownPool(t)
 	first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
 	if _, err := postgres.Migrate(t.Context(), pool, first); err != nil {
 		t.Fatal(err)
@@ -257,7 +299,7 @@ func TestEveryMigrationBuildingAnIndexConcurrentlyCanRunAgain(t *testing.T) {
 // that times out fails the run, releases the migration lock and leaves the
 // index for the next run.
 func TestADropOfAnInvalidIndexThatGaveUpIsRepeatedByTheNextRun(t *testing.T) {
-	pool := emptyPool(t)
+	pool := ownPool(t)
 	first := fstest.MapFS{"00001_x.sql": migration("CREATE TABLE x (id int);")}
 	both := fstest.MapFS{
 		"00001_x.sql": first["00001_x.sql"],
