@@ -143,3 +143,20 @@ jobs:
           rm -f pubspec_overrides.yaml
           dart pub publish --force
           echo "Published $PACKAGE $VERSION to pub.dev." >> "$GITHUB_STEP_SUMMARY"
+
+  # `flagnetic_flutter` requires the released `flagnetic`, and its checks
+  # resolve it from pub.dev, so its requirement is raised here, where
+  # `flagnetic` has just been published, and not in release.yml, which does
+  # not wait for this run. A first version published by hand skips the job
+  # with the publish; run bump-requirements.yml by hand after it.
+  requirement-bumps:
+    name: requirement bumps
+    needs: [check, publish]
+    if: needs.check.outputs.dir == 'sdks/dart'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/bump-requirements.yml
+    with:
+      wait: sdks/dart=${{ needs.check.outputs.version }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

@@ -6,8 +6,7 @@
 # bump of the gemspec's requirement the two disagree, and testing both
 # trees together must not wait for the bump. The gemspec's other
 # requirements hold as in Gemfile; it is not loaded with `gemspec`, which
-# would require flagnetic from RubyGems. Dependabot does not read this file:
-# a path source hides a gem's versions from it.
+# would require flagnetic from RubyGems.
 
 source "https://rubygems.org"
 

@@ -46,8 +46,8 @@ jobs:
   # tested, and checked as pub.dev will score it (`dart pub publish
   # --dry-run` without a warning, pana at full score). Neither can resolve
   # before flagnetic's first version is on pub.dev, so until then the job
-  # says so and passes; Dependabot raises the requirement after each release
-  # of flagnetic.
+  # says so and passes. publish-dart.yml raises the requirement once a
+  # release of flagnetic outside it is on pub.dev.
   released:
     name: flutter against the released flagnetic
     runs-on: ubuntu-latest
