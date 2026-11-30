@@ -3,7 +3,7 @@
 # has on another one to the version that one was last released at, and
 # prints the commit message of the change: the pull request's title, an
 # empty line and its description. It prints nothing when every requirement
-# already admits what is released.
+# already admits what is released, or waits for its tag or its registry.
 #
 # A dependent is released against what its consumers resolve, so it cannot
 # require a version before that version is released, and it reaches its own
@@ -113,7 +113,9 @@ ceiling_of() {
 
 # Whether a registry lists a version of a package. Only its answer that the
 # package or the version is not there means no; any other failure to ask
-# fails the script.
+# fails the script, and so does an answer that does not come within a
+# minute: the run holds the one slot every writer of the branch shares, so
+# a registry that hangs must not hold it for hours.
 listed() {
   local registry="$1" package="$2" version="$3" url status
   case "$registry" in
@@ -121,7 +123,7 @@ listed() {
     RubyGems) url="https://rubygems.org/info/$package" ;;
     pub.dev) url="https://pub.dev/api/packages/$package" ;;
   esac
-  status="$(curl -sS -o "$scratch/answer" -w '%{http_code}' "$url")"
+  status="$(curl -sS --max-time 60 -o "$scratch/answer" -w '%{http_code}' "$url")"
   case "$status" in
     200) ;;
     404) return 1 ;;
