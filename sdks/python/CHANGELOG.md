@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/azverinus/flagnetic/compare/sdks/python/v0.3.0...sdks/python/v0.3.1) (2026-11-30)
+
+
+### Dependencies
+
+* **sdk-python:** Bump ruff from 0.17.5 to 0.17.6 in /sdks/python in the sdk-python group ([#437](https://github.com/azverinus/flagnetic/issues/437)) ([852a459](https://github.com/azverinus/flagnetic/commit/852a459ed5a661adaf4754ebc18aee9c683901ff))
+
 ## [0.3.0](https://github.com/azverinus/flagnetic/compare/sdks/python/v0.2.0...sdks/python/v0.3.0) (2026-11-22)
 
 
