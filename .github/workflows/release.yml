@@ -29,6 +29,7 @@ jobs:
       server_released: ${{ steps.server.outputs.release_created }}
       server_tag: ${{ steps.server.outputs.tag_name }}
       server_version: ${{ steps.server.outputs.version }}
+      eval_released: ${{ steps.sdks.outputs['eval--release_created'] }}
       sdk_go_released: ${{ steps.sdks.outputs['sdks/go--release_created'] }}
       sdk_go_tag: ${{ steps.sdks.outputs['sdks/go--tag_name'] }}
       sdk_go_version: ${{ steps.sdks.outputs['sdks/go--version'] }}
@@ -550,6 +551,36 @@ jobs:
         run: |
           gem exec sigstore-cli:0.2.3 sign "gem/flagnetic-openfeature-$VERSION.gem" --bundle "$RUNNER_TEMP/flagnetic-openfeature.sigstore.json"
           gem push "gem/flagnetic-openfeature-$VERSION.gem" --attestation "$RUNNER_TEMP/flagnetic-openfeature.sigstore.json"
+
+  # The dependents of what was released still require the version before, so
+  # this opens the pull request that raises their requirements
+  # (bump-requirements.yml). A requirement can only be raised to a version its
+  # registry serves, so the job follows the jobs that publish: a Go module is
+  # out with its tag, the gem once RubyGems has it. It is held back when one
+  # of them failed, since a release that went wrong is looked at before
+  # anything is built on it. `flagnetic_flutter`'s requirement on the pub
+  # package is not raised from here: pub.dev is published by publish-dart.yml,
+  # a run of its own that this one does not wait for, and that run calls the
+  # same workflow once the package is out.
+  requirement-bumps:
+    name: requirement bumps
+    needs: [release-please, sdk-go-version, sdk-ruby-gem, sdk-ruby-rubygems]
+    if: >-
+      always() &&
+      needs.release-please.result == 'success' &&
+      (needs.release-please.outputs.eval_released == 'true' ||
+       needs.release-please.outputs.sdk_go_released == 'true' ||
+       needs.release-please.outputs.sdk_ruby_released == 'true') &&
+      contains(fromJSON('["success", "skipped"]'), needs.sdk-go-version.result) &&
+      contains(fromJSON('["success", "skipped"]'), needs.sdk-ruby-gem.result) &&
+      contains(fromJSON('["success", "skipped"]'), needs.sdk-ruby-rubygems.result)
+    permissions:
+      contents: read
+    uses: ./.github/workflows/bump-requirements.yml
+    with:
+      wait: ${{ needs.release-please.outputs.sdk_ruby_released == 'true' && format('sdks/ruby={0}', needs.release-please.outputs.sdk_ruby_version) || '' }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # pub.dev accepts a publish only from a run started by a tag push or by
   # workflow_dispatch on the tag, and the tags release-please creates start

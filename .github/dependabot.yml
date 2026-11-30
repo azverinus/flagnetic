@@ -9,10 +9,11 @@ updates:
     groups:
       go:
         patterns: ["*"]
-  # The published Go modules. After the evaluator is tagged, the SDK's
-  # requirement on it is bumped here, and the provider's on the SDK; the
-  # bump is what lets the dependent module release next. Daily, so a
-  # release does not wait a week for its dependent.
+  # The published Go modules. A requirement on another module of this
+  # repository is not proposed here: the release workflow raises it, in one
+  # pull request for every dependent, as soon as the required version is
+  # released, and a second proposal for the same line would only be in its
+  # way.
   - package-ecosystem: gomod
     directory: /eval
     schedule:
@@ -25,12 +26,16 @@ updates:
       interval: daily
     commit-message:
       prefix: "deps(sdk-go)"
+    ignore:
+      - dependency-name: "github.com/azverinus/flagnetic/*"
   - package-ecosystem: gomod
     directory: /sdks/go-openfeature
     schedule:
       interval: daily
     commit-message:
       prefix: "deps(sdk-go-openfeature)"
+    ignore:
+      - dependency-name: "github.com/azverinus/flagnetic/*"
   # The end-to-end harness, released by nothing; its requirements on this
   # repository's modules stay v0.0.0 and resolve through the workspace, so
   # a release of one of them is no update here.
@@ -80,19 +85,6 @@ updates:
       # The types follow the oldest Node the package supports.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-  # The OpenFeature gem's requirement on the flagnetic gem. It admits one
-  # minor of flagnetic, so a flagnetic release of the next minor falls
-  # outside it and is proposed here; the bump is a commit to the provider,
-  # which then releases next. Daily, so the provider does not wait a week.
-  # Only flagnetic: the bundle's tools are not what this entry is for.
-  - package-ecosystem: bundler
-    directory: /sdks/ruby-openfeature
-    schedule:
-      interval: daily
-    commit-message:
-      prefix: "deps(sdk-ruby-openfeature)"
-    allow:
-      - dependency-name: flagnetic
   # Every action is pinned by commit, with its tag in a trailing comment;
   # Dependabot moves the commit and the comment together.
   - package-ecosystem: github-actions
@@ -141,3 +133,7 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(sdk-flutter)"
+    # flagnetic is this repository's own package: the release workflow
+    # raises the requirement on it once pub.dev has the version.
+    ignore:
+      - dependency-name: flagnetic

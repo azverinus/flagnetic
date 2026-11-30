@@ -1,0 +1,112 @@
+name: requirement bumps
+
+# A package of this repository requires another one at a released version,
+# so after a release its dependents still require the version before, and a
+# dependent reaches its own release only through a commit that raises the
+# requirement. This workflow makes that commit: it opens one pull request
+# that raises every requirement the released versions have left behind, and
+# sets it to merge once its checks pass, so the next release pull request of
+# the SDKs holds the dependents with nothing done by hand.
+#
+# release.yml calls it after the packages it publishes are out, and
+# publish-dart.yml after `flagnetic` is on pub.dev. Both write the same
+# branch: the change is computed from what main requires and what is
+# released, whoever asks, so the later run replaces the branch with all the
+# earlier one had and what has been published since, and the open pull
+# request follows. Run it by hand after publishing a version by hand, or to
+# open the pull request again.
+on:
+  workflow_call:
+    inputs:
+      wait:
+        description: >-
+          Versions the calling run has just published to a registry, as
+          `<package>=<version>` separated by spaces: the registry is asked
+          again until it lists them.
+        type: string
+        default: ""
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    name: requirement bumps
+    # The pull request is the GitHub App's: one opened with the built-in
+    # token starts no checks, and merging it starts no release run, so
+    # without the app there is nothing here that would finish by itself.
+    if: vars.RELEASE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    # One writer of the branch at a time, in this workflow and in every
+    # workflow that calls it. A run replaced while it waits loses nothing:
+    # the one that replaced it reads the same state.
+    concurrency:
+      group: requirement-bumps
+      cancel-in-progress: false
+    env:
+      BRANCH: deps/released-requirements
+    steps:
+      - name: App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # main as it is now, not the commit that started the run: the released
+      # versions are read from its manifest, and a run that follows another
+      # must not build on less than the one before saw.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Raise the requirements
+        env:
+          WAIT: ${{ inputs.wait }}
+        run: |
+          args=()
+          for version in $WAIT; do args+=(--wait "$version"); done
+          .github/scripts/bump-released-requirements.sh "${args[@]}" > "$RUNNER_TEMP/message"
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          if [[ ! -s "$RUNNER_TEMP/message" ]]; then
+            echo "Every requirement admits what is released, or waits for its registry: nothing to raise." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          title="$(head -n 1 "$RUNNER_TEMP/message")"
+          .github/scripts/check-title.sh "$title"
+          tail -n +3 "$RUNNER_TEMP/message" > "$RUNNER_TEMP/body"
+
+          # The app's own identity, so the commit is a bot's for the sign-off
+          # check and carries the app's name in the history.
+          id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "$id+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit --all --signoff --file "$RUNNER_TEMP/message"
+          # The branch holds this one commit on main; whatever an earlier run
+          # left there is part of it again or is on main already.
+          git push --force origin "$BRANCH"
+
+          url="$(gh pr list --head "$BRANCH" --base main --state open --json url --jq '.[0].url // empty')"
+          if [[ -z "$url" ]]; then
+            url="$(gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body")"
+          else
+            gh pr edit "$url" --title "$title" --body-file "$RUNNER_TEMP/body"
+          fi
+          # Merged by the app once the required checks pass, so the merge is
+          # a push that starts release.yml and the release pull request of
+          # the SDKs picks the dependents up.
+          gh pr merge "$url" --auto --squash
+          echo "$title: $url" >> "$GITHUB_STEP_SUMMARY"
