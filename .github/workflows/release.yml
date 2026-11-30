@@ -1,8 +1,12 @@
 name: release
 
-# release-please keeps one release pull request open with the next versions
-# and changelogs, computed from the Conventional Commits on main. Merging it
-# tags the release; the jobs below then publish what was released.
+# release-please keeps two release pull requests open with the next versions
+# and changelogs, computed from the Conventional Commits on main: one for the
+# server, one for the evaluator and every SDK that has something to release.
+# Merging one tags its releases; the jobs below then publish what was
+# released. Each of the two has a configuration and a manifest of its own, so
+# neither edits a file the other one does and merging one never leaves the
+# other in conflict.
 on:
   push:
     branches: [main]
@@ -22,28 +26,28 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      server_released: ${{ steps.release.outputs.release_created }}
-      server_tag: ${{ steps.release.outputs.tag_name }}
-      server_version: ${{ steps.release.outputs.version }}
-      sdk_go_released: ${{ steps.release.outputs['sdks/go--release_created'] }}
-      sdk_go_tag: ${{ steps.release.outputs['sdks/go--tag_name'] }}
-      sdk_go_version: ${{ steps.release.outputs['sdks/go--version'] }}
-      sdk_js_released: ${{ steps.release.outputs['sdks/js--release_created'] }}
-      sdk_js_tag: ${{ steps.release.outputs['sdks/js--tag_name'] }}
-      sdk_js_version: ${{ steps.release.outputs['sdks/js--version'] }}
-      sdk_python_released: ${{ steps.release.outputs['sdks/python--release_created'] }}
-      sdk_python_tag: ${{ steps.release.outputs['sdks/python--tag_name'] }}
-      sdk_python_version: ${{ steps.release.outputs['sdks/python--version'] }}
-      sdk_ruby_released: ${{ steps.release.outputs['sdks/ruby--release_created'] }}
-      sdk_ruby_tag: ${{ steps.release.outputs['sdks/ruby--tag_name'] }}
-      sdk_ruby_version: ${{ steps.release.outputs['sdks/ruby--version'] }}
-      sdk_ruby_openfeature_released: ${{ steps.release.outputs['sdks/ruby-openfeature--release_created'] }}
-      sdk_ruby_openfeature_tag: ${{ steps.release.outputs['sdks/ruby-openfeature--tag_name'] }}
-      sdk_ruby_openfeature_version: ${{ steps.release.outputs['sdks/ruby-openfeature--version'] }}
-      sdk_dart_released: ${{ steps.release.outputs['sdks/dart--release_created'] }}
-      sdk_dart_tag: ${{ steps.release.outputs['sdks/dart--tag_name'] }}
-      sdk_flutter_released: ${{ steps.release.outputs['sdks/flutter--release_created'] }}
-      sdk_flutter_tag: ${{ steps.release.outputs['sdks/flutter--tag_name'] }}
+      server_released: ${{ steps.server.outputs.release_created }}
+      server_tag: ${{ steps.server.outputs.tag_name }}
+      server_version: ${{ steps.server.outputs.version }}
+      sdk_go_released: ${{ steps.sdks.outputs['sdks/go--release_created'] }}
+      sdk_go_tag: ${{ steps.sdks.outputs['sdks/go--tag_name'] }}
+      sdk_go_version: ${{ steps.sdks.outputs['sdks/go--version'] }}
+      sdk_js_released: ${{ steps.sdks.outputs['sdks/js--release_created'] }}
+      sdk_js_tag: ${{ steps.sdks.outputs['sdks/js--tag_name'] }}
+      sdk_js_version: ${{ steps.sdks.outputs['sdks/js--version'] }}
+      sdk_python_released: ${{ steps.sdks.outputs['sdks/python--release_created'] }}
+      sdk_python_tag: ${{ steps.sdks.outputs['sdks/python--tag_name'] }}
+      sdk_python_version: ${{ steps.sdks.outputs['sdks/python--version'] }}
+      sdk_ruby_released: ${{ steps.sdks.outputs['sdks/ruby--release_created'] }}
+      sdk_ruby_tag: ${{ steps.sdks.outputs['sdks/ruby--tag_name'] }}
+      sdk_ruby_version: ${{ steps.sdks.outputs['sdks/ruby--version'] }}
+      sdk_ruby_openfeature_released: ${{ steps.sdks.outputs['sdks/ruby-openfeature--release_created'] }}
+      sdk_ruby_openfeature_tag: ${{ steps.sdks.outputs['sdks/ruby-openfeature--tag_name'] }}
+      sdk_ruby_openfeature_version: ${{ steps.sdks.outputs['sdks/ruby-openfeature--version'] }}
+      sdk_dart_released: ${{ steps.sdks.outputs['sdks/dart--release_created'] }}
+      sdk_dart_tag: ${{ steps.sdks.outputs['sdks/dart--tag_name'] }}
+      sdk_flutter_released: ${{ steps.sdks.outputs['sdks/flutter--release_created'] }}
+      sdk_flutter_tag: ${{ steps.sdks.outputs['sdks/flutter--tag_name'] }}
     steps:
       # A GitHub App token makes the release pull request trigger CI; without
       # the app the built-in token still works, but CI must be run by hand.
@@ -57,12 +61,42 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-      - name: release-please
-        id: release
+      # Both releases are tagged before either release pull request is
+      # written: release-please opens and updates no release pull request
+      # while a merged one is still untagged, whichever configuration it
+      # belongs to, so a pass that did both at once would leave the server's
+      # pull request stale in the run that tags the SDKs. A merged release
+      # pull request of the other configuration names none of this one's
+      # components and is passed over.
+      - name: Tag the evaluator and SDK releases
+        id: sdks
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          config-file: release-please-config.sdks.json
+          manifest-file: .release-please-manifest.sdks.json
+          skip-github-pull-request: true
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+      - name: Tag the server release
+        id: server
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-pull-request: true
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+      - name: The server's release pull request
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: true
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+      - name: The release pull request of the evaluator and the SDKs
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          config-file: release-please-config.sdks.json
+          manifest-file: .release-please-manifest.sdks.json
+          skip-github-release: true
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
 
   server-image:
