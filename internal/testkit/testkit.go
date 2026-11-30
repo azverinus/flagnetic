@@ -8,7 +8,6 @@
 package testkit
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 
 	appflags "github.com/azverinus/flagnetic/internal/app/flags"
 	appgovernance "github.com/azverinus/flagnetic/internal/app/governance"
-	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
 	pgflags "github.com/azverinus/flagnetic/internal/infra/out/postgres/flags"
 	pggovernance "github.com/azverinus/flagnetic/internal/infra/out/postgres/governance"
 	"github.com/azverinus/flagnetic/internal/pkg/pgtest"
@@ -36,10 +34,7 @@ func Main(m *testing.M) int {
 	defer stopMailpits()
 	defer stopClickHouse()
 	defer stopObjectStorage()
-	return pgtest.Main(m, func(ctx context.Context, pool *pgxpool.Pool) error {
-		_, err := postgres.Migrate(ctx, pool, postgres.Migrations())
-		return err
-	}, auditHoldsNoRecordedSecret)
+	return pgtest.Main(m, migrate, auditHoldsNoRecordedSecret)
 }
 
 // Pool returns the pool on the package's migrated schema, shared by the

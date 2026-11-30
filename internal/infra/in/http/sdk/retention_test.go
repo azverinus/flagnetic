@@ -3,6 +3,7 @@ package sdk_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -133,7 +134,12 @@ func TestADropOfRowsARollupHadNotReadRecordsAGapAndMovesItsCursorPast(t *testing
 	if n := testkit.Metric(t, f.srv.Scrape(t), gapRows); n != 3 {
 		t.Errorf("%s = %v, want 3", gapRows, n)
 	}
-	warnings := f.srv.Logs.Find("raw events dropped before a stream read them")
+	// The drop also takes rows the sinks of the package's other tests had not
+	// delivered and warns of each sink's gap, which gaps leaves out too.
+	warnings := slices.DeleteFunc(f.srv.Logs.Find("raw events dropped before a stream read them"), func(r testkit.LogRecord) bool {
+		stream, _ := r.Attrs["stream"].(string)
+		return strings.HasPrefix(stream, "sink_")
+	})
 	if len(warnings) != 1 || warnings[0].Attrs["stream"] != "evaluation_summaries" || warnings[0].Attrs["rows"] != int64(3) {
 		t.Errorf("warnings = %+v, want one naming the stream and the 3 rows", warnings)
 	}

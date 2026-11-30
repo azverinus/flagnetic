@@ -1,12 +1,12 @@
 package management_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -40,17 +40,16 @@ func instanceDeliveries(t *testing.T, c *management.ClientWithResponses, webhook
 	return res.JSON200.Items
 }
 
-// instanceEntriesSince returns the entries naming no project from the one
-// with first on, as the instance log reads them, newest first.
-func instanceEntriesSince(t *testing.T, admin *management.ClientWithResponses, first openapi_types.UUID) []management.AuditEntry {
+// instanceEntriesAround returns the entries naming no project that occurred
+// from first's time to an hour later, as the instance log reads them, newest
+// first. Other tests of the package, on clocks of their own, leave entries of
+// later times, which would otherwise fill the page.
+func instanceEntriesAround(t *testing.T, admin *management.ClientWithResponses, first management.AuditEntry) []management.AuditEntry {
 	t.Helper()
-	var out []management.AuditEntry
-	for _, e := range instanceEntries(t, admin, management.ListAuditEntriesParams{Limit: ptr(200)}) {
-		if e.ProjectId == nil && bytes.Compare(e.Id[:], first[:]) >= 0 {
-			out = append(out, e)
-		}
-	}
-	return out
+	all := instanceEntries(t, admin, management.ListAuditEntriesParams{
+		From: ptr(first.OccurredAt), To: ptr(first.OccurredAt.Add(time.Hour)), Limit: ptr(200),
+	})
+	return slices.DeleteFunc(all, func(e management.AuditEntry) bool { return e.ProjectId != nil })
 }
 
 // asRead returns e as the audit log answers it, in the form raw writes a
@@ -204,8 +203,18 @@ func TestAnInstanceSubscriptionReceivesTheEntriesThatNameNoProject(t *testing.T)
 	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
 	p := createProject(t, admin, projectKey())
 	r := testkit.StartReceiver(t)
+	// What other tests left unsent is fanned out before this subscription
+	// exists, so that it is sent this test's entries only.
+	fanOut(t, srv)
 	created := createInstanceWebhook(t, admin, instanceArchive(r.URL))
 	marker, _, _ := webhookEntry(t, srv, "webhook.created", created)
+	// Entries already there beside the subscription's creation are not sent
+	// to it. Neither an entry's ID nor its time tells them apart: a test on a
+	// clock ahead of this one's wrote them earlier.
+	earlier := map[openapi_types.UUID]bool{}
+	for _, e := range instanceEntriesAround(t, admin, marker) {
+		earlier[e.Id] = e.Id != marker.Id
+	}
 
 	m := testkit.NewMember(t, testkit.Pool(t))
 	if res := do(testkit.InstanceAdminSession(t, srv).UpdateMemberWithResponse(t.Context(), m.ID.String(), management.MemberPatch{
@@ -219,7 +228,7 @@ func TestAnInstanceSubscriptionReceivesTheEntriesThatNameNoProject(t *testing.T)
 	// the due deliveries other tests left in the shared database, and a
 	// subscription disabled for its failures writes an entry the round
 	// itself creates, after the fan-out that queued this test's deliveries.
-	instance := instanceEntriesSince(t, admin, marker.Id)
+	instance := slices.DeleteFunc(instanceEntriesAround(t, admin, marker), func(e management.AuditEntry) bool { return earlier[e.Id] })
 	deliver(t, srv)
 
 	if !slices.ContainsFunc(instance, func(e management.AuditEntry) bool { return e.Action == "member.updated" }) {
