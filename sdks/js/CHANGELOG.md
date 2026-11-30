@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/azverinus/flagnetic/compare/sdks/js/v0.2.0...sdks/js/v0.2.1) (2026-11-30)
+
+
+### Dependencies
+
+* **sdk-js:** Bump the sdk-js group in /sdks/js with 2 updates ([#436](https://github.com/azverinus/flagnetic/issues/436)) ([80f32ca](https://github.com/azverinus/flagnetic/commit/80f32ca3a0821df9af6455f2a81bf899988d42fa))
+
 ## [0.2.0](https://github.com/azverinus/flagnetic/compare/sdks/js/v0.1.5...sdks/js/v0.2.0) (2026-11-22)
 
 

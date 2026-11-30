@@ -4,7 +4,7 @@
   "sdks/go": "0.2.0",
   "sdks/go-openfeature": "0.2.0",
   "sdks/ruby": "0.2.0",
-  "sdks/js": "0.2.0",
+  "sdks/js": "0.2.1",
   "sdks/python": "0.3.0",
   "sdks/ruby-openfeature": "0.2.0",
   "sdks/dart": "0.2.0",
