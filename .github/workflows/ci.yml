@@ -643,7 +643,7 @@ jobs:
       - name: Run the harness and the Go SDK against two replicas
         working-directory: e2e
         run: go test -count=1 -v ./...
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: env.RUBY_SMOKE == 'true'
         with:
           ruby-version: "4.0"
