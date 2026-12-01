@@ -118,7 +118,10 @@ func manyFlags(n int) map[string]eval.Result {
 func TestOneKeyCannotFillTheGroupsOfAReplica(t *testing.T) {
 	var c delivery.RemoteCounts
 	noisy := delivery.RemoteEvaluator{Key: delivery.SDKKey{ID: keyN(nextKey())}, SDK: delivery.SDKIdentity{Name: "unknown"}}
-	c.Add(noisy, 1, manyFlags(delivery.MaxRemoteCountGroupsPerKey+3), time.Time{})
+	// The key fills its share first and only then asks for three more flags,
+	// so which groups it holds does not depend on the order a map iterates in.
+	c.Add(noisy, 1, manyFlags(delivery.MaxRemoteCountGroupsPerKey), time.Time{})
+	c.Add(noisy, 1, map[string]eval.Result{"extra-1": {}, "extra-2": {}, "extra-3": {}}, time.Time{})
 	if c.Len() != delivery.MaxRemoteCountGroupsPerKey || c.Dropped != 3 {
 		t.Errorf("groups = %d, dropped = %d, want %d and 3", c.Len(), c.Dropped, delivery.MaxRemoteCountGroupsPerKey)
 	}
