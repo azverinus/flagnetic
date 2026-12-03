@@ -660,7 +660,7 @@ test.describe("the console in Russian", () => {
       page.getByRole("heading", { name: "Хранилище аналитики", level: 1 }),
     ).toBeVisible();
     await expect(page.getByLabel("Пароль")).toHaveAttribute("placeholder", "***");
-    await expect(page.getByText("Вид приёмника задаётся при создании.")).toBeVisible();
+    await expect(page.getByText("Вид приёмника задаётся при создании")).toBeVisible();
     await expectNoSeriousViolations(page, "a sink's settings in Russian");
     const tabs = page.getByRole("navigation", { name: "Приёмник" });
     for (const [tab, empty] of [

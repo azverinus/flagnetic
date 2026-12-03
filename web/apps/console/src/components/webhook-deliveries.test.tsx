@@ -54,12 +54,7 @@ const catalogue = { items: [{ type: "flag.kill_switch", description: "The kill s
 function renderLog(search: DeliverySearch = {}, scope: WebhookScope = { project: "checkout" }) {
   const onSearch = vi.fn();
   renderWithProviders(
-    <WebhookDeliveries
-      scope={scope}
-      webhook={webhook}
-      search={search}
-      onSearch={onSearch}
-    />,
+    <WebhookDeliveries scope={scope} webhook={webhook} search={search} onSearch={onSearch} />,
   );
   return onSearch;
 }

@@ -376,7 +376,9 @@ describe("a sink's detail", () => {
     expect(gaps).toHaveAttribute("href", `${base(sink.id)}/gaps`);
     expect(within(tabs).getByRole("link", { name: "Replay" })).toBeVisible();
     expect(
-      screen.getAllByRole("status").some((notice) => notice.textContent?.includes("Events were lost")),
+      screen
+        .getAllByRole("status")
+        .some((notice) => notice.textContent?.includes("Events were lost")),
     ).toBe(true);
   });
 
