@@ -523,10 +523,40 @@ func TestChangeRequestsAreListedNewestFirstByFilter(t *testing.T) {
 		"draft kind":  {&management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{draft}, Kind: &[]management.ChangeRequestKind{kind}}, []string{"Staging", "First"}},
 		"author":      {&management.ListChangeRequestsParams{Author: &[]openapi_types.UUID{otherID}}, []string{"Banner"}},
 		"unknown":     {&management.ListChangeRequestsParams{Flag: &[]string{"nothing"}}, nil},
+		"either of two flags": {&management.ListChangeRequestsParams{Flag: &[]string{"banner", "checkout_title"}},
+			[]string{"Banner", "Staging", "First"}},
+		"either of two environments": {&management.ListChangeRequestsParams{Environment: &[]string{"staging", "nothing"}}, []string{"Staging"}},
+		"either of two states": {&management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{draft, open}},
+			[]string{"Banner", "Staging", "First"}},
+		"either of two kinds and a state": {&management.ListChangeRequestsParams{
+			Kind:  &[]management.ChangeRequestKind{management.ChangeRequestKindDefinition, kind},
+			State: &[]management.ChangeRequestState{open},
+		}, []string{"Banner"}},
+		"either of two authors": {&management.ListChangeRequestsParams{Author: &[]openapi_types.UUID{{1}, otherID}}, []string{"Banner"}},
+		"either of two flags and an author": {&management.ListChangeRequestsParams{
+			Flag: &[]string{"banner", "checkout_title"}, Author: &[]openapi_types.UUID{otherID},
+		}, []string{"Banner"}},
 	} {
 		if got := list(tc.params); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
+	}
+
+	// A page at a time, several values of a filter narrow every page.
+	var paged []string
+	params := management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{open, draft}, Flag: &[]string{"checkout_title", "banner"}, Limit: ptr(1)}
+	for {
+		res := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, &params))
+		if res.JSON200 == nil || len(res.JSON200.Items) != 1 {
+			t.Fatalf("page = %d: %s", res.StatusCode(), res.Body)
+		}
+		paged = append(paged, res.JSON200.Items[0].Title)
+		if params.Cursor = res.JSON200.NextCursor; params.Cursor == nil {
+			break
+		}
+	}
+	if !slices.Equal(paged, []string{"Banner", "Staging", "First"}) {
+		t.Errorf("paged by two states and two flags = %v", paged)
 	}
 
 	var ids []openapi_types.UUID
@@ -549,8 +579,11 @@ func TestChangeRequestsAreListedNewestFirstByFilter(t *testing.T) {
 	over := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, &management.ListChangeRequestsParams{Limit: ptr(201)}))
 	assertProblem(t, "a limit over 200", over.StatusCode(), over.Body, http.StatusBadRequest, "invalid_request")
 	for name, params := range map[string]*management.ListChangeRequestsParams{
-		"an unknown kind":  {Kind: &[]management.ChangeRequestKind{"flag"}},
-		"an unknown state": {State: &[]management.ChangeRequestState{"pending"}},
+		"an unknown kind":                {Kind: &[]management.ChangeRequestKind{"flag"}},
+		"an unknown state":               {State: &[]management.ChangeRequestState{"pending"}},
+		"an unknown state after a known": {State: &[]management.ChangeRequestState{open, "pending"}},
+		"51 authors":                     {Author: ptr(slices.Repeat([]openapi_types.UUID{otherID}, 51))},
+		"51 environments":                {Environment: ptr(slices.Repeat([]string{"staging"}, 51))},
 	} {
 		res := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, params))
 		assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
@@ -606,6 +639,10 @@ func TestAwaitingMyDecisionListsTheOpenChangeRequestsTheCallerMayApprove(t *test
 	approved := management.ChangeRequestStateApproved
 	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{approved}}); len(got) != 0 {
 		t.Errorf("the maintainer's approved = %v, want none: only open ones await a decision", got)
+	}
+	openOrApproved := &[]management.ChangeRequestState{approved, management.ChangeRequestStateOpen}
+	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{State: openOrApproved}); !slices.Equal(got, []openapi_types.UUID{byToken.Id, byDeveloper.Id}) {
+		t.Errorf("the maintainer's approved or open = %v, want the open ones alone", got)
 	}
 	if got := awaiting(f.dev.ClientWithResponses, management.ListChangeRequestsParams{}); len(got) != 0 {
 		t.Errorf("the developer's = %v, want none without change_request.approve", got)
