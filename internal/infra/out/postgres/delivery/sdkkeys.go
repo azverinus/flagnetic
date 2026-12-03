@@ -179,3 +179,18 @@ func (s *Store) RecordSDKKeyUse(ctx context.Context, key delivery.SDKKeyID, at t
 	}
 	return nil
 }
+
+// ProjectSDKKeys returns every key of project's environments.
+func (s *Store) ProjectSDKKeys(ctx context.Context, project workspace.ProjectID) ([]delivery.SDKKey, error) {
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT `+sdkKeyColumns+` FROM sdk_keys k JOIN environments e ON e.id = k.environment_id
+		WHERE e.project_id = $1 ORDER BY k.created_at, k.id`, project.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("listing a project's SDK keys: %w", err)
+	}
+	keys, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (delivery.SDKKey, error) { return scanSDKKey(row) })
+	if err != nil {
+		return nil, fmt.Errorf("listing a project's SDK keys: %w", err)
+	}
+	return keys, nil
+}

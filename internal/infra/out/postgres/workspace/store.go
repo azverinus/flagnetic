@@ -129,3 +129,35 @@ func (s *Store) DeleteProject(ctx context.Context, projectID workspace.ProjectID
 	_, err := s.db(ctx).Exec(ctx, `DELETE FROM projects WHERE id = $1`, projectID.Bytes())
 	return err
 }
+
+// EnvironmentCounts returns how many environments each of projects has.
+func (s *Store) EnvironmentCounts(ctx context.Context, projects []workspace.ProjectID) (map[workspace.ProjectID]int, error) {
+	return countByProject(ctx, s.db(ctx), `SELECT project_id, count(*) FROM environments
+		WHERE project_id = ANY($1) GROUP BY project_id`, projects)
+}
+
+// countByProject runs query, which takes the projects' identifiers as $1
+// and answers a project's identifier and a count per row, and returns the
+// counts by project.
+func countByProject(ctx context.Context, db pgxtx.DB, query string, projects []workspace.ProjectID) (map[workspace.ProjectID]int, error) {
+	keys := make([][16]byte, len(projects))
+	for i, p := range projects {
+		keys[i] = p.Bytes()
+	}
+	rows, err := db.Query(ctx, query, keys)
+	if err != nil {
+		return nil, fmt.Errorf("counting by project: %w", err)
+	}
+	counts := map[workspace.ProjectID]int{}
+	var (
+		project [16]byte
+		n       int
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&project, &n}, func() error {
+		counts[id.FromBytes[workspace.Project](project)] = n
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("counting by project: %w", err)
+	}
+	return counts, nil
+}

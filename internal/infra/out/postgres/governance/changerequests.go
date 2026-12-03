@@ -433,6 +433,27 @@ func (s *ChangeRequests) ChangeRequest(ctx context.Context, project workspace.Pr
 	return cr, nil
 }
 
+// changeRequestFilter is the WHERE clause selecting the change requests of
+// a filter, with filterArgs' arguments as $1 to $10.
+const changeRequestFilter = `
+		WHERE cr.project_id = $1
+		  AND (coalesce(cardinality($2::text[]), 0) = 0 OR f.key = ANY ($2))
+		  AND (coalesce(cardinality($3::text[]), 0) = 0 OR e.key = ANY ($3))
+		  AND (coalesce(cardinality($4::text[]), 0) = 0 OR cr.kind = ANY ($4))
+		  AND (coalesce(cardinality($5::text[]), 0) = 0 OR cr.state = ANY ($5))
+		  AND (coalesce(cardinality($6::text[]), 0) = 0 OR cr.author_id::text = ANY ($6) OR cr.author_token_id::text = ANY ($6))
+		  AND ($7 = '' OR ((cr.author_id IS NULL OR cr.author_id::text <> $7)
+		       AND NOT EXISTS (SELECT FROM api_tokens t WHERE t.id = cr.author_token_id AND t.created_by::text = $7)))
+		  AND ($8 = '' OR s.key = $8)
+		  AND ($9::boolean IS NULL OR (cr.apply_at IS NOT NULL) = $9)
+		  AND ($10 = '' OR x.key = $10)`
+
+// filterArgs returns the arguments of changeRequestFilter.
+func filterArgs(f appgovernance.ChangeRequestFilter) []any {
+	return []any{f.Project.Bytes(), f.Flags, f.Environments, texts(f.Kinds), texts(f.States), f.Authors, f.NotAuthoredBy,
+		f.Segment, f.Scheduled, f.Experiment}
+}
+
 // ChangeRequests returns at most limit change requests matching f, older
 // than after (unless zero), newest first.
 func (s *ChangeRequests) ChangeRequests(ctx context.Context, f appgovernance.ChangeRequestFilter, after governance.ChangeRequestID,
@@ -442,23 +463,10 @@ func (s *ChangeRequests) ChangeRequests(ctx context.Context, f appgovernance.Cha
 	if !after.IsZero() {
 		cursor = after.Bytes()
 	}
-	rows, err := s.db(ctx).Query(ctx, `SELECT `+changeRequestColumns+changeRequestFrom+`
-		WHERE cr.project_id = $1
-		  AND (coalesce(cardinality($2::text[]), 0) = 0 OR f.key = ANY ($2))
-		  AND (coalesce(cardinality($3::text[]), 0) = 0 OR e.key = ANY ($3))
-		  AND (coalesce(cardinality($4::text[]), 0) = 0 OR cr.kind = ANY ($4))
-		  AND (coalesce(cardinality($5::text[]), 0) = 0 OR cr.state = ANY ($5))
-		  AND (coalesce(cardinality($6::text[]), 0) = 0 OR cr.author_id::text = ANY ($6) OR cr.author_token_id::text = ANY ($6))
-		  AND ($7::uuid IS NULL OR cr.id < $7)
-		  AND ($9 = '' OR ((cr.author_id IS NULL OR cr.author_id::text <> $9)
-		       AND NOT EXISTS (SELECT FROM api_tokens t WHERE t.id = cr.author_token_id AND t.created_by::text = $9)))
-		  AND ($10 = '' OR s.key = $10)
-		  AND ($11::boolean IS NULL OR (cr.apply_at IS NOT NULL) = $11)
-		  AND ($12 = '' OR x.key = $12)
+	rows, err := s.db(ctx).Query(ctx, `SELECT `+changeRequestColumns+changeRequestFrom+changeRequestFilter+`
+		  AND ($11::uuid IS NULL OR cr.id < $11)
 		ORDER BY cr.id DESC
-		LIMIT $8`,
-		f.Project.Bytes(), f.Flags, f.Environments, texts(f.Kinds), texts(f.States), f.Authors, cursor, limit, f.NotAuthoredBy,
-		f.Segment, f.Scheduled, f.Experiment)
+		LIMIT $12`, append(filterArgs(f), cursor, limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("listing change requests: %w", err)
 	}
@@ -472,6 +480,16 @@ func (s *ChangeRequests) ChangeRequests(ctx context.Context, f appgovernance.Cha
 		out = append(out, cr)
 	}
 	return out, rows.Err()
+}
+
+// CountChangeRequests returns how many change requests match f.
+func (s *ChangeRequests) CountChangeRequests(ctx context.Context, f appgovernance.ChangeRequestFilter) (int, error) {
+	var n int
+	err := s.db(ctx).QueryRow(ctx, `SELECT count(*)`+changeRequestFrom+changeRequestFilter, filterArgs(f)...).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("counting change requests: %w", err)
+	}
+	return n, nil
 }
 
 // Waiting returns project's open and approved change requests moved may

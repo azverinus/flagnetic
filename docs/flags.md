@@ -187,6 +187,21 @@ In the console, each environment's tab of a flag shows, under the configuration,
 
 In the console, **Stale flags** in the project navigation, also linked from the flags list, shows the report 50 flags a page with **Previous** and **Next**: each flag links to its page, with its reasons (an overdue experiment linked, with its expected end), owner, lifetime and when it was last evaluated in each environment. One toggle per reason narrows the list to the flags stale for any of the reasons pressed; the reasons and the page are kept in the address.
 
+## Project figures
+
+`GET /projects/{project}/summary` (`project.read`) answers the counts a project's overview shows, each counted as its own list would list it:
+
+| Field | Counts |
+| --- | --- |
+| `flags` | `total` flags not archived, the `temporary` ones among them, the `stale` ones as [the stale-flag list](#stale-flags) judges them, and the `archived` ones. |
+| `experiments` | The experiments in each status: `draft`, `running`, `stopped`, `archived`. |
+| `segments` | The project's segments. |
+| `change_requests_awaiting_me` | The open change requests `awaiting_my_decision=true` lists for the caller: those of others, for a member holding `change_request.approve`; 0 for anyone else, a project token included. |
+| `sdks_seen_24h` | The rows of [the SDK inventory](sdks/keys.md#which-sdks-use-an-environment) of every environment last seen in the past 24 hours, by the kind of key, `server` or `client`. |
+| `environments` | Each environment in environment order: its `flags_on` (flags not archived and on there), `experiments_running` (running experiments a rule there serves, the flag on or off), `sdks_seen_24h`, `sdk_keys` (keys accepted now: neither revoked nor past a rotation's overlap), `ruleset_version` and `last_changed_at`, when its ruleset last changed, its creation while it has not changed since. |
+
+Every list behind a figure needs `project.read`, so every figure is present. The answer costs a bounded number of queries whatever the number of flags. A project also carries `flag_count` (flags not archived) and `environment_count` beside `member_count`, in `GET /projects` and `GET /projects/{project}`, and an environment its `created_at`.
+
 ## Trying a configuration
 
 `POST /environments/{environment}/evaluate` evaluates flags for a context as the environment's SDKs would, with the full reason of each result: the served value and variation, the reason, the rule that served, an error code, and for a rollout the unit's bucket and the rollout's salt. It evaluates every flag that is not archived, or those `flags` names. With a `draft` (`{flag, configuration}`) it evaluates that flag's unsaved configuration in place of its saved one, validated as a replace would be and never stored. It answers the environment's `ruleset_version` beside the results (every write that changes a ruleset moves its version to the greater of the previous version plus one and the server clock in milliseconds, so versions only increase and a version is never handed out twice, even after a database failover or restore that lost recent writes), needs only `project.read`, and records no exposure.

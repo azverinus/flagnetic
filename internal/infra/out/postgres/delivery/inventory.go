@@ -115,3 +115,37 @@ func (s *Store) PurgeInventory(ctx context.Context, before time.Time) (int64, er
 		}
 	}
 }
+
+// SDKsSeenSince counts the inventory rows of project's environments last
+// seen at or after since, by environment then the kind of key they used.
+func (s *Store) SDKsSeenSince(ctx context.Context, project workspace.ProjectID, since time.Time,
+) (map[workspace.EnvironmentID]map[delivery.SDKKeyKind]int, error) {
+	rows, err := s.db(ctx).Query(ctx, `SELECT i.environment_id, k.kind, count(*)
+		FROM sdk_inventory i JOIN sdk_keys k ON k.id = i.sdk_key_id JOIN environments e ON e.id = i.environment_id
+		WHERE e.project_id = $1 AND i.last_seen_at >= $2
+		GROUP BY i.environment_id, k.kind`, project.Bytes(), since)
+	if err != nil {
+		return nil, fmt.Errorf("counting the SDKs seen: %w", err)
+	}
+	defer rows.Close()
+	out := map[workspace.EnvironmentID]map[delivery.SDKKeyKind]int{}
+	for rows.Next() {
+		var (
+			environment [16]byte
+			kind        string
+			n           int
+		)
+		if err := rows.Scan(&environment, &kind, &n); err != nil {
+			return nil, fmt.Errorf("counting the SDKs seen: %w", err)
+		}
+		env := id.FromBytes[workspace.Environment](environment)
+		if out[env] == nil {
+			out[env] = map[delivery.SDKKeyKind]int{}
+		}
+		out[env][delivery.SDKKeyKind(kind)] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("counting the SDKs seen: %w", err)
+	}
+	return out, nil
+}

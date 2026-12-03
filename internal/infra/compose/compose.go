@@ -582,7 +582,18 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		ListProjects:  appworkspace.NewListProjects(ws),
 		CreateProject: appworkspace.NewCreateProject(tx, ws, rec),
 		UpdateProject: appworkspace.NewUpdateProject(tx, ws, rec),
-		DeleteProject: appworkspace.NewDeleteProject(tx, ws, rec),
+		// A project's figures are counted by the context holding each:
+		// staleness from the same facts the stale-flag list judges by.
+		CountProjectEnvironments: appworkspace.NewCountProjectEnvironments(ws),
+		CountProjectFlags:        appflags.NewCountProjectFlags(flagStore),
+		CountFlagFigures: appflags.NewCountFlagFigures(appflags.StaleDeps{
+			Snapshots: tx, Store: flagStore, Evaluations: eventStore, Summaries: eventStore, Experiments: experimentStore,
+			Owners: owners, Clock: d.Clock,
+		}, flagStore),
+		CountExperiments:     appexperiments.NewCountExperiments(experimentStore),
+		CountChangeRequests:  appgovernance.NewCountChangeRequests(changeRequestStore),
+		CountDeliveryFigures: appdelivery.NewCountDeliveryFigures(tx, deliveryStore, d.Clock),
+		DeleteProject:        appworkspace.NewDeleteProject(tx, ws, rec),
 
 		ListEnvironments:         appworkspace.NewListEnvironments(ws),
 		GetEnvironment:           appworkspace.NewGetEnvironment(ws),

@@ -15,8 +15,8 @@ const roles: Role[] = [
   { name: "viewer", permissions: ["project.read"] },
 ];
 const projects = [
-  { id: "p1", key: "checkout", name: "Checkout", description: "", member_count: 2, version: 1 },
-  { id: "p2", key: "search", name: "Search", description: "", member_count: 1, version: 1 },
+  { id: "p1", key: "checkout", name: "Checkout", description: "", member_count: 2, flag_count: 0, environment_count: 3, version: 1 },
+  { id: "p2", key: "search", name: "Search", description: "", member_count: 1, flag_count: 0, environment_count: 3, version: 1 },
 ] satisfies Project[];
 
 const saved: GroupMappings = {

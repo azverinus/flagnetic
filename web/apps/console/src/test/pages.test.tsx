@@ -28,6 +28,8 @@ const project: Project = {
   name: "Checkout",
   description: "",
   member_count: 1,
+  flag_count: 0,
+  environment_count: 3,
   version: 1,
 };
 

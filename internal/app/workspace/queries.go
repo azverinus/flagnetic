@@ -189,3 +189,24 @@ func (h *ProtectedEnvironments) Protected(ctx context.Context, project workspace
 	}
 	return out, nil
 }
+
+// EnvironmentCounter counts projects' environments.
+type EnvironmentCounter interface {
+	// EnvironmentCounts returns how many environments each of projects
+	// has; a project with none is absent.
+	EnvironmentCounts(ctx context.Context, projects []workspace.ProjectID) (map[workspace.ProjectID]int, error)
+}
+
+// CountProjectEnvironments counts the environments of projects.
+type CountProjectEnvironments struct{ store EnvironmentCounter }
+
+// NewCountProjectEnvironments returns the handler.
+func NewCountProjectEnvironments(store EnvironmentCounter) *CountProjectEnvironments {
+	return &CountProjectEnvironments{store: store}
+}
+
+// Handle returns how many environments each of projects has, in one read
+// whatever their number.
+func (h *CountProjectEnvironments) Handle(ctx context.Context, projects []workspace.ProjectID) (map[workspace.ProjectID]int, error) {
+	return h.store.EnvironmentCounts(ctx, projects)
+}

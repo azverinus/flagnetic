@@ -783,7 +783,104 @@ export type Project = {
    * How many active members hold a grant in the project.
    */
   member_count: number;
+  /**
+   * How many flags the project has that are not archived, as `GET /projects/{project}/flags` lists them by default.
+   */
+  flag_count: number;
+  /**
+   * How many environments the project has.
+   */
+  environment_count: number;
   version: Version;
+};
+
+/**
+ * The figures of a project and of each of its environments.
+ */
+export type ProjectSummary = {
+  flags: FlagCounts;
+  experiments: ExperimentCounts;
+  /**
+   * How many segments the project has.
+   */
+  segments: number;
+  /**
+   * How many change requests `GET /projects/{project}/change-requests?awaiting_my_decision=true` lists for the caller: the open change requests of others, for a member holding `change_request.approve`; 0 for anyone else, a project token included.
+   */
+  change_requests_awaiting_me: number;
+  sdks_seen_24h: SdksSeen;
+  /**
+   * Every environment of the project, in environment order.
+   */
+  environments: Array<EnvironmentSummary>;
+};
+
+/**
+ * The project's flags by lifetime and staleness.
+ */
+export type FlagCounts = {
+  /**
+   * The flags that are not archived.
+   */
+  total: number;
+  /**
+   * The flags that are not archived and whose lifetime is `temporary`.
+   */
+  temporary: number;
+  /**
+   * The flags `GET /projects/{project}/stale-flags` lists, judged by the same rules.
+   */
+  stale: number;
+  /**
+   * The archived flags.
+   */
+  archived: number;
+};
+
+/**
+ * The project's experiments by status.
+ */
+export type ExperimentCounts = {
+  draft: number;
+  running: number;
+  stopped: number;
+  archived: number;
+};
+
+/**
+ * The rows of the SDK inventory last seen in the 24 hours before the request, by the kind of the SDK key they used: one per SDK name and version, platform, app version and SDK key.
+ */
+export type SdksSeen = {
+  server: number;
+  client: number;
+};
+
+/**
+ * The figures of one environment.
+ */
+export type EnvironmentSummary = {
+  key: Key;
+  /**
+   * The flags that are not archived and whose configuration in the environment is on.
+   */
+  flags_on: number;
+  /**
+   * The running experiments a rule of the environment serves, in a configuration of a flag that is not archived, whether the flag is on or off there, as `state=experiment` lists flags.
+   */
+  experiments_running: number;
+  sdks_seen_24h: SdksSeen;
+  /**
+   * The environment's SDK keys accepted now, neither revoked nor past their expiry; a rotated key still in its overlap counts.
+   */
+  sdk_keys: number;
+  /**
+   * The version of the environment's ruleset now.
+   */
+  ruleset_version: number;
+  /**
+   * When the environment's ruleset last changed; its creation time when it has not changed since the environment was created.
+   */
+  last_changed_at: string;
 };
 
 export type ProjectList = {
@@ -1385,6 +1482,10 @@ export type Environment = {
    * Where the environment is listed among its project's, the first created first.
    */
   sort_order: number;
+  /**
+   * When the environment was created, with its project for a project's first environments.
+   */
+  created_at: string;
   version: Version;
   /**
    * Whether a change to what the environment's SDKs receive needs an approved change request. Set through `PUT …/environments/{environment}/protection`. A new project's production environment starts protected.
@@ -6165,6 +6266,58 @@ export type UpdateProjectResponses = {
 };
 
 export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
+
+export type GetProjectSummaryData = {
+  body?: never;
+  path: {
+    /**
+     * The project's key.
+     */
+    project: string;
+  };
+  query?: never;
+  url: "/projects/{project}/summary";
+};
+
+export type GetProjectSummaryErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+};
+
+export type GetProjectSummaryError = GetProjectSummaryErrors[keyof GetProjectSummaryErrors];
+
+export type GetProjectSummaryResponses = {
+  /**
+   * The project's figures.
+   */
+  200: ProjectSummary;
+};
+
+export type GetProjectSummaryResponse =
+  GetProjectSummaryResponses[keyof GetProjectSummaryResponses];
 
 export type GetProjectMeData = {
   body?: never;
