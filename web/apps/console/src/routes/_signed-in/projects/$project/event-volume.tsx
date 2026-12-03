@@ -4,19 +4,33 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { DailyChart, DayRangePicker } from "@/components/daily-chart";
 import { Gaps, VolumeTable } from "@/components/event-volume";
 import { QueryError } from "@/components/query-error";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { dayRangeOf, daysSearchOf, rangeOf, validateDaysSearch } from "@/lib/daily-counts";
+import {
+  dayRangeOf,
+  type DaysSearch,
+  daysSearchOf,
+  rangeOf,
+  validateDaysSearch,
+} from "@/lib/daily-counts";
 import { eventTypeName, gapDays, volumeSeries } from "@/lib/event-volume";
 import { eventVolumeQuery } from "@/lib/queries";
 
+/** What the page keeps in its address: the range, and the table in place of the chart. */
+type EventVolumeSearch = DaysSearch & { view?: "table" };
+
 export const Route = createFileRoute("/_signed-in/projects/$project/event-volume")({
-  validateSearch: validateDaysSearch,
+  validateSearch: (search: Record<string, unknown>): EventVolumeSearch => ({
+    ...validateDaysSearch(search),
+    ...(search.view === "table" ? { view: "table" as const } : {}),
+  }),
   staticData: { crumb: msg`Event volume` },
   component: EventVolume,
 });
@@ -41,6 +55,7 @@ function EventVolume() {
   );
   const touched = useMemo(() => gapDays(volume.data?.gaps ?? [], range.days), [volume.data, range]);
   const typeName = (key: string) => eventTypeName(i18n, key as EventType);
+  const chartHeading = useId();
 
   return (
     <Page>
@@ -52,15 +67,27 @@ function EventVolume() {
             counted them. The counts stay after retention drops the events themselves.
           </Trans>
         }
-        actions={
-          <DayRangePicker
-            value={days}
-            onChange={(next) =>
-              void navigate({ search: { days: daysSearchOf(next) }, replace: true })
-            }
-          />
-        }
       />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <DayRangePicker
+          value={days}
+          onChange={(next) =>
+            void navigate({
+              search: (current) => ({ ...current, days: daysSearchOf(next) }),
+              replace: true,
+            })
+          }
+        />
+        <SegmentedControl
+          label={t`View`}
+          param="view"
+          resets={[]}
+          options={[
+            { value: "chart", label: t`Chart` },
+            { value: "table", label: t`Table` },
+          ]}
+        />
+      </div>
       {volume.isError ? (
         <QueryError error={volume.error} onRetry={() => void volume.refetch()} />
       ) : volume.data === undefined ? (
@@ -70,19 +97,27 @@ function EventVolume() {
         </div>
       ) : (
         <>
-          <DailyChart
-            label={t`Events per day`}
-            stacked={series}
-            nameOf={typeName}
-            marked={{ days: touched, name: t`Days with a gap` }}
-            empty={<Trans>The project received no event in these days.</Trans>}
-          />
-          <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground">
-              <Trans>Show as table</Trans>
-            </summary>
+          {search.view === "table" ? (
             <VolumeTable days={series.days} touched={touched} />
-          </details>
+          ) : (
+            <Card aria-labelledby={chartHeading}>
+              <CardHeader
+                title={<Trans>Events per day</Trans>}
+                titleId={chartHeading}
+                description={<Trans>Stacked by type of event; a day with a gap is marked.</Trans>}
+              />
+              <CardContent>
+                <DailyChart
+                  label={t`Events per day`}
+                  stacked={series}
+                  nameOf={typeName}
+                  marked={{ days: touched, name: t`Days with a gap` }}
+                  empty={<Trans>The project received no event in these days.</Trans>}
+                  everyDay="table-view"
+                />
+              </CardContent>
+            </Card>
+          )}
           <Gaps gaps={volume.data.gaps} />
         </>
       )}

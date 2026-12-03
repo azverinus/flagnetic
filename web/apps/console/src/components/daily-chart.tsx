@@ -43,6 +43,11 @@ export type DailyChartProps = {
   marked?: { days: ReadonlySet<string>; name: string };
   /** Shown in place of the columns when nothing was counted in the range. */
   empty: ReactNode;
+  /**
+   * Where the same counts are read day by day: a table below the chart,
+   * or the page's Table view in its place.
+   */
+  everyDay?: "below" | "table-view";
 };
 
 /**
@@ -52,7 +57,14 @@ export type DailyChartProps = {
  * its counts on hover, and each page offers the same counts as a table,
  * which is what a screen reader or a keyboard reads.
  */
-export function DailyChart({ label, stacked, nameOf, marked, empty }: DailyChartProps) {
+export function DailyChart({
+  label,
+  stacked,
+  nameOf,
+  marked,
+  empty,
+  everyDay = "below",
+}: DailyChartProps) {
   const { i18n, t } = useLingui();
   const first = stacked.days[0]?.day;
   const last = stacked.days.at(-1)?.day;
@@ -93,10 +105,17 @@ export function DailyChart({ label, stacked, nameOf, marked, empty }: DailyChart
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div
               role="img"
-              aria-label={t`${label}: ${total} ${plural(dayCount, {
-                one: "over # day",
-                other: "over # days",
-              })}; the table below lists every day.`}
+              aria-label={
+                everyDay === "below"
+                  ? t`${label}: ${total} ${plural(dayCount, {
+                      one: "over # day",
+                      other: "over # days",
+                    })}; the table below lists every day.`
+                  : t`${label}: ${total} ${plural(dayCount, {
+                      one: "over # day",
+                      other: "over # days",
+                    })}; the Table view lists every day.`
+              }
               className="relative flex h-40 items-end gap-px border-b border-border/60"
             >
               {/* A muted line at the top and the middle, so the columns read against the axis. */}
