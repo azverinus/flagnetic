@@ -34,8 +34,8 @@ export function SignedOutLayout({
         </div>
         <p className="hidden max-w-md text-lg/7 md:mt-auto md:block">
           <Trans>
-            Feature flags and experiments on your own server. One binary, and PostgreSQL is the
-            only dependency.
+            Feature flags and experiments on your own server. One binary, and PostgreSQL is the only
+            dependency.
           </Trans>
         </p>
       </header>
