@@ -196,9 +196,7 @@ export function AuditLog({ filters, EntryLink }: AuditLogProps) {
         }
         filtered={facetSet}
         // The search and the dates are no facet: resetting the facets keeps them.
-        onReset={() =>
-          filter(Object.fromEntries(auditFacets.map((name) => [name, undefined])))
-        }
+        onReset={() => filter(Object.fromEntries(auditFacets.map((name) => [name, undefined])))}
         actions={<AuditDates search={search} filter={filter} />}
       />
       {page.isError ? (
@@ -281,7 +279,8 @@ export function AuditDates({
   // Custom chosen with no day typed yet holds nothing in the address.
   const [customOpen, setCustomOpen] = useState(false);
   const choice = customOpen && fromAddress === "all" ? "custom" : fromAddress;
-  const days = (n: number) => t`${plural(n, { one: "Last # day", other: "Last # days" })}`;
+  const lastDays = (days: number) =>
+    t`${plural(days, { one: "Last # day", other: "Last # days" })}`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -290,7 +289,7 @@ export function AuditDates({
         value={choice}
         options={[
           { value: "all", label: t`All time` },
-          ...auditDayRanges.map((n) => ({ value: `${n}`, label: days(n) })),
+          ...auditDayRanges.map((n) => ({ value: `${n}`, label: lastDays(n) })),
           { value: "custom", label: t`Custom range…` },
         ]}
         onChange={(next) => {
@@ -298,7 +297,11 @@ export function AuditDates({
             setCustomOpen(true);
             if (search.days !== undefined) {
               const today = new Date();
-              filter({ days: undefined, from: firstDayOf(search.days, today), to: localDay(today) });
+              filter({
+                days: undefined,
+                from: firstDayOf(search.days, today),
+                to: localDay(today),
+              });
             }
             return;
           }

@@ -176,4 +176,3 @@ export function useInstanceAuditFilters(): AuditFilters {
     (next, replace) => void navigate({ to: "/admin/audit", search: next, replace }),
   );
 }
-

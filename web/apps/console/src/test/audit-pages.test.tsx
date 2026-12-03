@@ -199,9 +199,9 @@ describe("an audit entry", () => {
       expect(queryClient.isFetching({ queryKey: ["projects", "checkout", "flags"] })).toBe(0),
     );
     await waitFor(() =>
-      expect(
-        queryClient.getQueryState(["projects", "checkout", "flags", "choices"])?.status,
-      ).toBe("success"),
+      expect(queryClient.getQueryState(["projects", "checkout", "flags", "choices"])?.status).toBe(
+        "success",
+      ),
     );
     expect(within(sheet).queryByRole("link", { name: "Open the flag" })).toBeNull();
   });
@@ -218,10 +218,9 @@ describe("an audit entry", () => {
     await renderRoute(entryPath);
 
     const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
-    expect(await within(sheet).findByRole("link", { name: "Open the environment" })).toHaveAttribute(
-      "href",
-      "/projects/checkout/environments/production",
-    );
+    expect(
+      await within(sheet).findByRole("link", { name: "Open the environment" }),
+    ).toHaveAttribute("href", "/projects/checkout/environments/production");
   });
 
   it("offers no link for a kind without a page of its own", async () => {

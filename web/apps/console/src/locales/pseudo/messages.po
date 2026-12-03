@@ -80,6 +80,10 @@ msgstr ""
 msgid "{count, plural, one {# change request awaits your decision} other {# change requests await your decision}}"
 msgstr ""
 
+#: src/components/audit-log.tsx
+msgid "{count, plural, one {# entry on this page} other {# entries on this page}}"
+msgstr ""
+
 #: src/lib/webhooks.ts
 msgid "{count, plural, one {# event type} other {# event types}}"
 msgstr ""
@@ -120,6 +124,7 @@ msgstr ""
 msgid "{date} (UTC): {counts}; {mark}"
 msgstr ""
 
+#: src/components/audit-log.tsx
 #: src/components/daily-chart.tsx
 msgid "{days, plural, one {Last # day} other {Last # days}}"
 msgstr ""
@@ -245,6 +250,10 @@ msgstr ""
 
 #: src/components/daily-chart.tsx
 msgid "{label}: {total} {dayCount, plural, one {over # day} other {over # days}}; the table below lists every day."
+msgstr ""
+
+#: src/components/daily-chart.tsx
+msgid "{label}: {total} {dayCount, plural, one {over # day} other {over # days}}; the Table view lists every day."
 msgstr ""
 
 #: src/components/webhook-delivery-sheet.tsx
@@ -409,10 +418,6 @@ msgstr ""
 
 #: src/components/member-identities.tsx
 msgid "{name} will no longer be able to sign in through {provider} with this account. The member and everything they hold stays, and they can link it again."
-msgstr ""
-
-#: src/components/audit-filters.tsx
-msgid "{name}: {value}"
 msgstr ""
 
 #: src/components/session-list.tsx
@@ -1001,7 +1006,6 @@ msgid "ACS URL"
 msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
-#: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
 #: src/components/expandable-history.tsx
 msgid "Action"
@@ -1045,7 +1049,7 @@ msgstr ""
 msgid "Actor"
 msgstr ""
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 msgid "Actor kind"
 msgstr ""
 
@@ -1193,6 +1197,10 @@ msgstr ""
 msgid "All projects"
 msgstr ""
 
+#: src/components/audit-log.tsx
+msgid "All time"
+msgstr ""
+
 #: src/components/sdk-keys.tsx
 msgid "Allowed origins"
 msgstr ""
@@ -1285,10 +1293,6 @@ msgstr ""
 
 #: src/lib/flags.ts
 msgid "Another variation has this key."
-msgstr ""
-
-#: src/components/audit-filters.tsx
-msgid "Any"
 msgstr ""
 
 #: src/components/change-requests-panel.tsx
@@ -1888,6 +1892,10 @@ msgstr ""
 
 #: src/components/sign-in-methods.tsx
 msgid "Changing it signs out every other device you are signed in on; this one stays signed in."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Chart"
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -2579,6 +2587,10 @@ msgstr ""
 msgid "Current password"
 msgstr ""
 
+#: src/components/audit-log.tsx
+msgid "Custom range…"
+msgstr ""
+
 #: src/components/ui/danger-zone.tsx
 msgid "Danger zone"
 msgstr ""
@@ -2595,6 +2607,10 @@ msgstr ""
 #. An attribute type.
 #: src/lib/attribute-types.ts
 msgid "Date"
+msgstr ""
+
+#: src/components/audit-log.tsx
+msgid "Dates"
 msgstr ""
 
 #: src/components/event-volume.tsx
@@ -2992,6 +3008,10 @@ msgstr ""
 
 #: src/components/invitation-link-dialog.tsx
 msgid "Done"
+msgstr ""
+
+#: src/components/download-audit.tsx
+msgid "Download"
 msgstr ""
 
 #: src/components/download-audit.tsx
@@ -3458,7 +3478,6 @@ msgid "Enter your password."
 msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
-#: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
 msgid "Entity"
 msgstr ""
@@ -3966,8 +3985,6 @@ msgstr ""
 msgid "Filter the experiments"
 msgstr ""
 
-#: src/components/audit-filters.tsx
-#: src/components/audit-log.tsx
 #: src/components/change-requests-panel.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/flags-panel.tsx
@@ -4153,7 +4170,7 @@ msgstr ""
 msgid "Found"
 msgstr ""
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 msgid "From"
@@ -5189,7 +5206,6 @@ msgstr ""
 
 #. A kind of actor in the audit log.
 #. A kind of entity in the audit log.
-#: src/components/audit-filters.tsx
 #: src/components/grant-form.tsx
 #: src/components/project-invitations.tsx
 #: src/lib/audit.ts
@@ -6100,12 +6116,48 @@ msgstr ""
 msgid "Open the {type} delivery"
 msgstr ""
 
+#: src/components/audit-entity-link.tsx
+msgid "Open the change request"
+msgstr ""
+
 #: src/components/change-request-actions.tsx
 msgid "Open the change request for review"
 msgstr ""
 
+#: src/components/audit-entity-link.tsx
+msgid "Open the environment"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the experiment"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the flag"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the member"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the project"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the segment"
+msgstr ""
+
 #: src/components/ui/sidebar.tsx
 msgid "Open the sidebar"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the sink"
+msgstr ""
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the webhook subscription"
 msgstr ""
 
 #: src/components/auth-provider-badges.tsx
@@ -7667,7 +7719,6 @@ msgid "Show"
 msgstr ""
 
 #: src/components/flag-evaluations.tsx
-#: src/routes/_signed-in/projects/$project/event-volume.tsx
 msgid "Show as table"
 msgstr ""
 
@@ -7888,6 +7939,10 @@ msgstr ""
 
 #: src/lib/project-members.ts
 msgid "SSO: {provider}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Stacked by type of event; a day with a gap is marked."
 msgstr ""
 
 #: src/components/flags-panel.tsx
@@ -8157,6 +8212,10 @@ msgstr ""
 
 #: src/components/theme-choice.tsx
 msgid "System follows your device's setting."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Table"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -9638,7 +9697,7 @@ msgstr ""
 msgid "TLS from the first byte, usually port 465"
 msgstr ""
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 msgid "To"
@@ -10085,6 +10144,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Version {baseVersion}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "View"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/index.tsx
