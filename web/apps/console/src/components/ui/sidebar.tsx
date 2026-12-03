@@ -262,7 +262,9 @@ export function SidebarCollapsibleGroup({
   children: ReactNode;
 }) {
   const { collapsed } = useSidebar();
-  const [open, setOpen] = useState(() => sidebarGroupOpen(id) ?? current);
+  // One of its screens opens it whatever the member last chose; the
+  // remembered state only decides elsewhere.
+  const [open, setOpen] = useState(() => current || (sidebarGroupOpen(id) ?? false));
   const [wasCurrent, setWasCurrent] = useState(current);
   if (current !== wasCurrent) {
     setWasCurrent(current);

@@ -160,6 +160,24 @@ describe("a folding group of the sidebar", () => {
     expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
   });
 
+  it("opens by itself on one of its screens even after the member folded it", async () => {
+    windowWidth(1440);
+    const user = userEvent.setup();
+    const first = renderWithProviders(<Group current={false} />);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByRole("link", { name: "General" })).not.toBeInTheDocument();
+    first.unmount();
+
+    renderWithProviders(<Group current />);
+
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+  });
+
   it("stays as the member last left it elsewhere", async () => {
     windowWidth(1440);
     const user = userEvent.setup();
