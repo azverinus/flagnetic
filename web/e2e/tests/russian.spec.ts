@@ -608,9 +608,11 @@ test.describe("the console in Russian", () => {
     await expect(dialog.getByText("Выберите хотя бы один тип событий.")).toBeVisible();
     await dialog.getByRole("button", { name: "Отмена" }).click();
 
-    await page.goto(`/projects/${project}/webhooks/${created.id}?tab=deliveries`);
+    await page.goto(`/projects/${project}/webhooks/${created.id}/deliveries`);
     await expect(page.getByRole("heading", { name: "Чат релизов", level: 1 })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Доставки", selected: true })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Вебхук" }).getByRole("link", { name: "Доставки" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("Этому вебхуку пока ничего не отправлялось.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Отправить тест" })).toBeDisabled();
     await expectNoSeriousViolations(page, "a webhook's delivery log in Russian");
@@ -646,32 +648,34 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "the sinks list in Russian");
 
     await page.getByRole("button", { name: "Новый приёмник" }).first().click();
+    await expect(page.getByRole("dialog", { name: "Новый приёмник" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /Объектное хранилище/ })).toBeVisible();
     await expect(page.getByLabel("Размер пакета")).toHaveAttribute("placeholder", "5000");
     await page.getByRole("button", { name: "Создать приёмник" }).click();
     await expect(page.getByText("Введите название.")).toBeVisible();
     await expectNoSeriousViolations(page, "the new sink form in Russian");
 
-    await page.goto(`/projects/${project}/sinks/${created.id}`);
+    await page.goto(`/projects/${project}/sinks/${created.id}/settings`);
     await expect(
       page.getByRole("heading", { name: "Хранилище аналитики", level: 1 }),
     ).toBeVisible();
     await expect(page.getByLabel("Пароль")).toHaveAttribute("placeholder", "***");
     await expect(page.getByText("Вид приёмника задаётся при создании.")).toBeVisible();
     await expectNoSeriousViolations(page, "a sink's settings in Russian");
+    const tabs = page.getByRole("navigation", { name: "Приёмник" });
     for (const [tab, empty] of [
       ["Недоставленные пакеты", "Недоставленных пакетов нет."],
       ["Пропуски", "События не терялись."],
     ]) {
-      await page.getByRole("tab", { name: tab! }).click();
+      await tabs.getByRole("link", { name: tab! }).click();
       await expect(page.getByText(empty!)).toBeVisible();
       await expectNoSeriousViolations(page, `a sink's ${tab} tab in Russian`);
     }
-    await page.getByRole("tab", { name: "Повтор" }).click();
+    await tabs.getByRole("link", { name: "Повторить" }).click();
     await expect(page.getByRole("button", { name: "Повторить…" })).toBeVisible();
     await expectNoSeriousViolations(page, "a sink's replay tab in Russian");
-    await page.getByRole("tab", { name: "Настройки" }).click();
-    await expect(page.getByRole("heading", { name: "Потоки" })).toBeVisible();
+    await tabs.getByRole("link", { name: "Настройки" }).click();
+    await expect(page.getByRole("heading", { name: "Состояние" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Проверить соединение" })).toBeVisible();
     await page.getByRole("button", { name: "Включить", exact: true }).click();
     const enable = page.getByRole("dialog", { name: `Включить Хранилище аналитики` });

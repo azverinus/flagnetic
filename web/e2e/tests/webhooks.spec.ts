@@ -72,12 +72,15 @@ test.describe("webhooks", () => {
     await create.getByRole("checkbox", { name: /flag\.kill_switch/ }).check();
     await create.getByRole("button", { name: "Create webhook" }).click();
     const secret = await takeSecret(page);
-    await expect(page).toHaveURL(new RegExp(`/projects/${project}/webhooks/[0-9a-f-]+`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/webhooks/[0-9a-f-]+/settings`));
     await expect(page.getByRole("heading", { name: "Release bot", level: 1 })).toBeVisible();
 
     // A test: the receiver gets a ping signed with the secret, and the log shows it.
     await page.getByRole("button", { name: "Send test" }).click();
-    await expect(page.getByRole("tab", { name: "Deliveries", selected: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/deliveries$/);
+    await expect(
+      page.getByRole("navigation", { name: "Webhook" }).getByRole("link", { name: "Deliveries" }),
+    ).toHaveAttribute("aria-current", "page");
     const [ping] = await receivedOf(receiver, "ping");
     expect(signedWith(ping!, secret)).toBe(true);
     expect(signedWith(ping!, "not-the-secret")).toBe(false);
@@ -123,15 +126,18 @@ test.describe("webhooks", () => {
     });
 
     // The log narrows by event type, and the address says so.
-    await page.getByRole("combobox", { name: "Event type" }).click();
-    await page.getByRole("option", { name: "flag.kill_switch", exact: true }).click();
+    await page.getByRole("button", { name: "Event type" }).click();
+    await page
+      .getByRole("group", { name: "Event type" })
+      .getByRole("checkbox", { name: "flag.kill_switch", exact: true })
+      .check();
+    await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/event_type=flag.kill_switch/);
     await expect(page.getByRole("row").filter({ hasText: "ping" })).toHaveCount(0);
     await expect(page.getByRole("row").filter({ hasText: "flag.kill_switch" })).toHaveCount(2);
 
     // Rotating issues a new secret; the old one signs beside it for a day.
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "Rotate secret" }).click();
+    await page.getByRole("button", { name: "Rotate secret" }).click();
     const confirm = page.getByRole("dialog", { name: "Rotate the secret of Release bot" });
     await confirm.getByRole("button", { name: "Rotate secret" }).click();
     const rotated = await takeSecret(page);
@@ -147,7 +153,10 @@ test.describe("webhooks", () => {
     expect(signedWith(second, secret)).toBe(true);
 
     // Editing points it somewhere else.
-    await page.getByRole("tab", { name: "Settings" }).click();
+    await page
+      .getByRole("navigation", { name: "Webhook" })
+      .getByRole("link", { name: "Settings" })
+      .click();
     await page.getByLabel("Name").fill("Deploy bot");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Deploy bot is saved.")).toBeVisible();
@@ -221,22 +230,24 @@ test.describe("webhooks", () => {
       advanceClock("0s");
     }
 
-    // A viewer cannot manage webhooks, so no banner and no screen.
+    // A viewer cannot manage webhooks, so no banner.
     await signIn(page, viewer);
     await page.goto(`/projects/${project}/flags`);
     await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
     await expect(page.getByText(/The platform disabled/)).toHaveCount(0);
 
-    // A maintainer is told on every screen of the project.
+    // A maintainer is told on the webhooks, not on every screen of the project.
     await page.context().clearCookies();
     await signIn(page);
     await useTheme(page, "dark");
     await page.goto(`/projects/${project}/flags`);
+    await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
+    await expect(page.getByText(/The platform disabled/)).toHaveCount(0);
+
+    await page.goto(`/projects/${project}/webhooks`);
     const banner = page.getByRole("status").filter({ hasText: "The platform disabled 1 webhook" });
     await expect(banner).toBeVisible();
     await expectNoSeriousViolations(page, "the disabled webhooks banner");
-
-    await page.goto(`/projects/${project}/webhooks`);
     const row = webhookRow(page, "Release bot");
     await expect(row).toContainText("Disabled after persistent failure");
     // The failures are listed too: the worker retries pings, so there are at
@@ -244,7 +255,8 @@ test.describe("webhooks", () => {
     await expect(row).toContainText(/Never\d{2,}/);
     await expectNoSeriousViolations(page, "the webhooks list with a disabled webhook");
 
-    await row.getByRole("button", { name: "Re-enable Release bot" }).click();
+    await row.getByRole("button", { name: "Actions for Release bot" }).click();
+    await page.getByRole("menuitem", { name: "Re-enable Release bot" }).click();
     await expect(row).toContainText("Enabled");
     await expect(row).not.toContainText("Disabled after persistent failure");
     await expect(banner).toHaveCount(0);
@@ -280,7 +292,10 @@ test.describe("webhooks", () => {
     await expect(webhookRow(page, "Audit archive")).toContainText("Every audit entry");
 
     // Nothing else is sent to a receiver that is about to go.
-    await page.getByRole("button", { name: "Delete Audit archive" }).click();
+    await webhookRow(page, "Audit archive")
+      .getByRole("button", { name: "Actions for Audit archive" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete Audit archive" }).click();
     await page
       .getByRole("dialog", { name: "Delete Audit archive" })
       .getByRole("button", { name: "Delete webhook" })
