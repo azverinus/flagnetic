@@ -985,6 +985,10 @@ msgstr "Действие, ключ или инициатор"
 msgid "Actions"
 msgstr "Действия"
 
+#: src/components/row-dialogs.tsx
+msgid "Actions for {name}"
+msgstr "Действия: {name}"
+
 #: src/components/experiment-alerts.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
@@ -5687,8 +5691,8 @@ msgid "No sink yet."
 msgstr "Приёмников пока нет."
 
 #: src/components/mail-settings.tsx
-msgid "No SMTP server is configured, so the instance mails nothing, and members cannot reset a forgotten password themselves."
-msgstr "SMTP-сервер не настроен, поэтому инстанс ничего не отправляет по почте, а участники не могут сами сбросить забытый пароль."
+msgid "No SMTP server is configured"
+msgstr "SMTP-сервер не настроен"
 
 #: src/lib/mail-settings.ts
 msgid "No SMTP server is configured. Save the settings first."
@@ -6912,6 +6916,10 @@ msgstr "Откатить к версии {version}"
 #: src/components/change-request-diff.tsx
 msgid "Reverts the configuration to version {revertTo}."
 msgstr "Откатывает конфигурацию к версии {revertTo}."
+
+#: src/components/scim-tokens.tsx
+msgid "Revoke"
+msgstr "Отозвать"
 
 #: src/components/scim-tokens.tsx
 msgid "Revoke {hint}"
@@ -8598,6 +8606,10 @@ msgstr "Тайм-аут бездействия не может быть боль
 msgid "The instance does not mail this link, so pass it to {name} yourself, over a channel only they read. It works once, until {until}."
 msgstr "Инстанс не отправляет эту ссылку по почте, поэтому передайте её участнику {name} сами, по каналу, который читает только он. Она сработает один раз, до {until}."
 
+#: src/components/mail-settings.tsx
+msgid "The instance mails nothing, and members cannot reset a forgotten password themselves."
+msgstr "Инстанс ничего не отправляет по почте, а участники не могут сами сбросить забытый пароль."
+
 #: src/components/saml-provider-form.tsx
 msgid "The instance reads the identity provider's entity ID, sign-on address and signing certificates from it. Metadata fetched from a URL is read again every day, so the identity provider's certificate rotations reach the instance; pasted metadata is never read again."
 msgstr "Из них инстанс читает entity ID провайдера идентификации, адрес входа и сертификаты подписи. Метаданные по URL перечитываются каждый день, поэтому ротации сертификатов провайдера доходят до инстанса; вставленные метаданные не перечитываются."
@@ -9048,8 +9060,8 @@ msgid "The SMTP server is removed."
 msgstr "SMTP-сервер удалён."
 
 #: src/components/mail-settings.tsx
-msgid "The SMTP server the instance sends its mail through."
-msgstr "SMTP-сервер, через который инстанс отправляет почту."
+msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
+msgstr "SMTP-сервер, через который инстанс отправляет почту: приглашения, письма для сброса пароля и уведомления об отключённых вебхуках."
 
 #: src/components/mail-settings.tsx
 msgid "The SMTP server's host name or address"

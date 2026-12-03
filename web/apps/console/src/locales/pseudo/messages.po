@@ -985,6 +985,10 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+#: src/components/row-dialogs.tsx
+msgid "Actions for {name}"
+msgstr ""
+
 #: src/components/experiment-alerts.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
@@ -5687,7 +5691,7 @@ msgid "No sink yet."
 msgstr ""
 
 #: src/components/mail-settings.tsx
-msgid "No SMTP server is configured, so the instance mails nothing, and members cannot reset a forgotten password themselves."
+msgid "No SMTP server is configured"
 msgstr ""
 
 #: src/lib/mail-settings.ts
@@ -6911,6 +6915,10 @@ msgstr ""
 
 #: src/components/change-request-diff.tsx
 msgid "Reverts the configuration to version {revertTo}."
+msgstr ""
+
+#: src/components/scim-tokens.tsx
+msgid "Revoke"
 msgstr ""
 
 #: src/components/scim-tokens.tsx
@@ -8598,6 +8606,10 @@ msgstr ""
 msgid "The instance does not mail this link, so pass it to {name} yourself, over a channel only they read. It works once, until {until}."
 msgstr ""
 
+#: src/components/mail-settings.tsx
+msgid "The instance mails nothing, and members cannot reset a forgotten password themselves."
+msgstr ""
+
 #: src/components/saml-provider-form.tsx
 msgid "The instance reads the identity provider's entity ID, sign-on address and signing certificates from it. Metadata fetched from a URL is read again every day, so the identity provider's certificate rotations reach the instance; pasted metadata is never read again."
 msgstr ""
@@ -9048,7 +9060,7 @@ msgid "The SMTP server is removed."
 msgstr ""
 
 #: src/components/mail-settings.tsx
-msgid "The SMTP server the instance sends its mail through."
+msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr ""
 
 #: src/components/mail-settings.tsx

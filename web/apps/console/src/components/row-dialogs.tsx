@@ -1,13 +1,20 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import type { RowData } from "@tanstack/react-table";
-import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { EllipsisIcon, type LucideIcon } from "lucide-react";
+import { createContext, type ReactNode, useCallback, useContext, useRef } from "react";
 
 import { DisabledAction } from "@/components/can";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/cn";
 import type { TableColumn } from "@/components/ui/table";
 import { useListMutation } from "@/lib/mutations";
 
@@ -62,6 +69,89 @@ export function RowAction({ label, icon: Icon, onClick, refused }: RowActionProp
     button
   ) : (
     <DisabledAction reason={refused}>{button}</DisabledAction>
+  );
+}
+
+export type RowMenuProps = {
+  /** What names the row, such as its key; the menu's button is "Actions for" it. */
+  name: string;
+  /** The row's actions, each a `RowMenuItem`. */
+  children: ReactNode;
+};
+
+/**
+ * A row's actions behind one "⋯" button, in the column `withRowActions`
+ * adds: the table keeps one quiet control per row however many actions
+ * it has, and each action keeps the name that says which row it acts on.
+ */
+export function RowMenu({ name, children }: RowMenuProps) {
+  const { t } = useLingui();
+  const trigger = useRef<HTMLButtonElement>(null);
+  // The item chosen, run once the menu has closed. Run while its item still
+  // had focus, a dialog it opens would take the vanishing item for its
+  // opener and, on closing, leave focus on the page's body; run after the
+  // menu's button has focus again, the dialog gives focus back to it.
+  const chosen = useRef<(() => void) | null>(null);
+  const choose = useCallback((action: () => void) => {
+    chosen.current = action;
+  }, []);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button ref={trigger} variant="ghost" size="icon" aria-label={t`Actions for ${name}`}>
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const action = chosen.current;
+          if (!action) return;
+          chosen.current = null;
+          event.preventDefault();
+          trigger.current?.focus();
+          action();
+        }}
+      >
+        <ChooseContext.Provider value={choose}>{children}</ChooseContext.Provider>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// How a `RowMenuItem` runs its action: deferred by the `RowMenu` around it
+// until the menu has closed, at once outside one.
+const ChooseContext = createContext<(action: () => void) => void>((action) => action());
+
+export type RowMenuItemProps = {
+  /** The action's accessible name, naming the row, such as "Revoke fn_scim_ab12". */
+  label: string;
+  /** The action as the menu shows it, such as "Revoke"; the row is already in view. */
+  children: ReactNode;
+  icon?: LucideIcon;
+  onSelect: () => void;
+  /** An action that destroys or takes away something, shown in the destructive colour. */
+  destructive?: boolean;
+};
+
+/** One action of a row's `RowMenu`. */
+export function RowMenuItem({
+  label,
+  children,
+  icon: Icon,
+  onSelect,
+  destructive = false,
+}: RowMenuItemProps) {
+  const choose = useContext(ChooseContext);
+  return (
+    <DropdownMenuItem
+      aria-label={label}
+      onSelect={() => choose(onSelect)}
+      className={cn(destructive && "text-destructive focus:text-destructive")}
+    >
+      {Icon ? <Icon aria-hidden /> : null}
+      {children}
+    </DropdownMenuItem>
   );
 }
 

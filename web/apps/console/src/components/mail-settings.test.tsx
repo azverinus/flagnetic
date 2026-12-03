@@ -34,7 +34,8 @@ describe("the mail settings", () => {
     fakeServer({ "GET /instance/smtp": problem(404, "not_found") });
     await render();
 
-    expect(await screen.findByText(/No SMTP server is configured/)).toBeVisible();
+    const notice = await screen.findByRole("region", { name: "No SMTP server is configured" });
+    expect(notice).toHaveTextContent(/mails nothing/);
     expect(screen.getByLabelText("Port")).toHaveValue("587");
     expect(screen.queryByRole("button", { name: "Send a test mail" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
@@ -65,6 +66,24 @@ describe("the mail settings", () => {
     expect(await screen.findByRole("button", { name: "Send a test mail" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Remove" })).toBeVisible();
     expect(screen.queryByText(/No SMTP server is configured/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the server's fields and their Save in one card, the test and the removal in the header", async () => {
+    fakeServer({ "GET /instance/smtp": { status: 200, body: stored } });
+    await render();
+
+    const card = await screen.findByRole("region", { name: "SMTP server" });
+    for (const label of ["Host", "Port", "Username", "Password", "Sender"]) {
+      expect(within(card).getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(within(card).getByRole("combobox", { name: "Security" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Save" })).toBeVisible();
+    // Outside the card, the test last: the action a member comes back for.
+    const remove = screen.getByRole("button", { name: "Remove" });
+    const test = screen.getByRole("button", { name: "Send a test mail" });
+    expect(card).not.toContainElement(remove);
+    expect(card).not.toContainElement(test);
+    expect(remove.compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("never shows the stored password and keeps it when left empty", async () => {
@@ -154,7 +173,7 @@ describe("the mail settings", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Send a test mail" }));
 
-    expect(await screen.findByText(/the instance mails nothing/)).toBeVisible();
+    expect(await screen.findByText(/mails nothing/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Send a test mail" })).not.toBeInTheDocument();
   });
 
@@ -175,7 +194,7 @@ describe("the mail settings", () => {
     const dialog = screen.getByRole("dialog", { name: "Remove the SMTP server" });
     await user.click(within(dialog).getByRole("button", { name: "Remove SMTP server" }));
 
-    expect(await screen.findByText(/the instance mails nothing/)).toBeVisible();
+    expect(await screen.findByText(/mails nothing/)).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

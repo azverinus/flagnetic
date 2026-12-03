@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -71,6 +71,33 @@ describe("the auth settings form", () => {
     ).toHaveTextContent("days");
     expect(screen.getByLabelText("Password minimum length")).toHaveValue("12");
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+  });
+
+  it("groups the settings in four cards with one Save after them", async () => {
+    fakeServer(noProviders);
+    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+
+    const cards = ["Sessions", "API tokens", "Passwords", "Sign-in"].map((name) =>
+      screen.getByRole("region", { name }),
+    );
+    const [sessions, tokens, passwords, signIn] = cards;
+    expect(within(sessions!).getByLabelText("Session idle timeout")).toBeInTheDocument();
+    expect(within(sessions!).getByLabelText("Session absolute timeout")).toBeInTheDocument();
+    expect(within(tokens!).getByLabelText("Maximum token lifetime")).toBeInTheDocument();
+    expect(within(tokens!).getByRole("switch", { name: "Token expiry required" })).toBeVisible();
+    expect(within(passwords!).getByLabelText("Password minimum length")).toBeInTheDocument();
+    expect(
+      within(passwords!).getByRole("switch", { name: "Self-service password reset" }),
+    ).toBeVisible();
+    expect(within(signIn!).getByRole("switch", { name: "Local login" })).toBeVisible();
+    expect(
+      await within(signIn!).findByRole("button", { name: "Add enforced domain" }),
+    ).toBeVisible();
+    // One Save for the whole page, after the last card.
+    const [save, ...others] = screen.getAllByRole("button", { name: "Save" });
+    expect(others).toHaveLength(0);
+    for (const card of cards) expect(card).not.toContainElement(save!);
+    expect(signIn!.compareDocumentPosition(save!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("sends every setting in seconds, and is clean again once saved", async () => {
