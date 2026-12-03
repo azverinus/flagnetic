@@ -181,7 +181,7 @@ describe("the experiments list's search", () => {
   it("asks for archived experiments with the API's name", () => {
     expect(listExperimentsQueryOf({ archived: true, tag: "web" })).toEqual({
       include_archived: true,
-      tag: "web",
+      tag: ["web"],
     });
   });
 });

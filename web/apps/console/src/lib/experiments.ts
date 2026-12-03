@@ -12,6 +12,7 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
 import { fitsRule, nameSchema } from "./forms";
+import { withListFilters } from "./list-filters";
 
 /** The basis points of a whole: weights and traffic allocations are written in them. */
 const wholeBasisPoints = 10_000;
@@ -261,7 +262,10 @@ export function listExperimentsQueryOf(
   search: ExperimentsSearch,
 ): NonNullable<ListExperimentsData["query"]> {
   const { archived, ...rest } = search;
-  return { ...rest, ...(archived ? { include_archived: true } : {}) };
+  return {
+    ...withListFilters(rest, ["status", "flag", "owner", "tag"]),
+    ...(archived ? { include_archived: true } : {}),
+  };
 }
 
 /**

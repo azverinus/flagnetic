@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { ApiError } from "./errors";
 import { fitsRule } from "./forms";
+import { withListFilters } from "./list-filters";
 import { violationAt, violationMessage } from "./problem-messages";
 
 /** What a flag's configuration in the list's environment is filtered by. */
@@ -118,8 +119,8 @@ export function listFlagsQueryOf(search: FlagsSearch): NonNullable<ListFlagsData
   const { state, differs_between, ...rest } = search;
   const pair = environmentPair(differs_between);
   return {
-    ...rest,
-    ...(state && search.environment ? { state } : {}),
+    ...withListFilters(rest, ["type", "tag", "owner"]),
+    ...(state && search.environment ? { state: [state] } : {}),
     ...(pair ? { differs_between: pair } : {}),
   };
 }

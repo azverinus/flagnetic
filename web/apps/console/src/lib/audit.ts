@@ -7,6 +7,7 @@ import {
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
+import { withListFilters } from "./list-filters";
 import { stringifyLossless } from "./lossless-json";
 
 /**
@@ -80,7 +81,14 @@ function instantOf(value: string, end: boolean): string {
 export function auditQueryOf(search: AuditSearch): NonNullable<ListAuditEntriesData["query"]> {
   const { from, to, ...rest } = search;
   return {
-    ...rest,
+    ...withListFilters(rest, [
+      "project",
+      "actor",
+      "actor_kind",
+      "action",
+      "entity_kind",
+      "environment",
+    ]),
     ...(from ? { from: instantOf(from, false) } : {}),
     ...(to ? { to: instantOf(to, true) } : {}),
   };

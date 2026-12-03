@@ -68,6 +68,17 @@ describe("the audit log's search parameters", () => {
     expect(query.to).toBe(new Date(2026, 9, 21, 23, 59, 59, 999).toISOString());
     expect(query.q).toBe("staging");
   });
+
+  it("sends each filter as a list of its one value, and leaves an unset one out", () => {
+    const query = auditQueryOf({
+      actor_kind: "member",
+      action: "flag.updated",
+      project: undefined,
+    });
+
+    expect(query).toEqual({ actor_kind: ["member"], action: ["flag.updated"] });
+    expect("project" in query).toBe(false);
+  });
 });
 
 describe("an action's label", () => {

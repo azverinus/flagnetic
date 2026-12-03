@@ -99,7 +99,7 @@ describe("the flags list's request", () => {
   it("sends the state with the environment it is judged in", () => {
     expect(listFlagsQueryOf({ environment: "staging", state: "off", q: "checkout" })).toEqual({
       environment: "staging",
-      state: "off",
+      state: ["off"],
       q: "checkout",
     });
   });

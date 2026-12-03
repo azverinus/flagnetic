@@ -214,15 +214,15 @@ describe("the change requests list's search", () => {
 
   it("asks for the caller's decisions, the caller's own or all", () => {
     expect(listChangeRequestsQueryOf({ tab: "awaiting", state: "open" }, me)).toEqual({
-      state: "open",
+      state: ["open"],
       awaiting_my_decision: true,
     });
     expect(listChangeRequestsQueryOf({ tab: "mine", flag: "f" }, me)).toEqual({
-      flag: "f",
-      author: me,
+      flag: ["f"],
+      author: [me],
     });
     expect(listChangeRequestsQueryOf({ author: other, cursor: "c" }, me)).toEqual({
-      author: other,
+      author: [other],
       cursor: "c",
     });
   });
