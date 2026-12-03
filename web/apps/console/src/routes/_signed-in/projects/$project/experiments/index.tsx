@@ -1,5 +1,6 @@
 import type { Experiment } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
+import { ContextPanelOpener } from "@/components/ui/context-panel";
 import { Page } from "@/components/ui/page";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -82,7 +83,16 @@ function Experiments() {
   return (
     <Page>
       <PageHeader title={t`Experiments`} actions={known ? newExperiment : undefined} />
-      <Toolbar chips={chips} onRemoveChip={removeChip} onClearAll={clearFacets} />
+      <Toolbar
+        chips={chips}
+        onRemoveChip={removeChip}
+        facets={
+          <ContextPanelOpener>
+            <Trans>Filters</Trans>
+          </ContextPanelOpener>
+        }
+        onReset={clearFacets}
+      />
       <ExperimentsPages
         project={project}
         search={search}

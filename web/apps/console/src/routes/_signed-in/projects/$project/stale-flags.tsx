@@ -1,5 +1,6 @@
 import type { StaleFlag } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
+import { ContextPanelOpener } from "@/components/ui/context-panel";
 import { Page } from "@/components/ui/page";
 import { StaleFlagsPanel, useStaleFlagsFilters } from "@/components/flags-panel";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -51,7 +52,16 @@ function StaleFlags() {
         title={t`Stale flags`}
         description={<Trans>Archived flags are never listed.</Trans>}
       />
-      <Toolbar chips={chips} onRemoveChip={removeChip} onClearAll={clearFacets} />
+      <Toolbar
+        chips={chips}
+        onRemoveChip={removeChip}
+        facets={
+          <ContextPanelOpener>
+            <Trans>Filters</Trans>
+          </ContextPanelOpener>
+        }
+        onReset={clearFacets}
+      />
       <StaleFlagsPages
         project={project}
         search={search}

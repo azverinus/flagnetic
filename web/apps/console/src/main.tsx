@@ -11,6 +11,7 @@ import { activateLocale } from "./i18n/i18n";
 import { instanceDefaultLocale, resolveLocale, storedLocale } from "./i18n/locale";
 import { configureClient } from "./lib/http";
 import { createQueryClient } from "./lib/query-client";
+import { stringifySearch } from "./lib/search-params";
 import { listenForSessionChange, onSessionChangedElsewhere, onSessionEnded } from "./lib/signed-in";
 import { applyTheme, readTheme } from "./lib/theme";
 import { routeTree } from "./routeTree.gen";
@@ -22,6 +23,7 @@ const router = createRouter({
   context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
+  stringifySearch,
 });
 
 declare module "@tanstack/react-router" {
