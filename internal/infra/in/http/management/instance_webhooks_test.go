@@ -261,6 +261,13 @@ func TestAnInstanceSubscriptionReceivesTheEntriesThatNameNoProject(t *testing.T)
 	if len(log) != len(want) {
 		t.Errorf("the delivery log holds %d deliveries, want %d", len(log), len(want))
 	}
+	filtered := do(admin.ListInstanceWebhookDeliveriesWithResponse(t.Context(), created.Id, &management.ListInstanceWebhookDeliveriesParams{
+		Status:    &[]management.WebhookDeliveryStatus{management.WebhookDeliveryStatusFailed, management.WebhookDeliveryStatusSucceeded},
+		EventType: &[]string{"ping", "audit.entry"}, Limit: ptr(200),
+	}))
+	if filtered.JSON200 == nil || len(filtered.JSON200.Items) != len(log) {
+		t.Errorf("deliveries of two statuses and two event types = %d %s, want all %d", filtered.StatusCode(), filtered.Body, len(log))
+	}
 	one := do(admin.GetInstanceWebhookDeliveryWithResponse(t.Context(), created.Id, log[0].Id))
 	if one.JSON200 == nil || one.JSON200.Status != management.WebhookDeliveryStatusSucceeded {
 		t.Fatalf("GET delivery = %d: %s", one.StatusCode(), one.Body)

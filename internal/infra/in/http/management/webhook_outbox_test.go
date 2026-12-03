@@ -312,6 +312,26 @@ func TestTheDeliveryLogIsFilteredAndPaged(t *testing.T) {
 	if got := list(management.ListWebhookDeliveriesParams{Status: &[]management.WebhookDeliveryStatus{succeeded}}); len(got.Items) != 0 {
 		t.Errorf("succeeded deliveries %s, want none", raw(got))
 	}
+	if got := list(management.ListWebhookDeliveriesParams{EventType: &[]string{"flag.switched_on", "flag.created"}}); len(got.Items) != 4 {
+		t.Errorf("deliveries of either event type %s, want four", raw(got))
+	}
+	if got := list(management.ListWebhookDeliveriesParams{
+		EventType: &[]string{"flag.switched_on", "flag.archived"}, Status: &[]management.WebhookDeliveryStatus{succeeded, pending},
+	}); len(got.Items) != 1 || got.Items[0].EventType != "flag.switched_on" {
+		t.Errorf("deliveries of two event types in two statuses %s, want the switch", raw(got))
+	}
+	paged = nil
+	cursor = nil
+	for range 4 {
+		page := list(management.ListWebhookDeliveriesParams{EventType: &[]string{"flag.created", "flag.switched_on"}, Limit: ptr(1), Cursor: cursor})
+		paged = append(paged, page.Items...)
+		if cursor = page.NextCursor; cursor == nil {
+			break
+		}
+	}
+	if raw(paged) != raw(all.Items) {
+		t.Errorf("pages of one of two event types = %s, want %s", raw(paged), raw(all.Items))
+	}
 	before, after := start.Add(-time.Hour), time.Now().UTC().Add(time.Hour)
 	if got := list(management.ListWebhookDeliveriesParams{From: &before, To: &after}); len(got.Items) != 4 {
 		t.Errorf("deliveries within the hour %s, want four", raw(got))
@@ -321,9 +341,11 @@ func TestTheDeliveryLogIsFilteredAndPaged(t *testing.T) {
 	}
 
 	for name, params := range map[string]management.ListWebhookDeliveriesParams{
-		"unknown status": {Status: &[]management.WebhookDeliveryStatus{"lost"}},
-		"foreign cursor": {Cursor: ptr("not-a-cursor")},
-		"limit too big":  {Limit: ptr(201)},
+		"unknown status":                {Status: &[]management.WebhookDeliveryStatus{"lost"}},
+		"an unknown status among known": {Status: &[]management.WebhookDeliveryStatus{pending, "lost"}},
+		"51 event types":                {EventType: ptr(slices.Repeat([]string{"flag.created"}, 51))},
+		"foreign cursor":                {Cursor: ptr("not-a-cursor")},
+		"limit too big":                 {Limit: ptr(201)},
 	} {
 		res := do(admin.ListWebhookDeliveriesWithResponse(t.Context(), p.Key, everything.Id, &params))
 		if res.StatusCode() != http.StatusBadRequest {
