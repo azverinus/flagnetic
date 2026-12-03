@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import type { RowData } from "@tanstack/react-table";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useRef } from "react";
 
 import { DisabledAction } from "@/components/can";
 import { Button } from "@/components/ui/button";
@@ -86,17 +86,42 @@ export type RowMenuProps = {
  */
 export function RowMenu({ name, children }: RowMenuProps) {
   const { t } = useLingui();
+  const trigger = useRef<HTMLButtonElement>(null);
+  // The item chosen, run once the menu has closed. Run while its item still
+  // had focus, a dialog it opens would take the vanishing item for its
+  // opener and, on closing, leave focus on the page's body; run after the
+  // menu's button has focus again, the dialog gives focus back to it.
+  const chosen = useRef<(() => void) | null>(null);
+  const choose = useCallback((action: () => void) => {
+    chosen.current = action;
+  }, []);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t`Actions for ${name}`}>
+        <Button ref={trigger} variant="ghost" size="icon" aria-label={t`Actions for ${name}`}>
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const action = chosen.current;
+          if (!action) return;
+          chosen.current = null;
+          event.preventDefault();
+          trigger.current?.focus();
+          action();
+        }}
+      >
+        <ChooseContext.Provider value={choose}>{children}</ChooseContext.Provider>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
 }
+
+// How a `RowMenuItem` runs its action: deferred by the `RowMenu` around it
+// until the menu has closed, at once outside one.
+const ChooseContext = createContext<(action: () => void) => void>((action) => action());
 
 export type RowMenuItemProps = {
   /** The action's accessible name, naming the row, such as "Revoke fn_scim_ab12". */
@@ -117,10 +142,11 @@ export function RowMenuItem({
   onSelect,
   destructive = false,
 }: RowMenuItemProps) {
+  const choose = useContext(ChooseContext);
   return (
     <DropdownMenuItem
       aria-label={label}
-      onSelect={onSelect}
+      onSelect={() => choose(onSelect)}
       className={cn(destructive && "text-destructive focus:text-destructive")}
     >
       {Icon ? <Icon aria-hidden /> : null}
