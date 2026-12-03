@@ -10,7 +10,6 @@ import { ContextPanel } from "@/components/ui/context-panel";
 import { PanelDateFacet, PanelFacet } from "@/components/ui/panel-facet";
 import { PanelGroup } from "@/components/ui/context-panel";
 import type { ToolbarChip } from "@/components/ui/toolbar";
-import { InstancePanel } from "@/components/settings-panels";
 import {
   actionLabel,
   actorKindLabel,
@@ -281,12 +280,13 @@ export function ProjectAuditPanel() {
   );
 }
 
-/** The instance audit log's panel: the instance area's links, then the log's facets under them. */
+/** The instance audit log's panel: its facets alone. */
 export function InstanceAuditPanel() {
+  const { t } = useLingui();
   const filters = useInstanceAuditFilters();
   return (
-    <InstancePanel startsOpenWide>
+    <ContextPanel label={t`Filters`} startsOpenWide>
       <AuditFacets filters={filters} />
-    </InstancePanel>
+    </ContextPanel>
   );
 }

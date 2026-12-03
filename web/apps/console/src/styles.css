@@ -8,79 +8,83 @@
  * after what they mean and are always paired with an icon or a word.
  */
 /*
- * Four surfaces per theme, deepest first: --sidebar is the window, --background
- * the inset card that holds the page, --card a section on it, --raised a
- * table header or a hovered row. Hairlines are the text colour at 9%, so
- * they follow the theme. The indigo accent marks the primary action, the
- * selection and focus; state colours are separate and always come with a
- * word or an icon.
+ * Stock shadcn neutral, in both themes. The console has no brand colour:
+ * the primary action is black in the light theme and white in the dark
+ * one, and colour appears only where a state calls for it (on, at risk,
+ * destructive), always with a word or an icon beside it. Surfaces, from
+ * the window in: --background is the window and the page, --sidebar the
+ * floating sidebar and the frame around the page, --card a section on the
+ * page, --raised a table header or a hovered row. Chart series are greys
+ * that stay apart in both themes.
  */
 :root {
-  --radius: 0.5rem;
-  --radius-card: 0.75rem;
-  --sidebar: #f1f1f3;
-  --background: #fafafa;
-  --foreground: #171717;
-  --foreground-secondary: #525252;
-  --card: #ffffff;
-  --card-foreground: #171717;
-  --popover: #ffffff;
-  --popover-foreground: #171717;
-  --raised: #f4f4f5;
-  --primary: #4f46e5;
-  --primary-foreground: #ffffff;
-  --primary-ink: #4338ca;
+  --radius: 0.625rem;
+  --radius-card: 0.875rem;
+  --sidebar: oklch(0.985 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --foreground-secondary: oklch(0.439 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --raised: oklch(0.97 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-ink: var(--foreground);
   --secondary: var(--raised);
-  --secondary-foreground: #171717;
+  --secondary-foreground: oklch(0.205 0 0);
   --muted: var(--raised);
-  --muted-foreground: #6b6b6b;
+  --muted-foreground: oklch(0.505 0 0);
   --accent: var(--raised);
-  --accent-foreground: #171717;
+  --accent-foreground: oklch(0.205 0 0);
   --destructive: #cc2222;
   --destructive-foreground: #ffffff;
   --state-on: #16a34a;
   --state-risk: #b45309;
-  --border: color-mix(in oklab, var(--foreground) 9%, transparent);
-  --input: color-mix(in oklab, var(--foreground) 22%, transparent);
-  --ring: #4f46e5;
-  --series-1: #4f46e5;
-  --series-2: #d97706;
-  --series-3: #0d9488;
-  --series-4: #e11d48;
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.87 0 0);
+  --ring: oklch(0.556 0 0);
+  --series-1: oklch(0.205 0 0);
+  --series-2: oklch(0.556 0 0);
+  --series-3: oklch(0.75 0 0);
+  --series-4: oklch(0.4 0 0);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  --panel-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
 }
 
 .dark {
-  --sidebar: #0f0f10;
-  --background: #141415;
-  --foreground: #ededed;
-  --foreground-secondary: #a1a1a6;
-  --card: #19191b;
-  --card-foreground: #ededed;
-  --popover: #19191b;
-  --popover-foreground: #ededed;
-  --raised: #232325;
-  --primary: #5b54ee;
-  --primary-foreground: #ffffff;
-  --primary-ink: #a5a8ff;
+  --sidebar: oklch(0.205 0 0);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --foreground-secondary: oklch(0.8 0 0);
+  --card: oklch(0.175 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --raised: oklch(0.235 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --primary-ink: var(--foreground);
   --secondary: var(--raised);
-  --secondary-foreground: #ededed;
+  --secondary-foreground: oklch(0.985 0 0);
   --muted: var(--raised);
-  --muted-foreground: #909096;
+  --muted-foreground: oklch(0.74 0 0);
   --accent: var(--raised);
-  --accent-foreground: #ededed;
+  --accent-foreground: oklch(0.985 0 0);
   --destructive: #e85a5e;
-  --destructive-foreground: #141415;
+  --destructive-foreground: oklch(0.145 0 0);
   --state-on: #4cc38a;
   --state-risk: #e2a336;
-  --border: color-mix(in oklab, var(--foreground) 9%, transparent);
-  --input: color-mix(in oklab, var(--foreground) 22%, transparent);
-  --ring: #5b54ee;
-  --series-1: #8b86f7;
-  --series-2: #f0b24b;
-  --series-3: #3dc4b3;
-  --series-4: #f0708a;
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(0.556 0 0);
+  --series-1: oklch(0.922 0 0);
+  --series-2: oklch(0.65 0 0);
+  --series-3: oklch(0.45 0 0);
+  --series-4: oklch(0.8 0 0);
   --card-shadow: none;
+  --panel-shadow: none;
 }
 
 /*
@@ -172,6 +176,7 @@
   --radius-md: var(--radius);
   --radius-sm: calc(var(--radius) - 2px);
   --shadow-card: var(--card-shadow);
+  --shadow-panel: var(--panel-shadow);
 }
 
 @layer base {
