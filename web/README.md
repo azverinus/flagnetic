@@ -7,7 +7,7 @@ The console is a React single-page app in `apps/console`, built into the Flagnet
 Every signed-in screen has the same frame:
 
 1. **The sidebar** floats at the left: the project switcher, then every screen of the project in groups (Project: Overview, Flags, Segments, Experiments, Change requests; Activity: Audit log, Event volume), then two folding groups, Settings (the project's settings screens) and Instance (instance admins only), then the account row. A folding group opens by itself while one of its screens is open and otherwise remembers whether the member left it open. The sidebar shows what the member may open and nothing else; groups never appear in addresses. Under 768 px it becomes a drawer; folded, it is an icon rail.
-2. **The context panel** (optional, 256 px) holds the choices that change what a whole list or object shows, on the screens that still declare one: lists with many facets and an object's environments. Settings, instance and personal settings screens declare none. Under 1024 px the panel becomes a sheet opened from the header.
+2. **The context panel** (optional, 256 px) holds the choices that change what a whole list or object shows, on the screens that still declare one: lists with many facets and an object's environments. The screens of the project's settings and of the personal settings declare none, nor do the instance's, except its audit log for its filters. Under 1024 px the panel becomes a sheet opened from the header.
 3. **The page** sits in a frame beside the sidebar, under a header with the sidebar toggle and the breadcrumb. It is composed from the primitives below and is the only zone a screen author writes.
 
 ## Where a second-level choice goes
@@ -98,6 +98,7 @@ Colours are tokens in `apps/console/src/styles.css`; use the token, never a hex 
 | `--foreground-secondary`                          | `oklch(0.439 0 0)`                     | `oklch(0.8 0 0)`                       | secondary text                              |
 | `--muted-foreground`                              | `oklch(0.505 0 0)`                     | `oklch(0.74 0 0)`                      | meta text                                   |
 | `--primary`                                       | `oklch(0.205 0 0)`                     | `oklch(0.922 0 0)`                     | the primary action, selection               |
+| `--primary-ink`                                   | `--foreground`                         | `--foreground`                         | text that marks a link or a success         |
 | `--ring`                                          | `oklch(0.556 0 0)`                     | `oklch(0.556 0 0)`                     | focus ring                                  |
 | `--state-on`                                      | `#16a34a`                              | `#4cc38a`                              | serving state                               |
 | `--state-risk`                                    | `#b45309`                              | `#e2a336`                              | a state that asks for attention             |

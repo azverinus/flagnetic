@@ -505,7 +505,7 @@ _Avoid_: send, call, dispatch, webhook (that is the subscription)
 ## Console
 
 **Context panel**:
-The console's second column, between the sidebar and the page, that a screen fills with every choice changing what the whole page shows: the screens of a settings area, the environments of a flag or experiment, a list's views and its facets. A screen without such choices has none, and the page takes its width. Tabs stay inside the page only for two to four views of one object's content.
+The console's second column, between the sidebar and the page, that a screen fills with every choice changing what the whole page shows: the environments of a flag or experiment, a list's views and its facets. A screen without such choices has none, and the page takes its width. The screens of a settings area are links in the sidebar, and the parts of one page, such as personal settings, are tabs in the page.
 _Avoid_: secondary sidebar, sub-navigation, filter panel, drawer (the sidebar's form on a phone), sheet (the panel's form on a narrow screen)
 _Russian_: контекстная панель
 
