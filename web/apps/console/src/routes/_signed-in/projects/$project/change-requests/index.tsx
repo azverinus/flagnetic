@@ -345,14 +345,9 @@ function ChangeRequestPages({
         <ListFooter
           label={t`Pages of change requests`}
           count={items.length}
-          items={(n) =>
-            search.tab === "awaiting"
-              ? t`${plural(n, {
-                  one: "# change request awaits your decision",
-                  other: "# change requests await your decision",
-                })}`
-              : t`${plural(n, { one: "# change request", other: "# change requests" })}`
-          }
+          // The rows of this page: the list answers no total, so the count
+          // says nothing of how many more await a decision.
+          items={(n) => t`${plural(n, { one: "# change request", other: "# change requests" })}`}
           busy={page.isFetching}
           onPrevious={
             search.cursor !== undefined

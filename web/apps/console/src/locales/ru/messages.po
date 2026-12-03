@@ -268,10 +268,6 @@ msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr "{live, plural, one {Отозвать # сессию} few {Отозвать # сессии} many {Отозвать # сессий} other {Отозвать # сессии}}"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
-msgid "{n, plural, one {# change request awaits your decision} other {# change requests await your decision}}"
-msgstr "{n, plural, one {# запрос на изменение ждёт вашего решения} few {# запроса на изменение ждут вашего решения} many {# запросов на изменение ждут вашего решения} other {# запроса на изменение ждут вашего решения}}"
-
-#: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "{n, plural, one {# change request} other {# change requests}}"
 msgstr "{n, plural, one {# запрос на изменение} few {# запроса на изменение} many {# запросов на изменение} other {# запроса на изменение}}"
 
@@ -1386,6 +1382,7 @@ msgstr "Версия приложения"
 msgid "Appearance"
 msgstr "Оформление"
 
+#: src/components/change-request-timeline.tsx
 #: src/lib/change-requests.ts
 msgid "Applied"
 msgstr "Применён"
@@ -3506,6 +3503,7 @@ msgstr "Entity ID"
 #: src/components/project-audit.tsx
 #: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
@@ -3816,6 +3814,7 @@ msgstr "Ожидаемое окончание — {day}. Остановите э
 
 #: src/components/rule-editor.tsx
 #: src/lib/change-requests.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Experiment"
@@ -4058,6 +4057,7 @@ msgstr "Не меняется после создания проекта: по �
 #: src/components/flag-panel.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -6592,7 +6592,6 @@ msgstr "защищено"
 #: src/components/environment-protection.tsx
 #: src/components/protected-mark.tsx
 #: src/components/ui/panel-parts.tsx
-#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Protected"
 msgstr "Защищено"
 
@@ -7460,6 +7459,7 @@ msgstr "Открыть пропуски"
 
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Segment"
@@ -9112,6 +9112,10 @@ msgstr "Применение по расписанию не удалось"
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
 msgstr "Планировщик остановился после {attempts} неудачных попыток и больше не пробует. Отмените этот запрос на изменение и скопируйте его, чтобы предложить снова."
+
+#: src/components/change-request-timeline.tsx
+msgid "The scheduler stopped trying to apply it"
+msgstr "Планировщик перестал пытаться его применить"
 
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler tries again at its next round and stops after repeated failures. To propose it again, cancel this change request and copy it."

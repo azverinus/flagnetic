@@ -83,9 +83,13 @@ export function ChangeRequestTimeline({ changeRequest }: { changeRequest: Change
     const when = apply_at === null ? "" : formatDateTime(i18n, apply_at);
     steps.push({
       key: "awaiting-application",
+      // Once the scheduler stops after repeated failures it no longer
+      // applies it at its time; only cancelling and copying it goes on.
       text:
         apply_at === null ? (
           <Trans>Awaiting application by hand</Trans>
+        ) : changeRequest.schedule_failure?.stopped ? (
+          <Trans>The scheduler stopped trying to apply it</Trans>
         ) : (
           <Trans>Waits for its apply time, {when}</Trans>
         ),
@@ -97,8 +101,12 @@ export function ChangeRequestTimeline({ changeRequest }: { changeRequest: Change
     steps.push({
       key: "applied",
       actor: applied_by && applied_by.kind !== "system" ? name : undefined,
+      // Only the system's application is the scheduled one; an applier
+      // the server does not name is left unnamed.
       text:
-        applied_by === null || applied_by.kind === "system" ? (
+        applied_by === null ? (
+          <Trans>Applied</Trans>
+        ) : applied_by.kind === "system" ? (
           <Trans>Applied at its scheduled time</Trans>
         ) : applied_by.kind === "token" ? (
           <Trans>Applied by {name} (project token)</Trans>

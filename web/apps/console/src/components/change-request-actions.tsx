@@ -580,7 +580,11 @@ function ApplyAtForm({
   onCancel: () => void;
   onSave: (applyAt: string | null) => void;
 }) {
-  const initial = changeRequest.apply_at === null ? "" : localDateTimeInput(changeRequest.apply_at);
+  // The time the dialog opened with: a refetch while it is open must not
+  // make the unchanged field look edited.
+  const [initial] = useState(() =>
+    changeRequest.apply_at === null ? "" : localDateTimeInput(changeRequest.apply_at),
+  );
   const [applyAt, setApplyAt] = useState(initial);
   return (
     <DialogForm

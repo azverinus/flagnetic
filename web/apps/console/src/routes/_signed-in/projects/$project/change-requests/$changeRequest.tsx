@@ -6,12 +6,13 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LockIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { ChangeApplyAt, ChangeRequestActions } from "@/components/change-request-actions";
 import { ChangeRequestDiff } from "@/components/change-request-diff";
 import { ChangeRequestStateBadge } from "@/components/change-request-state-badge";
 import { ChangeRequestTimeline } from "@/components/change-request-timeline";
+import { ProtectedMark } from "@/components/protected-mark";
 import { QueryError } from "@/components/query-error";
 import { ScheduleFailureNotice } from "@/components/schedule-failure-notice";
 import { Banner } from "@/components/ui/banner";
@@ -136,6 +137,72 @@ function ChangeRequestPage({
   const authorName = author.name;
   const environmentKey = changeRequest.environment;
   const environmentShown = environmentKey === undefined ? "" : environmentName(environmentKey);
+  // What the change request is about, each linked to its own page: shown
+  // in the header's line and again, named, in the summary.
+  const subjects: { key: string; term: ReactNode; link: ReactNode }[] = [];
+  if (changeRequest.flag) {
+    subjects.push({
+      key: "flag",
+      term: <Trans>Flag</Trans>,
+      link: (
+        <Link
+          to="/projects/$project/flags/$flag"
+          params={{ project, flag: changeRequest.flag }}
+          className="font-mono text-xs hover:underline"
+        >
+          {changeRequest.flag}
+        </Link>
+      ),
+    });
+  }
+  if (changeRequest.segment) {
+    subjects.push({
+      key: "segment",
+      term: <Trans>Segment</Trans>,
+      link: (
+        <Link
+          to="/projects/$project/segments/$segment/definition"
+          params={{ project, segment: changeRequest.segment }}
+          className="font-mono text-xs hover:underline"
+        >
+          {changeRequest.segment}
+        </Link>
+      ),
+    });
+  }
+  if (changeRequest.experiment) {
+    subjects.push({
+      key: "experiment",
+      term: <Trans>Experiment</Trans>,
+      link: (
+        <Link
+          to="/projects/$project/experiments/$experiment"
+          params={{ project, experiment: changeRequest.experiment }}
+          className="font-mono text-xs hover:underline"
+        >
+          {changeRequest.experiment}
+        </Link>
+      ),
+    });
+  }
+  if (environmentKey) {
+    subjects.push({
+      key: "environment",
+      term: <Trans>Environment</Trans>,
+      link: (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <Link
+            to="/projects/$project/environments/$environment"
+            params={{ project, environment: environmentKey }}
+            className="hover:underline"
+          >
+            {environmentShown}
+          </Link>
+          {environmentProtected(environmentKey) ? <ProtectedMark /> : null}
+        </span>
+      ),
+    });
+  }
 
   return (
     <Page>
@@ -144,47 +211,7 @@ function ChangeRequestPage({
         badge={<ChangeRequestStateBadge state={state} />}
         meta={[
           changeRequestKindName(i18n, changeRequest.kind),
-          changeRequest.flag ? (
-            <Link
-              to="/projects/$project/flags/$flag"
-              params={{ project, flag: changeRequest.flag }}
-              className="font-mono text-xs hover:underline"
-            >
-              {changeRequest.flag}
-            </Link>
-          ) : null,
-          changeRequest.segment ? (
-            <Link
-              to="/projects/$project/segments/$segment/definition"
-              params={{ project, segment: changeRequest.segment }}
-              className="font-mono text-xs hover:underline"
-            >
-              {changeRequest.segment}
-            </Link>
-          ) : null,
-          changeRequest.experiment ? (
-            <Link
-              to="/projects/$project/experiments/$experiment"
-              params={{ project, experiment: changeRequest.experiment }}
-              className="font-mono text-xs hover:underline"
-            >
-              {changeRequest.experiment}
-            </Link>
-          ) : null,
-          environmentKey ? (
-            <>
-              <Link
-                to="/projects/$project/environments/$environment"
-                params={{ project, environment: environmentKey }}
-                className="hover:underline"
-              >
-                {environmentShown}
-              </Link>
-              {environmentProtected(environmentKey) ? (
-                <LockIcon aria-label={i18n._(msg`Protected`)} className="size-3.5" />
-              ) : null}
-            </>
-          ) : null,
+          ...subjects.map((subject) => subject.link),
           author.kind === "token" ? (
             <Trans>Proposed by {authorName} (project token)</Trans>
           ) : (
@@ -264,6 +291,11 @@ function ChangeRequestPage({
                 <span className="whitespace-pre-wrap">{changeRequest.description}</span>
               </KeyValueItem>
             ) : null}
+            {subjects.map((subject) => (
+              <KeyValueItem key={subject.key} term={subject.term}>
+                {subject.link}
+              </KeyValueItem>
+            ))}
             <KeyValueItem term={<Trans>Based on</Trans>}>
               <Trans>Version {baseVersion}</Trans>
             </KeyValueItem>

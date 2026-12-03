@@ -151,7 +151,9 @@ test.describe("scheduled changes", () => {
     await expect(page.getByText(/Starts the experiment/)).toBeVisible();
     await expect(page.getByText("Applies at", { exact: true })).toBeVisible();
     await expect(page.getByText("once approved")).toBeVisible();
-    await expect(page.getByRole("link", { name: "cta_copy" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Summary" }).getByRole("link", { name: "cta_copy" }),
+    ).toBeVisible();
     await expect(
       page
         .locator("[data-sonner-toast]")

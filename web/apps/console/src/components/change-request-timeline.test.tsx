@@ -107,6 +107,26 @@ describe("a change request's timeline", () => {
     expect(steps()[2]).toMatch(/^Waits for its apply time, /);
   });
 
+  it("shows a scheduled approved one the scheduler gave up on", () => {
+    renderWithProviders(
+      <ChangeRequestTimeline
+        changeRequest={changeRequest({
+          state: "approved",
+          apply_at: "2026-10-27T22:00:00Z",
+          approval: { member: rosa, at: "2026-10-26T09:00:00Z", comment: "" },
+          schedule_failure: {
+            at: "2026-10-27T22:05:00Z",
+            code: "internal",
+            message: "The database did not answer.",
+            attempts: 5,
+            stopped: true,
+          },
+        })}
+      />,
+    );
+    expect(steps()[2]).toBe("The scheduler stopped trying to apply it");
+  });
+
   it("shows a rejection with the reason", () => {
     renderWithProviders(
       <ChangeRequestTimeline
@@ -149,6 +169,20 @@ describe("a change request's timeline", () => {
       />,
     );
     expect(steps()[2]).toMatch(/^Applied at its scheduled time/);
+  });
+
+  it("names no applier the server does not name", () => {
+    renderWithProviders(
+      <ChangeRequestTimeline
+        changeRequest={changeRequest({
+          state: "applied",
+          approval: { member: rosa, at: "2026-10-26T09:00:00Z", comment: "" },
+          applied_at: "2026-10-26T10:00:00Z",
+          applied_by: null,
+        })}
+      />,
+    );
+    expect(steps()[2]).toMatch(/^Applied(?! at its scheduled time)/);
   });
 
   it("ends a cancelled or superseded one with when it last changed", () => {

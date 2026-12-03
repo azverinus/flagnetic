@@ -234,10 +234,10 @@ describe("the change requests list", () => {
 
 describe("a change request's page", () => {
   /** The change request as the server holds it, an edit of its apply time written to it. */
-  function server(answer: ChangeRequest, patches: unknown[] = []) {
+  function server(answer: ChangeRequest, patches: unknown[] = [], permissions?: string[]) {
     let held = answer;
     return fakeServer({
-      ...shell(),
+      ...shell(permissions),
       [`GET /projects/checkout/change-requests/${id}`]: () => ({ status: 200, body: held }),
       "GET /projects/checkout/change-requests": {
         status: 200,
@@ -285,6 +285,31 @@ describe("a change request's page", () => {
     expect(screen.getByText("Proposed by Ada Author")).toBeVisible();
     expect(screen.getByText("Checked on staging for a week.")).toBeVisible();
     expect(screen.getByText("Awaiting a decision")).toBeVisible();
+  });
+
+  it("names the flag and the protected environment in the summary", async () => {
+    server(changeRequest());
+    await renderRoute(`/projects/checkout/change-requests/${id}`);
+
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("Flag")).toBeVisible();
+    expect(within(summary).getByRole("link", { name: "checkout_title" })).toHaveAttribute(
+      "href",
+      "/projects/checkout/flags/checkout_title",
+    );
+    expect(within(summary).getByText("Environment")).toBeVisible();
+    expect(await within(summary).findByRole("link", { name: "Production" })).toBeVisible();
+    expect(within(summary).getByText("Protected")).toBeVisible();
+  });
+
+  it("shows the author without the permission to propose why the apply time cannot change", async () => {
+    server(changeRequest(), [], ["change_request.approve"]);
+    await renderRoute(`/projects/checkout/change-requests/${id}`);
+
+    const change = await screen.findByRole("button", { name: "Change the apply time" });
+    expect(change).toHaveAttribute("aria-disabled", "true");
+    await userEvent.setup().click(change);
+    expect(screen.queryByRole("dialog", { name: "Change when it is applied" })).toBeNull();
   });
 
   it("lets the author change when it applies, and clear it to apply by hand", async () => {

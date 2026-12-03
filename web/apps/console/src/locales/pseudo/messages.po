@@ -268,10 +268,6 @@ msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
-msgid "{n, plural, one {# change request awaits your decision} other {# change requests await your decision}}"
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "{n, plural, one {# change request} other {# change requests}}"
 msgstr ""
 
@@ -1386,6 +1382,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
+#: src/components/change-request-timeline.tsx
 #: src/lib/change-requests.ts
 msgid "Applied"
 msgstr ""
@@ -3506,6 +3503,7 @@ msgstr ""
 #: src/components/project-audit.tsx
 #: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
@@ -3816,6 +3814,7 @@ msgstr ""
 
 #: src/components/rule-editor.tsx
 #: src/lib/change-requests.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Experiment"
@@ -4058,6 +4057,7 @@ msgstr ""
 #: src/components/flag-panel.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -6592,7 +6592,6 @@ msgstr ""
 #: src/components/environment-protection.tsx
 #: src/components/protected-mark.tsx
 #: src/components/ui/panel-parts.tsx
-#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Protected"
 msgstr ""
 
@@ -7460,6 +7459,7 @@ msgstr ""
 
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
+#: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Segment"
@@ -9111,6 +9111,10 @@ msgstr ""
 
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
+msgstr ""
+
+#: src/components/change-request-timeline.tsx
+msgid "The scheduler stopped trying to apply it"
 msgstr ""
 
 #: src/components/schedule-failure-notice.tsx
