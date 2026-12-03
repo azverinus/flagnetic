@@ -1,24 +1,15 @@
 import type { WebhookDelivery } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode } from "react";
 
 import { QueryError } from "@/components/query-error";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DeliveryStatusBadge } from "@/components/webhook-status";
 import { formatDateTime, formatNumber } from "@/i18n/format";
 import { type WebhookScope, deliveryQuery } from "@/lib/webhooks";
-
-function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="text-sm break-all">{children}</dd>
-    </div>
-  );
-}
 
 /**
  * One delivery beside the log: the event it carries, where it stands and
@@ -68,23 +59,25 @@ export function WebhookDeliverySheet({
               <Trans>Redeliver</Trans>
             </Button>
           </div>
-          <dl className="flex flex-col gap-3">
-            <Fact term={<Trans>Status</Trans>}>
+          <KeyValue>
+            <KeyValueItem term={<Trans>Status</Trans>}>
               <DeliveryStatusBadge status={delivery.status} />
-            </Fact>
-            <Fact term={<Trans>Event ID</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Event ID</Trans>}>
               <code className="font-mono text-xs">{delivery.event_id}</code>
-            </Fact>
-            <Fact term={<Trans>Delivery ID</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Delivery ID</Trans>}>
               <code className="font-mono text-xs">{delivery.id}</code>
-            </Fact>
-            <Fact term={<Trans>Queued</Trans>}>{formatDateTime(i18n, delivery.created_at)}</Fact>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Queued</Trans>}>
+              {formatDateTime(i18n, delivery.created_at)}
+            </KeyValueItem>
             {delivery.next_attempt_at ? (
-              <Fact term={<Trans>Next attempt</Trans>}>
+              <KeyValueItem term={<Trans>Next attempt</Trans>}>
                 {formatDateTime(i18n, delivery.next_attempt_at)}
-              </Fact>
+              </KeyValueItem>
             ) : null}
-          </dl>
+          </KeyValue>
           <section aria-labelledby="attempts" className="flex flex-col gap-2">
             <h3 id="attempts" className="text-sm font-medium">
               <Trans>Attempts</Trans>

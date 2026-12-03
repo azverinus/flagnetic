@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activateForTests, renderWithProviders, renderWithRouter } from "@/test/render";
 
-import { ContextPanel, ContextPanelOpener, ContextPanelProvider, PanelGroup } from "./context-panel";
+import {
+  ContextPanel,
+  ContextPanelOpener,
+  ContextPanelProvider,
+  PanelGroup,
+} from "./context-panel";
 import { Toolbar } from "./toolbar";
 
 beforeEach(() => {

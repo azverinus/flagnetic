@@ -2,10 +2,11 @@ import type { AuthProvider, IdPCertificate, SpCertificate } from "@flagnetic/api
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import { DownloadIcon, KeyRoundIcon, RotateCwIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { CopyableValue } from "@/components/copyable-value";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,15 +90,15 @@ export function SamlIdentityProvider({ provider }: { provider: AuthProvider }) {
     <Card aria-labelledby="identity-provider">
       <CardHeader titleId="identity-provider" title={<Trans>Identity provider</Trans>} />
       <CardContent>
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-          <Row term={<Trans>Metadata</Trans>}>
+        <KeyValue>
+          <KeyValueItem term={<Trans>Metadata</Trans>}>
             {pasted ? (
               <Trans>Pasted</Trans>
             ) : (
               <code className="font-mono text-xs break-all">{provider.idp_metadata_url}</code>
             )}
-          </Row>
-          <Row term={<Trans>Last read</Trans>}>
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Last read</Trans>}>
             {read ? formatDateTime(i18n, read) : null}{" "}
             <span className="text-muted-foreground">
               {pasted ? (
@@ -108,17 +109,17 @@ export function SamlIdentityProvider({ provider }: { provider: AuthProvider }) {
                 <Trans>Metadata from a URL is read again every day.</Trans>
               )}
             </span>
-          </Row>
-          <Row term={<Trans>Entity ID</Trans>}>
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Entity ID</Trans>}>
             <Code value={provider.idp_entity_id} />
-          </Row>
-          <Row term={<Trans>Sign-on URL</Trans>}>
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Sign-on URL</Trans>}>
             <Code value={provider.idp_sso_url} />
-          </Row>
-          <Row term={<Trans>Signing certificates</Trans>}>
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Signing certificates</Trans>}>
             <IdPCertificates certificates={provider.idp_certificates ?? []} />
-          </Row>
-        </dl>
+          </KeyValueItem>
+        </KeyValue>
       </CardContent>
     </Card>
   );
@@ -304,15 +305,6 @@ function SpCertificateItem({ certificate }: { certificate: SpCertificate }) {
         <Trans>SHA-256 fingerprint, expires {expires}</Trans>
       </span>
     </li>
-  );
-}
-
-function Row({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd>{children}</dd>
-    </>
   );
 }
 

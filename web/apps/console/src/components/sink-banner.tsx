@@ -2,8 +2,8 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
 
+import { Banner } from "@/components/ui/banner";
 import { Page } from "@/components/ui/page";
 import { useCan } from "@/lib/access";
 import { attentionReasons, needsAttention, sinksQuery } from "@/lib/sinks";
@@ -31,37 +31,29 @@ export function ProjectSinkBanner({ project }: { project: string }) {
   if (!can || attention.length === 0) return null;
   return (
     <Page band>
-      <div
+      <Banner
+        tone="error"
         role="status"
-        className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        title={t`${plural(attention.length, {
+          one: "# sink needs your attention.",
+          other: "# sinks need your attention.",
+        })}`}
       >
-        <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="font-medium">
-            {t`${plural(attention.length, {
-              one: "# sink needs your attention.",
-              other: "# sinks need your attention.",
-            })}`}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {attention.map((sink) => (
-              <li key={sink.id}>
-                <Link
-                  to="/projects/$project/sinks/$sink"
-                  params={{ project, sink: sink.id }}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {sink.name}
-                </Link>
-                <span className="text-muted-foreground">
-                  {" "}
-                  — {attentionReasons(i18n, sink).join(", ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        <ul className="flex flex-col gap-1">
+          {attention.map((sink) => (
+            <li key={sink.id}>
+              <Link
+                to="/projects/$project/sinks/$sink"
+                params={{ project, sink: sink.id }}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                {sink.name}
+              </Link>{" "}
+              — {attentionReasons(i18n, sink).join(", ")}
+            </li>
+          ))}
+        </ul>
+      </Banner>
     </Page>
   );
 }

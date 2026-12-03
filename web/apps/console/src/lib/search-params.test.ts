@@ -16,7 +16,9 @@ describe("the address's search", () => {
   });
 
   it("keeps a value that looks like a number or a boolean the text it was", () => {
-    const read = defaultParseSearch(stringifySearch({ tag: ["123", "true"], owner: "42" }));
+    const read: Record<string, unknown> = defaultParseSearch(
+      stringifySearch({ tag: ["123", "true"], owner: "42" }),
+    );
     expect(valuesOf(read.tag)).toEqual(["123", "true"]);
     expect(read.owner).toBe("42");
   });

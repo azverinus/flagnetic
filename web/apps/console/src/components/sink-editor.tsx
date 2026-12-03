@@ -19,6 +19,7 @@ import { ConflictBanner } from "@/components/conflict-banner";
 import { EnvironmentName } from "@/components/protected-mark";
 import { SinkTestOutcome } from "@/components/sink-test";
 import { Button } from "@/components/ui/button";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Field } from "@/components/ui/field";
 import { FormPage } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
@@ -408,30 +409,21 @@ function PointerErrors({ error, prefix }: { error: unknown; prefix: string }) {
 function KindPicker({ value, onChange }: { value: SinkKind; onChange: (kind: SinkKind) => void }) {
   const { i18n } = useLingui();
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium">
-        <Trans>Kind</Trans>
-      </legend>
-      <p className="text-sm text-muted-foreground">
-        <Trans>Where the events are delivered. It cannot be changed afterwards.</Trans>
-      </p>
-      {sinkKinds.map((kind) => (
-        <label key={kind} className="flex items-start gap-2 rounded-md border p-3 text-sm">
-          <input
-            type="radio"
-            name="kind"
-            value={kind}
-            checked={value === kind}
-            onChange={() => onChange(kind)}
-            className="mt-0.5 size-4 accent-primary"
-          />
-          <span className="flex flex-col">
-            <span className="font-medium">{kindName(i18n, kind)}</span>
-            <span className="text-muted-foreground">{kindDescription(i18n, kind)}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
+    <ChoiceCards
+      label={<Trans>Kind</Trans>}
+      hint={<Trans>Where the events are delivered. It cannot be changed afterwards.</Trans>}
+      value={value}
+      onChange={(next) => {
+        const kind = sinkKinds.find((candidate) => candidate === next);
+        if (kind) onChange(kind);
+      }}
+      columns={3}
+      options={sinkKinds.map((kind) => ({
+        value: kind,
+        title: kindName(i18n, kind),
+        description: kindDescription(i18n, kind),
+      }))}
+    />
   );
 }
 

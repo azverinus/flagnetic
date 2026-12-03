@@ -87,7 +87,10 @@ function Segments({
     <div
       role="group"
       aria-label={label}
-      className={cn("inline-flex h-8 w-max items-center gap-1 rounded-md bg-muted p-0.5", className)}
+      className={cn(
+        "inline-flex h-8 w-max items-center gap-1 rounded-md bg-muted p-0.5",
+        className,
+      )}
     >
       {options.map((option) => (
         <button
