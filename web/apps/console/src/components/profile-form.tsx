@@ -101,51 +101,55 @@ export function ProfileForm({ member }: { member: ProfileMember }) {
         pending={save.isPending}
         refusal={save.error}
       >
-        <Field
-          label={<Trans>Email</Trans>}
-          hint={<Trans>How the instance knows you; an instance admin can change it</Trans>}
-        >
-          <Input value={member.email} readOnly />
-        </Field>
-        <Field
-          label={<Trans>Display name</Trans>}
-          error={errors.display_name?.message}
-          refusal={save.error}
-          pointer="/display_name"
-        >
-          <Input autoComplete="name" {...form.register("display_name")} />
-        </Field>
-        <Controller
-          control={form.control}
-          name="locale"
-          render={({ field }) => (
-            <Field
-              label={<Trans>Language</Trans>}
-              hint={<Trans>The console's language on every device you sign in on</Trans>}
-              details={
-                <Trans>
-                  Following the browser uses the first of its languages the console offers.
-                </Trans>
-              }
-              refusal={save.error}
-              pointer="/locale"
-            >
-              <Select
-                ref={field.ref}
-                onBlur={field.onBlur}
-                value={field.value}
-                onValueChange={field.onChange}
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label={<Trans>Display name</Trans>}
+            error={errors.display_name?.message}
+            refusal={save.error}
+            pointer="/display_name"
+          >
+            <Input autoComplete="name" {...form.register("display_name")} />
+          </Field>
+          <Field
+            label={<Trans>Email</Trans>}
+            hint={<Trans>How the instance knows you; an instance admin can change it</Trans>}
+          >
+            <Input value={member.email} readOnly />
+          </Field>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Controller
+            control={form.control}
+            name="locale"
+            render={({ field }) => (
+              <Field
+                label={<Trans>Language</Trans>}
+                hint={<Trans>The console's language on every device you sign in on</Trans>}
+                details={
+                  <Trans>
+                    Following the browser uses the first of its languages the console offers.
+                  </Trans>
+                }
+                refusal={save.error}
+                pointer="/locale"
               >
-                <SelectItem value={followBrowser}>{t`Follow the browser`}</SelectItem>
-                {locales.map((locale) => (
-                  <SelectItem key={locale} value={locale} lang={locale}>
-                    {languageName(locale)}
-                  </SelectItem>
-                ))}
-              </Select>
-            </Field>
-          )}
-        />
+                <Select
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  <SelectItem value={followBrowser}>{t`Follow the browser`}</SelectItem>
+                  {locales.map((locale) => (
+                    <SelectItem key={locale} value={locale} lang={locale}>
+                      {languageName(locale)}
+                    </SelectItem>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          />
+        </div>
       </FormPage>
       <UnsavedChangesBar
         dirty={isDirty}
