@@ -84,6 +84,10 @@ msgstr "{conflictUnits, plural, one {# юнит получил показ дру
 msgid "{count, plural, one {# change request awaits your decision} other {# change requests await your decision}}"
 msgstr "{count, plural, one {# запрос на изменение ждёт вашего решения} few {# запроса на изменение ждут вашего решения} many {# запросов на изменение ждут вашего решения} other {# запроса на изменение ждут вашего решения}}"
 
+#: src/components/audit-log.tsx
+msgid "{count, plural, one {# entry on this page} other {# entries on this page}}"
+msgstr "{count, plural, one {# запись на этой странице} few {# записи на этой странице} many {# записей на этой странице} other {# записи на этой странице}}"
+
 #: src/lib/webhooks.ts
 msgid "{count, plural, one {# event type} other {# event types}}"
 msgstr "{count, plural, one {# тип событий} few {# типа событий} many {# типов событий} other {# типа событий}}"
@@ -124,6 +128,7 @@ msgstr "{date} (UTC): {counts}"
 msgid "{date} (UTC): {counts}; {mark}"
 msgstr "{date} (UTC): {counts}; {mark}"
 
+#: src/components/audit-log.tsx
 #: src/components/daily-chart.tsx
 msgid "{days, plural, one {Last # day} other {Last # days}}"
 msgstr "{days, plural, one {Последний # день} few {Последние # дня} many {Последние # дней} other {Последние # дня}}"
@@ -250,6 +255,10 @@ msgstr "{label}: {status}"
 #: src/components/daily-chart.tsx
 msgid "{label}: {total} {dayCount, plural, one {over # day} other {over # days}}; the table below lists every day."
 msgstr "{label}: {total} {dayCount, plural, one {за # день} few {за # дня} many {за # дней} other {за # дня}}; в таблице ниже — каждый день."
+
+#: src/components/daily-chart.tsx
+msgid "{label}: {total} {dayCount, plural, one {over # day} other {over # days}}; the Table view lists every day."
+msgstr "{label}: {total} {dayCount, plural, one {за # день} few {за # дня} many {за # дней} other {за # дня}}; в виде «Таблица» — каждый день."
 
 #: src/components/webhook-delivery-sheet.tsx
 msgid "{latency} ms"
@@ -418,10 +427,6 @@ msgstr "Участник {name} так и не задал пароль, поэт
 #: src/components/member-identities.tsx
 msgid "{name} will no longer be able to sign in through {provider} with this account. The member and everything they hold stays, and they can link it again."
 msgstr "{name} больше не сможет входить через {provider} с этой учётной записью. Участник и всё, что у него есть, останутся, и он сможет привязать её снова."
-
-#: src/components/audit-filters.tsx
-msgid "{name}: {value}"
-msgstr "{name}: {value}"
 
 #: src/components/session-list.tsx
 msgid "{others, plural, one {Revoke # session} other {Revoke # sessions}}"
@@ -1013,7 +1018,6 @@ msgid "ACS URL"
 msgstr "URL ACS"
 
 #: src/components/audit-entry-sheet.tsx
-#: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
 #: src/components/expandable-history.tsx
 msgid "Action"
@@ -1057,7 +1061,7 @@ msgstr "Активность"
 msgid "Actor"
 msgstr "Инициатор"
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 msgid "Actor kind"
 msgstr "Вид инициатора"
 
@@ -1205,6 +1209,10 @@ msgstr "Должны выполняться все. Сегмент сравни�
 msgid "All projects"
 msgstr "Все проекты"
 
+#: src/components/audit-log.tsx
+msgid "All time"
+msgstr "За всё время"
+
 #: src/components/sdk-keys.tsx
 msgid "Allowed origins"
 msgstr "Разрешённые источники (origins)"
@@ -1298,10 +1306,6 @@ msgstr "Этот вариант уже есть в другой строке."
 #: src/lib/flags.ts
 msgid "Another variation has this key."
 msgstr "Этот ключ уже есть у другого варианта."
-
-#: src/components/audit-filters.tsx
-msgid "Any"
-msgstr "Любое"
 
 #: src/components/flags-panel.tsx
 msgid "Any environments"
@@ -1921,6 +1925,10 @@ msgstr "Изменения сегмента"
 #: src/components/sign-in-methods.tsx
 msgid "Changing it signs out every other device you are signed in on; this one stays signed in."
 msgstr "После смены пароля все остальные устройства выйдут из системы; на этом вход сохранится."
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Chart"
+msgstr "График"
 
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
@@ -2610,6 +2618,10 @@ msgstr "Текущий"
 msgid "Current password"
 msgstr "Текущий пароль"
 
+#: src/components/audit-log.tsx
+msgid "Custom range…"
+msgstr "Свой период…"
+
 #: src/components/ui/danger-zone.tsx
 msgid "Danger zone"
 msgstr "Опасная зона"
@@ -2627,6 +2639,10 @@ msgstr "База данных"
 #: src/lib/attribute-types.ts
 msgid "Date"
 msgstr "Дата"
+
+#: src/components/audit-log.tsx
+msgid "Dates"
+msgstr "Даты"
 
 #: src/components/event-volume.tsx
 #: src/components/experiment-exposures.tsx
@@ -3023,6 +3039,10 @@ msgstr "Домены"
 #: src/components/invitation-link-dialog.tsx
 msgid "Done"
 msgstr "Готово"
+
+#: src/components/download-audit.tsx
+msgid "Download"
+msgstr "Скачать"
 
 #: src/components/download-audit.tsx
 msgid "Download CSV"
@@ -3488,7 +3508,6 @@ msgid "Enter your password."
 msgstr "Введите пароль."
 
 #: src/components/audit-entry-sheet.tsx
-#: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
 msgid "Entity"
 msgstr "Объект"
@@ -3991,8 +4010,6 @@ msgstr "Фильтр доставок"
 msgid "Filter the experiments"
 msgstr "Фильтр экспериментов"
 
-#: src/components/audit-filters.tsx
-#: src/components/audit-log.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/flags-panel.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
@@ -4174,7 +4191,7 @@ msgstr "Отформатировать вариант {n}"
 msgid "Found"
 msgstr "Найдено"
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 msgid "From"
@@ -5210,7 +5227,6 @@ msgstr "Я ({myName})"
 
 #. A kind of actor in the audit log.
 #. A kind of entity in the audit log.
-#: src/components/audit-filters.tsx
 #: src/components/grant-form.tsx
 #: src/components/project-invitations.tsx
 #: src/lib/audit.ts
@@ -6120,13 +6136,49 @@ msgstr "Открыть на проверку"
 msgid "Open the {type} delivery"
 msgstr "Открыть доставку {type}"
 
+#: src/components/audit-entity-link.tsx
+msgid "Open the change request"
+msgstr "Открыть запрос на изменение"
+
 #: src/components/change-request-actions.tsx
 msgid "Open the change request for review"
 msgstr "Открыть запрос на изменение на проверку"
 
+#: src/components/audit-entity-link.tsx
+msgid "Open the environment"
+msgstr "Открыть окружение"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the experiment"
+msgstr "Открыть эксперимент"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the flag"
+msgstr "Открыть флаг"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the member"
+msgstr "Открыть участника"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the project"
+msgstr "Открыть проект"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the segment"
+msgstr "Открыть сегмент"
+
 #: src/components/ui/sidebar.tsx
 msgid "Open the sidebar"
 msgstr "Открыть боковую панель"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the sink"
+msgstr "Открыть приёмник"
+
+#: src/components/audit-entity-link.tsx
+msgid "Open the webhook subscription"
+msgstr "Открыть подписку на вебхук"
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/new-auth-provider.tsx
@@ -7694,7 +7746,6 @@ msgid "Show"
 msgstr "Показывать"
 
 #: src/components/flag-evaluations.tsx
-#: src/routes/_signed-in/projects/$project/event-volume.tsx
 msgid "Show as table"
 msgstr "Показать таблицей"
 
@@ -7916,6 +7967,10 @@ msgstr "Разделить поровну"
 #: src/lib/project-members.ts
 msgid "SSO: {provider}"
 msgstr "SSO: {provider}"
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Stacked by type of event; a day with a gap is marked."
+msgstr "По типам событий; дни с пропуском отмечены."
 
 #: src/components/flags-panel.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
@@ -8181,6 +8236,10 @@ msgstr "Как в системе"
 #: src/components/theme-choice.tsx
 msgid "System follows your device's setting."
 msgstr "Вариант «Как в системе» следует настройке устройства."
+
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
+msgid "Table"
+msgstr "Таблица"
 
 #: src/components/sink-editor.tsx
 msgid "Table prefix"
@@ -9673,7 +9732,7 @@ msgstr "Заголовок"
 msgid "TLS from the first byte, usually port 465"
 msgstr "TLS с первого байта, обычно порт 465"
 
-#: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 msgid "To"
@@ -10123,6 +10182,7 @@ msgid "Version {baseVersion}"
 msgstr "Версия {baseVersion}"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/event-volume.tsx
 msgid "View"
 msgstr "Вид"
 
