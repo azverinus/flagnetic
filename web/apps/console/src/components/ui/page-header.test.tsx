@@ -38,6 +38,27 @@ describe("a page header", () => {
     const actions = screen.getByRole("button", { name: "Export" }).parentElement!;
     expect(actions).toHaveClass("flex-wrap", "[&>*]:h-8");
   });
+
+  it("shows a badge beside the title and its facts on one line, leaving out the absent ones", () => {
+    renderWithProviders(
+      <PageHeader
+        title="Checkout redesign"
+        badge={<span>Archived</span>}
+        meta={[<code key="key">checkout-redesign</code>, null, "Boolean", false, "Owner: Ada"]}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Checkout redesign" });
+    expect(heading.parentElement).toHaveTextContent("Checkout redesignArchived");
+    const line = screen.getByText("checkout-redesign").closest("p")!;
+    expect(line).toHaveTextContent("checkout-redesignBooleanOwner: Ada");
+    expect(line.querySelectorAll("[aria-hidden]")).toHaveLength(2);
+  });
+
+  it("draws no line of facts without any", () => {
+    const { container } = renderWithProviders(<PageHeader title="Flags" meta={[null]} />);
+    expect(container.querySelector("p")).toBeNull();
+  });
 });
 
 describe("a page header's actions", () => {

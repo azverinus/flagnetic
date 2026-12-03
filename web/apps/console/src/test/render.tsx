@@ -15,6 +15,7 @@ import type { Me } from "@flagnetic/api";
 import type { ReactNode } from "react";
 
 import { meQuery } from "@/lib/queries";
+import { stringifySearch } from "@/lib/search-params";
 
 import { messages as en } from "@/locales/en/messages.po";
 import { messages as pseudo } from "@/locales/pseudo/messages.po";
@@ -91,6 +92,7 @@ export async function renderWithRouter(
   const router = createRouter({
     routeTree: root.addChildren([page, elsewhere]),
     history: createMemoryHistory({ initialEntries: [path] }),
+    stringifySearch,
   });
   await router.load();
   const result = renderWithProviders(<RouterProvider router={router} />, queryClient);
@@ -128,6 +130,7 @@ export async function renderRoute(
     routeTree,
     context: { queryClient },
     history: createMemoryHistory({ initialEntries: [path] }),
+    stringifySearch,
   });
   await router.load();
   const result = renderWithProviders(<RouterProvider router={router} />, queryClient);

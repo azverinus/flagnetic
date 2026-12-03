@@ -149,8 +149,14 @@ describe("the propose dialog", () => {
     );
     expect(first).toHaveBeenCalledOnce();
 
-    // The member leaves the dialog, edits again and the editor proposes anew.
+    // The member leaves the dialog, discarding the title typed, edits again
+    // and the editor proposes anew.
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Discard changes?" })).getByRole("button", {
+        name: "Discard",
+      }),
+    );
     answer = { status: 201, body: created };
     dialog = screen.getByRole("dialog", { name: "Propose the change" });
     await userEvent.type(within(dialog).getByLabelText("Title"), "Second");

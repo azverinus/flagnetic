@@ -67,6 +67,7 @@ export function GrantForm({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) => grant.mutate(values))}
       onCancel={onDone}
       submitLabel={<Trans>Grant role</Trans>}

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 
-import { DailyChart, DayRangeSelect } from "@/components/daily-chart";
+import { DailyChart, DayRangePicker } from "@/components/daily-chart";
 import { Gaps, VolumeTable } from "@/components/event-volume";
 import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
@@ -53,7 +53,7 @@ function EventVolume() {
           </Trans>
         }
         actions={
-          <DayRangeSelect
+          <DayRangePicker
             value={days}
             onChange={(next) =>
               void navigate({ search: { days: daysSearchOf(next) }, replace: true })

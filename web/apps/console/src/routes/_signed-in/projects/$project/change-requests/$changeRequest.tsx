@@ -1,12 +1,12 @@
 import type { ChangeRequest, ChangeRequestDecision } from "@flagnetic/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { ChangeRequestActions } from "@/components/change-request-actions";
 import { ChangeRequestDiff } from "@/components/change-request-diff";
@@ -76,15 +76,6 @@ function ChangeRequestNotFound({ project }: { project: string }) {
         </Link>
       </Button>
     </Page>
-  );
-}
-
-function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }
 
@@ -188,9 +179,9 @@ function ChangeRequestPage({
       <Card aria-labelledby="summary">
         <CardHeader title={<Trans>Summary</Trans>} titleId="summary" />
         <CardContent>
-          <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+          <KeyValue layout="columns">
             {changeRequest.flag ? (
-              <Fact term={<Trans>Flag</Trans>}>
+              <KeyValueItem term={<Trans>Flag</Trans>}>
                 <Link
                   to="/projects/$project/flags/$flag"
                   params={{ project, flag: changeRequest.flag }}
@@ -198,10 +189,10 @@ function ChangeRequestPage({
                 >
                   {changeRequest.flag}
                 </Link>
-              </Fact>
+              </KeyValueItem>
             ) : null}
             {changeRequest.segment ? (
-              <Fact term={<Trans>Segment</Trans>}>
+              <KeyValueItem term={<Trans>Segment</Trans>}>
                 <Link
                   to="/projects/$project/segments/$segment"
                   params={{ project, segment: changeRequest.segment }}
@@ -209,10 +200,10 @@ function ChangeRequestPage({
                 >
                   {changeRequest.segment}
                 </Link>
-              </Fact>
+              </KeyValueItem>
             ) : null}
             {changeRequest.experiment ? (
-              <Fact term={<Trans>Experiment</Trans>}>
+              <KeyValueItem term={<Trans>Experiment</Trans>}>
                 <Link
                   to="/projects/$project/experiments/$experiment"
                   params={{ project, experiment: changeRequest.experiment }}
@@ -220,10 +211,10 @@ function ChangeRequestPage({
                 >
                   {changeRequest.experiment}
                 </Link>
-              </Fact>
+              </KeyValueItem>
             ) : null}
             {changeRequest.environment ? (
-              <Fact term={<Trans>Environment</Trans>}>
+              <KeyValueItem term={<Trans>Environment</Trans>}>
                 <Link
                   to="/projects/$project/environments/$environment"
                   params={{ project, environment: changeRequest.environment }}
@@ -237,26 +228,23 @@ function ChangeRequestPage({
                     <ProtectedMark />
                   </>
                 ) : null}
-              </Fact>
+              </KeyValueItem>
             ) : null}
-            <Fact term={<Trans>Based on</Trans>}>
+            <KeyValueItem term={<Trans>Based on</Trans>}>
               <Trans>Version {baseVersion}</Trans>
-            </Fact>
-            <Fact term={<Trans>Author</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Author</Trans>}>
               {author.kind === "token" ? <Trans>{authorName} (project token)</Trans> : authorName}
-            </Fact>
-            <Fact term={<Trans>Created</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Created</Trans>}>
               <Moment at={changeRequest.created_at} />
-            </Fact>
+            </KeyValueItem>
             {changeRequest.description ? (
-              <div className="flex flex-col gap-0.5 sm:col-span-3">
-                <dt className="text-muted-foreground">
-                  <Trans>Description</Trans>
-                </dt>
-                <dd className="whitespace-pre-wrap">{changeRequest.description}</dd>
-              </div>
+              <KeyValueItem term={<Trans>Description</Trans>} className="col-span-full">
+                <span className="whitespace-pre-wrap">{changeRequest.description}</span>
+              </KeyValueItem>
             ) : null}
-          </dl>
+          </KeyValue>
         </CardContent>
       </Card>
 
@@ -264,10 +252,10 @@ function ChangeRequestPage({
         <Card aria-labelledby="schedule">
           <CardHeader title={<Trans>Schedule</Trans>} titleId="schedule" />
           <CardContent>
-            <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+            <KeyValue layout="columns">
               {/* Only a change request that can still apply has a time ahead of it. */}
               {changeRequest.apply_at !== null && waiting ? (
-                <Fact term={<Trans>Applies at</Trans>}>
+                <KeyValueItem term={<Trans>Applies at</Trans>}>
                   <Moment at={changeRequest.apply_at} />
                   {state === "open" || state === "draft" ? (
                     <>
@@ -275,10 +263,10 @@ function ChangeRequestPage({
                       <Trans>once approved</Trans>
                     </>
                   ) : null}
-                </Fact>
+                </KeyValueItem>
               ) : null}
               {applied_at !== null ? (
-                <Fact term={<Trans>Applied</Trans>}>
+                <KeyValueItem term={<Trans>Applied</Trans>}>
                   <Moment at={applied_at} />
                   {applied_by ? (
                     <>
@@ -286,9 +274,9 @@ function ChangeRequestPage({
                       {applied_by.kind === "system" ? t`at its scheduled time` : applied_by.name}
                     </>
                   ) : null}
-                </Fact>
+                </KeyValueItem>
               ) : null}
-            </dl>
+            </KeyValue>
             {changeRequest.schedule_failure !== null ? (
               <ScheduleFailureNotice failure={changeRequest.schedule_failure} state={state} />
             ) : null}

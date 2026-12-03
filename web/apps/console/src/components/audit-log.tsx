@@ -1,5 +1,6 @@
 import type { AuditEntry } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
+import { ContextPanelOpener } from "@/components/ui/context-panel";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { HistoryIcon } from "lucide-react";
@@ -136,7 +137,12 @@ export function AuditLog({ filters, EntryLink }: AuditLogProps) {
         }}
         chips={filters.chips}
         onRemoveChip={filters.removeChip}
-        onClearAll={filters.clearFacets}
+        facets={
+          <ContextPanelOpener>
+            <Trans>Filters</Trans>
+          </ContextPanelOpener>
+        }
+        onReset={filters.clearFacets}
         actions={<DownloadAudit scope={scope} search={search} />}
       />
       {page.isError ? (

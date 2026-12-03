@@ -138,6 +138,7 @@ export function TokenCreateForm(props: TokenCreateFormProps) {
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) => create.mutate(values))}
       onCancel={onCancel}
       submitLabel={<Trans>Create token</Trans>}

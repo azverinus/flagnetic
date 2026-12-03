@@ -1,11 +1,12 @@
 import type { Sink } from "@flagnetic/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { KeyRoundIcon, PlayIcon, PowerOffIcon, SendIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
@@ -213,22 +214,24 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
       />
       <Card>
         <CardContent>
-          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-            <Fact label={<Trans>Health</Trans>}>
+          <KeyValue layout="columns">
+            <KeyValueItem term={<Trans>Health</Trans>}>
               <SinkHealthBadge sink={sink} />
-            </Fact>
-            <Fact label={<Trans>Enabled</Trans>}>{sink.enabled ? t`Yes` : t`No`}</Fact>
-            <Fact label={<Trans>Lag</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Enabled</Trans>}>
+              {sink.enabled ? t`Yes` : t`No`}
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Lag</Trans>}>
               {sink.lag_seconds === null ? (
                 <span className="text-muted-foreground">—</span>
               ) : (
                 formatLag(i18n, sink.lag_seconds)
               )}
-            </Fact>
-            <Fact label={<Trans>At risk</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>At risk</Trans>}>
               <SinkAtRisk sink={sink} />
-            </Fact>
-          </dl>
+            </KeyValueItem>
+          </KeyValue>
         </CardContent>
       </Card>
       <SinkAlerts project={project} sink={sink} onResumed={remember} />
@@ -373,14 +376,5 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
         </p>
       </ConfirmDialog>
     </Page>
-  );
-}
-
-function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }

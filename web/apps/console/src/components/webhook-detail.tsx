@@ -1,10 +1,11 @@
 import type { Webhook } from "@flagnetic/api";
 import { Card, CardContent } from "@/components/ui/card";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRoundIcon, PowerIcon, SendIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Moment } from "@/components/moment";
@@ -33,15 +34,6 @@ import {
   webhookQuery,
   webhooksKey,
 } from "@/lib/webhooks";
-
-function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="text-sm break-all">{children}</dd>
-    </div>
-  );
-}
 
 /**
  * One subscription: its settings and its delivery log in two tabs, with
@@ -233,13 +225,17 @@ function WebhookPage({
       ) : null}
       <Card>
         <CardContent>
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Fact term={<Trans>Sent</Trans>}>{describeEvents(i18n, webhook.events)}</Fact>
-            <Fact term={<Trans>Last success</Trans>}>
+          <KeyValue layout="columns">
+            <KeyValueItem term={<Trans>Sent</Trans>}>
+              {describeEvents(i18n, webhook.events)}
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Last success</Trans>}>
               <Moment value={webhook.last_success_at} />
-            </Fact>
-            <Fact term={<Trans>Failures in a row</Trans>}>{webhook.consecutive_failures}</Fact>
-            <Fact term={<Trans>Previous secret</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Failures in a row</Trans>}>
+              {webhook.consecutive_failures}
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Previous secret</Trans>}>
               {webhook.previous_secret_expires_at ? (
                 <Trans>
                   Signs until <Moment value={webhook.previous_secret_expires_at} />
@@ -247,8 +243,8 @@ function WebhookPage({
               ) : (
                 <Trans>None</Trans>
               )}
-            </Fact>
-          </dl>
+            </KeyValueItem>
+          </KeyValue>
         </CardContent>
       </Card>
       <Tabs

@@ -83,17 +83,8 @@ function EntryDetail({
   entry: AuditEntry;
   place: AuditEntrySheetProps["place"];
 }) {
-  const { i18n, t } = useLingui();
+  const { i18n } = useLingui();
   const changeHeading = useId();
-  const rows = changeRows(entry.before, entry.after);
-  const none = (
-    <span className="font-sans italic">
-      {t({
-        message: "none",
-        comment: "An audit entry's value before a creation or after a deletion.",
-      })}
-    </span>
-  );
   const termClassName = "text-xs font-medium text-muted-foreground";
   return (
     <div className="flex flex-col gap-6 text-sm">
@@ -151,50 +142,68 @@ function EntryDetail({
         <h3 id={changeHeading} className="font-medium">
           <Trans>Before and after</Trans>
         </h3>
-        {rows.length === 0 ? (
-          <p className="text-muted-foreground">
-            <Trans>The entry records no values.</Trans>
-          </p>
-        ) : (
-          <div className="relative max-w-full overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
-              <caption className="sr-only">{t`Values before and after the change`}</caption>
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th scope="col" className="py-1.5 pr-3 font-medium">
-                    <Trans>Field</Trans>
-                  </th>
-                  <th scope="col" className="py-1.5 pr-3 font-medium">
-                    <Trans>Before</Trans>
-                  </th>
-                  <th scope="col" className="py-1.5 font-medium">
-                    <Trans>After</Trans>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.field}
-                    className={cn("border-b align-top", !row.changed && "text-muted-foreground")}
-                  >
-                    <th scope="row" className="py-1.5 pr-3 text-left font-mono font-normal">
-                      {row.field}
-                      {row.changed ? (
-                        <span className="ml-1.5 rounded-sm bg-accent px-1 py-0.5 font-sans text-[0.65rem] text-accent-foreground">
-                          <Trans>changed</Trans>
-                        </span>
-                      ) : null}
-                    </th>
-                    <td className="py-1.5 pr-3 font-mono break-all">{row.before ?? none}</td>
-                    <td className="py-1.5 font-mono break-all">{row.after ?? none}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <BeforeAfter before={entry.before} after={entry.after} />
       </section>
+    </div>
+  );
+}
+
+/**
+ * An audit entry's fields before and after, one row each, the ones that
+ * changed marked; nothing before a creation, nothing after a deletion.
+ */
+export function BeforeAfter({ before, after }: { before: unknown; after: unknown }) {
+  const { t } = useLingui();
+  const rows = changeRows(before, after);
+  const none = (
+    <span className="font-sans italic">
+      {t({
+        message: "none",
+        comment: "An audit entry's value before a creation or after a deletion.",
+      })}
+    </span>
+  );
+  return rows.length === 0 ? (
+    <p className="text-muted-foreground">
+      <Trans>The entry records no values.</Trans>
+    </p>
+  ) : (
+    <div className="relative max-w-full overflow-x-auto">
+      <table className="w-full border-collapse text-xs">
+        <caption className="sr-only">{t`Values before and after the change`}</caption>
+        <thead>
+          <tr className="border-b text-left text-muted-foreground">
+            <th scope="col" className="py-1.5 pr-3 font-medium">
+              <Trans>Field</Trans>
+            </th>
+            <th scope="col" className="py-1.5 pr-3 font-medium">
+              <Trans>Before</Trans>
+            </th>
+            <th scope="col" className="py-1.5 font-medium">
+              <Trans>After</Trans>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.field}
+              className={cn("border-b align-top", !row.changed && "text-muted-foreground")}
+            >
+              <th scope="row" className="py-1.5 pr-3 text-left font-mono font-normal">
+                {row.field}
+                {row.changed ? (
+                  <span className="ml-1.5 rounded-sm bg-accent px-1 py-0.5 font-sans text-[0.65rem] text-accent-foreground">
+                    <Trans>changed</Trans>
+                  </span>
+                ) : null}
+              </th>
+              <td className="py-1.5 pr-3 font-mono break-all">{row.before ?? none}</td>
+              <td className="py-1.5 font-mono break-all">{row.after ?? none}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { EllipsisIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,14 @@ export type PageHeaderProps = {
   title: string;
   /** Above the title: the way up from this page, when it is not the shell's breadcrumb. */
   breadcrumb?: ReactNode;
+  /** Beside the title: one badge naming the object's state, such as Archived. */
+  badge?: ReactNode;
+  /**
+   * Under the title, one line of facts about the object separated by dots:
+   * its key with a copy button, its type, its owner, its tags. An absent
+   * fact (null, undefined, false) is left out with its dot.
+   */
+  meta?: readonly ReactNode[];
   description?: ReactNode;
   /**
    * The page's buttons, the primary one last. At most one is filled; the
@@ -49,6 +57,8 @@ export type PageHeaderProps = {
 export function PageHeader({
   title,
   breadcrumb,
+  badge,
+  meta,
   description,
   actions,
   more,
@@ -56,6 +66,9 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t } = useLingui();
   const bar = useRef<HTMLDivElement>(null);
+  const facts = (meta ?? []).filter(
+    (fact) => fact !== null && fact !== undefined && fact !== false && fact !== "",
+  );
   useEffect(() => {
     if (import.meta.env.PROD) return;
     const filled = bar.current?.querySelectorAll('[data-variant="default"]').length ?? 0;
@@ -72,9 +85,12 @@ export function PageHeader({
     <header className={cn("flex min-w-0 flex-col gap-2", className)}>
       {breadcrumb}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <PageTitle className="min-w-0 flex-1 truncate" title={title}>
-          {title}
-        </PageTitle>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <PageTitle className="min-w-0 truncate" title={title}>
+            {title}
+          </PageTitle>
+          {badge ? <span className="shrink-0">{badge}</span> : null}
+        </div>
         {actions || more ? (
           <div ref={bar} className="flex flex-wrap items-center gap-2 [&>*]:h-8">
             {actions}
@@ -91,6 +107,18 @@ export function PageHeader({
           </div>
         ) : null}
       </div>
+      {facts.length > 0 ? (
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          {facts.map((fact, index) => (
+            <Fragment key={index}>
+              {index > 0 ? (
+                <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/60" />
+              ) : null}
+              <span className="flex min-w-0 items-center gap-1.5">{fact}</span>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
       {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
     </header>
   );

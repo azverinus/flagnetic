@@ -182,8 +182,8 @@ test.describe("evaluations and event volume", () => {
     await expect(table.getByRole("row", { name: /Remote evaluations/ })).toContainText("1");
 
     // Another range is kept in the address and asked for again.
-    await page.getByRole("combobox", { name: "Range" }).click();
-    await page.getByRole("option", { name: "Last 7 days" }).click();
+    await page.getByRole("button", { name: /^Range:/ }).click();
+    await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
     await expect(page).toHaveURL(/days=7/);
     await expect(
       evaluations.getByRole("img", { name: /^Reported by SDKs: 7 over 7 days/ }),

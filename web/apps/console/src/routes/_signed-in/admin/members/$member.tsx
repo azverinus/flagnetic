@@ -1,10 +1,10 @@
 import { msg } from "@lingui/core/macro";
 import { Card, CardContent } from "@/components/ui/card";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 
 import { MemberActions, ProvisionedReason } from "@/components/member-actions";
 import { MemberIdentities } from "@/components/member-identities";
@@ -79,10 +79,12 @@ function MemberPage() {
       )}
       <Card>
         <CardContent>
-          <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <Detail term={<Trans>Status</Trans>}>{memberStatusName(i18n, shown.status)}</Detail>
+          <KeyValue layout="columns">
+            <KeyValueItem term={<Trans>Status</Trans>}>
+              {memberStatusName(i18n, shown.status)}
+            </KeyValueItem>
             {shown.provider === null ? null : (
-              <Detail term={<Trans>Provisioned by</Trans>}>
+              <KeyValueItem term={<Trans>Provisioned by</Trans>}>
                 <Link
                   to="/admin/auth-providers/$provider"
                   params={{ provider: shown.provider }}
@@ -90,15 +92,15 @@ function MemberPage() {
                 >
                   {shown.provider}
                 </Link>
-              </Detail>
+              </KeyValueItem>
             )}
-            <Detail term={<Trans>Instance admin</Trans>}>
+            <KeyValueItem term={<Trans>Instance admin</Trans>}>
               {shown.instance_admin ? t`Yes` : t`No`}
-            </Detail>
-            <Detail term={<Trans>Projects</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Projects</Trans>}>
               {formatNumber(i18n, shown.project_count)}
-            </Detail>
-            <Detail term={<Trans>Last sign-in</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Last sign-in</Trans>}>
               {shown.last_sign_in_at ? (
                 <time dateTime={shown.last_sign_in_at}>
                   {formatDateTime(i18n, shown.last_sign_in_at)}
@@ -106,11 +108,11 @@ function MemberPage() {
               ) : (
                 t`Never`
               )}
-            </Detail>
-            <Detail term={<Trans>Member since</Trans>}>
+            </KeyValueItem>
+            <KeyValueItem term={<Trans>Member since</Trans>}>
               <time dateTime={shown.created_at}>{formatDateTime(i18n, shown.created_at)}</time>
-            </Detail>
-          </dl>
+            </KeyValueItem>
+          </KeyValue>
         </CardContent>
       </Card>
       <Tabs
@@ -152,14 +154,5 @@ function MemberNotFound() {
         </Link>
       </Button>
     </Page>
-  );
-}
-
-function Detail({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
   );
 }

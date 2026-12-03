@@ -1,5 +1,6 @@
 import type { AuthProvider, AuthProviderTest } from "@flagnetic/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -325,16 +326,16 @@ function TestResult({
           }
         />
         <CardContent>
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-            <Row term={<Trans>Entity ID</Trans>} value={result.idp_entity_id} />
-            <Row term={<Trans>Sign-on URL</Trans>} value={result.idp_sso_url} />
+          <KeyValue>
+            <CodeRow term={<Trans>Entity ID</Trans>} value={result.idp_entity_id} />
+            <CodeRow term={<Trans>Sign-on URL</Trans>} value={result.idp_sso_url} />
             <dt className="text-muted-foreground">
               <Trans>Signing certificates</Trans>
             </dt>
             <dd>
               <IdPCertificates certificates={result.idp_certificates ?? []} />
             </dd>
-          </dl>
+          </KeyValue>
         </CardContent>
       </Card>
     );
@@ -353,15 +354,21 @@ function TestResult({
         }
       />
       <CardContent>
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-          <Row term={<Trans>Issuer</Trans>} value={result.issuer} />
-          <Row term={<Trans>Authorization endpoint</Trans>} value={result.authorization_endpoint} />
-          <Row term={<Trans>Token endpoint</Trans>} value={result.token_endpoint} />
-          <Row term={<Trans>Keys</Trans>} value={result.jwks_uri} />
-          <Row term={<Trans>User info endpoint</Trans>} value={result.userinfo_endpoint} />
-          <Row term={<Trans>Scopes it lists</Trans>} value={result.scopes_supported?.join(" ")} />
-          <Row term={<Trans>PKCE methods</Trans>} value={methods?.join(" ")} />
-        </dl>
+        <KeyValue>
+          <CodeRow term={<Trans>Issuer</Trans>} value={result.issuer} />
+          <CodeRow
+            term={<Trans>Authorization endpoint</Trans>}
+            value={result.authorization_endpoint}
+          />
+          <CodeRow term={<Trans>Token endpoint</Trans>} value={result.token_endpoint} />
+          <CodeRow term={<Trans>Keys</Trans>} value={result.jwks_uri} />
+          <CodeRow term={<Trans>User info endpoint</Trans>} value={result.userinfo_endpoint} />
+          <CodeRow
+            term={<Trans>Scopes it lists</Trans>}
+            value={result.scopes_supported?.join(" ")}
+          />
+          <CodeRow term={<Trans>PKCE methods</Trans>} value={methods?.join(" ")} />
+        </KeyValue>
         {lacksS256 ? (
           <p
             role="status"
@@ -379,14 +386,12 @@ function TestResult({
   );
 }
 
-function Row({ term, value }: { term: ReactNode; value: string | undefined }) {
+/** A value the provider answered, left out where it gave none. */
+function CodeRow({ term, value }: { term: ReactNode; value: string | undefined }) {
   if (value === undefined || value === "") return null;
   return (
-    <>
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd>
-        <code className="font-mono text-xs break-all">{value}</code>
-      </dd>
-    </>
+    <KeyValueItem term={term}>
+      <code className="font-mono text-xs break-all">{value}</code>
+    </KeyValueItem>
   );
 }

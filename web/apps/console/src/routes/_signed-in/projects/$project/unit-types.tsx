@@ -244,6 +244,7 @@ function UnitTypeForm({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={send(conflicts.version)}
       onCancel={onDone}
       submitLabel={unitType ? <Trans>Save</Trans> : <Trans>Create unit type</Trans>}

@@ -8,6 +8,7 @@ import { FlagIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { Can } from "@/components/can";
+import { ContextPanelOpener } from "@/components/ui/context-panel";
 import { FlagsPanel, useFlagsFilters } from "@/components/flags-panel";
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
@@ -127,7 +128,12 @@ function Flags() {
             }}
             chips={chips}
             onRemoveChip={removeChip}
-            onClearAll={clearFacets}
+            facets={
+              <ContextPanelOpener>
+                <Trans>Filters</Trans>
+              </ContextPanelOpener>
+            }
+            onReset={clearFacets}
           />
           <FlagsPages
             project={project}

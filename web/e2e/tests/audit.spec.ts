@@ -97,7 +97,7 @@ async function expectChosen(page: Page, label: string, option: string) {
   else await expect(radio).toBeChecked();
 }
 
-const clearFilters = (page: Page) => page.getByRole("button", { name: "Clear all" });
+const clearFilters = (page: Page) => page.getByRole("button", { name: "Reset" });
 
 test("project audit log: filters, the entry with its before and after, and paging", async ({
   page,

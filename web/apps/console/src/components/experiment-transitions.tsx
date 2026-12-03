@@ -613,6 +613,7 @@ function GrowForm({
 
   return (
     <DialogForm
+      dirty={text.trim() !== ""}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Grow traffic allocation</Trans>}
@@ -702,6 +703,7 @@ function StopForm({
 
   return (
     <DialogForm
+      dirty={draft.outcome !== "winner" || draft.winner !== "" || draft.note.trim() !== ""}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Stop experiment</Trans>}
@@ -913,6 +915,7 @@ function CloneForm({
 
   return (
     <DialogForm
+      dirty={draft.key.trim() !== "" || draft.name.trim() !== ""}
       onSubmit={submit}
       onCancel={onDone}
       submitLabel={<Trans>Clone experiment</Trans>}
@@ -1090,6 +1093,7 @@ function NoteForm({
   const issue = noteIssue(i18n, text);
   return (
     <DialogForm
+      dirty={text.trim() !== note.trim()}
       onSubmit={(event) => {
         event.preventDefault();
         if (issue === undefined) onSave(text.trim());

@@ -101,6 +101,7 @@ function EnableForm({
   };
   return (
     <DialogForm
+      dirty={mode !== "now" || from !== ""}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Enable sink</Trans>}

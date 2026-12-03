@@ -1,9 +1,9 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
 import { WebhookLink } from "@/components/webhook-link";
@@ -67,45 +67,40 @@ export function WebhookDisabledBanner({ scope }: { scope: WebhookScope }) {
   if (disabled.length === 0) return null;
   return (
     <Page band>
-      <div
+      <Banner
+        tone="error"
         role="status"
-        className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        title={t`${plural(disabled.length, {
+          one: "The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.",
+          other:
+            "The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.",
+        })}`}
       >
-        <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="font-medium">
-            {t`${plural(disabled.length, {
-              one: "The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.",
-              other:
-                "The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.",
-            })}`}
-          </p>
-          <ul className="flex flex-col gap-2">
-            {disabled.map((webhook) => {
-              const { name } = webhook;
-              return (
-                <li key={webhook.id} className="flex flex-wrap items-center gap-3">
-                  <WebhookLink
-                    scope={scope}
-                    webhook={webhook.id}
-                    className="font-medium underline-offset-4 hover:underline"
-                  >
-                    {name}
-                  </WebhookLink>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={enable.isPending}
-                    onClick={() => enable.mutate(webhook.id)}
-                  >
-                    <Trans>Enable {name}</Trans>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
+        <ul className="flex flex-col gap-2">
+          {disabled.map((webhook) => {
+            const { name } = webhook;
+            return (
+              <li key={webhook.id} className="flex flex-wrap items-center gap-3">
+                <WebhookLink
+                  scope={scope}
+                  webhook={webhook.id}
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {name}
+                </WebhookLink>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={enable.isPending}
+                  onClick={() => enable.mutate(webhook.id)}
+                >
+                  <Trans>Enable {name}</Trans>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </Banner>
     </Page>
   );
 }

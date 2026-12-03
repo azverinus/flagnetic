@@ -1,5 +1,6 @@
 import type { ChangeRequest } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
+import { ContextPanelOpener } from "@/components/ui/context-panel";
 import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -41,7 +42,16 @@ function ChangeRequests() {
   return (
     <Page>
       <PageHeader title={t`Change requests`} />
-      <Toolbar chips={chips} onRemoveChip={removeChip} onClearAll={clearFacets} />
+      <Toolbar
+        chips={chips}
+        onRemoveChip={removeChip}
+        facets={
+          <ContextPanelOpener>
+            <Trans>Filters</Trans>
+          </ContextPanelOpener>
+        }
+        onReset={clearFacets}
+      />
       <ChangeRequestPages
         project={project}
         search={search}

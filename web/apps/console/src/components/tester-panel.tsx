@@ -21,6 +21,7 @@ import {
 } from "react";
 
 import { ListValueInput, ScalarValueInput } from "@/components/condition-row";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -507,21 +508,6 @@ function useReason(reason: string): { label: string; meaning: string } {
   }
 }
 
-/** One fact of the result, its term naming the value for assistive technology. */
-function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
-  const id = useId();
-  return (
-    <>
-      <dt id={id} className="text-xs font-medium text-muted-foreground">
-        {term}
-      </dt>
-      <dd aria-labelledby={id} className="min-w-0 break-words">
-        {children}
-      </dd>
-    </>
-  );
-}
-
 function TesterResult({ outcome }: { outcome: Outcome }) {
   const { i18n, t } = useLingui();
   const { result, withDraft, rule } = outcome;
@@ -554,8 +540,8 @@ function TesterResult({ outcome }: { outcome: Outcome }) {
           )}
         </p>
       ) : null}
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
-        <Fact term={<Trans>Value</Trans>}>
+      <KeyValue named>
+        <KeyValueItem term={<Trans>Value</Trans>}>
           {result.value === undefined ? (
             <span className="text-muted-foreground">
               <Trans>No value</Trans>
@@ -563,20 +549,20 @@ function TesterResult({ outcome }: { outcome: Outcome }) {
           ) : (
             <code className="font-mono text-xs">{stringifyLossless(result.value)}</code>
           )}
-        </Fact>
+        </KeyValueItem>
         {result.variation !== undefined ? (
-          <Fact term={<Trans>Variation</Trans>}>
+          <KeyValueItem term={<Trans>Variation</Trans>}>
             <code className="font-mono text-xs">{result.variation}</code>
-          </Fact>
+          </KeyValueItem>
         ) : null}
-        <Fact term={<Trans>Evaluation reason</Trans>}>
+        <KeyValueItem term={<Trans>Evaluation reason</Trans>}>
           <span className="flex flex-col">
             <span className="font-medium">{reason.label}</span>
             <span className="text-muted-foreground">{reason.meaning}</span>
           </span>
-        </Fact>
+        </KeyValueItem>
         {result.rule_id !== undefined ? (
-          <Fact term={<Trans>Rule</Trans>}>
+          <KeyValueItem term={<Trans>Rule</Trans>}>
             {position === undefined ? (
               <code className="font-mono text-xs">{result.rule_id}</code>
             ) : rule?.unsaved ? (
@@ -584,31 +570,31 @@ function TesterResult({ outcome }: { outcome: Outcome }) {
             ) : (
               <Trans>Rule {position}</Trans>
             )}
-          </Fact>
+          </KeyValueItem>
         ) : null}
         {bucket !== undefined ? (
-          <Fact term={<Trans>Bucket</Trans>}>
+          <KeyValueItem term={<Trans>Bucket</Trans>}>
             <Trans>
               {bucket} of {total}
             </Trans>
-          </Fact>
+          </KeyValueItem>
         ) : null}
         {result.salt ? (
-          <Fact term={<Trans>Salt</Trans>}>
+          <KeyValueItem term={<Trans>Salt</Trans>}>
             <code className="font-mono text-xs break-all">{result.salt}</code>
-          </Fact>
+          </KeyValueItem>
         ) : null}
         {result.prerequisite ? (
-          <Fact term={<Trans>Prerequisite</Trans>}>
+          <KeyValueItem term={<Trans>Prerequisite</Trans>}>
             <code className="font-mono text-xs">{result.prerequisite}</code>
-          </Fact>
+          </KeyValueItem>
         ) : null}
         {result.error_code ? (
-          <Fact term={<Trans>Error</Trans>}>
+          <KeyValueItem term={<Trans>Error</Trans>}>
             <code className="font-mono text-xs">{result.error_code}</code>
-          </Fact>
+          </KeyValueItem>
         ) : null}
-      </dl>
+      </KeyValue>
     </section>
   );
 }

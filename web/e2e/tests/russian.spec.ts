@@ -515,7 +515,7 @@ test.describe("the console in Russian", () => {
         "За эти дни ни один SDK не сообщил о вычислении флага в этом окружении.",
       ),
     ).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Период" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Период:/ })).toBeVisible();
     await expectNoSeriousViolations(page, "a flag's evaluations in Russian");
 
     await page.goto(`/projects/${own}/event-volume`);
@@ -694,7 +694,7 @@ test.describe("the console in Russian", () => {
     await panel.getByLabel("С", { exact: true }).press("Enter");
     await expect(page).toHaveURL(/from=2020-01-01/);
     await expect(page.getByRole("list", { name: "Действующие фильтры" })).toContainText("С:");
-    await expect(page.getByRole("button", { name: "Сбросить всё" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Сбросить фильтры" })).toBeVisible();
     await expectNoSeriousViolations(page, "the audit log with its download in Russian");
 
     await page.goto(`/projects/${doomed}/settings`);

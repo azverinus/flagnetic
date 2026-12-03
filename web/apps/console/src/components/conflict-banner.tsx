@@ -1,9 +1,9 @@
 import type { AuditEntry } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { NamedDiff } from "@/components/structural-diff-view";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/i18n/format";
 import { diffNamed, type NamedLike } from "@/lib/structural-diff";
@@ -53,22 +53,12 @@ export function ConflictBanner({ subject, entry, diff, actions }: ConflictBanner
       );
   }
   return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive/5 p-4 text-sm"
-    >
-      <p className="flex items-start gap-2 font-medium">
-        <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-        {sentence}
+    <Banner tone="error" role="alert" title={sentence} action={actions}>
+      <p>
+        <Trans>Their change:</Trans>
       </p>
-      <div className="flex flex-col gap-1.5">
-        <p className="text-muted-foreground">
-          <Trans>Their change:</Trans>
-        </p>
-        {diff}
-      </div>
-      <div className="flex flex-wrap gap-2">{actions}</div>
-    </div>
+      <div className="text-foreground">{diff}</div>
+    </Banner>
   );
 }
 

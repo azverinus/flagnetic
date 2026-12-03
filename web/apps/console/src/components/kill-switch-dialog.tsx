@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogActions } from "@/components/ui/dialog";
+import { Dialog, DialogActions, useDialogDirty, useDialogGuard } from "@/components/ui/dialog";
 import { FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,6 +68,9 @@ function KillSwitch({
   const keyField = useId();
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
+  // A reason or a key typed is asked about before Escape or Cancel drops it.
+  useDialogDirty(reason.trim() !== "" || typed.trim() !== "");
+  const guard = useDialogGuard();
   const answered = useConfigurationAnswer(project, flag.key);
   const lastUse = useQuery(
     flagEntriesQuery(project, flag.id, { environment: environment.id, killSwitch: true, limit: 1 }),
@@ -165,7 +168,7 @@ function KillSwitch({
       ) : null}
       <FormRefusal refusal={kill.error} />
       <DialogActions>
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={() => (guard ? guard.requestClose(onDone) : onDone())}>
           <Trans>Cancel</Trans>
         </Button>
         <Button

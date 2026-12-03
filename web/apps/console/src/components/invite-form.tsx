@@ -94,6 +94,7 @@ export function InviteForm({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) =>
         onSubmit({
           email: values.email.trim(),

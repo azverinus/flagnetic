@@ -1,18 +1,9 @@
 import type { ChangeRequest, ScheduleFailure } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { CircleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
+import { Banner } from "@/components/ui/banner";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { formatDateTime } from "@/i18n/format";
-
-function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 /**
  * Why the scheduler could not apply the change request at its time. It
@@ -29,30 +20,20 @@ export function ScheduleFailureNotice({
 }) {
   const { code, message, attempts } = failure;
   return (
-    <section
-      aria-labelledby="schedule-failure"
-      className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
-    >
-      <h2 id="schedule-failure" className="flex items-center gap-2 text-base font-medium">
-        <CircleAlertIcon aria-hidden className="size-4 shrink-0 text-destructive" />
-        <Trans>The scheduled application failed</Trans>
-      </h2>
-      <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-3">
-        <Fact term={<Trans>Last attempt</Trans>}>
+    <Banner tone="error" title={<Trans>The scheduled application failed</Trans>}>
+      <KeyValue layout="columns" className="text-foreground">
+        <KeyValueItem term={<Trans>Last attempt</Trans>}>
           <TimeOf at={failure.at} />
-        </Fact>
-        <Fact term={<Trans>Attempts failed in a row</Trans>}>{attempts}</Fact>
-        <Fact term={<Trans>Code</Trans>}>
+        </KeyValueItem>
+        <KeyValueItem term={<Trans>Attempts failed in a row</Trans>}>{attempts}</KeyValueItem>
+        <KeyValueItem term={<Trans>Code</Trans>}>
           <code className="font-mono text-xs">{code}</code>
-        </Fact>
-        <div className="flex flex-col gap-0.5 sm:col-span-3">
-          <dt className="text-muted-foreground">
-            <Trans>Reason</Trans>
-          </dt>
-          <dd className="whitespace-pre-wrap">{message}</dd>
-        </div>
-      </dl>
-      <p>
+        </KeyValueItem>
+        <KeyValueItem term={<Trans>Reason</Trans>} className="col-span-full">
+          <span className="whitespace-pre-wrap">{message}</span>
+        </KeyValueItem>
+      </KeyValue>
+      <p className="text-foreground">
         {state === "superseded" ? (
           <Trans>
             It was superseded afterwards, so it is not applied. Copy it to propose it again.
@@ -69,7 +50,7 @@ export function ScheduleFailureNotice({
           </Trans>
         )}
       </p>
-    </section>
+    </Banner>
   );
 }
 

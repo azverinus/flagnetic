@@ -1,16 +1,15 @@
 import { plural } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 
 import { Swatch, swatchOf } from "@/components/swatch";
-import { Field } from "@/components/ui/field";
-import { Select, SelectItem } from "@/components/ui/select";
+import { OptionPicker } from "@/components/ui/option-picker";
 import { formatDay, formatNumber, formatShortDay } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import { type DayRange, dayRanges, type StackedDays } from "@/lib/daily-counts";
 
 /** Picking how many days, today's included, a chart of daily counts covers. */
-export function DayRangeSelect({
+export function DayRangePicker({
   value,
   onChange,
 }: {
@@ -19,21 +18,18 @@ export function DayRangeSelect({
 }) {
   const { t } = useLingui();
   return (
-    <Field label={<Trans>Range</Trans>} className="w-40">
-      <Select
-        value={String(value)}
-        onValueChange={(next) => {
-          const days = dayRanges.find((range) => String(range) === next);
-          if (days !== undefined) onChange(days);
-        }}
-      >
-        {dayRanges.map((days) => (
-          <SelectItem key={days} value={String(days)}>
-            {t`${plural(days, { one: "Last # day", other: "Last # days" })}`}
-          </SelectItem>
-        ))}
-      </Select>
-    </Field>
+    <OptionPicker
+      label={t`Range`}
+      value={String(value)}
+      options={dayRanges.map((days) => ({
+        value: String(days),
+        label: t`${plural(days, { one: "Last # day", other: "Last # days" })}`,
+      }))}
+      onChange={(next) => {
+        const days = dayRanges.find((range) => String(range) === next);
+        if (days !== undefined) onChange(days);
+      }}
+    />
   );
 }
 

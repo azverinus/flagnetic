@@ -1,7 +1,7 @@
 import type { Flag } from "@flagnetic/api";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { fakeServer } from "@/test/fake-server";
 import { activateForTests, renderWithProviders } from "@/test/render";
@@ -23,14 +23,14 @@ function server() {
   });
 }
 
-function renderDialog(isProtected: boolean) {
+function renderDialog(isProtected: boolean, onOpenChange: (open: boolean) => void = () => {}) {
   return renderWithProviders(
     <KillSwitchDialog
       project="shop"
       flag={flag}
       environment={{ id: "e1", key: "production", name: "Production", protected: isProtected }}
       open
-      onOpenChange={() => {}}
+      onOpenChange={onOpenChange}
     />,
   );
 }
@@ -65,5 +65,28 @@ describe("the kill switch dialog", () => {
 
     expect(screen.queryByLabelText(/^Type .* to confirm$/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch off" })).toBeEnabled();
+  });
+
+  it("asks before Cancel drops a reason typed", async () => {
+    server();
+    const changed = vi.fn();
+    renderDialog(false, changed);
+
+    await userEvent.type(await screen.findByLabelText("Reason"), reason);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("dialog", { name: "Discard changes?" })).toBeInTheDocument();
+    expect(changed).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(changed).toHaveBeenCalledWith(false);
+  });
+
+  it("cancels at once with nothing typed", async () => {
+    server();
+    const changed = vi.fn();
+    renderDialog(false, changed);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(changed).toHaveBeenCalledWith(false);
   });
 });

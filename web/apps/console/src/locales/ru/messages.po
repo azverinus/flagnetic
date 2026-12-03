@@ -80,6 +80,10 @@ msgstr "{count, plural, one {# запрос на изменение ждёт в�
 msgid "{count, plural, one {# event type} other {# event types}}"
 msgstr "{count, plural, one {# тип событий} few {# типа событий} many {# типов событий} other {# типа событий}}"
 
+#: src/components/ui/facet-filter.tsx
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {Выбрано: #} few {Выбрано: #} many {Выбрано: #} other {Выбрано: #}}"
+
 #: src/components/import-project.tsx
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}"
@@ -441,6 +445,11 @@ msgstr "{revoked, plural, one {Отозвана # сессия.} few {Отозв
 #: src/components/webhook-detail.tsx
 msgid "{savedName} is saved."
 msgstr "{savedName} сохранён."
+
+#. Under a list: the rows shown, then all of them, such as 1–12 of 37 flags.
+#: src/components/ui/list-footer.tsx
+msgid "{shown} of {all}"
+msgstr "{shown} из {all}"
 
 #: src/components/needs-attention.tsx
 msgid "{sinkCount, plural, one {# sink needs attention} other {# sinks need attention}}"
@@ -961,6 +970,7 @@ msgstr "URL ACS"
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Action"
 msgstr "Действие"
 
@@ -968,6 +978,7 @@ msgstr "Действие"
 msgid "Action, key or actor"
 msgstr "Действие, ключ или инициатор"
 
+#: src/components/expandable-history.tsx
 #: src/components/overrides-section.tsx
 #: src/components/row-dialogs.tsx
 #: src/components/sink-recovery.tsx
@@ -992,6 +1003,7 @@ msgstr "Активность"
 
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Actor"
 msgstr "Инициатор"
 
@@ -1788,9 +1800,14 @@ msgid "Changed — {where}: {value}"
 msgstr "Изменено — {where}: {value}"
 
 #: src/components/audit-entry-sheet.tsx
+#: src/components/expandable-history.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Changes"
 msgstr "Изменения"
+
+#: src/components/expandable-history.tsx
+msgid "Changes of {action}"
+msgstr "Изменения: {action}"
 
 #: src/components/import-project.tsx
 msgid "Changes to {key}"
@@ -2119,9 +2136,9 @@ msgstr "Выбран: <0>{name}</0>"
 msgid "Claims"
 msgstr "Claims"
 
-#: src/components/ui/toolbar.tsx
-msgid "Clear all"
-msgstr "Сбросить всё"
+#: src/components/ui/facet-filter.tsx
+msgid "Clear"
+msgstr "Сбросить"
 
 #: src/components/audit-log.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -2485,6 +2502,10 @@ msgstr "Текущий"
 msgid "Current password"
 msgstr "Текущий пароль"
 
+#: src/components/ui/danger-zone.tsx
+msgid "Danger zone"
+msgstr "Опасная зона"
+
 #: src/components/personal-menu.tsx
 #: src/components/theme-choice.tsx
 msgid "Dark"
@@ -2786,9 +2807,14 @@ msgid "Disabled after persistent failure"
 msgstr "Отключён после постоянных сбоев"
 
 #: src/components/sink-recovery.tsx
+#: src/components/ui/dialog.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "Discard"
 msgstr "Сбросить"
+
+#: src/components/ui/dialog.tsx
+msgid "Discard changes?"
+msgstr "Сбросить изменения?"
 
 #: src/components/sink-recovery.tsx
 msgid "Discard dead letter"
@@ -3836,10 +3862,14 @@ msgid "Filter the segments"
 msgstr "Фильтр сегментов"
 
 #: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/change-requests-panel.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/flags-panel.tsx
-#: src/components/ui/toolbar.tsx
+#: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Filters"
 msgstr "Фильтры"
 
@@ -4586,6 +4616,10 @@ msgstr "JSON"
 msgid "JSON lines"
 msgstr "JSON lines"
 
+#: src/components/ui/dialog.tsx
+msgid "Keep editing"
+msgstr "Продолжить редактирование"
+
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/sink-editor.tsx
@@ -4876,6 +4910,7 @@ msgstr "Загрузить более старые доставки"
 msgid "Loading the project's environments and unit types…"
 msgstr "Загружаем окружения и типы юнитов проекта…"
 
+#: src/components/expandable-history.tsx
 #: src/components/ui/table.tsx
 msgid "Loading…"
 msgstr "Загрузка…"
@@ -5375,6 +5410,7 @@ msgid "Newest entries"
 msgstr "Самые новые записи"
 
 #: src/components/flag-history.tsx
+#: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5527,6 +5563,10 @@ msgstr "Участников пока нет."
 #: src/components/experiment-transitions.tsx
 msgid "No note."
 msgstr "Без заметки."
+
+#: src/components/ui/facet-filter.tsx
+msgid "No option matches."
+msgstr "Ничего не найдено."
 
 #: src/components/overrides-section.tsx
 msgid "No overrides in this environment."
@@ -6262,6 +6302,7 @@ msgid "Preview the import"
 msgstr "Просмотреть импорт"
 
 #: src/components/flag-history.tsx
+#: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -6787,6 +6828,10 @@ msgstr "Обязательно; его увидит автор, и он попа
 msgid "Required."
 msgstr "Обязательное поле."
 
+#: src/components/ui/toolbar.tsx
+msgid "Reset"
+msgstr "Сбросить фильтры"
+
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 msgid "Restore"
 msgstr "Восстановить"
@@ -7205,6 +7250,10 @@ msgstr "SDK перестанут получать флаг во всех окр�
 #: src/components/search-field.tsx
 msgid "Search"
 msgstr "Поиск"
+
+#: src/components/ui/facet-filter.tsx
+msgid "Search {label}"
+msgstr "Поиск: {label}"
 
 #: src/components/project-switcher.tsx
 msgid "Search projects"
@@ -9388,6 +9437,7 @@ msgstr "Этот вебхук отключён. Сначала включите 
 
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Time"
 msgstr "Время"
 
@@ -9984,6 +10034,10 @@ msgstr "Что использует ключ — чтобы потом отли�
 msgid "What uses the token, to tell it apart later"
 msgstr "Что использует токен — чтобы потом отличать его от других"
 
+#: src/components/ui/dialog.tsx
+msgid "What you entered here will be lost."
+msgstr "Введённое здесь будет потеряно."
+
 #: src/components/token-list.tsx
 msgid "Whatever uses the token is refused from now on. This cannot be undone."
 msgstr "Всё, что пользуется токеном, с этого момента получит отказ. Это нельзя отменить."
@@ -10001,8 +10055,8 @@ msgid "Where every event is posted, signed with the subscription's secret"
 msgstr "Куда отправляется каждое событие, подписанное секретом подписки"
 
 #: src/components/sink-editor.tsx
-msgid "Where the events are delivered. It cannot be changed afterwards."
-msgstr "Куда доставляются события. Позже изменить нельзя."
+msgid "Where the events are delivered, fixed once the sink is created"
+msgstr "Куда доставляются события; после создания приёмника не меняется"
 
 #: src/components/saml-provider-form.tsx
 msgid "Where the identity provider publishes its metadata"

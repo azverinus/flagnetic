@@ -410,6 +410,7 @@ export function SamlProviderForm({
   const formLevel = samlFieldsExplain(refusal) || taken ? undefined : conflicts.refusal(save.error);
   return layout === "dialog" ? (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={submit}
       onCancel={onCancel ?? (() => undefined)}
       submitLabel={<Trans>Add provider</Trans>}

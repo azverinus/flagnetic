@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activateForTests, renderWithProviders, renderWithRouter } from "@/test/render";
 
-import { ContextPanel, ContextPanelProvider, PanelGroup } from "./context-panel";
+import {
+  ContextPanel,
+  ContextPanelOpener,
+  ContextPanelProvider,
+  PanelGroup,
+} from "./context-panel";
 import { Toolbar } from "./toolbar";
 
 beforeEach(() => {
@@ -28,7 +33,7 @@ function narrow(width: number) {
 }
 
 describe("Toolbar", () => {
-  it("shows a chip for each facet in force, removable one by one or all at once", async () => {
+  it("shows a chip for each facet held outside it, removable one by one or all at once", async () => {
     narrow(1440);
     const user = userEvent.setup();
     const removed = vi.fn();
@@ -40,23 +45,40 @@ describe("Toolbar", () => {
           { id: "tag", label: "Tag: web" },
         ]}
         onRemoveChip={removed}
-        onClearAll={cleared}
+        onReset={cleared}
       />,
     );
 
     expect(screen.getByRole("list", { name: "Filters in force" })).toHaveTextContent("Tag: web");
     await user.click(screen.getByRole("button", { name: "Remove the filter Type: String" }));
     expect(removed).toHaveBeenCalledWith("type");
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(cleared).toHaveBeenCalled();
   });
 
-  it("has no chips and no Clear all while nothing is filtered", () => {
+  it("has no chips and no Reset while nothing is filtered", () => {
     narrow(1440);
-    renderWithProviders(<Toolbar chips={[]} onRemoveChip={noop} onClearAll={noop} />);
+    renderWithProviders(<Toolbar facets={<button>Type</button>} onReset={noop} />);
 
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
+  });
+
+  it("offers Reset while one of its facets is set", async () => {
+    narrow(1440);
+    const user = userEvent.setup();
+    const reset = vi.fn();
+    renderWithProviders(<Toolbar facets={<button>Type</button>} filtered onReset={reset} />);
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(reset).toHaveBeenCalled();
+  });
+
+  it("has no button of its own for a context panel", () => {
+    narrow(1100);
+    renderWithProviders(<Toolbar />);
+
+    expect(screen.queryByRole("button", { name: "Filters" })).not.toBeInTheDocument();
   });
 
   it("searches and sorts from the one row", async () => {
@@ -74,9 +96,6 @@ describe("Toolbar", () => {
           ],
           onChange: sorted,
         }}
-        chips={[]}
-        onRemoveChip={noop}
-        onClearAll={noop}
       />,
     );
 
@@ -90,14 +109,20 @@ describe("Toolbar", () => {
   });
 });
 
-describe("the toolbar's button for the panel", () => {
+describe("a context panel's opener among the facets", () => {
   function Frame() {
     return (
       <ContextPanelProvider>
         <ContextPanel label="Views and filters" startsOpenWide>
           <PanelGroup label="Views">views</PanelGroup>
         </ContextPanel>
-        <Toolbar chips={[]} onRemoveChip={noop} onClearAll={noop} />
+        <Toolbar
+          facets={
+            <ContextPanelOpener>
+              <span>Filters</span>
+            </ContextPanelOpener>
+          }
+        />
       </ContextPanelProvider>
     );
   }
