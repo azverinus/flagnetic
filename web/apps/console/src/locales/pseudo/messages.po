@@ -80,6 +80,10 @@ msgstr ""
 msgid "{count, plural, one {# event type} other {# event types}}"
 msgstr ""
 
+#: src/components/ui/facet-filter.tsx
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr ""
+
 #: src/components/import-project.tsx
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr ""
@@ -440,6 +444,11 @@ msgstr ""
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 msgid "{savedName} is saved."
+msgstr ""
+
+#. Under a list: the rows shown, then all of them, such as 1–12 of 37 flags.
+#: src/components/ui/list-footer.tsx
+msgid "{shown} of {all}"
 msgstr ""
 
 #: src/components/needs-attention.tsx
@@ -961,6 +970,7 @@ msgstr ""
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Action"
 msgstr ""
 
@@ -968,6 +978,7 @@ msgstr ""
 msgid "Action, key or actor"
 msgstr ""
 
+#: src/components/expandable-history.tsx
 #: src/components/overrides-section.tsx
 #: src/components/row-dialogs.tsx
 #: src/components/sink-recovery.tsx
@@ -992,6 +1003,7 @@ msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Actor"
 msgstr ""
 
@@ -1788,8 +1800,13 @@ msgid "Changed — {where}: {value}"
 msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
+#: src/components/expandable-history.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Changes"
+msgstr ""
+
+#: src/components/expandable-history.tsx
+msgid "Changes of {action}"
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -2119,8 +2136,8 @@ msgstr ""
 msgid "Claims"
 msgstr ""
 
-#: src/components/ui/toolbar.tsx
-msgid "Clear all"
+#: src/components/ui/facet-filter.tsx
+msgid "Clear"
 msgstr ""
 
 #: src/components/audit-log.tsx
@@ -2485,6 +2502,10 @@ msgstr ""
 msgid "Current password"
 msgstr ""
 
+#: src/components/ui/danger-zone.tsx
+msgid "Danger zone"
+msgstr ""
+
 #: src/components/personal-menu.tsx
 #: src/components/theme-choice.tsx
 msgid "Dark"
@@ -2786,8 +2807,13 @@ msgid "Disabled after persistent failure"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
+#: src/components/ui/dialog.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "Discard"
+msgstr ""
+
+#: src/components/ui/dialog.tsx
+msgid "Discard changes?"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -3836,10 +3862,14 @@ msgid "Filter the segments"
 msgstr ""
 
 #: src/components/audit-filters.tsx
+#: src/components/audit-log.tsx
 #: src/components/change-requests-panel.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/flags-panel.tsx
-#: src/components/ui/toolbar.tsx
+#: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Filters"
 msgstr ""
 
@@ -4586,6 +4616,10 @@ msgstr ""
 msgid "JSON lines"
 msgstr ""
 
+#: src/components/ui/dialog.tsx
+msgid "Keep editing"
+msgstr ""
+
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/sink-editor.tsx
@@ -4876,6 +4910,7 @@ msgstr ""
 msgid "Loading the project's environments and unit types…"
 msgstr ""
 
+#: src/components/expandable-history.tsx
 #: src/components/ui/table.tsx
 msgid "Loading…"
 msgstr ""
@@ -5375,6 +5410,7 @@ msgid "Newest entries"
 msgstr ""
 
 #: src/components/flag-history.tsx
+#: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5526,6 +5562,10 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "No note."
+msgstr ""
+
+#: src/components/ui/facet-filter.tsx
+msgid "No option matches."
 msgstr ""
 
 #: src/components/overrides-section.tsx
@@ -6262,6 +6302,7 @@ msgid "Preview the import"
 msgstr ""
 
 #: src/components/flag-history.tsx
+#: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -6787,6 +6828,10 @@ msgstr ""
 msgid "Required."
 msgstr ""
 
+#: src/components/ui/toolbar.tsx
+msgid "Reset"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 msgid "Restore"
 msgstr ""
@@ -7204,6 +7249,10 @@ msgstr ""
 
 #: src/components/search-field.tsx
 msgid "Search"
+msgstr ""
+
+#: src/components/ui/facet-filter.tsx
+msgid "Search {label}"
 msgstr ""
 
 #: src/components/project-switcher.tsx
@@ -9388,6 +9437,7 @@ msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
+#: src/components/expandable-history.tsx
 msgid "Time"
 msgstr ""
 
@@ -9984,6 +10034,10 @@ msgstr ""
 msgid "What uses the token, to tell it apart later"
 msgstr ""
 
+#: src/components/ui/dialog.tsx
+msgid "What you entered in this dialog is lost."
+msgstr ""
+
 #: src/components/token-list.tsx
 msgid "Whatever uses the token is refused from now on. This cannot be undone."
 msgstr ""
@@ -10001,7 +10055,7 @@ msgid "Where every event is posted, signed with the subscription's secret"
 msgstr ""
 
 #: src/components/sink-editor.tsx
-msgid "Where the events are delivered. It cannot be changed afterwards."
+msgid "Where the events are delivered, fixed once the sink is created"
 msgstr ""
 
 #: src/components/saml-provider-form.tsx

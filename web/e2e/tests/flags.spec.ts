@@ -314,11 +314,11 @@ test.describe("the flags list", () => {
     );
     await expect(chips).toContainText("Tag: web");
 
-    // A chip removes its facet alone; Clear all removes the rest.
+    // A chip removes its facet alone; Reset removes the rest.
     await page.getByRole("button", { name: "Remove the filter Tag: web" }).click();
     await expect(page).not.toHaveURL(/tag=/);
     await expect(page.getByRole("searchbox", { name: "Tag" })).toHaveValue("");
-    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Reset" }).click();
     await expect(chips).toHaveCount(0);
     await expect(keys).toHaveText(["checkout.button", "checkout.copy", "search.limit"]);
 

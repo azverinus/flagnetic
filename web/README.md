@@ -12,16 +12,15 @@ Every signed-in screen has the same frame:
 
 ## Where a second-level choice goes
 
-| The choice                                                                          | Goes to                                                                                    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                            |
-| Which part of one page (personal settings)                                          | Page-level tabs in the address (`TabLinks`)                                                |
-| Which object-wide dimension (a flag's or experiment's environment)                  | Context panel, rows with the state lamp (`PanelEnvironment`)                               |
-| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | Context panel, a "Views" group                                                             |
-| Narrowing a list by four or more facets                                             | Context panel, facets (`PanelFacet`, `PanelChecklist`, `PanelTextFacet`, `PanelDateFacet`) |
-| Narrowing a list by up to three facets                                              | The list's `Toolbar`, inline, no labels above                                              |
-| Search and sort                                                                     | Always the list's `Toolbar`                                                                |
-| Two to four views of one card's content (a webhook's Settings and Deliveries)       | Tabs inside the page                                                                       |
+| The choice                                                                          | Goes to                                                                                               |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                                       |
+| Which part of one page (personal settings)                                          | Page-level tabs in the address (`TabLinks`)                                                           |
+| Which object-wide dimension (a flag's or experiment's environment)                  | Context panel, rows with the state lamp (`PanelEnvironment`)                                          |
+| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's toolbar row (a "Views" group on a panel not yet removed)           |
+| Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet (`PanelFacet` and its kin on a panel not yet removed) |
+| Search and sort                                                                     | Always the list's `Toolbar`                                                                           |
+| Two to four views of one card's content (a webhook's Settings and Deliveries)       | Tabs inside the page                                                                                  |
 
 Facets apply at once and write the same search parameter as before. A list's saved slices are _views_; the word never names an exposure.
 
@@ -37,7 +36,15 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 </Page>
 ```
 
-**`PageHeader`**: title, optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu.
+**`PageHeader`**: title, optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu. `badge` sits beside the title (Archived); `meta` is the line of facts under it, separated by dots, an absent fact left out.
+
+```tsx
+<PageHeader
+  title={flag.name}
+  badge={<Badge variant="muted">Archived</Badge>}
+  meta={[<CopyableValue value={flag.key} />, typeName, owner]}
+/>
+```
 
 **`Card`, `CardHeader`, `CardContent`** are the only section surface. Do not draw your own bordered box. A list's card (`list`) keeps a minimum height so a short list does not shrink the page to a strip.
 
@@ -60,9 +67,147 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 </ContextPanel>
 ```
 
-**`TabLinks`** (`components/ui/tabs.tsx`): page-level tabs that are links, so each part of the page has its own address. `Tabs` is the same pill for views inside one card.
+**`TabLinks`** (`components/ui/tabs.tsx`): page-level tabs that are links, so each part of the page has its own address; the current one is marked as the current page, and a tab may carry a `count`. `Tabs` is the same pill for views inside one card.
 
-**`Toolbar`**: one row with search, sort, the button that brings the panel back while it is folded away, and a removable chip for each facet in force.
+```tsx
+<TabLinks
+  label={t`Webhook`}
+  links={[
+    { to: "…/settings", label: t`Settings` },
+    { to: "…/deliveries", label: t`Deliveries`, count: 12 },
+  ]}
+/>
+```
+
+**`Dialog`** is centred, `size` `md` (32rem, the default), `lg` (42rem) or `2xl` (48rem); its body scrolls under a fixed heading and its actions (`DialogActions`) are pinned at the bottom. A click outside never closes it. With `dirty`, or a `DialogForm` inside with `dirty`, Escape, the close button and Cancel ask "Discard changes?" first.
+
+```tsx
+<Dialog open={open} onOpenChange={setOpen} title={t`Create flag`} size="lg">
+  <DialogForm
+    onSubmit={submit}
+    onCancel={() => setOpen(false)}
+    submitLabel={t`Create`}
+    dirty={form.formState.isDirty}
+  >
+    …
+  </DialogForm>
+</Dialog>
+```
+
+**`Banner`**: a notice in the tone `info`, `warning` or `error`, with a title, text and an `action`. `role="alert"` for one that follows the member's action, `role="status"` for one that comes and goes; without a role it is a region named by its title.
+
+```tsx
+<Banner
+  tone="warning"
+  title={t`A protected environment uses this segment`}
+  action={<Button variant="outline">…</Button>}
+>
+  Changes are proposed for review.
+</Banner>
+```
+
+**`DangerZone`** and **`DangerZoneRow`**: the card of an object's destructive actions, each row its explanation and an outlined destructive button.
+
+```tsx
+<DangerZone>
+  <DangerZoneRow
+    title={t`Archive this flag`}
+    description={t`SDKs stop receiving it.`}
+    action={<Button variant="destructive">…</Button>}
+  />
+</DangerZone>
+```
+
+**`StatCard`**: a dashboard figure, its label, the number large, a line under it, the whole card a link with `link`.
+
+```tsx
+<StatCard
+  label={t`Flags`}
+  value={formatNumber(i18n, 37)}
+  sub={t`4 temporary`}
+  link={{ to: "/projects/$project/flags", params: { project } }}
+/>
+```
+
+**`KeyValue`** and **`KeyValueItem`**: facts as a definition list, the term beside the value (`layout="rows"`) or above it, flowing across the width (`layout="columns"`); `named` names each value by its term.
+
+```tsx
+<KeyValue layout="columns">
+  <KeyValueItem term={t`Status`}>{statusName}</KeyValueItem>
+</KeyValue>
+```
+
+**`ChoiceCards`**: one choice among a few that each need a sentence, as radio cards with a title and a description.
+
+```tsx
+<ChoiceCards
+  label={t`Kind`}
+  value={kind}
+  onChange={setKind}
+  columns={3}
+  options={kinds.map((k) => ({ value: k, title: nameOf(k), description: descriptionOf(k) }))}
+/>
+```
+
+**`ExpandableHistory`** (`components/expandable-history.tsx`): an object's audit entries as rows that open in place to what they changed; `expanded` adds the actions of an open row (Revert to this version), `actions` a control at the end of every row.
+
+```tsx
+<ExpandableHistory
+  caption={t`History of the flag`}
+  entries={entries}
+  place={place}
+  expanded={(entry) => <RevertButton entry={entry} />}
+/>
+```
+
+**`Toolbar`**: one row with search, then the facets, then "Reset" while any facet is set, then the list's own controls at the end (`actions`). A screen that still has a context panel passes the panel's opener among its facets and its facets in force as `chips`.
+
+```tsx
+const reset = useSearchFacetsReset(["type", "tag"]);
+<Toolbar
+  search={{ value: q, onChange: setQ, placeholder: t`Key or name` }}
+  facets={
+    <>
+      <FacetFilter label={t`Type`} options={types} {...useSearchFacet("type")} />
+      <FacetFilter label={t`Tag`} options={tags} {...useSearchFacet("tag")} />
+    </>
+  }
+  {...reset}
+/>;
+```
+
+**`FacetFilter`** (`facet-filter.tsx`): a dashed button with the facet's name opening a checklist (`mode="multiple"`, the default) or a radio list (`mode="single"`), with a search past eight options and "Clear". The button shows the option in force or "N selected". `useSearchFacet(param)` holds it in a search parameter: one value is the plain parameter, several are the parameter repeated (`?type=string&type=json`), and a change drops the page's `cursor`.
+
+**`SegmentedControl`**: two to four views of one list or ways to show it, as toggle buttons (`aria-pressed`). By default its choice is the search parameter `param`, the first option being the plain address; `value` and `onValueChange` make it controlled.
+
+```tsx
+<SegmentedControl
+  label={t`View`}
+  param="view"
+  options={[
+    { value: "all", label: t`All` },
+    { value: "stale", label: t`Stale` },
+  ]}
+/>
+```
+
+**`OptionPicker`**: a button reading "Range: Last 30 days" that opens a radio menu, for a choice that changes what a card or page shows. `DayRangePicker` (`components/daily-chart.tsx`) is the range of the daily charts.
+
+```tsx
+<OptionPicker label={t`Range`} value={days} options={ranges} onChange={setDays} />
+```
+
+**`ListFooter`**: under a list, "1–12 of 37 flags" where the list answers a total, "12 flags" otherwise, then Previous and Next; a missing handler disables its button.
+
+```tsx
+<ListFooter
+  label={t`Pages of flags`}
+  count={items.length}
+  total={total}
+  items={(n) => t`${plural(n, { one: "# flag", other: "# flags" })}`}
+  onNext={next}
+/>
+```
 
 **`Table`**: the list's table, with tabular numbers.
 
