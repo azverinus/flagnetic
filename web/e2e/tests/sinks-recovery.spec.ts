@@ -2,7 +2,7 @@ import { createSink, enableSink, getSink } from "@flagnetic/api";
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
-import { managementClient, must, seedProject, signIn } from "../support/console";
+import { managementClient, must, seedProject, sidebarGroup, signIn } from "../support/console";
 import { runningExperimentInProduction } from "../support/experiments";
 import { postExposures, seedSdkKey } from "../support/sdk";
 import { type Receiver, startReceiver } from "../support/webhook-receiver";
@@ -104,12 +104,19 @@ test.describe("sink recovery", () => {
       await page.goto(`/projects/${project}/flags`);
       await expect(banner(page)).toContainText("1 sink needs your attention.");
       await expect(banner(page)).toContainText("stopped");
+      // The sidebar's settings group carries the mark while folded, and its
+      // sinks screen once unfolded.
+      const settings = sidebarGroup(page, "Settings");
+      await expect(settings).toHaveAttribute("aria-expanded", "false");
+      await expect(settings.getByText("1 sink needs your attention")).toBeAttached();
+      await settings.click();
       await expect(
         page
-          .getByRole("navigation", { name: "Project" })
-          .getByRole("link", { name: /Project settings/ })
+          .getByRole("navigation", { name: "Settings", exact: true })
+          .getByRole("link", { name: /^Sinks/ })
           .getByText("1 sink needs your attention"),
       ).toBeAttached();
+      await expect(settings.getByText("1 sink needs your attention")).toHaveCount(0);
       await expectNoSeriousViolations(page, "the sinks banner");
       await banner(page).getByRole("link", { name: "Warehouse hook" }).click();
 

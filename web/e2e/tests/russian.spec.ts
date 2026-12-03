@@ -99,15 +99,20 @@ test.describe("the console in Russian", () => {
 
     await expect(page.getByRole("heading", { name: "Окружения", level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-    await expect(
-      page.getByRole("navigation", { name: "Настройки" }).getByRole("link", { name: "Окружения" }),
-    ).toBeVisible();
+    // The sidebar's settings group, open by itself on one of its screens.
+    const settings = page.getByRole("navigation", { name: "Настройки", exact: true });
+    await expect(settings.getByRole("button", { name: "Настройки", exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(settings.getByRole("link", { name: "Окружения" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("navigation", { name: "Проект" })).toContainText("Активность");
     await expect(page.getByRole("navigation", { name: "Навигационная цепочка" })).toContainText(
       "Настройки проекта",
     );
-    await expect(
-      page.getByRole("navigation", { name: "Настройки" }).getByText("Модель", { exact: true }),
-    ).toBeVisible();
     await expect(page.getByRole("button", { name: olga.name, exact: true })).toBeVisible();
 
     // The roles holding the permission are joined as Russian joins a list.

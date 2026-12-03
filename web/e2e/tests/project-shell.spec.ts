@@ -6,8 +6,10 @@ import {
   type Credentials,
   managementClient,
   must,
+  openInstanceScreen,
   openProjectSetting,
   seedProject,
+  sidebarGroup,
   signIn,
 } from "../support/console";
 import { admin, secondProject, seededProject, viewer } from "../support/instance";
@@ -21,6 +23,23 @@ async function openProject(page: Page, project = seededProject, who: Credentials
 
 const switcher = (page: Page) => page.getByRole("button", { name: /^Project:/ });
 const projectNavigation = (page: Page) => page.getByRole("navigation", { name: "Project" });
+const settingsNavigation = (page: Page) =>
+  page.getByRole("navigation", { name: "Settings", exact: true });
+const instanceNavigation = (page: Page) =>
+  page.getByRole("navigation", { name: "Instance", exact: true });
+
+/** The screens of a project's settings in the sidebar's order, as the instance admin sees them. */
+const settingsScreens = [
+  "General",
+  "Import and export",
+  "Environments",
+  "Unit types",
+  "Attributes",
+  "Members",
+  "Project tokens",
+  "Webhooks",
+  "Sinks",
+];
 
 const environmentsReason =
   "Needs the permission to manage environments, held by Owner and Maintainer.";
@@ -203,7 +222,7 @@ test.describe("the sidebar", () => {
   }) => {
     await openProject(page, seededProject);
 
-    await page.getByRole("link", { name: "Instance", exact: true }).click();
+    await openInstanceScreen(page, "Projects");
 
     await expect(page).toHaveURL(/\/admin\/projects$/);
     await expect(switcher(page)).toHaveAccessibleName(
@@ -212,11 +231,40 @@ test.describe("the sidebar", () => {
     const flags = projectNavigation(page).getByRole("link", { name: "Flags", exact: true });
     await expect(flags).toBeVisible();
     await expect(projectNavigation(page).locator("[aria-current=page]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Instance", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.getByRole("navigation", { name: "Instance", exact: true })).toBeVisible();
+    await expect(settingsNavigation(page).locator("[aria-current=page]")).toHaveCount(0);
+    await expect(sidebarGroup(page, "Instance")).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      instanceNavigation(page).getByRole("link", { name: "Projects", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  test("opens the settings group by itself on a settings screen, and otherwise as the member left it", async ({
+    page,
+  }) => {
+    await openProject(page, seededProject);
+    const settings = sidebarGroup(page, "Settings");
+    await expect(settings).toHaveAttribute("aria-expanded", "false");
+    await expect(settingsNavigation(page).getByRole("link")).toHaveCount(0);
+
+    // Unfolded by hand, it stays unfolded on the next visit, and folded once folded.
+    await settings.click();
+    await expect(settingsNavigation(page).getByRole("link")).toHaveText(settingsScreens);
+    await page.reload();
+    await expect(settings).toHaveAttribute("aria-expanded", "true");
+    await settings.click();
+    await expect(settingsNavigation(page).getByRole("link")).toHaveCount(0);
+    await page.reload();
+    await expect(settings).toHaveAttribute("aria-expanded", "false");
+
+    // One of its screens opens it, whatever the member last chose.
+    await page.goto(`/projects/${seededProject.key}/environments`);
+    await expect(page.getByRole("heading", { name: "Environments", level: 1 })).toBeVisible();
+    await expect(settings).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      settingsNavigation(page).getByRole("link", { name: "Environments", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    // The instance's group is the instance admin's, folded on a project's screen.
+    await expect(sidebarGroup(page, "Instance")).toHaveAttribute("aria-expanded", "false");
   });
 
   test("invites a member with no remembered project to choose one", async ({ page }) => {
@@ -277,28 +325,29 @@ test.describe("what a role may do", () => {
   test("hides the screens a viewer could obtain nothing from", async ({ page }) => {
     await openProject(page, seededProject, viewer);
 
-    // The project's settings open at the first screen the viewer may open.
-    await projectNavigation(page).getByRole("link", { name: "Project settings" }).click();
+    // The settings group lists only the screens the viewer may open.
+    await sidebarGroup(page, "Settings").click();
+    await expect(settingsNavigation(page).getByRole("link")).toHaveText([
+      "Import and export",
+      "Environments",
+      "Unit types",
+      "Attributes",
+      "Members",
+    ]);
+    await expect(instanceNavigation(page)).toHaveCount(0);
+
+    await openProjectSetting(page, "Import and export");
     await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/import-export$`));
-    const screens = page.getByRole("navigation", { name: "Settings", exact: true });
-    await expect(screens.getByRole("link", { name: "Environments" })).toBeVisible();
-    await expect(screens.getByRole("link", { name: "Attributes" })).toBeVisible();
-    await expect(screens.getByRole("link", { name: "General" })).toHaveCount(0);
-    await expect(screens.getByRole("link", { name: "Project tokens" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Instance", exact: true })).toHaveCount(0);
   });
 
   test("shows those screens to an instance admin", async ({ page }) => {
     await openProject(page, seededProject);
 
-    await projectNavigation(page).getByRole("link", { name: "Project settings" }).click();
+    await sidebarGroup(page, "Settings").click();
+    await expect(settingsNavigation(page).getByRole("link")).toHaveText(settingsScreens);
 
+    await openProjectSetting(page, "General");
     await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/settings$`));
-    await expect(
-      page
-        .getByRole("navigation", { name: "Settings", exact: true })
-        .getByRole("link", { name: "General" }),
-    ).toBeVisible();
   });
 
   test("disables an action a viewer cannot take and names what it needs", async ({ page }) => {
@@ -709,26 +758,27 @@ test.describe("renaming a project", () => {
   });
 });
 
-test.describe("the context panel", () => {
-  const panel = (page: Page, name: string) => page.getByRole("navigation", { name, exact: true });
+test.describe("the settings areas", () => {
+  /** The header's toggle of the context panel, absent on a screen that declares none. */
+  const panelToggle = (page: Page) => page.getByRole("button", { name: /the panel$/ });
 
-  test("lists a project's settings in four groups, by what the member may open", async ({
+  test("list a project's settings in the sidebar, by what the member may open, with no panel", async ({
     page,
   }) => {
     await openProject(page, seededProject);
 
     await openProjectSetting(page, "Environments");
 
-    const screens = panel(page, "Settings");
-    for (const group of ["Project", "Model", "Access", "Integrations"]) {
-      await expect(screens.getByText(group, { exact: true })).toBeVisible();
-    }
+    const screens = settingsNavigation(page);
+    await expect(screens.getByRole("link")).toHaveText(settingsScreens);
     await expect(screens.getByRole("link", { name: "Environments" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    await expect(panelToggle(page)).toHaveCount(0);
     // An environment's own page keeps its screen current.
     await page.goto(`/projects/${seededProject.key}/environments/production`);
+    await expect(sidebarGroup(page, "Settings")).toHaveAttribute("aria-expanded", "true");
     await expect(screens.getByRole("link", { name: "Environments" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -736,48 +786,69 @@ test.describe("the context panel", () => {
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
       "Project settings",
     );
-    await expect(screens.getByRole("link", { name: "Webhooks" })).toBeVisible();
-    await expect(screens.getByRole("link", { name: "Sinks" })).toBeVisible();
+    await expect(panelToggle(page)).toHaveCount(0);
   });
 
-  test("groups the instance's screens and ends with the audit log", async ({ page }) => {
+  test("list the instance's screens in the sidebar, ending with the audit log", async ({
+    page,
+  }) => {
     await signIn(page, admin);
     await page.goto("/admin/projects");
+    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
 
-    const screens = panel(page, "Instance");
-    for (const group of ["Workspace", "Sign-in", "Delivery"]) {
-      await expect(screens.getByText(group, { exact: true })).toBeVisible();
-    }
-    await expect(screens.getByRole("link").last()).toHaveText("Audit log");
+    await expect(sidebarGroup(page, "Instance")).toHaveAttribute("aria-expanded", "true");
+    await expect(instanceNavigation(page).getByRole("link")).toHaveText([
+      "Projects",
+      "Members",
+      "Auth settings",
+      "Auth providers",
+      "SCIM tokens",
+      "Mail",
+      "Webhooks",
+      "Audit log",
+    ]);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Instance");
+    await expect(panelToggle(page)).toHaveCount(0);
   });
 
-  test("lists the personal settings, and a screen with no panel gets the whole card", async ({
+  test("list the personal settings as the page's tabs, and a screen with no panel gets the whole card", async ({
     page,
   }) => {
     await signIn(page, admin);
     await page.goto("/settings/profile");
 
-    const links = panel(page, "Personal settings").getByRole("link");
+    const links = page.getByRole("navigation", { name: "Personal settings" }).getByRole("link");
     await expect(links).toHaveText(["Profile", "Sign-in methods", "Sessions", "API tokens"]);
+    await expect(links.first()).toHaveAttribute("aria-current", "page");
+    await expect(panelToggle(page)).toHaveCount(0);
+    await links.filter({ hasText: "Sessions" }).click();
+    await expect(page).toHaveURL(/\/settings\/sessions$/);
+    await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
 
     await page.goto(`/projects/${seededProject.key}`);
-    await expect(page.getByRole("button", { name: /the panel$/ })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: seededProject.name, level: 1 })).toBeVisible();
+    await expect(panelToggle(page)).toHaveCount(0);
   });
+});
+
+test.describe("the context panel", () => {
+  const panel = (page: Page) =>
+    page.getByRole("navigation", { name: "Views and filters", exact: true });
 
   test("folds away by its own toggle, and stays folded after a reload", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/environments`);
-    await expect(panel(page, "Settings")).toBeVisible();
+    await page.goto(`/projects/${seededProject.key}/flags`);
+    await expect(panel(page)).toBeVisible();
 
     await page.getByRole("button", { name: "Collapse the panel" }).click();
-    await expect(panel(page, "Settings")).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
     await page.reload();
 
     await expect(page.getByRole("button", { name: "Expand the panel" })).toBeVisible();
-    await expect(panel(page, "Settings")).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Expand the panel" }).click();
-    await expect(panel(page, "Settings")).toBeVisible();
+    await expect(panel(page)).toBeVisible();
   });
 
   test("is a sheet at 1024 px that the keyboard reaches, and it is accessible", async ({
@@ -785,25 +856,28 @@ test.describe("the context panel", () => {
   }) => {
     await page.setViewportSize({ width: 1000, height: 800 });
     await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/environments`);
-    await expect(panel(page, "Settings")).toHaveCount(0);
+    await page.goto(`/projects/${seededProject.key}/flags`);
+    await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
 
-    const opener = page.getByRole("button", { name: "Settings", exact: true });
+    const opener = page.getByRole("banner").getByRole("button", { name: "Views and filters" });
     await opener.focus();
     await page.keyboard.press("Enter");
 
-    const sheet = page.getByRole("dialog", { name: "Settings" });
+    const sheet = page.getByRole("dialog", { name: "Views and filters" });
     await expect(sheet).toBeVisible();
+    // The sheet takes the focus and keeps it while the keyboard moves on.
+    await expect(sheet.locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Tab");
-    await expect(sheet.getByRole("link").first()).toBeFocused();
+    await expect(sheet.locator(":focus")).toHaveCount(1);
     await expectNoSeriousViolations(page, "the context panel as a sheet");
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(opener).toBeFocused();
 
     await opener.click();
-    await sheet.getByRole("link", { name: "Unit types" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/unit-types$`));
+    await sheet.getByRole("link", { name: "Stale flags" }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/stale-flags`));
     await expect(sheet).toHaveCount(0);
   });
 });

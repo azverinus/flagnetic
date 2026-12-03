@@ -11,7 +11,7 @@ import {
   signIn as signInOperation,
   signOut,
 } from "@flagnetic/api";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { admin, readState } from "./instance";
 
@@ -250,14 +250,24 @@ export async function colleague(
 }
 
 /**
- * Unfolds a folding group of the sidebar, inside its navigation landmark,
- * unless it is open already: it opens by itself on one of its screens and
- * otherwise stays as this browser last left it.
+ * The button that folds a group of the sidebar, inside the navigation
+ * landmark named as the group is. While the group is folded its name also
+ * carries what waits in it (a sink or a webhook that needs attention), so
+ * only the start of the name is fixed.
+ */
+export function sidebarGroup(page: Page, navigation: string): Locator {
+  return page
+    .getByRole("navigation", { name: navigation, exact: true })
+    .getByRole("button", { name: new RegExp(`^${navigation}`) });
+}
+
+/**
+ * Unfolds a folding group of the sidebar unless it is open already: it
+ * opens by itself on one of its screens and otherwise stays as this
+ * browser last left it.
  */
 async function unfold(page: Page, navigation: string): Promise<void> {
-  const group = page
-    .getByRole("navigation", { name: navigation, exact: true })
-    .getByRole("button", { name: navigation, exact: true });
+  const group = sidebarGroup(page, navigation);
   if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
 }
 
