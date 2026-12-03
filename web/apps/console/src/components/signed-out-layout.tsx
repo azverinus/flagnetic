@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
  * The page of someone not signed in yet, signing in, resetting a password
  * or accepting an invitation, with nothing of the console around it. From
  * 768 px the screen is split: a muted panel with the product's name and
- * what it is, and the form centred on the other half. Narrower, the panel
+ * what it is, and the form centred on the other half under a centred
+ * title. Narrower, the panel
  * is a strip with the name above the form, so the form keeps the width.
  */
 export function SignedOutLayout({
@@ -41,7 +42,10 @@ export function SignedOutLayout({
       <main className="flex flex-1 flex-col justify-center px-4 py-8 md:p-8">
         <div
           className={cn(
-            "mx-auto flex w-full flex-col gap-6",
+            // The page's title and the paragraphs that lead its form are
+            // centred over it; notices (with a role) and the form itself
+            // stay aligned to the start, where fields and errors are read.
+            "mx-auto flex w-full flex-col gap-6 [&_h1]:text-center [&_h1~p:not([role])]:text-center",
             size === "sm" ? "max-w-sm" : "max-w-md",
           )}
         >

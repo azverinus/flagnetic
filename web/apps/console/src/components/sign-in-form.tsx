@@ -306,6 +306,30 @@ export function SignInForm({
 }
 
 /**
+ * The line under the sign-in page's title: what the page asks for, given
+ * the ways in the instance allows. Nothing while those are read, and nothing
+ * when there is no way in, which the form explains itself.
+ */
+export function SignInLead() {
+  const methods = useQuery(authMethodsQuery);
+  if (!methods.data) return null;
+  const local = methods.data.local_login_enabled;
+  const providers = methods.data.providers.length > 0;
+  if (!local && !providers) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {local && providers ? (
+        <Trans>Enter your email, or choose your identity provider.</Trans>
+      ) : local ? (
+        <Trans>Enter your email and password.</Trans>
+      ) : (
+        <Trans>Choose your identity provider.</Trans>
+      )}
+    </p>
+  );
+}
+
+/**
  * A refusal of sign-in. The address throttle refuses only sign-ins, so
  * here it can say whose attempts were too many; elsewhere the same code
  * reads as too many requests.

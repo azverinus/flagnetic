@@ -2098,6 +2098,10 @@ msgstr ""
 msgid "Choose two different environments."
 msgstr ""
 
+#: src/components/sign-in-form.tsx
+msgid "Choose your identity provider."
+msgstr ""
+
 #: src/components/tags-input.tsx
 msgid "Chosen tags"
 msgstr ""
@@ -3312,6 +3316,14 @@ msgstr ""
 
 #: src/components/password-form.tsx
 msgid "Enter your current password."
+msgstr ""
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email and password."
+msgstr ""
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email, or choose your identity provider."
 msgstr ""
 
 #: src/components/password-reset-request.tsx

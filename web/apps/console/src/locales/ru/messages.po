@@ -2098,6 +2098,10 @@ msgstr "Выберите true или false."
 msgid "Choose two different environments."
 msgstr "Выберите два разных окружения."
 
+#: src/components/sign-in-form.tsx
+msgid "Choose your identity provider."
+msgstr "Выберите провайдер идентификации."
+
 #: src/components/tags-input.tsx
 msgid "Chosen tags"
 msgstr "Выбранные теги"
@@ -3313,6 +3317,14 @@ msgstr "Укажите этот адрес как базовый URL тенан�
 #: src/components/password-form.tsx
 msgid "Enter your current password."
 msgstr "Введите текущий пароль."
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email and password."
+msgstr "Введите адрес электронной почты и пароль."
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email, or choose your identity provider."
+msgstr "Введите адрес электронной почты или выберите провайдер идентификации."
 
 #: src/components/password-reset-request.tsx
 #: src/components/sign-in-form.tsx

@@ -2098,6 +2098,10 @@ msgstr "Choose true or false."
 msgid "Choose two different environments."
 msgstr "Choose two different environments."
 
+#: src/components/sign-in-form.tsx
+msgid "Choose your identity provider."
+msgstr "Choose your identity provider."
+
 #: src/components/tags-input.tsx
 msgid "Chosen tags"
 msgstr "Chosen tags"
@@ -3313,6 +3317,14 @@ msgstr "Enter this as the tenant or connector base URL, with a token as the secr
 #: src/components/password-form.tsx
 msgid "Enter your current password."
 msgstr "Enter your current password."
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email and password."
+msgstr "Enter your email and password."
+
+#: src/components/sign-in-form.tsx
+msgid "Enter your email, or choose your identity provider."
+msgstr "Enter your email, or choose your identity provider."
 
 #: src/components/password-reset-request.tsx
 #: src/components/sign-in-form.tsx

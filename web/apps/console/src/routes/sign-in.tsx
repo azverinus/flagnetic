@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, isRedirect, redirect, useRouter } from "@tanstack/react-router";
 
-import { SignInForm } from "@/components/sign-in-form";
+import { SignInForm, SignInLead } from "@/components/sign-in-form";
 import { SignedOutLayout } from "@/components/signed-out-layout";
 import { meQuery } from "@/lib/queries";
 import { safeReturnTo } from "@/lib/return-to";
@@ -32,6 +32,7 @@ function SignInPage() {
       <PageTitle>
         <Trans>Sign in</Trans>
       </PageTitle>
+      <SignInLead />
       <SignInForm
         ended={ended}
         returnTo={returnTo}
