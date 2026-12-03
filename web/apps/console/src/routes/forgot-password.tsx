@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PasswordResetRequest } from "@/components/password-reset-request";
-import { SignedOutCard } from "@/components/signed-out-card";
+import { SignedOutLayout } from "@/components/signed-out-layout";
 
 /**
  * The page the sign-in page's forgotten-password link opens: a member asks
@@ -13,8 +13,8 @@ export const Route = createFileRoute("/forgot-password")({
 
 function ForgotPasswordPage() {
   return (
-    <SignedOutCard>
+    <SignedOutLayout>
       <PasswordResetRequest />
-    </SignedOutCard>
+    </SignedOutLayout>
   );
 }

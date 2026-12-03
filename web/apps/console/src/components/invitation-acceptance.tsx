@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { QueryError } from "@/components/query-error";
+import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormRefusal } from "@/components/ui/form-page";
@@ -142,11 +143,9 @@ function ProviderButtons({ providers }: { providers: Invitation["providers"] }) 
         const name = provider.display_name;
         return (
           <li key={provider.slug}>
-            <Button variant="outline" className="w-full" asChild>
-              <a href={signInStartPath(provider.slug)}>
-                <Trans>Sign in with {name}</Trans>
-              </a>
-            </Button>
+            <ProviderButton kind={provider.kind} href={signInStartPath(provider.slug)}>
+              <Trans>Sign in with {name}</Trans>
+            </ProviderButton>
           </li>
         );
       })}

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { InvitationAcceptance } from "@/components/invitation-acceptance";
-import { SignedOutCard } from "@/components/signed-out-card";
+import { SignedOutLayout } from "@/components/signed-out-layout";
 import { meQuery } from "@/lib/queries";
 import { announceSessionChange } from "@/lib/signed-in";
 
@@ -19,7 +19,7 @@ function InvitationPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return (
-    <SignedOutCard size="md">
+    <SignedOutLayout size="md">
       <InvitationAcceptance
         secret={secret}
         onAccepted={(me) => {
@@ -31,6 +31,6 @@ function InvitationPage() {
           void router.navigate({ to: "/", replace: true });
         }}
       />
-    </SignedOutCard>
+    </SignedOutLayout>
   );
 }

@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -288,11 +289,12 @@ export function SignInForm({
               const name = provider.display_name;
               return (
                 <li key={provider.slug}>
-                  <Button variant="outline" className="w-full" asChild>
-                    <a href={signInStartPath(provider.slug, returnTo)}>
-                      <Trans>Sign in with {name}</Trans>
-                    </a>
-                  </Button>
+                  <ProviderButton
+                    kind={provider.kind}
+                    href={signInStartPath(provider.slug, returnTo)}
+                  >
+                    <Trans>Sign in with {name}</Trans>
+                  </ProviderButton>
                 </li>
               );
             })}
@@ -300,6 +302,30 @@ export function SignInForm({
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The line under the sign-in page's title: what the page asks for, given
+ * the ways in the instance allows. Nothing while those are read, and nothing
+ * when there is no way in, which the form explains itself.
+ */
+export function SignInLead() {
+  const methods = useQuery(authMethodsQuery);
+  if (!methods.data) return null;
+  const local = methods.data.local_login_enabled;
+  const providers = methods.data.providers.length > 0;
+  if (!local && !providers) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {local && providers ? (
+        <Trans>Enter your email, or choose your identity provider.</Trans>
+      ) : local ? (
+        <Trans>Enter your email and password.</Trans>
+      ) : (
+        <Trans>Choose your identity provider.</Trans>
+      )}
+    </p>
   );
 }
 

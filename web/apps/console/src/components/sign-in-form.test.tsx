@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithProviders, renderWithRouter } from "@/test/render";
 
-import { SignInForm } from "./sign-in-form";
+import { SignInForm, SignInLead } from "./sign-in-form";
 
 const methods = { status: 200, body: { local_login_enabled: true, providers: [] } };
 const me = {
@@ -127,10 +127,14 @@ describe("the sign-in form", () => {
         "href",
         "/sso/acme/start?return_to=%2Fprojects%2Fcheckout%3Ftab%3Da",
       );
+      expect(acme.querySelector("svg")).toHaveAttribute("data-kind", "oidc");
       expect(screen.getByRole("link", { name: "Sign in with Globex" })).toHaveAttribute(
         "href",
         expect.stringMatching(/^\/sso\/globex\/start/),
       );
+      expect(
+        screen.getByRole("link", { name: "Sign in with Globex" }).querySelector("svg"),
+      ).toHaveAttribute("data-kind", "saml");
     });
 
     it("asks for the email first, and for the password only once it is known to need one", async () => {
@@ -369,5 +373,43 @@ describe("the sign-in form", () => {
       expect(await screen.findByLabelText("Password")).toBeVisible();
       expect(screen.queryByRole("link", { name: "Forgot your password?" })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("the sign-in page's lead", () => {
+  const provider = { slug: "acme", display_name: "Acme SSO", kind: "oidc" };
+  it.each([
+    [{ local_login_enabled: true, providers: [] }, "Enter your email and password."],
+    [
+      { local_login_enabled: true, providers: [provider] },
+      "Enter your email, or choose your identity provider.",
+    ],
+    [{ local_login_enabled: false, providers: [provider] }, "Choose your identity provider."],
+  ])("says what the page asks for %#", async (body, lead) => {
+    fakeServer({ "GET /auth/methods": { status: 200, body } });
+    renderWithProviders(<SignInLead />);
+
+    expect(await screen.findByText(lead)).toBeInTheDocument();
+  });
+
+  it("says nothing when no way to sign in is enabled", async () => {
+    fakeServer({
+      "GET /auth/methods": { status: 200, body: { local_login_enabled: false, providers: [] } },
+    });
+    // The form beside it shares the methods it reads, so once the form says
+    // there is no way in, the lead has had those methods too.
+    const view = renderWithProviders(
+      <>
+        <div>
+          <SignInLead />
+        </div>
+        <SignInForm onSignedIn={vi.fn()} />
+      </>,
+    );
+
+    expect(
+      await screen.findByText("No way to sign in is enabled on this instance. Ask its operator."),
+    ).toBeInTheDocument();
+    expect(view.container.firstElementChild).toBeEmptyDOMElement();
   });
 });

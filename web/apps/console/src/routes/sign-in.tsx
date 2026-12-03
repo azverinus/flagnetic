@@ -2,8 +2,8 @@ import { Trans } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, isRedirect, redirect, useRouter } from "@tanstack/react-router";
 
-import { SignInForm } from "@/components/sign-in-form";
-import { SignedOutCard } from "@/components/signed-out-card";
+import { SignInForm, SignInLead } from "@/components/sign-in-form";
+import { SignedOutLayout } from "@/components/signed-out-layout";
 import { meQuery } from "@/lib/queries";
 import { safeReturnTo } from "@/lib/return-to";
 import { announceSessionChange, validateSignInSearch } from "@/lib/signed-in";
@@ -28,10 +28,11 @@ function SignInPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return (
-    <SignedOutCard>
+    <SignedOutLayout>
       <PageTitle>
         <Trans>Sign in</Trans>
       </PageTitle>
+      <SignInLead />
       <SignInForm
         ended={ended}
         returnTo={returnTo}
@@ -43,6 +44,6 @@ function SignInPage() {
           void router.navigate({ href: safeReturnTo(returnTo), replace: true });
         }}
       />
-    </SignedOutCard>
+    </SignedOutLayout>
   );
 }

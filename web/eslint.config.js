@@ -149,8 +149,8 @@ export default tseslint.config(
     },
   },
   {
-    // The signed-out pages are one centred card: tokens and type only.
-    files: ["apps/console/src/components/signed-out-card.tsx"],
+    // The signed-out pages have no `Page`: their layout places the form itself.
+    files: ["apps/console/src/components/signed-out-layout.tsx"],
     rules: { "no-restricted-syntax": "off" },
   },
   {

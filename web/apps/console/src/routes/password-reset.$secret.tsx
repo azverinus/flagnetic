@@ -4,7 +4,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { PasswordResetCompletion } from "@/components/password-reset-completion";
-import { SignedOutCard } from "@/components/signed-out-card";
+import { SignedOutLayout } from "@/components/signed-out-layout";
 import { meQuery } from "@/lib/queries";
 import { announceSessionChange } from "@/lib/signed-in";
 
@@ -22,7 +22,7 @@ function PasswordResetPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return (
-    <SignedOutCard size="md">
+    <SignedOutLayout size="md">
       <PasswordResetCompletion
         secret={secret}
         onReset={(me) => {
@@ -35,6 +35,6 @@ function PasswordResetPage() {
           void router.navigate({ to: "/", replace: true });
         }}
       />
-    </SignedOutCard>
+    </SignedOutLayout>
   );
 }
