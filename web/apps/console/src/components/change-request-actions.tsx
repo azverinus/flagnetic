@@ -580,8 +580,7 @@ function ApplyAtForm({
   onCancel: () => void;
   onSave: (applyAt: string | null) => void;
 }) {
-  const initial =
-    changeRequest.apply_at === null ? "" : localDateTimeInput(changeRequest.apply_at);
+  const initial = changeRequest.apply_at === null ? "" : localDateTimeInput(changeRequest.apply_at);
   const [applyAt, setApplyAt] = useState(initial);
   return (
     <DialogForm

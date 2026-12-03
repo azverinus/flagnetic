@@ -97,14 +97,14 @@ export function validateChangeRequestsSearch(
     if (values) out[name] = values;
   }
   const kinds = nonEmpty(
-    valuesOf(search.kind).filter((value): value is ChangeRequestKind =>
-      zChangeRequestKind.safeParse(value).success,
+    valuesOf(search.kind).filter(
+      (value): value is ChangeRequestKind => zChangeRequestKind.safeParse(value).success,
     ),
   );
   if (kinds) out.kind = kinds;
   const states = nonEmpty(
-    valuesOf(search.state).filter((value): value is ChangeRequestState =>
-      zChangeRequestState.safeParse(value).success,
+    valuesOf(search.state).filter(
+      (value): value is ChangeRequestState => zChangeRequestState.safeParse(value).success,
     ),
   );
   if (states) out.state = states;

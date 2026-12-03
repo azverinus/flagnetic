@@ -57,7 +57,9 @@ function steps(): string[] {
 
 describe("a change request's timeline", () => {
   it("shows a draft as proposed and not yet open", () => {
-    renderWithProviders(<ChangeRequestTimeline changeRequest={changeRequest({ state: "draft" })} />);
+    renderWithProviders(
+      <ChangeRequestTimeline changeRequest={changeRequest({ state: "draft" })} />,
+    );
     expect(steps()).toHaveLength(2);
     expect(steps()[0]).toMatch(/^Ada Author proposed it/);
     expect(steps()[1]).toMatch(/not opened it for review yet/);

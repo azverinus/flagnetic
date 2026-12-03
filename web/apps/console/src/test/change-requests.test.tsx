@@ -144,9 +144,7 @@ describe("the change requests list", () => {
     await user.click(await screen.findByRole("checkbox", { name: "Open" }));
     await user.click(screen.getByRole("checkbox", { name: "Approved" }));
 
-    await waitFor(() =>
-      expect(asked.at(-1)?.getAll("state")).toEqual(["open", "approved"]),
-    );
+    await waitFor(() => expect(asked.at(-1)?.getAll("state")).toEqual(["open", "approved"]));
     expect(router.state.location.searchStr).toBe("?state=open&state=approved");
     expect(screen.getByRole("button", { name: /^State/ })).toHaveTextContent("2 selected");
   });

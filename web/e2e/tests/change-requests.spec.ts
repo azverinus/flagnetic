@@ -110,10 +110,10 @@ test.describe("change requests", () => {
     const inbox = nav.getByRole("link", { name: /Change requests/ });
     await expect(inbox).toContainText("2 change requests await your decision");
     await inbox.click();
-    const views = rosa.page.getByRole("navigation", { name: "Views and filters" });
-    await expect(views.getByRole("link", { name: "Awaiting my decision" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    const views = rosa.page.getByRole("group", { name: "View" });
+    await expect(views.getByRole("button", { name: "Awaiting my decision" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
     const rows = rosa.page.getByRole("table", { name: "Change requests" }).getByRole("row");
     await expect(rows).toHaveCount(3);
@@ -156,26 +156,33 @@ test.describe("change requests", () => {
 
     // Every state the author's list shows, final ones included.
     await page.goto(`/projects/${project}/change-requests`);
-    const panel = page.getByRole("navigation", { name: "Views and filters" });
-    await panel.getByRole("link", { name: "Mine" }).click();
+    const view = page.getByRole("group", { name: "View" });
+    await view.getByRole("button", { name: "Mine" }).click();
     await expect(page).toHaveURL(/tab=mine/);
-    await expect(panel.getByRole("link", { name: "Mine" })).toHaveAttribute("aria-current", "page");
+    await expect(view.getByRole("button", { name: "Mine" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     const mine = page.getByRole("table", { name: "Change requests" });
     await expect(mine.getByRole("row", { name: /Serve the new copy/ })).toContainText("Applied");
     await expect(mine.getByRole("row", { name: /Turn it on with control/ })).toContainText(
       "Rejected",
     );
 
-    // A facet applies at once, shows as a chip, and the chip removes it.
-    await panel.getByRole("combobox", { name: "State" }).click();
-    await page.getByRole("option", { name: "Rejected", exact: true }).click();
+    // A facet applies at once, names its choice on its button, takes
+    // several values, and Clear removes them.
+    await page.getByRole("button", { name: "State", exact: true }).click();
+    const states = page.getByRole("group", { name: "State" });
+    await states.getByRole("checkbox", { name: "Rejected", exact: true }).check();
     await expect(page).toHaveURL(/state=rejected/);
     await expect(mine.getByRole("row", { name: /Serve the new copy/ })).toHaveCount(0);
-    await expect(page.getByRole("list", { name: "Filters in force" })).toContainText(
-      "State: Rejected",
-    );
-    await page.getByRole("button", { name: "Remove the filter State: Rejected" }).click();
+    await states.getByRole("checkbox", { name: "Applied", exact: true }).check();
+    await expect(page).toHaveURL(/state=rejected&state=applied/);
+    await expect(mine.getByRole("row", { name: /Serve the new copy/ })).toBeVisible();
+    await expectNoSeriousViolations(page, "the change requests with a facet open");
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(page).not.toHaveURL(/state=/);
+    await expect(page.getByRole("button", { name: "State", exact: true })).toBeVisible();
     await expect(mine.getByRole("row", { name: /Serve the new copy/ })).toBeVisible();
   });
 
