@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
 
-import { ImportRefusal, ImportWarnings } from "@/components/import-project";
+import { ImportChangeTable, ImportRefusal, ImportWarnings } from "@/components/import-project";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -747,6 +747,18 @@ function Preview({
       <>
         <FlagsTable result={result} environment={environment} />
         <Attributes result={result} preview />
+        <section aria-labelledby="firebase-changes" className="flex flex-col gap-2">
+          <h3 id="firebase-changes" className="text-sm font-medium">
+            <Trans>What it would change</Trans>
+          </h3>
+          {unchanged ? (
+            <p className="text-sm">
+              <Trans>Unchanged. The project already matches this template.</Trans>
+            </p>
+          ) : (
+            <ImportChangeTable result={result} caption={t`What the import would change`} />
+          )}
+        </section>
         {touched.length > 0 ? (
           <Banner tone="warning" title={t`This import writes to protected environments directly`}>
             <p>

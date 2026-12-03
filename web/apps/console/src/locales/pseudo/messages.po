@@ -9640,6 +9640,10 @@ msgstr ""
 msgid "Unchanged. The project already matches this document."
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
+msgid "Unchanged. The project already matches this template."
+msgstr ""
+
 #: src/components/experiment-exposures.tsx
 msgid "Unit"
 msgstr ""
@@ -10026,6 +10030,7 @@ msgstr ""
 msgid "What applying makes of <0>{fileName}</0> in {environment}. Nothing is written until you apply."
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "What it would change"
 msgstr ""
@@ -10050,6 +10055,7 @@ msgstr ""
 msgid "What the import changed"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "What the import would change"
 msgstr ""

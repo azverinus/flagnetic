@@ -196,8 +196,17 @@ describe("the Firebase wizard", () => {
     await userEvent.click(screen.getByRole("option", { name: /Production/ }));
     await userEvent.click(screen.getByRole("button", { name: "Preview the import" }));
 
-    const flags = await screen.findByRole("region", { name: "Flags and rules" });
+    const step = await screen.findByRole("region", { name: "Flags and rules" });
+    const flags = within(step).getByRole("table", { name: "The flags the import makes" });
     expect(within(flags).getByText("onboarding_steps")).toBeInTheDocument();
+    // Beside the flags, what the import does kind by kind.
+    const changes = within(step).getByRole("table", { name: "What the import would change" });
+    expect(within(changes).getByRole("row", { name: /^Flags/ })).toHaveTextContent(
+      "onboarding_steps",
+    );
+    expect(within(changes).getByRole("row", { name: /^Attributes/ })).toHaveTextContent(
+      "platform_x",
+    );
     expect(screen.getByRole("region", { name: "Attributes to declare" })).toHaveTextContent(
       "platform_x",
     );

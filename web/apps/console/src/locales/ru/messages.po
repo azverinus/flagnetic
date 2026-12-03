@@ -9640,6 +9640,10 @@ msgstr "Без изменений"
 msgid "Unchanged. The project already matches this document."
 msgstr "Без изменений. Проект уже совпадает с этим документом."
 
+#: src/components/firebase-wizard.tsx
+msgid "Unchanged. The project already matches this template."
+msgstr "Без изменений. Проект уже совпадает с этим шаблоном."
+
 #: src/components/experiment-exposures.tsx
 msgid "Unit"
 msgstr "Юнит"
@@ -10026,6 +10030,7 @@ msgstr "Что есть у участника {name}"
 msgid "What applying makes of <0>{fileName}</0> in {environment}. Nothing is written until you apply."
 msgstr "Что применение сделает из <0>{fileName}</0> в {environment}. Ничего не записывается, пока вы не примените."
 
+#: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "What it would change"
 msgstr "Что изменится"
@@ -10050,6 +10055,7 @@ msgstr "Что флаг отдаёт в двух окружениях, по то
 msgid "What the import changed"
 msgstr "Что изменил импорт"
 
+#: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "What the import would change"
 msgstr "Что изменит импорт"
