@@ -1,13 +1,14 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { RotateCwIcon, ServerCogIcon, SettingsIcon } from "lucide-react";
+import { Link, type LinkProps, useRouterState } from "@tanstack/react-router";
+import { RotateCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
   activityScreens,
   dailyScreens,
+  instanceScreens,
   isProjectSettingsPath,
   openableSettingsScreens,
   type ProjectScreen,
@@ -15,6 +16,7 @@ import {
 import { SinkAttentionMarker } from "@/components/sink-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  SidebarCollapsibleGroup,
   SidebarGroup,
   SidebarLinkLabel,
   sidebarLinkClassName,
@@ -47,8 +49,8 @@ function AwaitingDecisionCount({ project }: { project: string }) {
   return (
     <span
       className={cn(
-        "rounded-full bg-primary text-xs leading-5 font-medium text-primary-foreground tabular-nums",
-        collapsed ? "absolute top-0.5 right-0.5 size-2" : "ml-auto px-1.5",
+        "text-xs leading-5 font-medium text-muted-foreground tabular-nums",
+        collapsed ? "absolute top-0.5 right-0.5 size-2 rounded-full bg-foreground" : "ml-auto px-1",
       )}
       title={label}
     >
@@ -100,45 +102,84 @@ function ScreenLink({
 }
 
 /**
- * The link to the project's settings: it opens the first of their screens
- * the caller may open, and stays current on all of them. The attention of
- * the sinks and the webhooks shows on it, since their screens are one
- * level further in.
+ * A link inside a folding group: its name alone in the column, where the
+ * group's rule stands in for icons, and its icon in the rail.
  */
-function ProjectSettingsLink({ project, held }: { project: string; held: ReadonlySet<string> }) {
-  const { t } = useLingui();
+function GroupLink({
+  icon: Icon,
+  name,
+  attention,
+  ...link
+}: {
+  icon: ProjectScreen["icon"];
+  name: string;
+  attention?: ReactNode;
+} & Omit<LinkProps, "children" | "className" | "title">) {
   const { collapsed } = useSidebar();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const first = openableSettingsScreens(held)[0];
-  if (first === undefined) return null;
-  const current = isProjectSettingsPath(project, pathname);
-  const name = t`Project settings`;
   return (
     <Link
-      to={first.to}
-      params={{ project }}
-      aria-current={current ? "page" : undefined}
+      {...link}
       title={collapsed ? name : undefined}
       className={sidebarLinkClassName(collapsed)}
     >
-      <SettingsIcon aria-hidden />
+      {collapsed ? <Icon aria-hidden /> : null}
       <SidebarLinkLabel>{name}</SidebarLinkLabel>
-      <Attention>
-        <span className="flex items-center gap-1">
-          {held.has("sink.manage") ? <SinkAttentionMarker project={project} /> : null}
-          {held.has("webhook.manage") ? <WebhookAttentionMarker project={project} /> : null}
-        </span>
-      </Attention>
+      {attention ? <Attention>{attention}</Attention> : null}
     </Link>
   );
 }
 
 /**
+ * The project's settings, a folding group of their screens the caller may
+ * open. What waits at the sinks and the webhooks shows beside them, and
+ * beside the group's name while it is folded.
+ */
+function ProjectSettingsGroup({ project, held }: { project: string; held: ReadonlySet<string> }) {
+  const { i18n, t } = useLingui();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const screens = openableSettingsScreens(held);
+  if (screens.length === 0) return null;
+  const sinks = held.has("sink.manage") ? <SinkAttentionMarker project={project} /> : null;
+  const webhooks = held.has("webhook.manage") ? <WebhookAttentionMarker project={project} /> : null;
+  return (
+    <nav aria-label={t`Settings`}>
+      <SidebarCollapsibleGroup
+        id="project-settings"
+        label={t`Settings`}
+        current={isProjectSettingsPath(project, pathname)}
+        attention={
+          <span className="flex items-center gap-1">
+            {sinks}
+            {webhooks}
+          </span>
+        }
+      >
+        {screens.map((screen) => (
+          <GroupLink
+            key={screen.to}
+            to={screen.to}
+            params={{ project }}
+            icon={screen.icon}
+            name={i18n._(screen.label)}
+            attention={
+              screen.to === "/projects/$project/sinks"
+                ? sinks
+                : screen.to === "/projects/$project/webhooks"
+                  ? webhooks
+                  : undefined
+            }
+          />
+        ))}
+      </SidebarCollapsibleGroup>
+    </nav>
+  );
+}
+
+/**
  * The screens of the project in the sidebar, by the permissions the server
- * answers for them there: the daily ones, the activity ones, and at the
- * foot the link to the project's settings. With no `current` project the
- * screens are those of the project this browser showed last, none of them
- * current.
+ * answers for them there: the project's own, its activity, and its
+ * settings folded under their name. With no `current` project the screens
+ * are those of the project this browser showed last, none of them current.
  */
 export function ProjectNavigation({ project }: { project: string }) {
   const { t } = useLingui();
@@ -153,9 +194,9 @@ export function ProjectNavigation({ project }: { project: string }) {
     if (me.isError) {
       const refused =
         me.error instanceof ApiError && (me.error.status === 403 || me.error.status === 404);
-      if (refused) return <div className="flex-1" />;
+      if (refused) return null;
       return (
-        <nav aria-label={t`Project`} className="flex flex-1 flex-col gap-1">
+        <nav aria-label={t`Project`} className="flex flex-col gap-1">
           <p className={cn("px-2 text-xs text-muted-foreground", collapsed && "sr-only")}>
             {t`The project's screens could not be read.`}
           </p>
@@ -172,7 +213,7 @@ export function ProjectNavigation({ project }: { project: string }) {
       );
     }
     return (
-      <div className="flex flex-1 flex-col gap-1 pt-2" aria-busy>
+      <div className="flex flex-col gap-1" aria-busy>
         <Skeleton className="h-8 w-full" />
         <Skeleton className="h-8 w-full" />
       </div>
@@ -187,33 +228,38 @@ export function ProjectNavigation({ project }: { project: string }) {
       ));
   const activity = listed(activityScreens);
   return (
-    <nav aria-label={t`Project`} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-      <SidebarGroup className="pt-2">{listed(dailyScreens)}</SidebarGroup>
-      {activity.length > 0 ? <SidebarGroup label={t`Activity`}>{activity}</SidebarGroup> : null}
-      <SidebarGroup className="mt-auto pt-2">
-        <ProjectSettingsLink project={project} held={held} />
-      </SidebarGroup>
-    </nav>
+    <>
+      <nav aria-label={t`Project`} className="flex flex-col">
+        <SidebarGroup label={t`Project`}>{listed(dailyScreens)}</SidebarGroup>
+        {activity.length > 0 ? <SidebarGroup label={t`Activity`}>{activity}</SidebarGroup> : null}
+      </nav>
+      <ProjectSettingsGroup project={project} held={held} />
+    </>
   );
 }
 
-/** The link to the instance's screens, for an instance admin only. */
-export function InstanceLink() {
-  const { t } = useLingui();
-  const { collapsed } = useSidebar();
+/** The instance's screens, a folding group for an instance admin only. */
+export function InstanceNavigation() {
+  const { i18n, t } = useLingui();
   const { data: me } = useSuspenseQuery(meQuery);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   if (!me.member?.instance_admin) return null;
-  const name = t`Instance`;
   return (
-    <Link
-      to="/admin/projects"
-      aria-current={pathname === "/admin" || pathname.startsWith("/admin/") ? "page" : undefined}
-      title={collapsed ? name : undefined}
-      className={sidebarLinkClassName(collapsed)}
-    >
-      <ServerCogIcon aria-hidden />
-      <SidebarLinkLabel>{name}</SidebarLinkLabel>
-    </Link>
+    <nav aria-label={t`Instance`}>
+      <SidebarCollapsibleGroup
+        id="instance"
+        label={t`Instance`}
+        current={pathname === "/admin" || pathname.startsWith("/admin/")}
+      >
+        {instanceScreens.map((screen) => (
+          <GroupLink
+            key={screen.to}
+            to={screen.to}
+            icon={screen.icon}
+            name={i18n._(screen.label)}
+          />
+        ))}
+      </SidebarCollapsibleGroup>
+    </nav>
   );
 }

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 /**
- * One colour per series, such as a variation in its flag's or its
+ * One grey per series, such as a variation in its flag's or its
  * experiment's order, each stepped for its theme so neighbours stay apart
  * in both. The first four are the console's series tokens, the colours a
  * `SplitBar` paints its parts in, so a bar, a table's dots and a chart
@@ -15,10 +15,10 @@ const swatchClassNames = [
   "bg-series-2",
   "bg-series-3",
   "bg-series-4",
-  "bg-[#e87ba4] dark:bg-[#d55181]",
-  "bg-[#008300] dark:bg-[#008300]",
-  "bg-[#4a3aa7] dark:bg-[#9085e9]",
-  "bg-[#e34948] dark:bg-[#e66767]",
+  "bg-[oklch(0.3_0_0)] dark:bg-[oklch(0.55_0_0)]",
+  "bg-[oklch(0.65_0_0)] dark:bg-[oklch(0.35_0_0)]",
+  "bg-[oklch(0.85_0_0)] dark:bg-[oklch(0.7_0_0)]",
+  "bg-[oklch(0.47_0_0)] dark:bg-[oklch(0.87_0_0)]",
 ];
 /* eslint-enable lingui/no-unlocalized-strings */
 

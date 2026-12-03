@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { activateForTests, renderWithProviders } from "@/test/render";
 
-import { Sidebar, SidebarInset, SidebarProvider, SidebarTrigger } from "./sidebar";
+import {
+  Sidebar,
+  SidebarCollapsibleGroup,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "./sidebar";
 
 /** A window of the given width: jsdom has no media queries of its own. */
 function windowWidth(width: number) {
@@ -25,8 +31,8 @@ function Frame() {
       <Sidebar>
         <a href="#flags">Flags</a>
       </Sidebar>
-      <SidebarInset>
-        <SidebarTrigger />
+      <SidebarInset header={<SidebarTrigger />}>
+        <main>Page</main>
       </SidebarInset>
     </SidebarProvider>
   );
@@ -129,5 +135,69 @@ describe("the sidebar", () => {
     expect(screen.getByRole("complementary", { name: "Sidebar" })).not.toHaveAttribute(
       "data-collapsed",
     );
+  });
+});
+
+function Group({ current }: { current: boolean }) {
+  return (
+    <SidebarProvider>
+      <SidebarCollapsibleGroup id="settings" label="Settings" current={current}>
+        <a href="#general">General</a>
+      </SidebarCollapsibleGroup>
+    </SidebarProvider>
+  );
+}
+
+describe("a folding group of the sidebar", () => {
+  it("opens by itself while one of its screens is open", () => {
+    windowWidth(1440);
+    renderWithProviders(<Group current />);
+
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+  });
+
+  it("opens by itself on one of its screens even after the member folded it", async () => {
+    windowWidth(1440);
+    const user = userEvent.setup();
+    const first = renderWithProviders(<Group current={false} />);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByRole("link", { name: "General" })).not.toBeInTheDocument();
+    first.unmount();
+
+    renderWithProviders(<Group current />);
+
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+  });
+
+  it("stays as the member last left it elsewhere", async () => {
+    windowWidth(1440);
+    const user = userEvent.setup();
+    const first = renderWithProviders(<Group current={false} />);
+    expect(screen.queryByRole("link", { name: "General" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+    first.unmount();
+    renderWithProviders(<Group current={false} />);
+
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+  });
+
+  it("stands its links in the rail as they are, with no label to fold", () => {
+    windowWidth(1440);
+    localStorage.setItem("flagnetic.sidebar-collapsed", "true");
+    renderWithProviders(<Group current={false} />);
+
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
   });
 });

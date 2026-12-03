@@ -1,8 +1,15 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, type LinkProps, useNavigate, useSearch } from "@tanstack/react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+
+/** The muted pill that holds a row of tabs, as wide as its tabs. */
+export const tabListClassName = "flex h-10 w-max items-center gap-1 rounded-lg bg-muted p-1";
+
+/** One tab: muted until open, then lifted onto the page's surface. */
+export const tabClassName =
+  "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-foreground/60 transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm dark:data-[state=active]:bg-foreground/10 dark:aria-[current=page]:bg-foreground/10";
 
 export type Tab = {
   /** The value the search parameter takes for this tab. */
@@ -35,8 +42,8 @@ export type TabsProps = {
  * Tabs whose open tab is a search parameter of the address. The first tab
  * is open when the parameter is absent or names no tab, and opening it
  * removes the parameter, so the plain address is the first tab. The row
- * scrolls sideways rather than widen the page; one line marks the open
- * tab. Arrow keys move between tabs, as screen readers announce them.
+ * scrolls sideways rather than widen the page; the open tab is lifted
+ * out of a muted pill. Arrow keys move between tabs, as screen readers announce them.
  */
 export function Tabs({
   param = "tab",
@@ -71,14 +78,10 @@ export function Tabs({
       }}
       className={cn("flex min-w-0 flex-col gap-4", className)}
     >
-      <div className="min-w-0 overflow-x-auto border-b">
-        <TabsPrimitive.List aria-label={label} className="flex w-max gap-1">
+      <div className="min-w-0 overflow-x-auto">
+        <TabsPrimitive.List aria-label={label} className={tabListClassName}>
           {tabs.map((tab) => (
-            <TabsPrimitive.Trigger
-              key={tab.value}
-              value={tab.value}
-              className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground"
-            >
+            <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={tabClassName}>
               {tab.label}
             </TabsPrimitive.Trigger>
           ))}
@@ -90,5 +93,26 @@ export function Tabs({
         </TabsPrimitive.Content>
       ))}
     </TabsPrimitive.Root>
+  );
+}
+
+export type TabLink = Pick<LinkProps, "to" | "params"> & { label: ReactNode };
+
+/**
+ * Tabs that are pages of their own, each its own address: links in the
+ * same pill as `Tabs`, the current one lifted, for a screen whose parts
+ * are routes rather than one search parameter.
+ */
+export function TabLinks({ links, label }: { links: readonly TabLink[]; label: string }) {
+  return (
+    <nav aria-label={label} className="min-w-0 overflow-x-auto">
+      <div className={tabListClassName}>
+        {links.map((link) => (
+          <Link key={String(link.to)} to={link.to} params={link.params} className={tabClassName}>
+            {link.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }

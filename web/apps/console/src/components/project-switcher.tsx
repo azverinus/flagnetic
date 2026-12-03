@@ -51,13 +51,13 @@ export function ProjectSwitcher() {
         <button
           type="button"
           className={cn(
-            "flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors hover:bg-foreground/[0.06]",
+            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-raised",
             collapsed && "justify-center px-0",
           )}
         >
           <span
             aria-hidden
-            className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground"
           >
             <FlagIcon className="size-4" />
           </span>

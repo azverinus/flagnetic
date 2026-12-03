@@ -11,7 +11,7 @@ import {
   signIn as signInOperation,
   signOut,
 } from "@flagnetic/api";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { admin, readState } from "./instance";
 
@@ -250,14 +250,33 @@ export async function colleague(
 }
 
 /**
- * Opens one of a project's settings screens as a member does: the sidebar's
- * "Project settings" link, then the screen in the area's list.
+ * The button that folds a group of the sidebar, inside the navigation
+ * landmark named as the group is. While the group is folded its name also
+ * carries what waits in it (a sink or a webhook that needs attention), so
+ * only the start of the name is fixed.
+ */
+export function sidebarGroup(page: Page, navigation: string): Locator {
+  return page
+    .getByRole("navigation", { name: navigation, exact: true })
+    .getByRole("button", { name: new RegExp(`^${navigation}`) });
+}
+
+/**
+ * Unfolds a folding group of the sidebar unless it is open already: it
+ * opens by itself on one of its screens and otherwise stays as this
+ * browser last left it.
+ */
+async function unfold(page: Page, navigation: string): Promise<void> {
+  const group = sidebarGroup(page, navigation);
+  if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
+}
+
+/**
+ * Opens one of a project's settings screens as a member does: the
+ * sidebar's folding "Settings" group, then the screen in it.
  */
 export async function openProjectSetting(page: Page, screen: string): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Project" })
-    .getByRole("link", { name: "Project settings", exact: true })
-    .click();
+  await unfold(page, "Settings");
   await page
     .getByRole("navigation", { name: "Settings", exact: true })
     .getByRole("link", { name: screen, exact: true })
@@ -266,10 +285,10 @@ export async function openProjectSetting(page: Page, screen: string): Promise<vo
 
 /**
  * Opens one of the instance's screens as an instance admin does: the
- * sidebar's "Instance" link, then the screen in the area's list.
+ * sidebar's folding "Instance" group, then the screen in it.
  */
 export async function openInstanceScreen(page: Page, screen: string): Promise<void> {
-  await page.getByRole("link", { name: "Instance", exact: true }).click();
+  await unfold(page, "Instance");
   await page
     .getByRole("navigation", { name: "Instance", exact: true })
     .getByRole("link", { name: screen, exact: true })

@@ -938,10 +938,6 @@ msgstr "Принять через провайдера"
 msgid "Accept your invitation"
 msgstr "Примите приглашение"
 
-#: src/components/area-screens.ts
-msgid "Access"
-msgstr "Доступ"
-
 #: src/components/sink-editor.tsx
 msgid "Access key ID"
 msgstr "ID ключа доступа"
@@ -1317,8 +1313,8 @@ msgid "API token revoked"
 msgstr "API-токен отозван"
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/tokens.tsx
 msgid "API tokens"
 msgstr "API-токены"
@@ -2688,7 +2684,6 @@ msgstr "Удаление разом убирает проект вместе с 
 msgid "Deliveries"
 msgstr "Доставки"
 
-#: src/components/area-screens.ts
 #: src/components/webhook-delivery-sheet.tsx
 msgid "Delivery"
 msgstr "Доставка"
@@ -4345,7 +4340,6 @@ msgstr "Вставляет события в таблицы вашей базы 
 #: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/navigation.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/audit.$entry.tsx
 msgid "Instance"
 msgstr "Инстанс"
@@ -4367,10 +4361,6 @@ msgstr "Администрирование инстанса"
 #: src/components/webhook-list.tsx
 msgid "Instance webhooks"
 msgstr "Вебхуки инстанса"
-
-#: src/components/area-screens.ts
-msgid "Integrations"
-msgstr "Интеграции"
 
 #: src/lib/audit.ts
 msgid "Invitation accepted"
@@ -5156,10 +5146,6 @@ msgstr "Режим: слияние"
 #: src/components/import-project.tsx
 msgid "Mode: Replace"
 msgstr "Режим: замена"
-
-#: src/components/area-screens.ts
-msgid "Model"
-msgstr "Модель"
 
 #: src/components/experiment-transitions.tsx
 #: src/components/ui/page-header.tsx
@@ -6182,7 +6168,6 @@ msgid "Persistent: the same at every sign-in"
 msgstr "Постоянный: один и тот же при каждом входе"
 
 #: src/components/personal-menu.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/route.tsx
 msgid "Personal settings"
 msgstr "Личные настройки"
@@ -6286,13 +6271,12 @@ msgstr "Только приватные"
 msgid "Private: evaluated on the server only."
 msgstr "Приватный: вычисляется только на сервере."
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/profile.tsx
+#: src/routes/_signed-in/settings/route.tsx
 msgid "Profile"
 msgstr "Профиль"
 
 #. A kind of entity in the audit log.
-#: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/group-mappings.tsx
 #: src/components/invite-form.tsx
@@ -6321,7 +6305,6 @@ msgid "Project not found"
 msgstr "Проект не найден"
 
 #: src/components/area-screens.ts
-#: src/components/navigation.tsx
 msgid "Project settings"
 msgstr "Настройки проекта"
 
@@ -7393,8 +7376,8 @@ msgid "Session idle timeout"
 msgstr "Тайм-аут бездействия сессии"
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sessions.tsx
 msgid "Sessions"
 msgstr "Сессии"
@@ -7424,7 +7407,7 @@ msgid "Setting value"
 msgstr "Значение настройки"
 
 #: src/components/auth-provider-detail.tsx
-#: src/components/settings-panels.tsx
+#: src/components/navigation.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
@@ -7517,7 +7500,6 @@ msgstr "Подписывать отправляемые инстансом за�
 msgid "Sign yourself out everywhere"
 msgstr "Завершить все свои сессии"
 
-#: src/components/area-screens.ts
 #: src/components/auth-settings-form.tsx
 msgid "Sign-in"
 msgstr "Вход"
@@ -7526,8 +7508,8 @@ msgstr "Вход"
 msgid "Sign-in failed"
 msgstr "Неудачный вход"
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sign-in-methods.tsx
 msgid "Sign-in methods"
 msgstr "Способы входа"
@@ -10066,10 +10048,6 @@ msgstr "Без шифрования ничего не защищено, а им�
 #: src/components/project-invitations.tsx
 msgid "Works until <0>{until}</0>"
 msgstr "Действует до <0>{until}</0>"
-
-#: src/components/area-screens.ts
-msgid "Workspace"
-msgstr "Рабочее пространство"
 
 #: src/lib/experiments.ts
 msgid "Write the hypothesis: an experiment starts only with one."

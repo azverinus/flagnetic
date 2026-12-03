@@ -1,10 +1,11 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { fakeServer } from "@/test/fake-server";
 import { activateForTests, renderWithRouter } from "@/test/render";
 
-import { InstanceLink, ProjectNavigation } from "./navigation";
+import { InstanceNavigation, ProjectNavigation } from "./navigation";
 import { SidebarProvider } from "./ui/sidebar";
 
 const owner = [
@@ -33,7 +34,7 @@ async function renderNavigation() {
   return renderWithRouter(() => (
     <SidebarProvider>
       <ProjectNavigation project="checkout" />
-      <InstanceLink />
+      <InstanceNavigation />
     </SidebarProvider>
   ));
 }
@@ -52,7 +53,7 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe("the project navigation in the sidebar", () => {
-  it("lists the daily screens, the activity ones, and the link to the project's settings", async () => {
+  it("lists the project's screens and its activity, with the settings folded under their name", async () => {
     serve(owner);
     await renderNavigation();
 
@@ -68,41 +69,73 @@ describe("the project navigation in the sidebar", () => {
       "Change requests",
       "Audit log",
       "Event volume",
-      "Project settings",
     ]);
     expect(within(navigation).getByText("Activity")).toBeInTheDocument();
+    const settings = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(settings).getByRole("button", { name: "Settings" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(settings).queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("opens the project's settings at General for one who may edit the project", async () => {
+  it("unfolds every settings screen of one who may edit the project, and remembers it", async () => {
     serve(owner);
+    const user = userEvent.setup();
     await renderNavigation();
 
-    const link = await screen.findByRole("link", { name: "Project settings" });
+    await user.click(await screen.findByRole("button", { name: "Settings" }));
 
-    expect(link).toHaveAttribute("href", "/projects/checkout/settings");
-  });
-
-  it("opens the project's settings at the first screen a viewer may open", async () => {
-    serve(["project.read"]);
-    await renderNavigation();
-
-    const link = await screen.findByRole("link", { name: "Project settings" });
-
-    expect(link).toHaveAttribute("href", "/projects/checkout/import-export");
-  });
-
-  it("shows the instance link to an instance admin, apart from the project's navigation", async () => {
-    serve(owner);
-    await renderNavigation();
-
-    const instance = await screen.findByRole("link", { name: "Instance" });
-
-    expect(instance).toHaveAttribute("href", "/admin/projects");
+    const settings = screen.getByRole("navigation", { name: "Settings" });
     expect(
-      within(await screen.findByRole("navigation", { name: "Project" })).queryByRole("link", {
-        name: "Instance",
+      within(settings)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/projects/checkout/settings",
+      "/projects/checkout/import-export",
+      "/projects/checkout/environments",
+      "/projects/checkout/unit-types",
+      "/projects/checkout/attributes",
+      "/projects/checkout/members",
+      "/projects/checkout/tokens",
+      "/projects/checkout/webhooks",
+      "/projects/checkout/sinks",
+    ]);
+    expect(localStorage.getItem("flagnetic.sidebar-group-open.project-settings")).toBe("true");
+  });
+
+  it("lists only the settings screens a viewer may open", async () => {
+    serve(["project.read"]);
+    const user = userEvent.setup();
+    await renderNavigation();
+
+    await user.click(await screen.findByRole("button", { name: "Settings" }));
+
+    const settings = screen.getByRole("navigation", { name: "Settings" });
+    expect(
+      within(settings)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Import and export", "Environments", "Unit types", "Attributes", "Members"]);
+  });
+
+  it("gives an instance admin the instance's screens in a folding group of their own", async () => {
+    serve(owner);
+    const user = userEvent.setup();
+    await renderNavigation();
+
+    const instance = await screen.findByRole("navigation", { name: "Instance" });
+    await user.click(within(instance).getByRole("button", { name: "Instance" }));
+
+    expect(within(instance).getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/admin/projects",
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Project" })).queryByRole("link", {
+        name: "Projects",
       }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Instance" })).not.toBeInTheDocument();
   });
 });

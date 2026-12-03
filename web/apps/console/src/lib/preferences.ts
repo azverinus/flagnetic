@@ -7,6 +7,7 @@ import { readStored, writeStored } from "./storage";
  */
 const keys = {
   sidebarCollapsed: "flagnetic.sidebar-collapsed",
+  sidebarGroupOpen: (group: string) => `flagnetic.sidebar-group-open.${group}`,
   contextPanelCollapsed: "flagnetic.context-panel-collapsed",
   lastProject: "flagnetic.last-project",
   lastEnvironment: (project: string) => `flagnetic.last-environment.${project}`,
@@ -18,6 +19,16 @@ export function sidebarCollapsed(): boolean {
 
 export function rememberSidebarCollapsed(collapsed: boolean): void {
   writeStored(keys.sidebarCollapsed, collapsed ? "true" : "false");
+}
+
+/** Whether this browser left a folding group of the sidebar open, or null when it never chose. */
+export function sidebarGroupOpen(group: string): boolean | null {
+  const stored = readStored(keys.sidebarGroupOpen(group));
+  return stored === null ? null : stored === "true";
+}
+
+export function rememberSidebarGroupOpen(group: string, open: boolean): void {
+  writeStored(keys.sidebarGroupOpen(group), open ? "true" : "false");
 }
 
 /** Whether this browser folded the panel away or opened it, or null when it never chose. */

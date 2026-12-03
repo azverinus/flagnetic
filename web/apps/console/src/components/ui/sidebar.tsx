@@ -1,5 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { PanelLeftCloseIcon, PanelLeftOpenIcon, PanelLeftIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PanelLeftIcon,
+} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   createContext,
@@ -7,6 +12,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useId,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -14,7 +20,12 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { rememberSidebarCollapsed, sidebarCollapsed } from "@/lib/preferences";
+import {
+  rememberSidebarCollapsed,
+  rememberSidebarGroupOpen,
+  sidebarCollapsed,
+  sidebarGroupOpen,
+} from "@/lib/preferences";
 import { useReturnFocus } from "@/lib/return-focus";
 
 /** Under this width the sidebar is a drawer instead of a column. */
@@ -88,9 +99,10 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The sidebar: a 256 px column on the deepest surface, a 48 px icon rail
- * when collapsed, and under 768 px a drawer from the left edge that traps
- * focus while open and gives it back to what opened it.
+ * The sidebar: a panel floating 8 px inside the window's edge, raised on
+ * its own surface with a hairline and a small shadow, 296 px wide and a
+ * 64 px icon rail when collapsed. Under 768 px it is a drawer from the left
+ * edge that traps focus while open and gives it back to what opened it.
  */
 export function Sidebar({ children, className }: { children: ReactNode; className?: string }) {
   const { t } = useLingui();
@@ -100,7 +112,11 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
     <aside
       aria-label={t`Sidebar`}
       data-collapsed={collapsed ? "" : undefined}
-      className={cn("flex h-full min-h-0 flex-col gap-1 p-2", className)}
+      className={cn(
+        "flex h-full min-h-0 flex-col gap-1 bg-sidebar p-2",
+        !drawer && "rounded-lg border shadow-card",
+        className,
+      )}
     >
       {children}
     </aside>
@@ -113,7 +129,7 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
           <DialogPrimitive.Content
             {...focus}
             aria-describedby={undefined}
-            className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-sidebar text-foreground shadow-lg"
+            className="fixed inset-y-0 left-0 z-50 w-74 max-w-[85vw] bg-sidebar text-foreground shadow-lg"
           >
             <DialogPrimitive.Title className="sr-only">{t`Menu`}</DialogPrimitive.Title>
             {column}
@@ -125,7 +141,7 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
   return (
     <div
       data-collapsed={collapsed ? "" : undefined}
-      className={cn("shrink-0", collapsed ? "w-12" : "w-64")}
+      className={cn("shrink-0 p-2", collapsed ? "w-16" : "w-74")}
     >
       {column}
     </div>
@@ -133,19 +149,28 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
 }
 
 /**
- * The rest of the window: one rounded card on the sidebar's surface that
- * holds the header and the page. It is flush with the window's edges under
- * 768 px, where the sidebar is not beside it.
+ * The rest of the window beside the sidebar: the header, then the page in
+ * a frame, an outer band on the sidebar's surface around an inner panel on
+ * the page's surface with a shadow. Under 768 px, where the sidebar is not
+ * beside it, the frame drops away and the page meets the window's edges.
  */
-export function SidebarInset({ children, className }: { children: ReactNode; className?: string }) {
+export function SidebarInset({
+  header,
+  children,
+  className,
+}: {
+  header: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:m-2 md:ml-0 md:rounded-lg md:border md:shadow-card",
-        className,
-      )}
-    >
-      {children}
+    <div className={cn("flex min-w-0 flex-1 flex-col overflow-hidden md:pr-2 md:pb-2", className)}>
+      {header}
+      <div className="flex min-h-0 flex-1 flex-col md:rounded-lg md:border md:bg-sidebar md:p-2.5">
+        <div className="flex min-h-0 flex-1 overflow-hidden bg-background md:rounded-lg md:shadow-panel md:dark:border">
+          {children}
+        </div>
+      </div>
     </div>
   );
 }
@@ -184,8 +209,8 @@ export function SidebarTrigger() {
 }
 
 /**
- * A labelled group of links: 24 px above and 8 below its label, which is
- * sentence case and drops out of the rail.
+ * A labelled group of links, its label 32 px tall, sentence case and gone
+ * from the rail.
  */
 export function SidebarGroup({
   label,
@@ -198,11 +223,11 @@ export function SidebarGroup({
 }) {
   const { collapsed } = useSidebar();
   return (
-    <div className={cn("flex flex-col gap-0.5", className)}>
+    <div className={cn("flex flex-col gap-0.5 pt-3 first:pt-0", className)}>
       {label ? (
         <div
           className={cn(
-            "px-2 pt-6 pb-2 text-xs/4 font-medium text-muted-foreground",
+            "flex h-8 items-center px-2 text-xs font-medium text-muted-foreground",
             collapsed && "sr-only",
           )}
         >
@@ -215,13 +240,72 @@ export function SidebarGroup({
 }
 
 /**
+ * A group of links that folds under its label, for screens set once and
+ * visited rarely, such as settings. It opens by itself while one of its
+ * screens is open, and otherwise stays as the member last left it in this
+ * browser. In the rail there is no label to fold: its links stand as icons.
+ */
+export function SidebarCollapsibleGroup({
+  id,
+  label,
+  current,
+  attention,
+  children,
+}: {
+  /** What this browser remembers the group's state under. */
+  id: string;
+  label: string;
+  /** Whether one of the group's screens is open. */
+  current: boolean;
+  /** What waits in the group, shown beside its label while it is folded. */
+  attention?: ReactNode;
+  children: ReactNode;
+}) {
+  const { collapsed } = useSidebar();
+  // One of its screens opens it whatever the member last chose; the
+  // remembered state only decides elsewhere.
+  const [open, setOpen] = useState(() => current || (sidebarGroupOpen(id) ?? false));
+  const [wasCurrent, setWasCurrent] = useState(current);
+  if (current !== wasCurrent) {
+    setWasCurrent(current);
+    if (current) setOpen(true);
+  }
+  const regionId = useId();
+  if (collapsed) return <div className="flex flex-col gap-0.5 pt-3">{children}</div>;
+  return (
+    <div className="flex flex-col gap-0.5 pt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={regionId}
+        onClick={() => {
+          setOpen(!open);
+          rememberSidebarGroupOpen(id, !open);
+        }}
+        className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="flex-1 truncate">{label}</span>
+        {open ? null : attention}
+        <ChevronRightIcon
+          aria-hidden
+          className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")}
+        />
+      </button>
+      <div id={regionId} hidden={!open} className="ml-4 flex flex-col gap-0.5 border-l pl-2">
+        {open ? children : null}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The look of a sidebar link, a row of 32 px: an icon, a name that the
  * rail keeps for screen readers only, and what waits there beside it. The
- * current one is lifted onto a card.
+ * current one sits on a grey fill.
  */
 export function sidebarLinkClassName(collapsed: boolean): string {
   return cn(
-    "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-foreground-secondary transition-colors hover:bg-foreground/[0.06] hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-card aria-[current=page]:ring-1 aria-[current=page]:ring-border [&_svg]:size-4 [&_svg]:shrink-0",
+    "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-foreground transition-colors hover:bg-foreground/[0.05] aria-[current=page]:bg-foreground/[0.08] aria-[current=page]:font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground",
     collapsed && "justify-center px-0",
   );
 }

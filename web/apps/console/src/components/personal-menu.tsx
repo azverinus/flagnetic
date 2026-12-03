@@ -70,19 +70,24 @@ export function PersonalMenu({ collapsed = false }: { collapsed?: boolean }) {
         <button
           type="button"
           className={cn(
-            "flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors hover:bg-foreground/[0.06]",
+            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-foreground/[0.05]",
             collapsed && "justify-center px-0",
           )}
         >
           <span
             aria-hidden
-            className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-raised text-xs font-medium text-foreground-secondary"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-raised text-xs font-medium text-foreground"
           >
             {initialsOf(name, email)}
           </span>
           {/* The name is the button's accessible name, read out even in the rail. */}
-          <span className={cn("min-w-0 flex-1 truncate font-medium", collapsed && "sr-only")}>
-            {name}
+          <span className={cn("flex min-w-0 flex-1 flex-col", collapsed && "sr-only")}>
+            <span className="truncate leading-4 font-medium">{name}</span>
+            {email && email !== name ? (
+              <span aria-hidden className="truncate text-xs text-muted-foreground">
+                {email}
+              </span>
+            ) : null}
           </span>
           {collapsed ? null : (
             <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

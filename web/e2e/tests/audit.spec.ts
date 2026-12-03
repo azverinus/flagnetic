@@ -274,10 +274,17 @@ test("instance audit log: entries of no project and the project filter", async (
   await page.goto("/admin/audit");
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
 
-  // The facets sit under the instance area's links, in the same panel.
-  const instance = page.getByRole("navigation", { name: "Instance" });
-  await expect(instance.getByRole("link", { name: "Projects" })).toBeVisible();
-  await expect(instance.getByRole("combobox", { name: "Action", exact: true })).toBeVisible();
+  // The facets have the context panel to themselves; the instance's screens
+  // are the sidebar's, its group open on its own audit log.
+  const filters = page.getByRole("navigation", { name: "Filters", exact: true });
+  await expect(filters.getByRole("combobox", { name: "Action", exact: true })).toBeVisible();
+  await expect(filters.getByRole("link")).toHaveCount(0);
+  const instance = page.getByRole("navigation", { name: "Instance", exact: true });
+  await expect(instance.getByRole("link", { name: "Audit log" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(instance.getByRole("combobox")).toHaveCount(0);
 
   // Sign-ins belong to no project.
   await choose(page, "Action", "Signed in");
