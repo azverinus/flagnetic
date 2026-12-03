@@ -37,6 +37,10 @@ _Avoid_: master key, encryption key, salt (reserved for the public bucketing sal
 The isolation boundary for flags, experiments, segments, environments and members. Nothing is shared across projects. Deleting a project removes everything in it at once except its audit entries, which keep its identifier and are read through the instance's audit log, and frees its key; there is no restore.
 _Avoid_: workspace, tenant, app, organization
 
+**Project summary**:
+The counts a project's overview shows, for the project and each of its environments: flags, experiments by status, segments, change requests awaiting the caller, SDKs seen in the past day, and each environment's flags on, running experiments, SDK keys and ruleset. Always "project summary" in full: a summary alone is the evaluation summary.
+_Avoid_: dashboard, stats, figures (in the API)
+
 **Project document**:
 A project's whole configuration as one JSON or YAML file: its environments, unit types, declared attributes, segments, flags with their configuration in every environment, and experiments, keyed, with the rule ids and salts that keep a unit in its bucket, owners as email addresses, and nothing about members, credentials, webhooks, change requests, audit or events. It has its own `schema_version`, and every version a server ever exported stays importable. See [Exporting and importing a project](transfer.md).
 _Avoid_: export file, backup, dump, template (reserved for a Firebase Remote Config template)
@@ -207,7 +211,7 @@ The member accountable for a flag or experiment: the person to ask before deleti
 
 **Flag state**:
 What a flag's configuration in one environment serves at a glance: on or off, and whether it has rules, a rollout or an experiment. A list of flags shows one state per environment and is filtered by one within one environment.
-_Avoid_: status, flag summary (summary is the evaluation summary)
+_Avoid_: status, flag summary (summary alone is the evaluation summary; the project summary is the one other)
 
 **Stale flag**:
 A flag past its expected lifetime, one that is no longer evaluated by any SDK, one whose owner is deactivated or holds no role in its project (nobody is left to ask before deleting it), one serving the same variation to everyone in every environment (a finished rollout), or one bound to an overdue experiment.
