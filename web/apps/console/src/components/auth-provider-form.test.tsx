@@ -60,7 +60,7 @@ describe("the auth provider form", () => {
       client_id: "flagnetic",
       client_secret: "s3cret",
       domains: ["acme.example"],
-      enabled: true,
+      enabled: false,
       link_by_email: false,
       auto_provision: false,
       require_verified_email: true,

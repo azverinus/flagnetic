@@ -54,9 +54,9 @@ test.describe("auth providers", () => {
     const dialog = page.getByRole("dialog", { name: "New auth provider" });
     await dialog.getByLabel("Name", { exact: true }).fill("Dex");
     await dialog.getByLabel("Slug").fill(dexSlug);
-    await dialog.getByLabel("Issuer").fill(dex.issuer);
-    await dialog.getByLabel("Client ID").fill(dex.clientId);
-    await dialog.getByLabel("Client secret").fill(dex.clientSecret);
+    await dialog.getByLabel("Issuer", { exact: true }).fill(dex.issuer);
+    await dialog.getByLabel("Client ID", { exact: true }).fill(dex.clientId);
+    await dialog.getByLabel("Client secret", { exact: true }).fill(dex.clientSecret);
     await dialog.getByLabel("Domains").fill(domain);
     // Linking is what lets Vera, who exists, sign in as herself.
     await dialog.getByRole("switch", { name: "Link members by email" }).click();

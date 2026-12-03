@@ -3757,7 +3757,7 @@ msgstr "Все в окружении {name} получат вариант при
 
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Everyone who can sign in to this instance."
-msgstr "Все, кто может войти в этот экземпляр."
+msgstr "Все, кто может войти в этот инстанс."
 
 #: src/components/enforced-domains-field.tsx
 msgid "Everyone with an email address in an enforced domain signs in through its provider only"
