@@ -841,6 +841,12 @@ function FlagsTable({
 }) {
   const { i18n, t } = useLingui();
   const created = useMemo(() => new Set(result.changes.flags.created), [result]);
+  // The template names every parameter, so a flag the project already holds as
+  // the template has it is listed too, and must not read as updated.
+  const updated = useMemo(
+    () => new Set(result.changes.flags.updated.map((update) => update.key)),
+    [result],
+  );
   const columns = useMemo<TableColumn<ProposedFlag>[]>(
     () => [
       {
@@ -859,7 +865,13 @@ function FlagsTable({
         id: "change",
         header: t`Change`,
         cell: ({ row }) => (
-          <Badge variant="muted">{created.has(row.original.key) ? t`Created` : t`Updated`}</Badge>
+          <Badge variant="muted">
+            {created.has(row.original.key)
+              ? t`Created`
+              : updated.has(row.original.key)
+                ? t`Updated`
+                : t`Unchanged`}
+          </Badge>
         ),
       },
       {
@@ -873,24 +885,29 @@ function FlagsTable({
               <Trans>No rules; everyone gets {fallthrough}.</Trans>
             </span>
           ) : (
-            <ol className="flex min-w-56 list-decimal flex-col gap-1 pl-5">
-              {flag.rules.map((rule, index) => (
-                <li key={rule.id ?? index}>
-                  {rule.conditions.length === 0
-                    ? i18n._(msg`Every context`)
-                    : rule.conditions
-                        .map((condition) => describeCondition(i18n, condition))
-                        .join(i18n._(msg` and `))}
-                  {": "}
-                  {describeServe(i18n, rule.serve)}
-                </li>
-              ))}
-            </ol>
+            <div className="flex min-w-56 flex-col gap-1">
+              <ol className="flex list-decimal flex-col gap-1 pl-5">
+                {flag.rules.map((rule, index) => (
+                  <li key={rule.id ?? index}>
+                    {rule.conditions.length === 0
+                      ? i18n._(msg`Every context`)
+                      : rule.conditions
+                          .map((condition) => describeCondition(i18n, condition))
+                          .join(i18n._(msg` and `))}
+                    {": "}
+                    {describeServe(i18n, rule.serve)}
+                  </li>
+                ))}
+              </ol>
+              <span className="text-muted-foreground">
+                <Trans>Then everyone gets {fallthrough}.</Trans>
+              </span>
+            </div>
           );
         },
       },
     ],
-    [created, environment, i18n, t],
+    [created, updated, environment, i18n, t],
   );
   if (result.flags.length === 0) return null;
   return (

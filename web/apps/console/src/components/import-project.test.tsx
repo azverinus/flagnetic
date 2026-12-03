@@ -410,4 +410,28 @@ describe("importing a project document", () => {
     // The review stays open on the same document.
     expect(screen.getByRole("button", { name: "Choose another file" })).toBeInTheDocument();
   });
+
+  it("holds the mode while an apply is under way", async () => {
+    let finish: (answer: { status: number; body: ImportResult }) => void = () => undefined;
+    fakeServer({
+      "GET /projects/checkout/environments": environments,
+      "GET /me": problem(404, "not_found"),
+      [path]: (request) =>
+        new URL(request.url).searchParams.get("dry_run") === "true"
+          ? { status: 200, body: changed, headers: { ETag: '"entry-7"' } }
+          : new Promise((resolve) => {
+              finish = resolve;
+            }),
+    });
+    renderWithProviders(<ImportProject project="checkout" />, signedInClient());
+    await chooseAndCheck();
+    await screen.findByRole("row", { name: /^Flags/ });
+
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^Replace/ })).toBeDisabled());
+    expect(screen.getByRole("radio", { name: /^Merge/ })).toBeDisabled();
+    finish({ status: 200, body: answer(changed.changes, [], false) });
+    expect(await screen.findByRole("status")).toHaveTextContent("Imported.");
+  });
 });

@@ -227,6 +227,36 @@ describe("the Firebase wizard", () => {
     expect(apply.headers.get("Content-Type")).toBe("application/json");
   });
 
+  it("tells a created flag from an updated one and one the project already holds, with what everyone else gets", async () => {
+    const body = answer(true, ["new_matching", "banner_text", "onboarding_steps"]);
+    body.changes.flags = {
+      created: ["new_matching"],
+      updated: [
+        { key: "onboarding_steps", patch: [{ op: "replace", path: "/fallthrough", value: "a" }] },
+      ],
+      deleted: [],
+    };
+    fakeServer({ ...routes(), [path]: { status: 200, body, headers: { ETag: '"e1"' } } });
+    await renderWithRouter(() => <FirebaseWizard project="mobile" />, "/", signedInClient());
+
+    await upload();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Continue with 3 parameters" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Preview the import" }));
+
+    const flags = await screen.findByRole("table", { name: "The flags the import makes" });
+    const created = within(flags).getByRole("row", { name: /new_matching/ });
+    expect(created).toHaveTextContent("Created");
+    expect(created).toHaveTextContent("Then everyone gets a.");
+    expect(within(flags).getByRole("row", { name: /onboarding_steps/ })).toHaveTextContent(
+      "Updated",
+    );
+    const held = within(flags).getByRole("row", { name: /banner_text/ });
+    expect(held).toHaveTextContent("Unchanged");
+    expect(held).toHaveTextContent("No rules; everyone gets a.");
+  });
+
   it("lands on links to the flags the import created", async () => {
     fakeServer({
       ...routes(),

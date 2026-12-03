@@ -70,9 +70,10 @@ export function ImportProject({ project }: { project: string }) {
   if (applied) {
     return <Applied result={applied} onAgain={() => setApplied(undefined)} />;
   }
-  const modeChoice = (
+  const modeChoice = (disabled: boolean) => (
     <ModeChoice
       mode={mode}
+      disabled={disabled}
       onMode={(next) => {
         // A dry run answers for one mode, so choosing the other asks again.
         setGeneration((value) => value + 1);
@@ -112,7 +113,15 @@ export function ImportProject({ project }: { project: string }) {
 }
 
 /** Merge or replace, each with what it does to what the document leaves out. */
-function ModeChoice({ mode, onMode }: { mode: ImportMode; onMode: (mode: ImportMode) => void }) {
+function ModeChoice({
+  mode,
+  disabled,
+  onMode,
+}: {
+  mode: ImportMode;
+  disabled: boolean;
+  onMode: (mode: ImportMode) => void;
+}) {
   const { t } = useLingui();
   return (
     <ChoiceCards
@@ -123,11 +132,13 @@ function ModeChoice({ mode, onMode }: { mode: ImportMode; onMode: (mode: ImportM
       options={[
         {
           value: "merge",
+          disabled,
           title: t`Merge`,
           description: t`Creates or updates what the document names and leaves everything else alone`,
         },
         {
           value: "replace",
+          disabled,
           title: t`Replace`,
           description: t`Makes the configuration equal to the document, deleting what it does not name. Something still in use is not deleted`,
         },
@@ -143,7 +154,7 @@ function Upload({
   onContinue,
 }: {
   document: HeldDocument | undefined;
-  modeChoice: ReactNode;
+  modeChoice: (disabled: boolean) => ReactNode;
   onChosen: (document: HeldDocument) => void;
   onContinue: () => void;
 }) {
@@ -179,7 +190,7 @@ function Upload({
           </Trans>
         </p>
       ) : null}
-      {modeChoice}
+      {modeChoice(false)}
       <div className="flex justify-end">
         <Button disabled={document === undefined} onClick={onContinue}>
           <Trans>Check what it would change</Trans>
@@ -201,7 +212,7 @@ function Review({
   project: string;
   document: HeldDocument;
   mode: ImportMode;
-  modeChoice: ReactNode;
+  modeChoice: (disabled: boolean) => ReactNode;
   generation: number;
   onBack: () => void;
   onApplied: (result: ImportResult) => void;
@@ -325,7 +336,8 @@ function Review({
           </Button>
         </div>
       </div>
-      {modeChoice}
+      {/* An apply under way answers for the mode it was asked in; another mode would start a dry run under it. */}
+      {modeChoice(apply.isPending)}
       {body}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={again} disabled={checking || apply.isPending}>

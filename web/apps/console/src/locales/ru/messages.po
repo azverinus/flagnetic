@@ -9202,6 +9202,10 @@ msgstr "Чужие изменения"
 msgid "Theme"
 msgstr "Тема"
 
+#: src/components/firebase-wizard.tsx
+msgid "Then everyone gets {fallthrough}."
+msgstr "Затем все получают {fallthrough}."
+
 #: src/components/experiment-exposures.tsx
 msgid "Then exposed to"
 msgstr "Следующий вариант"
@@ -9632,6 +9636,7 @@ msgstr "Тип: {type}"
 msgid "Types seen"
 msgstr "Встречавшиеся типы"
 
+#: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "Unchanged"
 msgstr "Без изменений"
