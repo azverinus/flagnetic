@@ -396,6 +396,14 @@ func TestListingExperimentsFiltersByStatusFlagOwnerTagAndArchived(t *testing.T) 
 		{"flag one per page", management.ListExperimentsParams{Flag: &[]string{"checkout_title"}, Limit: ptr(1)}, []string{"a_checkout", "b_mobile"}},
 		{"tag with archived one per page", management.ListExperimentsParams{Tag: &[]string{"web"}, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
 		{"owner one per page", management.ListExperimentsParams{Owner: &[]openapi_types.UUID{adminID}, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
+		// Several values of one filter list what matches any of them; filters still all apply.
+		{"draft or archived", management.ListExperimentsParams{Status: &[]management.ExperimentStatus{draft, archived}}, []string{"a_checkout", "b_mobile", "c_other"}},
+		{"running or draft", management.ListExperimentsParams{Status: &[]management.ExperimentStatus{running, draft}}, []string{"a_checkout", "b_mobile"}},
+		{"either of two flags", management.ListExperimentsParams{Flag: &[]string{"other_flag", "checkout_title"}, IncludeArchived: ptr(true)}, []string{"a_checkout", "b_mobile", "c_other"}},
+		{"either of two owners", management.ListExperimentsParams{Owner: &[]openapi_types.UUID{devID, adminID}}, []string{"a_checkout", "b_mobile"}},
+		{"either of two tags", management.ListExperimentsParams{Tag: &[]string{"mobile", "checkout"}}, []string{"a_checkout", "b_mobile"}},
+		{"either of two tags and an owner", management.ListExperimentsParams{Tag: &[]string{"mobile", "web"}, Owner: &[]openapi_types.UUID{adminID}}, []string{"a_checkout"}},
+		{"either of two tags one per page", management.ListExperimentsParams{Tag: &[]string{"web", "mobile"}, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "b_mobile", "c_other"}},
 	} {
 		if got := keys(c.what, c.params); !slices.Equal(got, c.want) {
 			t.Errorf("%s: experiments = %v, want %v", c.what, got, c.want)
@@ -413,8 +421,19 @@ func TestListingExperimentsFiltersByStatusFlagOwnerTagAndArchived(t *testing.T) 
 	}
 
 	bad := management.ExperimentStatus("paused")
-	res := do(f.admin.ListExperimentsWithResponse(t.Context(), f.project.Key, &management.ListExperimentsParams{Status: &[]management.ExperimentStatus{bad}}))
-	assertProblem(t, "an unknown status", res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
+	for what, c := range map[string]struct {
+		params management.ListExperimentsParams
+		detail string
+	}{
+		"an unknown status": {management.ListExperimentsParams{Status: &[]management.ExperimentStatus{draft, bad}},
+			`status must be one of draft, running, stopped and archived, not "paused"`},
+		"51 flags": {management.ListExperimentsParams{Flag: ptr(slices.Repeat([]string{"checkout_title"}, 51))}, "flag takes at most 50 values"},
+	} {
+		res := do(f.admin.ListExperimentsWithResponse(t.Context(), f.project.Key, &c.params))
+		if pr := assertProblem(t, what, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request"); valueOr(pr.Detail) != c.detail {
+			t.Errorf("%s: detail = %q, want %q", what, valueOr(pr.Detail), c.detail)
+		}
+	}
 }
 
 // A rule of a flag serves a draft by its key, so the draft stays comparing
