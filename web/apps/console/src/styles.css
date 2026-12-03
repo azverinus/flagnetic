@@ -4,8 +4,11 @@
 
 /*
  * The theme tokens every screen uses. Light and dark carry the same names,
- * so no component knows which theme it is in. Stock shadcn neutral, in
- * both themes. The console has no brand colour:
+ * so no component knows which theme it is in. The values follow shadcn's
+ * neutral palette, with a few greys moved so that meta text on a raised
+ * surface keeps 4.5:1 and the focus ring and field borders keep 3:1: the
+ * muted text, the ring and the input border in the light theme, the card
+ * and the muted text in the dark one. The console has no brand colour:
  * the primary action is black in the light theme and white in the dark
  * one, and colour appears only where a state calls for it (on, at risk,
  * destructive), always with a word or an icon beside it. Surfaces, from
