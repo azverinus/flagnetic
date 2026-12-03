@@ -10035,8 +10035,8 @@ msgid "What uses the token, to tell it apart later"
 msgstr "Что использует токен — чтобы потом отличать его от других"
 
 #: src/components/ui/dialog.tsx
-msgid "What you entered in this dialog is lost."
-msgstr "Введённое в этом диалоге будет потеряно."
+msgid "What you entered here will be lost."
+msgstr "Введённое здесь будет потеряно."
 
 #: src/components/token-list.tsx
 msgid "Whatever uses the token is refused from now on. This cannot be undone."

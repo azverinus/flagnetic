@@ -10035,7 +10035,7 @@ msgid "What uses the token, to tell it apart later"
 msgstr ""
 
 #: src/components/ui/dialog.tsx
-msgid "What you entered in this dialog is lost."
+msgid "What you entered here will be lost."
 msgstr ""
 
 #: src/components/token-list.tsx

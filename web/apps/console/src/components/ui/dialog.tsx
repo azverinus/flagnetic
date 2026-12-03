@@ -178,7 +178,7 @@ export function Dialog({
                 if (!next) setAsking(null);
               }}
               title={t`Discard changes?`}
-              description={<Trans>What you entered in this dialog is lost.</Trans>}
+              description={<Trans>What you entered here will be lost.</Trans>}
             >
               <DialogActions>
                 <Button variant="outline" onClick={() => setAsking(null)}>
