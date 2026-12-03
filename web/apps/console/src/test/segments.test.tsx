@@ -318,5 +318,53 @@ describe("a segment's page", () => {
       private: true,
       conditions: [inEurope],
     });
+
+    // The clone was opened on the segment's page, so Back returns to it.
+    router.history.back();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/projects/checkout/segments/vip/used-by"),
+    );
+  });
+
+  it("names who saved the name when the proposal that followed was refused", async () => {
+    let renamed = false;
+    fakeServer({
+      ...shell,
+      "GET /projects/checkout/segments/vip/usages": {
+        status: 200,
+        body: { items: [{ kind: "flag", key: "checkout-flow", environment: "production" }] },
+      },
+      "GET /projects/checkout/audit": () => ({
+        status: 200,
+        body: {
+          items: [
+            renamed
+              ? entry({ actor: { kind: "member", id: "m2", name: "Ivo Petrov", member_id: null } })
+              : entry({}),
+          ],
+          next_cursor: null,
+        },
+      }),
+      "PATCH /projects/checkout/segments/vip": () => {
+        renamed = true;
+        return { status: 200, body: { ...vip, name: "Very important", version: 2 } };
+      },
+      "POST /projects/checkout/change-requests": problem(409, "conflict"),
+    });
+    await renderRoute("/projects/checkout/segments/vip/definition");
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(/by Mira Kovač/)).toBeVisible();
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Very important");
+    await user.click(screen.getByRole("switch", { name: "Private" }));
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    await user.click(within(bar).getByRole("button", { name: "Propose changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Propose the change" });
+    await user.type(within(dialog).getByLabelText("Title"), "Make it public");
+    await user.click(within(dialog).getByRole("button", { name: "Propose" }));
+
+    expect(await screen.findByText(/by Ivo Petrov/)).toBeVisible();
   });
 });

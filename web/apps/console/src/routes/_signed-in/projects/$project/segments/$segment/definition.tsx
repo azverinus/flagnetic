@@ -487,6 +487,8 @@ function SegmentEditor({
                 );
                 queryClient.setQueryData(detailKey, saved);
                 void queryClient.invalidateQueries({ queryKey: segmentsQuery(project).queryKey });
+                // The header names who changed it last and the history lists it.
+                void queryClient.invalidateQueries({ queryKey: auditQueryKey });
                 // The draft now compares with what was saved, so a later
                 // save or proposal neither meets its own write as a newer
                 // version nor loses edits made after it.

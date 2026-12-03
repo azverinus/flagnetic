@@ -30,6 +30,12 @@ export type SegmentCreateDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The segment being cloned, when the dialog creates a copy rather than a new one. */
   copy?: SegmentCopy;
+  /**
+   * The dialog is open because the address says so, as the list's
+   * `create` parameter does: the new segment's address then takes the
+   * dialog's place in the history, so Back does not reopen it.
+   */
+  inAddress?: boolean;
 };
 
 const blank: NewSegmentFields = { key: "", name: "", description: "", private: false };
@@ -45,6 +51,7 @@ export function SegmentCreateDialog({
   open,
   onOpenChange,
   copy,
+  inAddress = false,
 }: SegmentCreateDialogProps) {
   const { t } = useLingui();
   const source = copy?.source;
@@ -64,7 +71,12 @@ export function SegmentCreateDialog({
         )
       }
     >
-      <CreateSegmentForm project={project} copy={copy} onCancel={() => onOpenChange(false)} />
+      <CreateSegmentForm
+        project={project}
+        copy={copy}
+        inAddress={inAddress}
+        onCancel={() => onOpenChange(false)}
+      />
     </Dialog>
   );
 }
@@ -72,10 +84,12 @@ export function SegmentCreateDialog({
 function CreateSegmentForm({
   project,
   copy,
+  inAddress,
   onCancel,
 }: {
   project: string;
   copy: SegmentCopy | undefined;
+  inAddress: boolean;
   onCancel: () => void;
 }) {
   const { i18n, t } = useLingui();
@@ -93,12 +107,13 @@ function CreateSegmentForm({
     meta: { toast: false },
     onSuccess: async (segment) => {
       await queryClient.invalidateQueries({ queryKey: segmentsQueryKey(project) });
-      // The dialog's address gives way to the new segment's, so Back
-      // returns to where the dialog was opened, not into the dialog.
+      // A dialog the address opened gives way to the new segment's address,
+      // so Back returns to where it was opened, not into the dialog; one
+      // opened on a page, as a clone is, keeps that page in the history.
       await navigate({
         to: "/projects/$project/segments/$segment/definition",
         params: { project, segment: segment.key },
-        replace: true,
+        replace: inAddress,
       });
     },
   });

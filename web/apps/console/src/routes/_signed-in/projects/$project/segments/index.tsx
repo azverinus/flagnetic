@@ -146,6 +146,7 @@ function Segments() {
         project={project}
         open={search.create === true}
         onOpenChange={setCreating}
+        inAddress
       />
     </Page>
   );
