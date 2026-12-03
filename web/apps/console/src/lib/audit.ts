@@ -7,49 +7,77 @@ import {
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
-import { withListFilters } from "./list-filters";
 import { stringifyLossless } from "./lossless-json";
+import { valuesOf } from "./search-params";
+
+/** The ranges of days the audit log's Dates offer, today included. */
+export const auditDayRanges = [7, 30, 90] as const;
+export type AuditDays = (typeof auditDayRanges)[number];
 
 /**
  * The audit log's filters as search parameters, so a filtered view, its
- * page and an open entry can be shared and survive a reload. `from` and
- * `to` are whole days (YYYY-MM-DD) in the member's time zone; `cursor` is
- * the server's keyset cursor of the page shown.
+ * page and an open entry can be shared and survive a reload. Each facet
+ * holds any number of values, written as the parameter repeated, and
+ * matches an entry holding any of them. The dates are either a range of
+ * the last `days`, which moves with the day the log is read, or whole
+ * days `from` and `to` (YYYY-MM-DD) in the member's time zone; neither is
+ * all time. `cursor` is the server's keyset cursor of the page shown.
  */
 export type AuditSearch = {
-  /** The project's identifier, on the instance's audit log only. */
-  project?: string;
-  /** A member's identifier: their own changes and their personal access tokens'. */
-  actor?: string;
-  actor_kind?: ActorKind;
-  action?: string;
-  entity_kind?: string;
-  /** An environment's identifier. */
-  environment?: string;
+  /** Projects' identifiers, on the instance's audit log only. */
+  project?: string[];
+  /** Members' identifiers: their own changes and their personal access tokens'. */
+  actor?: string[];
+  actor_kind?: ActorKind[];
+  action?: string[];
+  entity_kind?: string[];
+  /** Environments' identifiers. */
+  environment?: string[];
+  days?: AuditDays;
   from?: string;
   to?: string;
   q?: string;
   cursor?: string;
 };
 
-const textFilters = ["project", "actor", "action", "entity_kind", "environment", "cursor"] as const;
+/** The facets of the audit log: the search parameters that hold lists. */
+export const auditFacets = [
+  "project",
+  "actor",
+  "actor_kind",
+  "action",
+  "entity_kind",
+  "environment",
+] as const;
 
 const day = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** Reads the audit log's search parameters, dropping anything it cannot use. */
 export function validateAuditSearch(search: Record<string, unknown>): AuditSearch {
   const out: AuditSearch = {};
-  for (const name of textFilters) {
-    const value = search[name];
-    if (typeof value === "string" && value.trim() !== "") out[name] = value.trim();
+  for (const name of ["project", "actor", "action", "entity_kind", "environment"] as const) {
+    const values = valuesOf(search[name])
+      .map((value) => value.trim())
+      .filter((value) => value !== "");
+    if (values.length > 0) out[name] = [...new Set(values)];
   }
-  const kind = zActorKind.safeParse(search.actor_kind);
-  if (kind.success) out.actor_kind = kind.data;
+  const kinds = valuesOf(search.actor_kind).flatMap((value) => {
+    const kind = zActorKind.safeParse(value);
+    return kind.success ? [kind.data] : [];
+  });
+  if (kinds.length > 0) out.actor_kind = [...new Set(kinds)];
   for (const name of ["from", "to"] as const) {
     const value = search[name];
     if (typeof value === "string" && day.test(value)) out[name] = value;
   }
-  if (typeof search.q === "string" && search.q.trim() !== "") out.q = search.q.trim();
+  // A custom range is the days it names; a range of the last days stands
+  // only without one.
+  const days = auditDayRanges.find((range) => range === Number(search.days));
+  if (days !== undefined && !out.from && !out.to) out.days = days;
+  for (const name of ["q", "cursor"] as const) {
+    const value = search[name];
+    if (typeof value === "string" && value.trim() !== "") out[name] = value.trim();
+  }
   return out;
 }
 
@@ -77,20 +105,34 @@ function instantOf(value: string, end: boolean): string {
   ).toISOString();
 }
 
-/** What the listing operations are asked for a search. */
-export function auditQueryOf(search: AuditSearch): NonNullable<ListAuditEntriesData["query"]> {
-  const { from, to, ...rest } = search;
+/** A day as the address writes it (YYYY-MM-DD), in the member's time zone. */
+export function localDay(at: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
+/** The first day of a range of the last `days`, today included, in the member's time zone. */
+export function firstDayOf(days: AuditDays, today: Date): string {
+  return localDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1)));
+}
+
+/**
+ * What the listing operations are asked for a search, read on `today`:
+ * a range of the last days starts at the first of them, in the member's
+ * time zone, and runs to now.
+ */
+export function auditQueryOf(
+  search: AuditSearch,
+  today: Date = new Date(),
+): NonNullable<ListAuditEntriesData["query"]> {
+  const { from, to, days, ...rest } = search;
+  const first = days !== undefined ? firstDayOf(days, today) : from;
+  // A filter left unset stays absent, so the request asks for no narrowing by it.
+  const set = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
   return {
-    ...withListFilters(rest, [
-      "project",
-      "actor",
-      "actor_kind",
-      "action",
-      "entity_kind",
-      "environment",
-    ]),
-    ...(from ? { from: instantOf(from, false) } : {}),
-    ...(to ? { to: instantOf(to, true) } : {}),
+    ...set,
+    ...(first ? { from: instantOf(first, false) } : {}),
+    ...(to && days === undefined ? { to: instantOf(to, true) } : {}),
   };
 }
 
@@ -224,7 +266,7 @@ export type FilterOption = { value: string; label: string };
  * the project's members, then every other member who acted in the entries
  * shown, such as an instance admin who holds no grant: by the name they
  * acted under, or, when only their API token did, as its member; and the
- * member the filter names, by their identifier when nobody else names
+ * members the filter names, by their identifier when nobody else names
  * them, so a shared address still shows what it filters by. The command
  * line and the system are no member and are filtered by their actor kind
  * instead.
@@ -233,7 +275,7 @@ export function actorOptions(
   i18n: I18n,
   known: readonly FilterOption[],
   entries: readonly AuditEntry[],
-  selected: string | undefined,
+  selected: readonly string[] = [],
 ): FilterOption[] {
   const options = new Map(known.map((option) => [option.value, option]));
   const add = (member: string | null, label: string) => {
@@ -248,8 +290,8 @@ export function actorOptions(
       add(actor.member_id, i18n._(msg`The member whose API token is ${token}`));
     }
   }
-  if (selected && !options.has(selected)) {
-    options.set(selected, { value: selected, label: selected });
+  for (const member of selected) {
+    if (!options.has(member)) options.set(member, { value: member, label: member });
   }
   return [...options.values()];
 }

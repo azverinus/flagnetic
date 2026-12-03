@@ -67,34 +67,29 @@ const entries = (page: Page) =>
   page.getByRole("table", { name: "Audit entries, newest first" }).getByRole("row");
 
 /**
- * A facet of the context panel is a radio list up to five options and a
- * select beyond, depending on what the instance holds; this takes either.
+ * A toolbar facet's button, named by the facet and, once set, what is in
+ * force. It is looked for in the page's main region, since the sidebar's
+ * project switcher is a button whose name also starts "Project:".
  */
-function facet(page: Page, label: string, option: string) {
-  return {
-    radio: page
-      .getByRole("radiogroup", { name: label, exact: true })
-      .getByRole("radio", { name: option, exact: true }),
-    select: page.getByRole("combobox", { name: label, exact: true }),
-  };
-}
+const facetButton = (page: Page, name: RegExp) =>
+  page.getByRole("main").getByRole("button", { name });
 
+/**
+ * Checks one option of a toolbar facet: its button opens a checklist,
+ * which closes again with Escape.
+ */
 async function choose(page: Page, label: string, option: string) {
-  const { radio, select } = facet(page, label, option);
-  await radio.or(select).first().waitFor();
-  if (await select.isVisible()) {
-    await select.click();
-    await page.getByRole("option", { name: option, exact: true }).click();
-  } else {
-    await radio.check();
-  }
+  await facetButton(page, new RegExp(`^${label}(\\s*:|$)`)).click();
+  await page
+    .getByRole("group", { name: label, exact: true })
+    .getByRole("checkbox", { name: option, exact: true })
+    .check();
+  await page.keyboard.press("Escape");
 }
 
+/** A facet's button names the one option in force. */
 async function expectChosen(page: Page, label: string, option: string) {
-  const { radio, select } = facet(page, label, option);
-  await radio.or(select).first().waitFor();
-  if (await select.isVisible()) await expect(select).toHaveText(option);
-  else await expect(radio).toBeChecked();
+  await expect(facetButton(page, new RegExp(`^${label}\\s*:\\s*${option}$`))).toBeVisible();
 }
 
 const clearFilters = (page: Page) => page.getByRole("button", { name: "Reset" });
@@ -107,6 +102,9 @@ test("project audit log: filters, the entry with its before and after, and pagin
   await page.goto(`/projects/${project}/audit`);
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Audit log");
+
+  // The facets are the toolbar's: there is no filter panel.
+  await expect(page.getByRole("navigation", { name: "Filters", exact: true })).toHaveCount(0);
 
   // A full page, newest first, and the way to the older ones.
   await expect(entries(page)).toHaveCount(51);
@@ -143,6 +141,11 @@ test("project audit log: filters, the entry with its before and after, and pagin
   await expect(name).toContainText("changed");
   await expect(name).toContainText('"Staging"');
   await expect(name).toContainText('"Pre-production"');
+  // The environment still exists, so the entry leads to it.
+  await expect(sheet.getByRole("link", { name: "Open the environment" })).toHaveAttribute(
+    "href",
+    `/projects/${project}/environments/staging`,
+  );
   await expectNoSeriousViolations(page, "audit entry");
 
   // The entry's address is shareable: a reload opens it again, filters kept.
@@ -151,9 +154,11 @@ test("project audit log: filters, the entry with its before and after, and pagin
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project}/audit\\?action=`));
   await expectChosen(page, "Action", "Environment updated");
-  await expect(page.getByRole("list", { name: "Filters in force" })).toContainText(
-    "Action: Environment updated",
-  );
+
+  // A second action of the same facet lists the entries of either.
+  await choose(page, "Action", "Environment deleted");
+  await expect(page).toHaveURL(/action=environment\.updated&action=environment\.deleted/);
+  await expect(entries(page)).toHaveCount(3);
 
   // Free text over the action, the entity's key and the actor's name.
   await clearFilters(page).click();
@@ -165,36 +170,49 @@ test("project audit log: filters, the entry with its before and after, and pagin
   await expect(entries(page).nth(2)).toContainText("Environment created");
 });
 
-test("project audit log: the dates apply on Enter or blur, show as chips, and the chips remove them", async ({
+test("project audit log: the Dates picker, and a custom range applied on Enter or blur", async ({
   page,
 }) => {
   const project = await seedHistory();
   await signIn(page);
   await page.goto(`/projects/${project}/audit`);
   await expect(entries(page)).toHaveCount(51);
-  const panel = page.getByRole("navigation", { name: "Filters" });
-  const chips = page.getByRole("list", { name: "Filters in force" });
+  const dates = page.getByRole("button", { name: /^Dates:/ });
+  await expect(dates).toContainText("All time");
 
-  // Nothing is written to the address while the date is being typed.
-  const from = panel.getByLabel("From", { exact: true });
+  // The last days move with the day the log is read.
+  await dates.click();
+  await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL(/days=7/);
+  await expect(entries(page)).toHaveCount(51);
+
+  // A custom range starts from the days in force; nothing is written to
+  // the address while a day is being typed.
+  await dates.click();
+  await page.getByRole("menuitemradio", { name: "Custom range…" }).click();
+  await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}/);
+  await expect(page).not.toHaveURL(/days=/);
+  const from = page.getByLabel("From", { exact: true });
   await from.fill("2999-01-01");
-  await expect(page).not.toHaveURL(/from=/);
+  await expect(page).not.toHaveURL(/from=2999-01-01/);
   await from.press("Enter");
   await expect(page).toHaveURL(/from=2999-01-01/);
   await expect(page.getByText("No entry matches these filters.")).toBeVisible();
-  await expect(chips).toContainText("From:");
 
-  // Blur applies too, and a chip removes one filter only.
+  // Blur applies too.
   await from.fill("2020-01-01");
-  const to = panel.getByLabel("To", { exact: true });
+  const to = page.getByLabel("To", { exact: true });
   await to.fill("2999-12-31");
   await page.getByRole("heading", { name: "Audit log", level: 1 }).click();
   await expect(page).toHaveURL(/to=2999-12-31/);
+  await expect(page).toHaveURL(/from=2020-01-01/);
   await expect(entries(page)).toHaveCount(51);
-  await chips.getByRole("button", { name: /Remove the filter From/ }).click();
-  await expect(page).not.toHaveURL(/from=/);
-  await expect(page).toHaveURL(/to=2999-12-31/);
   await expectNoSeriousViolations(page, "the audit log filtered by dates");
+
+  await dates.click();
+  await page.getByRole("menuitemradio", { name: "All time" }).click();
+  await expect(page).not.toHaveURL(/from=|to=|days=/);
+  await expect(from).toHaveCount(0);
 });
 
 test("the actor filters: an instance admin with no grant, and the kind of actor", async ({
@@ -207,9 +225,9 @@ test("the actor filters: an instance admin with no grant, and the kind of actor"
 
   // The history was written by the instance admin's token; the admin holds
   // no grant in the project and is still there to filter by.
-  await choose(page, "Member", admin.name);
+  await choose(page, "Actor", admin.name);
   await expect(page).toHaveURL(/actor=[0-9a-f-]{36}/);
-  await expectChosen(page, "Member", admin.name);
+  await expectChosen(page, "Actor", admin.name);
   await expect(entries(page)).toHaveCount(51);
   await expect(entries(page).nth(1)).toContainText("bootstrap");
 
@@ -218,8 +236,17 @@ test("the actor filters: an instance admin with no grant, and the kind of actor"
   await expect(page).toHaveURL(/actor_kind=token/);
   await expect(entries(page).nth(1)).toContainText("API token");
 
+  // Several kinds list the entries of any of them.
   await choose(page, "Actor kind", "Command line");
-  await expect(page).toHaveURL(/actor_kind=cli/);
+  await expect(page).toHaveURL(/actor_kind=token&actor_kind=cli/);
+  await expect(entries(page).nth(1)).toContainText("API token");
+  await page.getByRole("button", { name: /^Actor kind\s*:/ }).click();
+  await page
+    .getByRole("group", { name: "Actor kind", exact: true })
+    .getByRole("checkbox", { name: "API token", exact: true })
+    .uncheck();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/actor_kind=cli$/);
   await expect(page.getByText("No entry matches these filters.")).toBeVisible();
 });
 
@@ -234,7 +261,7 @@ test("a viewer reads the project's audit log and filters by whoever acted in it"
   // The viewer may not read the instance's members; the instance admin
   // acted here, by the harness's bootstrap token and, to grant the viewer,
   // signed in, so they are offered all the same, by the name they acted under.
-  await choose(page, "Member", admin.name);
+  await choose(page, "Actor", admin.name);
   await expect(page).toHaveURL(/actor=[0-9a-f-]{36}/);
   await expect(entries(page).filter({ hasText: "project.created" })).toHaveCount(1);
 });
@@ -274,11 +301,9 @@ test("instance audit log: entries of no project and the project filter", async (
   await page.goto("/admin/audit");
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
 
-  // The facets have the context panel to themselves; the instance's screens
-  // are the sidebar's, its group open on its own audit log.
-  const filters = page.getByRole("navigation", { name: "Filters", exact: true });
-  await expect(filters.getByRole("combobox", { name: "Action", exact: true })).toBeVisible();
-  await expect(filters.getByRole("link")).toHaveCount(0);
+  // The facets are the toolbar's; the instance's screens are the
+  // sidebar's, its group open on its own audit log.
+  await expect(page.getByRole("button", { name: "Project", exact: true })).toBeVisible();
   const instance = page.getByRole("navigation", { name: "Instance", exact: true });
   await expect(instance.getByRole("link", { name: "Audit log" })).toHaveAttribute(
     "aria-current",
@@ -381,7 +406,8 @@ const csvHeader =
 
 async function saveDownload(page: Page, name: string) {
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByRole("menuitem", { name }).click();
   const download = await downloading;
   return { download, text: await readFile((await download.path())!, "utf8") };
 }
@@ -393,7 +419,7 @@ test("project audit log: downloads the entries the filters match, in the format 
   await signIn(page);
   await page.goto(`/projects/${project}/audit?action=environment.updated`);
   await expect(entries(page)).toHaveCount(2);
-  await expectNoSeriousViolations(page, "the audit log with its download buttons");
+  await expectNoSeriousViolations(page, "the audit log with its download menu");
 
   // CSV: the documented header, then the filtered entries only.
   const csv = await saveDownload(page, "Download CSV");
@@ -435,12 +461,13 @@ test("project audit log: explains a download the server refuses as too large", a
   await signIn(page);
   await page.goto(`/projects/${project}/audit`);
 
-  await page.getByRole("button", { name: "Download CSV" }).click();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Download CSV" }).click();
 
   await expect(
     page.locator("[data-sonner-toast]").filter({ hasText: "Too many entries match these filters" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
 });
 
 test("instance audit log: downloads the entries of one project", async ({ page }) => {

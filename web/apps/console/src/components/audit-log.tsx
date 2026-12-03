@@ -1,24 +1,40 @@
 import type { AuditEntry } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
-import { ContextPanelOpener } from "@/components/ui/context-panel";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { HistoryIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useMemo } from "react";
+import { type ComponentType, type ReactNode, useMemo, useState } from "react";
 
 import { type AuditFilters } from "@/components/audit-filters";
-import { DownloadAudit } from "@/components/download-audit";
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FacetFilter } from "@/components/ui/facet-filter";
+import { Input } from "@/components/ui/input";
+import { OptionPicker } from "@/components/ui/option-picker";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
-import { actionLabel, actorKindLabel, entityKindLabel, isFiltered } from "@/lib/audit";
+import {
+  actionLabel,
+  actorKindLabel,
+  auditActions,
+  auditActorKinds,
+  type AuditDays,
+  auditDayRanges,
+  auditEntityKinds,
+  auditFacets,
+  type AuditSearch,
+  entityKindLabel,
+  firstDayOf,
+  isFiltered,
+  localDay,
+} from "@/lib/audit";
 import { auditEntriesQuery } from "@/lib/queries";
 
 export type AuditLogProps = {
-  /** The log's filters: the address's, edited in the context panel and the toolbar. */
+  /** The log's filters: the address's, edited in the toolbar. */
   filters: AuditFilters;
   /** The link to an entry's detail, keeping the search. */
   EntryLink: EntryLinkComponent;
@@ -116,16 +132,21 @@ export function AuditEntriesTable({
 }
 
 /**
- * An audit log: its search and downloads in a toolbar over the entries,
- * newest first on the `Table` primitive, the other filters in the context
- * panel and echoed as chips, and keyset paging, so entries arriving while
- * the member reads never shift an older page.
+ * An audit log: a toolbar of its search, its facets and its dates over
+ * the entries, newest first on the `Table` primitive, and keyset paging,
+ * so entries arriving while the member reads never shift an older page.
  */
 export function AuditLog({ filters, EntryLink }: AuditLogProps) {
-  const { t } = useLingui();
-  const { scope, search, apply, turnPage, filter, place } = filters;
+  const { i18n, t } = useLingui();
+  const { scope, search, apply, turnPage, filter, place, actors } = filters;
   const page = useQuery(auditEntriesQuery(scope, search));
   const filtered = isFiltered(search);
+  const facetSet = auditFacets.some((name) => search[name] !== undefined);
+  const facet = (name: (typeof auditFacets)[number]) => ({
+    value: search[name] ?? [],
+    onChange: (values: string[]) => filter({ [name]: values.length > 0 ? values : undefined }),
+  });
+  const count = page.data?.items.length ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -135,15 +156,48 @@ export function AuditLog({ filters, EntryLink }: AuditLogProps) {
           placeholder: t`Action, key or actor`,
           onChange: (q) => filter({ q: q.trim() || undefined }),
         }}
-        chips={filters.chips}
-        onRemoveChip={filters.removeChip}
         facets={
-          <ContextPanelOpener>
-            <Trans>Filters</Trans>
-          </ContextPanelOpener>
+          <>
+            <FacetFilter label={t`Actor`} options={actors} {...facet("actor")} />
+            <FacetFilter
+              label={t`Actor kind`}
+              options={auditActorKinds.map((kind) => ({
+                value: kind,
+                label: actorKindLabel(i18n, kind),
+              }))}
+              value={search.actor_kind ?? []}
+              onChange={(values) =>
+                filter({
+                  actor_kind:
+                    values.length > 0
+                      ? auditActorKinds.filter((kind) => values.includes(kind))
+                      : undefined,
+                })
+              }
+            />
+            <FacetFilter
+              label={t`Action`}
+              options={auditActions.map((action) => ({
+                value: action,
+                label: actionLabel(i18n, action),
+              }))}
+              {...facet("action")}
+            />
+            <FacetFilter
+              label={t`Entity`}
+              options={auditEntityKinds.map((kind) => ({
+                value: kind,
+                label: entityKindLabel(i18n, kind),
+              }))}
+              {...facet("entity_kind")}
+            />
+            <FacetFilter label={place.label} options={place.options} {...facet(place.filter)} />
+          </>
         }
-        onReset={filters.clearFacets}
-        actions={<DownloadAudit scope={scope} search={search} />}
+        filtered={facetSet}
+        // The search and the dates are no facet: resetting the facets keeps them.
+        onReset={() => filter(Object.fromEntries(auditFacets.map((name) => [name, undefined])))}
+        actions={<AuditDates search={search} filter={filter} />}
       />
       {page.isError ? (
         <QueryError error={page.error} onRetry={() => void page.refetch()} />
@@ -176,21 +230,133 @@ export function AuditLog({ filters, EntryLink }: AuditLogProps) {
             EntryLink={EntryLink}
             place={place}
           />
-          <nav aria-label={t`Pages of entries`} className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" disabled={!search.cursor} onClick={() => turnPage(undefined)}>
-              <Trans>Newest entries</Trans>
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!page.data?.next_cursor || page.isPlaceholderData}
-              onClick={() => turnPage(page.data?.next_cursor ?? undefined)}
-            >
-              <Trans>Older entries</Trans>
-            </Button>
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {t`${plural(count, { one: "# entry on this page", other: "# entries on this page" })}`}
+            </p>
+            <nav aria-label={t`Pages of entries`} className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!search.cursor}
+                onClick={() => turnPage(undefined)}
+              >
+                <Trans>Newest entries</Trans>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!page.data?.next_cursor || page.isPlaceholderData}
+                onClick={() => turnPage(page.data?.next_cursor ?? undefined)}
+              >
+                <Trans>Older entries</Trans>
+              </Button>
+            </nav>
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+type DatesChoice = "all" | `${AuditDays}` | "custom";
+
+/**
+ * The log's dates: all time, the last 7, 30 or 90 days, or a custom range
+ * of whole days typed in two fields beside the picker. Picking the custom
+ * range after one of the last days starts it from that range's days.
+ */
+export function AuditDates({
+  search,
+  filter,
+}: {
+  search: AuditSearch;
+  filter: (patch: Partial<AuditSearch>) => void;
+}) {
+  const { t } = useLingui();
+  const fromAddress: DatesChoice =
+    search.from || search.to ? "custom" : search.days ? `${search.days}` : "all";
+  // Custom chosen with no day typed yet holds nothing in the address.
+  const [customOpen, setCustomOpen] = useState(false);
+  const choice = customOpen && fromAddress === "all" ? "custom" : fromAddress;
+  const lastDays = (days: number) =>
+    t`${plural(days, { one: "Last # day", other: "Last # days" })}`;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <OptionPicker
+        label={t`Dates`}
+        value={choice}
+        options={[
+          { value: "all", label: t`All time` },
+          ...auditDayRanges.map((n) => ({ value: `${n}`, label: lastDays(n) })),
+          { value: "custom", label: t`Custom range…` },
+        ]}
+        onChange={(next) => {
+          if (next === "custom") {
+            setCustomOpen(true);
+            if (search.days !== undefined) {
+              const today = new Date();
+              filter({
+                days: undefined,
+                from: firstDayOf(search.days, today),
+                to: localDay(today),
+              });
+            }
+            return;
+          }
+          setCustomOpen(false);
+          const range = auditDayRanges.find((n) => `${n}` === next);
+          filter({ days: range, from: undefined, to: undefined });
+        }}
+      />
+      {choice === "custom" ? (
+        <>
+          <DayField label={t`From`} value={search.from} onChange={(from) => filter({ from })} />
+          <DayField label={t`To`} value={search.to} onChange={(to) => filter({ to })} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A day of a custom range. A date is typed in several parts, so it
+ * applies when the field loses focus or Enter is pressed, never on the
+ * way, and an address that changes meanwhile replaces what was typed.
+ */
+function DayField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const [typed, setTyped] = useState(value ?? "");
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setTyped(value ?? "");
+  }
+  const apply = () => {
+    const next = typed === "" ? undefined : typed;
+    if (next !== value) onChange(next);
+  };
+  return (
+    <Input
+      type="date"
+      aria-label={label}
+      title={label}
+      value={typed}
+      onChange={(event) => setTyped(event.target.value)}
+      onBlur={apply}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") apply();
+      }}
+      className="h-8 w-40"
+    />
   );
 }
 

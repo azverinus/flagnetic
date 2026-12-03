@@ -30,6 +30,14 @@ describe("DailyChart", () => {
     expect(screen.getByText("5").closest("[aria-hidden]")).toHaveClass("font-mono");
   });
 
+  it("points a screen reader at the table below, or at the page's Table view", () => {
+    const { unmount } = renderWithProviders(<DailyChart {...props} stacked={stacked([3, 5])} />);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/the table below lists every day/);
+    unmount();
+    renderWithProviders(<DailyChart {...props} stacked={stacked([3, 5])} everyDay="table-view" />);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/the Table view lists every day/);
+  });
+
   it("says so plainly, in no box, when nothing was counted", () => {
     renderWithProviders(<DailyChart {...props} stacked={stacked([0, 0])} />);
     const empty = screen.getByText("Nothing yet.");

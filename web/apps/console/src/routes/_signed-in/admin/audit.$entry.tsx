@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 
+import { AuditEntityLink } from "@/components/audit-entity-link";
 import { AuditEntrySheet } from "@/components/audit-entry-sheet";
 import { validateAuditSearch } from "@/lib/audit";
 import { ApiError } from "@/lib/errors";
@@ -59,6 +60,13 @@ function InstanceAuditEntry() {
     ? (projects.data?.find((item) => item.id === projectId)?.name ?? projectId)
     : t({ message: "Instance", comment: "An audit entry that belongs to no project." });
 
+  // The key the entry's project has now, from the projects read, since a
+  // project's key can change after the entry was written.
+  const projectKeyOf = (item: typeof found) =>
+    item?.project_id
+      ? projects.data?.find((candidate) => candidate.id === item.project_id)?.key
+      : undefined;
+
   return (
     <AuditEntrySheet
       entry={found}
@@ -66,6 +74,7 @@ function InstanceAuditEntry() {
       error={projectKey === undefined ? (page.error ?? missing) : read.error}
       onRetry={() => void (projectKey === undefined ? page.refetch() : read.refetch())}
       place={found ? { label: t`Project`, value: project } : undefined}
+      entityLink={found ? <AuditEntityLink entry={found} project={projectKeyOf(found)} /> : null}
       onClose={() => void navigate({ to: "/admin/audit", search })}
     />
   );

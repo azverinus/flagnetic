@@ -1,5 +1,5 @@
 import type { EventGap } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useMemo } from "react";
@@ -61,7 +61,6 @@ export function VolumeTable({
   return (
     <Card>
       <Table
-        className="mt-2"
         caption={t`Events per day`}
         hideCaption
         columns={columns}
@@ -128,18 +127,20 @@ export function Gaps({ gaps }: { gaps: readonly EventGap[] }) {
     [i18n, t],
   );
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2">
-      <h2 id={heading} className="text-base font-medium">
-        <Trans>Gaps</Trans>
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        <Trans>
-          Events retention dropped before a rollup had read them: they are missing from the counts
-          above and from everything read from them, such as evaluations and exposures. A rollup
-          reads every project's events, so a gap counts the events of every project of the instance.
-        </Trans>
-      </p>
-      <Card>
+    <Card aria-labelledby={heading}>
+      <CardHeader
+        title={<Trans>Gaps</Trans>}
+        titleId={heading}
+        description={
+          <Trans>
+            Events retention dropped before a rollup had read them: they are missing from the counts
+            above and from everything read from them, such as evaluations and exposures. A rollup
+            reads every project's events, so a gap counts the events of every project of the
+            instance.
+          </Trans>
+        }
+      />
+      <CardContent flush>
         <Table
           caption={t`Gaps`}
           hideCaption
@@ -148,7 +149,7 @@ export function Gaps({ gaps }: { gaps: readonly EventGap[] }) {
           empty={<Trans>No event was lost in these days.</Trans>}
           getRowId={(gap) => `${gap.stream}/${gap.period_start}/${gap.dropped_at}`}
         />
-      </Card>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

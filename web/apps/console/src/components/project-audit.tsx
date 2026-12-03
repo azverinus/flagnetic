@@ -48,7 +48,7 @@ type EntrySearch = LinkProps<
   "/projects/$project/audit/$entry"
 >["search"];
 
-const keepFilters = (current: AuditSearch) => validateProjectAuditSearch(current);
+const keepFilters = (current: Record<string, unknown>) => validateProjectAuditSearch(current);
 
 /**
  * The link to one entry of the open project's audit log, opened with

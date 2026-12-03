@@ -25,6 +25,8 @@ export type AuditEntrySheetProps = {
   changes?: ReactNode;
   /** What can be done from the entry, such as reverting to the version it made. */
   actions?: ReactNode;
+  /** The way to the entity the entry is about, such as "Open the flag", under the entry. */
+  entityLink?: ReactNode;
 };
 
 /**
@@ -41,6 +43,7 @@ export function AuditEntrySheet({
   place,
   changes,
   actions,
+  entityLink,
 }: AuditEntrySheetProps) {
   const { t } = useLingui();
   return (
@@ -58,6 +61,7 @@ export function AuditEntrySheet({
           {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
           {changes ? <EntryChanges>{changes}</EntryChanges> : null}
           <EntryDetail entry={entry} place={place} />
+          {entityLink ? <div className="flex flex-wrap gap-2">{entityLink}</div> : null}
         </>
       )}
     </Sheet>

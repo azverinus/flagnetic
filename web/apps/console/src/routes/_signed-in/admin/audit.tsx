@@ -6,16 +6,17 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
-import { InstanceAuditPanel, useInstanceAuditFilters } from "@/components/audit-filters";
+import { useInstanceAuditFilters } from "@/components/audit-filters";
 import { AuditLog } from "@/components/audit-log";
+import { DownloadAudit } from "@/components/download-audit";
 import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
-import { type AuditSearch, validateAuditSearch } from "@/lib/audit";
+import { validateAuditSearch } from "@/lib/audit";
 import { projectsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_signed-in/admin/audit")({
   validateSearch: validateAuditSearch,
-  staticData: { crumb: msg`Audit log`, panel: InstanceAuditPanel },
+  staticData: { crumb: msg`Audit log` },
   component: InstanceAudit,
 });
 
@@ -49,6 +50,7 @@ function InstanceAudit() {
         description={
           <Trans>Every change on this instance, in every project and outside them.</Trans>
         }
+        actions={<DownloadAudit scope={filters.scope} search={filters.search} />}
       />
       {projects.isError ? (
         <QueryError error={projects.error} onRetry={() => void projects.refetch()} />
@@ -93,7 +95,7 @@ function InstanceAuditEntryLink({
     <Link
       to="/admin/audit/$entry"
       params={{ entry: entry.id }}
-      search={(current: AuditSearch) => ({
+      search={(current: Record<string, unknown>) => ({
         ...validateAuditSearch(current),
         project_key: projectKey,
       })}

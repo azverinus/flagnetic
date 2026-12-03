@@ -102,7 +102,7 @@ export function DeleteProject({ project }: { project: Project }) {
             only an instance admin can read it there.
           </Trans>
         </p>
-        <DownloadAudit scope={{ project: key }} search={unfiltered} />
+        <DownloadAudit scope={{ project: key }} search={unfiltered} as="buttons" />
         <p>
           <Trans>
             The project's configuration, which is not in the audit log, can be exported as a project
