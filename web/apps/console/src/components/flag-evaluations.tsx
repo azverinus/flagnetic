@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo } from "react";
 
-import { DailyChart, DayRangeSelect } from "@/components/daily-chart";
+import { DailyChart, DayRangePicker } from "@/components/daily-chart";
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -80,7 +80,7 @@ export function FlagEvaluations({
             <Moment value={lastEvaluatedIn(flag.last_evaluated, environment)} />
           </Trans>
         }
-        actions={<DayRangeSelect value={days} onChange={onDays} />}
+        actions={<DayRangePicker value={days} onChange={onDays} />}
       />
       <CardContent>
         {evaluations.isError ? (
