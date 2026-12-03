@@ -2,8 +2,9 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-import { ProjectAuditPanel, useProjectAuditFilters } from "@/components/audit-filters";
+import { useProjectAuditFilters } from "@/components/audit-filters";
 import { AuditLog } from "@/components/audit-log";
+import { DownloadAudit } from "@/components/download-audit";
 import { ProjectAuditEntryLink } from "@/components/project-audit";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,7 +12,7 @@ import { validateProjectAuditSearch } from "@/lib/audit";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/audit")({
   validateSearch: validateProjectAuditSearch,
-  staticData: { crumb: msg`Audit log`, panel: ProjectAuditPanel },
+  staticData: { crumb: msg`Audit log` },
   component: ProjectAudit,
 });
 
@@ -24,7 +25,10 @@ function ProjectAudit() {
   const filters = useProjectAuditFilters();
   return (
     <Page>
-      <PageHeader title={t`Audit log`} />
+      <PageHeader
+        title={t`Audit log`}
+        actions={<DownloadAudit scope={filters.scope} search={filters.search} />}
+      />
       <AuditLog filters={filters} EntryLink={ProjectAuditEntryLink} />
       <Outlet />
     </Page>

@@ -10,6 +10,8 @@ import {
   actorOptions,
   auditQueryOf,
   changeRows,
+  firstDayOf,
+  localDay,
   validateAuditSearch,
   validateProjectAuditSearch,
 } from "./audit";
@@ -32,11 +34,11 @@ describe("the audit log's search parameters", () => {
         kill: "yes",
       }),
     ).toEqual({
-      actor: "0190d2a0-0000-7000-8000-000000000001",
-      actor_kind: "token",
-      action: "environment.updated",
-      entity_kind: "environment",
-      environment: "0190d2a0-0000-7000-8000-0000000000cc",
+      actor: ["0190d2a0-0000-7000-8000-000000000001"],
+      actor_kind: ["token"],
+      action: ["environment.updated"],
+      entity_kind: ["environment"],
+      environment: ["0190d2a0-0000-7000-8000-0000000000cc"],
       from: "2026-10-01",
       to: "2026-10-21",
       q: "staging",
@@ -55,10 +57,38 @@ describe("the audit log's search parameters", () => {
 
     expect(
       validateAuditSearch({ project, action: "auth.signed_in", project_key: "checkout" }),
-    ).toEqual({ project, action: "auth.signed_in" });
+    ).toEqual({ project: [project], action: ["auth.signed_in"] });
     expect(
       validateProjectAuditSearch({ project, action: "grant.created", opened_from: "overview" }),
-    ).toEqual({ action: "grant.created" });
+    ).toEqual({ action: ["grant.created"] });
+  });
+
+  it("reads a facet repeated as all of its values, once each, keeping only actor kinds it knows", () => {
+    expect(
+      validateAuditSearch({
+        action: ["flag.created", "flag.deleted", "flag.created"],
+        actor_kind: ["token", "robot", "cli"],
+        entity_kind: ["", " "],
+      }),
+    ).toEqual({ action: ["flag.created", "flag.deleted"], actor_kind: ["token", "cli"] });
+  });
+
+  it("reads the last 7, 30 or 90 days, and gives way to a custom range", () => {
+    expect(validateAuditSearch({ days: 30 })).toEqual({ days: 30 });
+    expect(validateAuditSearch({ days: "90" })).toEqual({ days: 90 });
+    expect(validateAuditSearch({ days: 14 })).toEqual({});
+    expect(validateAuditSearch({ days: 7, from: "2026-10-01" })).toEqual({ from: "2026-10-01" });
+  });
+
+  it("asks the server from the first of the last days, in the member's time zone, to now", () => {
+    const today = new Date(2026, 11, 3, 15, 30);
+
+    expect(firstDayOf(7, today)).toBe("2026-11-27");
+    expect(localDay(today)).toBe("2026-12-03");
+    const query = auditQueryOf({ days: 7 }, today);
+    expect(query.from).toBe(new Date(2026, 10, 27, 0, 0, 0, 0).toISOString());
+    expect("to" in query).toBe(false);
+    expect("days" in query).toBe(false);
   });
 
   it("asks the server for whole days in the member's time zone", () => {
@@ -69,10 +99,10 @@ describe("the audit log's search parameters", () => {
     expect(query.q).toBe("staging");
   });
 
-  it("sends each filter as a list of its one value, and leaves an unset one out", () => {
+  it("sends each filter as its list of values, and leaves an unset one out", () => {
     const query = auditQueryOf({
-      actor_kind: "member",
-      action: "flag.updated",
+      actor_kind: ["member"],
+      action: ["flag.updated"],
       project: undefined,
     });
 
@@ -200,7 +230,7 @@ describe("the members the actor filter offers", () => {
   });
 
   it("keeps the chosen member selectable when nobody names them, by their identifier", () => {
-    expect(actorOptions(i18n, [vera], [], "m-gone")).toEqual([
+    expect(actorOptions(i18n, [vera], [], [vera.value, "m-gone"])).toEqual([
       vera,
       { value: "m-gone", label: "m-gone" },
     ]);

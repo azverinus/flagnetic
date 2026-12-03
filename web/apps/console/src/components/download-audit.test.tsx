@@ -40,11 +40,12 @@ describe("downloading the audit log", () => {
     renderWithProviders(
       <DownloadAudit
         scope={{ project: "checkout" }}
-        search={{ action: "flag.kill_switch", q: "pay", cursor: "next" }}
+        search={{ action: ["flag.kill_switch", "flag.killed"], q: "pay", cursor: "next" }}
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Download CSV" }));
 
     await waitFor(() =>
       expect(clicked).toEqual([
@@ -53,7 +54,7 @@ describe("downloading the audit log", () => {
     );
     const url = new URL(server.requests[0]!.url);
     expect(url.searchParams.get("format")).toBe("csv");
-    expect(url.searchParams.get("action")).toBe("flag.kill_switch");
+    expect(url.searchParams.getAll("action")).toEqual(["flag.kill_switch", "flag.killed"]);
     expect(url.searchParams.get("q")).toBe("pay");
     expect(url.searchParams.has("cursor")).toBe(false);
   });
@@ -63,9 +64,10 @@ describe("downloading the audit log", () => {
       "GET /audit/export": { status: 200, headers: { "Content-Type": "application/x-ndjson" } },
     });
     const clicked = saved();
-    renderWithProviders(<DownloadAudit scope="instance" search={{ project: "0192a0" }} />);
+    renderWithProviders(<DownloadAudit scope="instance" search={{ project: ["0192a0"] }} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Download JSON Lines" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Download JSON Lines" }));
 
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(clicked[0]?.download).toMatch(/^audit-instance-\d{8}T\d{6}Z\.jsonl$/);
@@ -81,7 +83,8 @@ describe("downloading the audit log", () => {
       <DownloadAudit scope={{ project: "checkout" }} search={{}} />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Download CSV" }));
 
     await waitFor(() =>
       expect(queryClient.getMutationCache().getAll()[0]?.state.error).toMatchObject({
@@ -89,6 +92,6 @@ describe("downloading the audit log", () => {
       }),
     );
     expect(click).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
   });
 });

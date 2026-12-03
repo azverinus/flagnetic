@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { AuditEntityLink } from "@/components/audit-entity-link";
 import { AuditEntrySheet } from "@/components/audit-entry-sheet";
 import { useEnvironmentName } from "@/components/project-audit";
 import { validateProjectAuditSearch } from "@/lib/audit";
@@ -39,6 +40,7 @@ function ProjectAuditEntry() {
       error={entry.error}
       onRetry={() => void entry.refetch()}
       place={environment ? { label: t`Environment`, value: environment } : undefined}
+      entityLink={entry.data ? <AuditEntityLink entry={entry.data} project={project} /> : null}
       onClose={() =>
         void (openedFrom === "overview"
           ? navigate({ to: "/projects/$project", params: { project } })
