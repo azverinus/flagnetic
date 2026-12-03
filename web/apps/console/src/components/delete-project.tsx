@@ -1,5 +1,4 @@
 import { deleteProject, type Project } from "@flagnetic/api";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -11,6 +10,7 @@ import { DownloadAudit } from "@/components/download-audit";
 import { DownloadProjectDocument } from "@/components/download-project-document";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DangerZone, DangerZoneRow } from "@/components/ui/danger-zone";
 import { ApiError, unwrap } from "@/lib/errors";
 import { ifMatch } from "@/lib/http";
 import { projectQuery, projectsQuery } from "@/lib/queries";
@@ -18,9 +18,10 @@ import { projectQuery, projectsQuery } from "@/lib/queries";
 const unfiltered = {};
 
 /**
- * The project's deletion, for whoever may delete it: the audit log offered
- * for download first, since the project's own screens go with it, and the
- * project's key typed out before the button works. Afterwards the member
+ * The project's deletion, as its settings' danger zone, for whoever may
+ * delete it: the audit log offered for download first, since the
+ * project's own screens go with it, and the project's key typed out
+ * before the button works. Afterwards the member
  * lands on the list of projects.
  */
 export function DeleteProject({ project }: { project: Project }) {
@@ -53,25 +54,26 @@ export function DeleteProject({ project }: { project: Project }) {
   });
 
   return (
-    <Card aria-labelledby="delete-project" className="border-destructive/40">
-      <CardHeader
-        titleId="delete-project"
-        title={<Trans>Delete this project</Trans>}
-        description={
-          <Trans>
-            Deleting removes the project with its flags, segments, experiments, environments and SDK
-            keys at once, and its key becomes free. Its audit entries stay readable in the
-            instance's audit log.
-          </Trans>
-        }
-      />
-      <CardContent>
-        <Can permission="project.delete" whenMissing="disable">
-          <Button variant="destructive" onClick={() => setAsking(true)}>
-            <Trans>Delete project</Trans>
-          </Button>
-        </Can>
-      </CardContent>
+    <>
+      <DangerZone>
+        <DangerZoneRow
+          title={<Trans>Delete this project</Trans>}
+          description={
+            <Trans>
+              Deleting removes the project with its flags, segments, experiments, environments and
+              SDK keys at once, and its key becomes free. Its audit entries stay readable in the
+              instance's audit log.
+            </Trans>
+          }
+          action={
+            <Can permission="project.delete" whenMissing="disable">
+              <Button variant="destructive" onClick={() => setAsking(true)}>
+                <Trans>Delete project</Trans>
+              </Button>
+            </Can>
+          }
+        />
+      </DangerZone>
       <ConfirmDialog
         open={asking}
         onOpenChange={(open) => {
@@ -109,6 +111,6 @@ export function DeleteProject({ project }: { project: Project }) {
         </p>
         <DownloadProjectDocument project={key} />
       </ConfirmDialog>
-    </Card>
+    </>
   );
 }

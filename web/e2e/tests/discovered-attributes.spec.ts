@@ -29,11 +29,11 @@ async function seedDiscoveredIn(project: string): Promise<void> {
 async function openDiscovered(page: Page, project: string, who: Credentials = admin) {
   await signIn(page, who);
   await page.goto(`/projects/${project}/attributes`);
-  await page.getByRole("tab", { name: "Discovered", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Discovered", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const discovered = page
+    .getByRole("navigation", { name: "Attribute lists" })
+    .getByRole("link", { name: /^Discovered/ });
+  await discovered.click();
+  await expect(discovered).toHaveAttribute("aria-current", "page");
   // Recording is asynchronous, within about a second of each evaluation, and
   // the two seeded evaluations may be written in different flushes: the page
   // is read again until the second one, which saw `level` as a string, shows.
@@ -75,7 +75,7 @@ test.describe("the discovered attributes", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("row", { name: /^plan/ })).toHaveCount(0);
 
-    await page.getByRole("tab", { name: "Declared", exact: true }).click();
+    await page.getByRole("link", { name: "Declared", exact: true }).click();
     const declared = page.getByRole("row", { name: /^plan/ });
     await expect(declared).toBeVisible();
     await expect(declared).toContainText("String");
@@ -96,7 +96,7 @@ test.describe("the discovered attributes", () => {
     await dialog.getByRole("button", { name: "Declare attribute" }).click();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole("tab", { name: "Declared", exact: true }).click();
+    await page.getByRole("link", { name: "Declared", exact: true }).click();
     await expect(page.getByRole("row", { name: /^level/ })).toContainText("Number");
   });
 
@@ -115,10 +115,10 @@ test.describe("the discovered attributes", () => {
     await expect(page.getByRole("row", { name: /^level/ })).toBeVisible();
 
     await page.reload();
-    await page.getByRole("tab", { name: "Discovered", exact: true }).click();
+    await page.getByRole("link", { name: /^Discovered/ }).click();
     await expect(page.getByRole("row", { name: /^level/ })).toBeVisible();
     await expect(page.getByRole("row", { name: /^plan/ })).toHaveCount(0);
-    await page.getByRole("tab", { name: "Declared", exact: true }).click();
+    await page.getByRole("link", { name: "Declared", exact: true }).click();
     await expect(page.getByRole("row", { name: /^plan/ })).toHaveCount(0);
   });
 

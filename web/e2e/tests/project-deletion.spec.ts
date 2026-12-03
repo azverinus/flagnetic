@@ -12,7 +12,7 @@ test("an owner deletes a project after downloading its audit log and typing its 
   const key = await seedProject("doomed");
   await signIn(page);
   await page.goto(`/projects/${key}/settings`);
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "General", level: 1 })).toBeVisible();
   await expectNoSeriousViolations(page, "the project settings with the deletion");
 
   await page.getByRole("button", { name: "Delete project" }).click();
