@@ -1,5 +1,5 @@
 import type { AuthProvider, ScimToken } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { CopyableValue } from "@/components/copyable-value";
 import { QueryError } from "@/components/query-error";
-import { RowAction, withRowActions } from "@/components/row-dialogs";
+import { RowMenu, RowMenuItem, withRowActions } from "@/components/row-dialogs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
@@ -75,11 +75,16 @@ export function ScimTokensScreen() {
         if (token.revoked_at) return null;
         const { hint } = token;
         return (
-          <RowAction
-            label={t`Revoke ${hint}`}
-            icon={Trash2Icon}
-            onClick={() => setRevoking(token)}
-          />
+          <RowMenu name={hint}>
+            <RowMenuItem
+              label={t`Revoke ${hint}`}
+              icon={Trash2Icon}
+              destructive
+              onSelect={() => setRevoking(token)}
+            >
+              <Trans>Revoke</Trans>
+            </RowMenuItem>
+          </RowMenu>
         );
       }),
     [t, tokenColumns],
@@ -103,18 +108,21 @@ export function ScimTokensScreen() {
           </Button>
         }
       />
-      <section aria-labelledby="scim-base-url" className="flex flex-col gap-2">
-        <h2 id="scim-base-url" className="text-base font-medium">
-          <Trans>Tell the identity provider</Trans>
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          <Trans>
-            Enter this as the tenant or connector base URL, with a token as the secret or bearer
-            token.
-          </Trans>
-        </p>
-        <CopyableValue label={t`SCIM base URL`} value={scimBaseUrl(window.location.origin)} />
-      </section>
+      <Card aria-labelledby="scim-base-url">
+        <CardHeader
+          titleId="scim-base-url"
+          title={<Trans>Tell the identity provider</Trans>}
+          description={
+            <Trans>
+              Enter this as the tenant or connector base URL, with a token as the secret or bearer
+              token.
+            </Trans>
+          }
+        />
+        <CardContent>
+          <CopyableValue label={t`SCIM base URL`} value={scimBaseUrl(window.location.origin)} />
+        </CardContent>
+      </Card>
       {tokens.isError ? (
         <QueryError error={tokens.error} onRetry={() => void tokens.refetch()} />
       ) : (
@@ -243,7 +251,15 @@ function useScimTokenColumns(
       {
         id: "state",
         header: t`State`,
-        cell: ({ row }) => stateName[scimTokenState(row.original, now)],
+        cell: ({ row }) => {
+          // Only a live token reads in full; an expired or revoked one recedes.
+          const state = scimTokenState(row.original, now);
+          return (
+            <span className={state === "active" ? undefined : "text-muted-foreground"}>
+              {stateName[state]}
+            </span>
+          );
+        },
       },
     ];
   }, [now, providerNames, t]);

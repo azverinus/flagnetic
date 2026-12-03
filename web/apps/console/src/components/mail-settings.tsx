@@ -3,19 +3,20 @@ import { Page } from "@/components/ui/page";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlertIcon, CircleCheckIcon, SendIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { SendIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/field";
-import { FormPage } from "@/components/ui/form-page";
+import { FormActions } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { SettingsSection } from "@/components/ui/settings-section";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
@@ -112,17 +113,22 @@ function MailSettingsPage({
     <>
       <PageHeader
         title={t`Mail`}
-        description={<Trans>The SMTP server the instance sends its mail through.</Trans>}
+        description={
+          <Trans>
+            The SMTP server the instance sends its mail through: invitations, password resets and
+            notices of disabled webhooks.
+          </Trans>
+        }
         actions={
           settings ? (
             <>
-              <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
-                <SendIcon aria-hidden />
-                {test.isPending ? <Trans>Sending…</Trans> : <Trans>Send a test mail</Trans>}
-              </Button>
               <Button variant="outline" onClick={() => setRemoving(true)}>
                 <Trash2Icon aria-hidden />
                 <Trans>Remove</Trans>
+              </Button>
+              <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
+                <SendIcon aria-hidden />
+                {test.isPending ? <Trans>Sending…</Trans> : <Trans>Send a test mail</Trans>}
               </Button>
             </>
           ) : null
@@ -136,12 +142,13 @@ function MailSettingsPage({
           recipient={recipient}
         />
       ) : (
-        <p className="measure-form rounded-md border bg-muted p-3 text-sm">
-          <Trans>
-            No SMTP server is configured, so the instance mails nothing, and members cannot reset a
-            forgotten password themselves.
-          </Trans>
-        </p>
+        <Banner title={<Trans>No SMTP server is configured</Trans>}>
+          <p>
+            <Trans>
+              The instance mails nothing, and members cannot reset a forgotten password themselves.
+            </Trans>
+          </p>
+        </Banner>
       )}
       {/* Configuring or removing the server starts the form over. */}
       <MailSettingsForm
@@ -190,6 +197,7 @@ function MailSettingsForm({
   onSaved: (saved: SmtpSettings) => void;
 }) {
   const { i18n, t } = useLingui();
+  const titleId = useId();
   const passwordSet = settings?.password_set ?? false;
   const values = useMemo(() => formOf(settings), [settings]);
   const form = useForm<MailForm>({
@@ -237,124 +245,129 @@ function MailSettingsForm({
 
   return (
     <>
-      <FormPage
-        onSubmit={form.handleSubmit((values) => save.mutate(values))}
-        submitLabel={<Trans>Save</Trans>}
-        pending={save.isPending}
-      >
-        <SettingsSection title={<Trans>SMTP server</Trans>}>
-          <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
-            <Field
-              label={<Trans>Host</Trans>}
-              hint={<Trans>The SMTP server's host name or address</Trans>}
-              error={errors.host?.message}
-              refusal={refusal}
-              pointer={pointerOf.host}
-            >
-              <Input
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="smtp.example.com"
-                {...form.register("host")}
-              />
-            </Field>
-            <Field
-              label={<Trans>Port</Trans>}
-              error={errors.port?.message}
-              refusal={refusal}
-              pointer={pointerOf.port}
-            >
-              <Input inputMode="numeric" autoComplete="off" {...form.register("port")} />
-            </Field>
-          </div>
-          <Controller
-            control={form.control}
-            name="security"
-            render={({ field }) => (
+      {/* One card, so the Save that sends these fields sits with them. */}
+      <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+        <Card aria-labelledby={titleId}>
+          <CardHeader titleId={titleId} title={<Trans>SMTP server</Trans>} />
+          <CardContent className="pt-4">
+            <div className="grid gap-4 lg:grid-cols-[1fr_7.5rem_1fr]">
               <Field
-                label={<Trans>Security</Trans>}
+                label={<Trans>Host</Trans>}
+                hint={<Trans>The SMTP server's host name or address</Trans>}
+                error={errors.host?.message}
+                refusal={refusal}
+                pointer={pointerOf.host}
+              >
+                <Input
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="smtp.example.com"
+                  {...form.register("host")}
+                />
+              </Field>
+              <Field
+                label={<Trans>Port</Trans>}
+                error={errors.port?.message}
+                refusal={refusal}
+                pointer={pointerOf.port}
+              >
+                <Input inputMode="numeric" autoComplete="off" {...form.register("port")} />
+              </Field>
+              <Controller
+                control={form.control}
+                name="security"
+                render={({ field }) => (
+                  <Field
+                    label={<Trans>Security</Trans>}
+                    hint={
+                      <Trans>
+                        STARTTLS and TLS verify the server's certificate and need TLS 1.2 or later
+                      </Trans>
+                    }
+                    details={
+                      <Trans>
+                        With none, nothing is encrypted, and a username and password are sent only
+                        to a server on this machine.
+                      </Trans>
+                    }
+                    error={errors.security?.message}
+                    refusal={refusal}
+                    pointer={pointerOf.security}
+                  >
+                    <Select
+                      ref={field.ref}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                    >
+                      <SelectItem value="starttls">{t`STARTTLS, usually port 587`}</SelectItem>
+                      <SelectItem value="tls">{t`TLS from the first byte, usually port 465`}</SelectItem>
+                      <SelectItem value="none">{t`None, usually port 25`}</SelectItem>
+                    </Select>
+                  </Field>
+                )}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={<Trans>Username</Trans>}
+                hint={<Trans>Leave empty when the server takes mail without signing in</Trans>}
+                error={errors.username?.message}
+                refusal={refusal}
+                pointer={pointerOf.username}
+              >
+                <Input autoComplete="off" spellCheck={false} {...form.register("username")} />
+              </Field>
+              <Field
+                label={<Trans>Password</Trans>}
                 hint={
-                  <Trans>
-                    STARTTLS and TLS verify the server's certificate and need TLS 1.2 or later
-                  </Trans>
+                  passwordSet ? (
+                    <Trans>
+                      A password is stored and never shown again; leave it empty to keep it
+                    </Trans>
+                  ) : (
+                    <Trans>Stored encrypted and never shown again</Trans>
+                  )
                 }
                 details={
-                  <Trans>
-                    With none, nothing is encrypted, and a username and password are sent only to a
-                    server on this machine.
-                  </Trans>
+                  passwordSet ? (
+                    <Trans>
+                      Type a new one to replace it. Changing the host, port, security or username
+                      needs it again. Clearing the username removes both.
+                    </Trans>
+                  ) : undefined
                 }
-                error={errors.security?.message}
+                error={errors.password?.message}
                 refusal={refusal}
-                pointer={pointerOf.security}
+                pointer={pointerOf.password}
               >
-                <Select
-                  ref={field.ref}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  onBlur={field.onBlur}
-                >
-                  <SelectItem value="starttls">{t`STARTTLS, usually port 587`}</SelectItem>
-                  <SelectItem value="tls">{t`TLS from the first byte, usually port 465`}</SelectItem>
-                  <SelectItem value="none">{t`None, usually port 25`}</SelectItem>
-                </Select>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  {...form.register("password")}
+                />
               </Field>
-            )}
-          />
-          <Field
-            label={<Trans>Username</Trans>}
-            hint={<Trans>Leave empty when the server takes mail without signing in</Trans>}
-            error={errors.username?.message}
-            refusal={refusal}
-            pointer={pointerOf.username}
-          >
-            <Input autoComplete="off" spellCheck={false} {...form.register("username")} />
-          </Field>
-          <Field
-            label={<Trans>Password</Trans>}
-            hint={
-              passwordSet ? (
-                <Trans>A password is stored and never shown again; leave it empty to keep it</Trans>
-              ) : (
-                <Trans>Stored encrypted and never shown again</Trans>
-              )
-            }
-            details={
-              passwordSet ? (
+            </div>
+            <Field
+              label={<Trans>Sender</Trans>}
+              hint={
                 <Trans>
-                  Type a new one to replace it. Changing the host, port, security or username needs
-                  it again. Clearing the username removes both.
+                  Who every mail comes from: one address, optionally with a name, such as Flagnetic
+                  &lt;flags@example.com&gt;
                 </Trans>
-              ) : undefined
-            }
-            error={errors.password?.message}
-            refusal={refusal}
-            pointer={pointerOf.password}
-          >
-            <Input
-              type="password"
-              autoComplete="new-password"
-              spellCheck={false}
-              {...form.register("password")}
-            />
-          </Field>
-          <Field
-            label={<Trans>Sender</Trans>}
-            hint={
-              <Trans>
-                Who every mail comes from: one address, optionally with a name, such as Flagnetic
-                &lt;flags@example.com&gt;
-              </Trans>
-            }
-            error={errors.from?.message}
-            refusal={refusal}
-            pointer={pointerOf.from}
-          >
-            <Input autoComplete="off" spellCheck={false} {...form.register("from")} />
-          </Field>
-          {refusal && !fieldsExplain ? <MailRefusal error={refusal} /> : null}
-        </SettingsSection>
-      </FormPage>
+              }
+              error={errors.from?.message}
+              refusal={refusal}
+              pointer={pointerOf.from}
+            >
+              <Input autoComplete="off" spellCheck={false} {...form.register("from")} />
+            </Field>
+            {refusal && !fieldsExplain ? <MailRefusal error={refusal} /> : null}
+            <FormActions submitLabel={<Trans>Save</Trans>} pending={save.isPending} />
+          </CardContent>
+        </Card>
+      </form>
       <UnsavedChangesBar
         dirty={isDirty}
         onDiscard={() => form.reset(undefined, { keepDirtyValues: false })}
@@ -366,15 +379,7 @@ function MailSettingsForm({
 
 function MailRefusal({ error }: { error: ApiError }) {
   const { i18n } = useLingui();
-  return (
-    <p
-      role="alert"
-      className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
-    >
-      <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-      {mailProblem(i18n, error)}
-    </p>
-  );
+  return <Banner tone="error" role="alert" title={mailProblem(i18n, error)} />;
 }
 
 /** What became of the last test mail: on its way, accepted, or why not. */
@@ -399,12 +404,12 @@ function TestResult({
   if (failure) return <MailRefusal error={failure} />;
   if (sent) {
     return (
-      <p role="status" className="flex items-start gap-2 rounded-md border p-3 text-sm">
-        <CircleCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-ink" />
-        <span>
+      <Banner
+        role="status"
+        title={
           <Trans>The SMTP server accepted a test mail to {recipient}. Check that it arrived.</Trans>
-        </span>
-      </p>
+        }
+      />
     );
   }
   return (

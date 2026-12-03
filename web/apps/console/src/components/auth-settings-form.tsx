@@ -2,21 +2,18 @@ import { type AuthSettings, updateAuthSettings } from "@flagnetic/api";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo } from "react";
+import { type ReactNode, useEffect, useId, useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { DurationInput } from "@/components/duration-input";
 import { EnforcedDomainsField, type EnforcedRowErrors } from "@/components/enforced-domains-field";
 import { QueryError } from "@/components/query-error";
-import { Details } from "@/components/ui/details";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { FormPage } from "@/components/ui/form-page";
-import { SettingsSection } from "@/components/ui/settings-section";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { SwitchField } from "@/components/ui/switch-field";
 import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
 import {
@@ -43,8 +40,6 @@ import { authMethodsQuery, authSettingsQuery, meQuery } from "@/lib/queries";
 export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
-  const expiryRequired = useId();
-  const selfServiceReset = useId();
   const values = useMemo(() => formOf(settings), [settings]);
   const providers = useQuery(authProvidersQuery);
   const form = useForm<AuthSettingsValues>({
@@ -145,22 +140,24 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
         pending={save.isPending}
         refusal={formRefusal(save.error, [...Object.values(pointerOf), ...rowPointers])}
       >
-        <SettingsSection title={<Trans>Sessions</Trans>}>
-          {duration(
-            "session_idle_timeout",
-            t`Session idle timeout`,
-            t`Unit of the session idle timeout`,
-            t`A session ends this long after its last request`,
-          )}
-          {duration(
-            "session_absolute_timeout",
-            t`Session absolute timeout`,
-            t`Unit of the session absolute timeout`,
-            t`A session ends this long after it opened, however much it is used`,
-            t`Lowering it ends the sessions already older.`,
-          )}
-        </SettingsSection>
-        <SettingsSection title={<Trans>API tokens</Trans>}>
+        <Section title={<Trans>Sessions</Trans>}>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {duration(
+              "session_idle_timeout",
+              t`Session idle timeout`,
+              t`Unit of the session idle timeout`,
+              t`A session ends this long after its last request`,
+            )}
+            {duration(
+              "session_absolute_timeout",
+              t`Session absolute timeout`,
+              t`Unit of the session absolute timeout`,
+              t`A session ends this long after it opened, however much it is used`,
+              t`Lowering it ends the sessions already older.`,
+            )}
+          </div>
+        </Section>
+        <Section title={<Trans>API tokens</Trans>}>
           {duration(
             "token_max_lifetime",
             t`Maximum token lifetime`,
@@ -172,28 +169,16 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
             control={form.control}
             name="token_expiry_required"
             render={({ field }) => (
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={expiryRequired}>
-                    <Trans>Token expiry required</Trans>
-                  </Label>
-                  <p id={`${expiryRequired}-hint`} className="text-sm text-muted-foreground">
-                    <Trans>Every new API token must have an expiry; none may live forever</Trans>
-                  </p>
-                </div>
-                <Switch
-                  id={expiryRequired}
-                  aria-describedby={`${expiryRequired}-hint`}
-                  ref={field.ref}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              </div>
+              <SwitchField
+                label={<Trans>Token expiry required</Trans>}
+                hint={<Trans>Every new API token must have an expiry; none may live forever</Trans>}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
             )}
           />
-        </SettingsSection>
-        <SettingsSection title={<Trans>Passwords</Trans>}>
+        </Section>
+        <Section title={<Trans>Passwords</Trans>}>
           <Field
             label={<Trans>Password minimum length</Trans>}
             hint={
@@ -215,38 +200,28 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
             control={form.control}
             name="self_service_password_reset"
             render={({ field }) => (
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={selfServiceReset}>
-                    <Trans>Self-service password reset</Trans>
-                  </Label>
-                  <p id={`${selfServiceReset}-hint`} className="text-sm text-muted-foreground">
-                    <Trans>
-                      A member who forgot their password asks for a password reset by mail from the
-                      sign-in page
-                    </Trans>
-                  </p>
-                  <Details>
-                    <Trans>
-                      It works only while an SMTP server is configured under Mail in the instance
-                      navigation. An instance admin can issue a password reset link from a member's
-                      page either way.
-                    </Trans>
-                  </Details>
-                </div>
-                <Switch
-                  id={selfServiceReset}
-                  aria-describedby={`${selfServiceReset}-hint`}
-                  ref={field.ref}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              </div>
+              <SwitchField
+                label={<Trans>Self-service password reset</Trans>}
+                hint={
+                  <Trans>
+                    A member who forgot their password asks for a password reset by mail from the
+                    sign-in page
+                  </Trans>
+                }
+                details={
+                  <Trans>
+                    It works only while an SMTP server is configured under Mail in the instance
+                    navigation. An instance admin can issue a password reset link from a member's
+                    page either way.
+                  </Trans>
+                }
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
             )}
           />
-        </SettingsSection>
-        <SettingsSection title={<Trans>Sign-in</Trans>}>
+        </Section>
+        <Section title={<Trans>Sign-in</Trans>}>
           <Controller
             control={form.control}
             name="local_login_enabled"
@@ -285,7 +260,7 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
               )
             }
           />
-        </SettingsSection>
+        </Section>
       </FormPage>
       <UnsavedChangesBar
         dirty={isDirty}
@@ -293,5 +268,16 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
         pending={save.isPending}
       />
     </>
+  );
+}
+
+/** One card of the settings, named by its title so it reads as a region of the page. */
+function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <Card aria-labelledby={titleId}>
+      <CardHeader titleId={titleId} title={title} />
+      <CardContent className="pt-4">{children}</CardContent>
+    </Card>
   );
 }

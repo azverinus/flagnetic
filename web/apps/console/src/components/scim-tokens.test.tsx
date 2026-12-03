@@ -64,7 +64,10 @@ describe("the SCIM tokens screen", () => {
     });
     await renderScreen();
 
-    expect(await screen.findByText(`${window.location.origin}/scim/v2`)).toBeInTheDocument();
+    // The address sits in its own card, named for what to do with it.
+    const card = await screen.findByRole("region", { name: "Tell the identity provider" });
+    expect(within(card).getByText(`${window.location.origin}/scim/v2`)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Copy SCIM base URL" })).toBeVisible();
     const live = await screen.findByRole("row", { name: /fn_scim_BBBB/ });
     expect(within(live).getByRole("link", { name: "Acme SSO" })).toHaveAttribute(
       "href",
@@ -196,7 +199,9 @@ describe("the SCIM tokens screen", () => {
     await renderScreen();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Revoke fn_scim_BBBB" }));
+    // The row's actions are behind its menu, each still naming the token.
+    await user.click(await screen.findByRole("button", { name: "Actions for fn_scim_BBBB" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Revoke fn_scim_BBBB" }));
     const dialog = await screen.findByRole("dialog", { name: "Revoke fn_scim_BBBB" });
     await user.click(within(dialog).getByRole("button", { name: "Revoke token" }));
 
