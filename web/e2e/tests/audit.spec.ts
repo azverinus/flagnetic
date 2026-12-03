@@ -79,7 +79,7 @@ const facetButton = (page: Page, name: RegExp) =>
  * which closes again with Escape.
  */
 async function choose(page: Page, label: string, option: string) {
-  await facetButton(page, new RegExp(`^${label}(:|$)`)).click();
+  await facetButton(page, new RegExp(`^${label}(\\s*:|$)`)).click();
   await page
     .getByRole("group", { name: label, exact: true })
     .getByRole("checkbox", { name: option, exact: true })
@@ -89,7 +89,7 @@ async function choose(page: Page, label: string, option: string) {
 
 /** A facet's button names the one option in force. */
 async function expectChosen(page: Page, label: string, option: string) {
-  await expect(facetButton(page, new RegExp(`^${label}:\\s*${option}$`))).toBeVisible();
+  await expect(facetButton(page, new RegExp(`^${label}\\s*:\\s*${option}$`))).toBeVisible();
 }
 
 const clearFilters = (page: Page) => page.getByRole("button", { name: "Reset" });
@@ -240,7 +240,7 @@ test("the actor filters: an instance admin with no grant, and the kind of actor"
   await choose(page, "Actor kind", "Command line");
   await expect(page).toHaveURL(/actor_kind=token&actor_kind=cli/);
   await expect(entries(page).nth(1)).toContainText("API token");
-  await page.getByRole("button", { name: /^Actor kind:/ }).click();
+  await page.getByRole("button", { name: /^Actor kind\s*:/ }).click();
   await page
     .getByRole("group", { name: "Actor kind", exact: true })
     .getByRole("checkbox", { name: "API token", exact: true })
