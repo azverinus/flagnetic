@@ -224,6 +224,123 @@ describe("an audit entry", () => {
     ).toHaveAttribute("href", "/projects/checkout/environments/production");
   });
 
+  const entityId = "0192a000-0000-7000-8000-000000000800";
+  it.each([
+    {
+      kind: "segment",
+      key: "beta",
+      routes: {
+        "GET /projects/checkout/segments": {
+          status: 200,
+          body: { items: [{ id: entityId, key: "beta-testers" }], next_cursor: null },
+        },
+      },
+      name: "Open the segment",
+      href: "/projects/checkout/segments/beta-testers",
+    },
+    {
+      kind: "experiment",
+      key: "pricing",
+      routes: {
+        "GET /projects/checkout/experiments/pricing": {
+          status: 200,
+          body: { id: entityId, key: "pricing" },
+        },
+      },
+      name: "Open the experiment",
+      href: "/projects/checkout/experiments/pricing",
+    },
+    {
+      kind: "change_request",
+      key: entityId,
+      routes: {
+        [`GET /projects/checkout/change-requests/${entityId}`]: {
+          status: 200,
+          body: { id: entityId },
+        },
+      },
+      name: "Open the change request",
+      href: `/projects/checkout/change-requests/${entityId}`,
+    },
+    {
+      kind: "webhook",
+      key: "Alerts",
+      routes: {
+        [`GET /projects/checkout/webhooks/${entityId}`]: { status: 200, body: { id: entityId } },
+      },
+      name: "Open the webhook subscription",
+      href: `/projects/checkout/webhooks/${entityId}`,
+    },
+    {
+      kind: "sink",
+      key: "Warehouse",
+      routes: {
+        [`GET /projects/checkout/sinks/${entityId}`]: { status: 200, body: { id: entityId } },
+      },
+      name: "Open the sink",
+      href: `/projects/checkout/sinks/${entityId}`,
+    },
+  ])("opens the $kind it is about while it exists", async ({ kind, key, routes, name, href }) => {
+    const about = entry({
+      action: `${kind}.updated`,
+      environment_id: null,
+      entity: { kind, id: entityId, key },
+    });
+    fakeServer({
+      ...shell,
+      ...routes,
+      [`GET /projects/checkout/audit/${about.id}`]: { status: 200, body: about },
+    });
+    await renderRoute(entryPath);
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    expect(await within(sheet).findByRole("link", { name })).toHaveAttribute("href", href);
+  });
+
+  it("offers no link to an experiment whose key now names another", async () => {
+    const about = entry({
+      action: "experiment.updated",
+      environment_id: null,
+      entity: { kind: "experiment", id: entityId, key: "pricing" },
+    });
+    fakeServer({
+      ...shell,
+      [`GET /projects/checkout/audit/${about.id}`]: { status: 200, body: about },
+      "GET /projects/checkout/experiments/pricing": {
+        status: 200,
+        body: { id: "0192a000-0000-7000-8000-000000000801", key: "pricing" },
+      },
+    });
+    const { queryClient } = await renderRoute(entryPath);
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(["projects", "checkout", "experiments", "detail", "pricing"])
+          ?.status,
+      ).toBe("success"),
+    );
+    expect(within(sheet).queryByRole("link", { name: /^Open the/ })).toBeNull();
+  });
+
+  it("offers a member who is not an instance admin no link to a member, and reads none", async () => {
+    // Reading the member would be a request no route declares, which fails the test.
+    const about = entry({
+      action: "member.invited",
+      environment_id: null,
+      entity: { kind: "member", id: entityId, key: "vera@example.com" },
+    });
+    fakeServer({
+      ...shell,
+      [`GET /projects/checkout/audit/${about.id}`]: { status: 200, body: about },
+    });
+    await renderRoute(entryPath);
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    expect(await within(sheet).findByText("vera@example.com")).toBeVisible();
+    expect(within(sheet).queryByRole("link", { name: /^Open the/ })).toBeNull();
+  });
+
   it("offers no link for a kind without a page of its own", async () => {
     const declared = entry({
       action: "unit_type.created",
@@ -305,6 +422,45 @@ describe("the instance's audit log", () => {
     expect(await within(sheet).findByRole("link", { name: "Open the member" })).toHaveAttribute(
       "href",
       `/admin/members/${vera.id}`,
+    );
+  });
+
+  it("opens the instance's webhook subscription an entry is about", async () => {
+    const hookId = "0192a000-0000-7000-8000-000000000b00";
+    const subscribed = entry({
+      project_id: null,
+      environment_id: null,
+      action: "webhook.created",
+      entity: { kind: "webhook", id: hookId, key: "Audit archive" },
+    });
+    fakeServer({
+      ...instance,
+      "GET /audit": { status: 200, body: { items: [subscribed], next_cursor: null } },
+      [`GET /webhooks/${hookId}`]: { status: 200, body: { id: hookId } },
+    });
+    await renderRoute(`/admin/audit/${subscribed.id}`, adminClient());
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    expect(
+      await within(sheet).findByRole("link", { name: "Open the webhook subscription" }),
+    ).toHaveAttribute("href", `/admin/webhooks/${hookId}`);
+  });
+
+  it("opens the project an entry is about, under the key it has now", async () => {
+    const created = entry({ action: "project.created", environment_id: null });
+    fakeServer({
+      ...instance,
+      [`GET /projects/checkout/audit/${created.id}`]: {
+        status: 200,
+        body: { ...created, entity: { kind: "project", id: project.id, key: "shop" } },
+      },
+    });
+    await renderRoute(`/admin/audit/${created.id}?project_key=checkout`, adminClient());
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    expect(await within(sheet).findByRole("link", { name: "Open the project" })).toHaveAttribute(
+      "href",
+      "/projects/checkout",
     );
   });
 });

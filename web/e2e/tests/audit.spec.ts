@@ -67,11 +67,19 @@ const entries = (page: Page) =>
   page.getByRole("table", { name: "Audit entries, newest first" }).getByRole("row");
 
 /**
+ * A toolbar facet's button, named by the facet and, once set, what is in
+ * force. It is looked for in the page's main region, since the sidebar's
+ * project switcher is a button whose name also starts "Project:".
+ */
+const facetButton = (page: Page, name: RegExp) =>
+  page.getByRole("main").getByRole("button", { name });
+
+/**
  * Checks one option of a toolbar facet: its button opens a checklist,
  * which closes again with Escape.
  */
 async function choose(page: Page, label: string, option: string) {
-  await page.getByRole("button", { name: new RegExp(`^${label}(:|$)`) }).click();
+  await facetButton(page, new RegExp(`^${label}(:|$)`)).click();
   await page
     .getByRole("group", { name: label, exact: true })
     .getByRole("checkbox", { name: option, exact: true })
@@ -81,9 +89,7 @@ async function choose(page: Page, label: string, option: string) {
 
 /** A facet's button names the one option in force. */
 async function expectChosen(page: Page, label: string, option: string) {
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^${label}:\\s*${option}$`) }),
-  ).toBeVisible();
+  await expect(facetButton(page, new RegExp(`^${label}:\\s*${option}$`))).toBeVisible();
 }
 
 const clearFilters = (page: Page) => page.getByRole("button", { name: "Reset" });
