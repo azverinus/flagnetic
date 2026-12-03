@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 	"io"
 	"net"
 	"net/http"
@@ -17,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
@@ -110,7 +111,7 @@ func TestADownloadAppliesTheFiltersOfTheList(t *testing.T) {
 		t.Errorf("instance export of two projects = %d %s, want their two project entries", instance.StatusCode(), instance.Body)
 	}
 	tooMany := do(l.admin.ExportProjectAuditEntriesWithResponse(t.Context(), "mobile", &management.ExportProjectAuditEntriesParams{
-		EntityKind: ptr(management.AuditEntityKind(slices.Repeat([]string{"project"}, 51))),
+		EntityKind: ptr(slices.Repeat(management.AuditEntityKind{"project"}, 51)),
 	}))
 	assertProblem(t, "an export of 51 entity kinds", tooMany.StatusCode(), tooMany.Body, http.StatusBadRequest, "invalid_request")
 }

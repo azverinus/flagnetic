@@ -148,8 +148,8 @@ func TestAuditFiltersSelectExactlyTheMatchingEntries(t *testing.T) {
 		params management.ListProjectAuditEntriesParams
 		detail string
 	}{
-		"51 actions":      {management.ListProjectAuditEntriesParams{Action: ptr(management.AuditAction(slices.Repeat([]string{"project.created"}, 51)))}, "action takes at most 50 values"},
-		"51 environments": {management.ListProjectAuditEntriesParams{Environment: ptr(management.AuditEnvironment(slices.Repeat([]openapi_types.UUID{qa}, 51)))}, "environment takes at most 50 values"},
+		"51 actions":      {management.ListProjectAuditEntriesParams{Action: ptr(slices.Repeat(management.AuditAction{"project.created"}, 51))}, "action takes at most 50 values"},
+		"51 environments": {management.ListProjectAuditEntriesParams{Environment: ptr(slices.Repeat(management.AuditEnvironment{qa}, 51))}, "environment takes at most 50 values"},
 	} {
 		res := do(l.admin.ListProjectAuditEntriesWithResponse(t.Context(), "mobile", &tc.params))
 		if pr := assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request"); valueOr(pr.Detail) != tc.detail {

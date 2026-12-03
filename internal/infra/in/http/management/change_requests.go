@@ -75,11 +75,9 @@ func (a *api) ListChangeRequests(ctx context.Context, req ListChangeRequestsRequ
 		page.Limit = *l
 	}
 	if c := p.Cursor; c != nil {
-		after, err := decodeChangeRequestCursor(*c)
-		if err != nil {
+		if page.After, err = decodeChangeRequestCursor(*c); err != nil {
 			return nil, err
 		}
-		page.After = after
 	}
 	list, next, err := a.h.ListChangeRequests.Handle(ctx, f, page)
 	if err != nil {

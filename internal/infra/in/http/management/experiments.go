@@ -51,11 +51,9 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 		page.Limit = *l
 	}
 	if c := req.Params.Cursor; c != nil {
-		after, err := decodeKeyCursor(*c)
-		if err != nil {
+		if page.After, err = decodeKeyCursor(*c); err != nil {
 			return nil, err
 		}
-		page.After = after
 	}
 	list, next, err := a.h.ListExperiments.Handle(ctx, projectID(ctx), page)
 	if err != nil {

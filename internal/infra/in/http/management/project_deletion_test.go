@@ -1,11 +1,12 @@
 package management_test
 
 import (
-	openapi_types "github.com/oapi-codegen/runtime/types"
 	"net/http"
 	"reflect"
 	"slices"
 	"testing"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/delivery"

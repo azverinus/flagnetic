@@ -119,11 +119,9 @@ func (a *api) auditPage(ctx context.Context, projects []workspace.ProjectID, q L
 		page.Limit = *q.Limit
 	}
 	if q.Cursor != nil {
-		after, err := id.Parse[governance.Entry](*q.Cursor)
-		if err != nil {
+		if page.After, err = id.Parse[governance.Entry](*q.Cursor); err != nil {
 			return AuditEntryList{}, flaghttp.InvalidRequest("cursor is not a next_cursor this API returned")
 		}
-		page.After = after
 	}
 	entries, next, err := a.h.ListAuditEntries.Handle(ctx, f, page)
 	if err != nil {
