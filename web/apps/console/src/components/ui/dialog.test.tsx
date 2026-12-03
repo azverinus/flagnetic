@@ -161,6 +161,22 @@ describe("a dialog's dismissal", () => {
     expect(screen.getByRole("dialog", { name: "Create segment" })).toBeInTheDocument();
   });
 
+  it("closes only the question on a second Escape, leaving the dialog and its input", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Guarded form />);
+
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "beta");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Discard changes?" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Discard changes?" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog", { name: "Create segment" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("beta");
+  });
+
   it("asks before the close button discards, and closes on Discard", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Guarded dirty />);

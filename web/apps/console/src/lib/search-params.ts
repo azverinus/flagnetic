@@ -23,10 +23,15 @@ export function stringifySearch(search: Record<string, unknown>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
     if (value === undefined) continue;
-    if (Array.isArray(value) && value.every(isScalar)) {
+    if (Array.isArray(value) && value.length !== 1 && value.every(isScalar)) {
       // The parser reads a repeated parameter's values as they stand, a
       // number-like one as a number, so each is written as its plain text.
       for (const item of value) params.append(key, String(item));
+    } else if (Array.isArray(value) && value.length === 1 && isScalar(value[0])) {
+      // A list of one reads back as a single value, which the parser also
+      // tries as JSON: written as the router writes a single value, a text
+      // such as "null" or "1e3" then reads back as that text.
+      params.append(key, written(value[0]));
     } else {
       params.append(key, written(value));
     }

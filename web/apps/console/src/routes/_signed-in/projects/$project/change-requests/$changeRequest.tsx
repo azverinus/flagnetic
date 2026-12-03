@@ -240,12 +240,9 @@ function ChangeRequestPage({
               <Moment at={changeRequest.created_at} />
             </KeyValueItem>
             {changeRequest.description ? (
-              <div className="flex flex-col gap-0.5 sm:col-span-3">
-                <dt className="text-muted-foreground">
-                  <Trans>Description</Trans>
-                </dt>
-                <dd className="whitespace-pre-wrap">{changeRequest.description}</dd>
-              </div>
+              <KeyValueItem term={<Trans>Description</Trans>} className="col-span-full">
+                <span className="whitespace-pre-wrap">{changeRequest.description}</span>
+              </KeyValueItem>
             ) : null}
           </KeyValue>
         </CardContent>

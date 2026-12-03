@@ -23,6 +23,20 @@ describe("the address's search", () => {
     expect(read.owner).toBe("42");
   });
 
+  it("keeps the one value of a list that would read as JSON the text it was", () => {
+    for (const text of ["null", "1e3", "[1]", '"quoted"', "123"]) {
+      const read: Record<string, unknown> = defaultParseSearch(stringifySearch({ tag: [text] }));
+      expect(valuesOf(read.tag)).toEqual([text]);
+    }
+  });
+
+  it("still reads an address that holds a list as a JSON array", () => {
+    const read: Record<string, unknown> = defaultParseSearch(
+      `?type=${encodeURIComponent('["string","json"]')}`,
+    );
+    expect(valuesOf(read.type)).toEqual(["string", "json"]);
+  });
+
   it("leaves out an empty list and an unset parameter", () => {
     expect(stringifySearch({ type: [], q: undefined })).toBe("");
   });
