@@ -198,7 +198,7 @@ In the console, **Stale flags** in the project navigation, also linked from the 
 | `segments` | The project's segments. |
 | `change_requests_awaiting_me` | The open change requests `awaiting_my_decision=true` lists for the caller: those of others, for a member holding `change_request.approve`; 0 for anyone else, a project token included. |
 | `sdks_seen_24h` | The rows of [the SDK inventory](sdks/keys.md#which-sdks-use-an-environment) of every environment last seen in the past 24 hours, by the kind of key, `server` or `client`. |
-| `environments` | Each environment in environment order: its `flags_on` (flags not archived and on there), `experiments_running` (running experiments a rule there serves, the flag on or off), `sdks_seen_24h`, `sdk_keys` (keys accepted now: neither revoked nor past a rotation's overlap), `ruleset_version` and `last_changed_at`, when its ruleset last changed, its creation while it has not changed since. |
+| `environments` | Each environment in environment order: its `flags_on` (flags not archived and on there), `experiments_running` (running experiments a rule there serves, the flag on or off), `sdks_seen_24h`, `sdk_keys` (keys accepted now: neither revoked nor past their expiry, a rotated key still in its overlap counted), `ruleset_version` and `last_changed_at`, when its ruleset last changed, its creation while it has not changed since. |
 
 Every list behind a figure needs `project.read`, so every figure is present. The answer costs a bounded number of queries whatever the number of flags. A project also carries `flag_count` (flags not archived) and `environment_count` beside `member_count`, in `GET /projects` and `GET /projects/{project}`, and an environment its `created_at`.
 

@@ -47,8 +47,9 @@ func NewCountFlagFigures(d StaleDeps, counts FigureCounter) *CountFlagFigures {
 
 // Handle returns project's flag figures, all read on one view. Staleness is
 // judged as ListStaleFlags judges it, from the same facts, so the count is
-// what the stale-flag list lists; flags are read in batches, so the reads
-// grow with the batches and never with the flags.
+// what the stale-flag list lists; flags are read in batches and each owner
+// is asked about once, so the reads grow with the batches and the distinct
+// owners, never with the flags.
 func (h *CountFlagFigures) Handle(ctx context.Context, project workspace.ProjectID) (FlagFigures, error) {
 	now := h.d.Clock.Now().UTC()
 	out := FlagFigures{On: map[string]int{}, ExperimentsRunning: map[string]int{}}
