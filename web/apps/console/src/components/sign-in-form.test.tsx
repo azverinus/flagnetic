@@ -393,12 +393,23 @@ describe("the sign-in page's lead", () => {
   });
 
   it("says nothing when no way to sign in is enabled", async () => {
-    const server = fakeServer({
+    fakeServer({
       "GET /auth/methods": { status: 200, body: { local_login_enabled: false, providers: [] } },
     });
-    const view = renderWithProviders(<SignInLead />);
+    // The form beside it shares the methods it reads, so once the form says
+    // there is no way in, the lead has had those methods too.
+    const view = renderWithProviders(
+      <>
+        <div>
+          <SignInLead />
+        </div>
+        <SignInForm onSignedIn={vi.fn()} />
+      </>,
+    );
 
-    await waitFor(() => expect(server.requests.length).toBeGreaterThan(0));
-    await waitFor(() => expect(view.container).toBeEmptyDOMElement());
+    expect(
+      await screen.findByText("No way to sign in is enabled on this instance. Ask its operator."),
+    ).toBeInTheDocument();
+    expect(view.container.firstElementChild).toBeEmptyDOMElement();
   });
 });
