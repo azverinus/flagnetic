@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { AuthProviderForm } from "@/components/auth-provider-form";
 import { SamlProviderForm } from "@/components/saml-provider-form";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 
 export type NewAuthProviderProps = {
   onCancel: () => void;
@@ -24,34 +25,27 @@ export function NewAuthProvider({ onCancel, onSaved }: NewAuthProviderProps) {
   const [chosen, setChosen] = useState(false);
   return (
     <div className="flex flex-col gap-5">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">
-          <Trans>Protocol</Trans>
-        </legend>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {(
-            [
-              ["oidc", t`OpenID Connect`],
-              ["saml", t`SAML`],
-            ] as const satisfies readonly [AuthProviderKind, string][]
-          ).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="auth-provider-kind"
-                value={value}
-                checked={kind === value}
-                onChange={() => {
-                  setKind(value);
-                  setChosen(true);
-                }}
-                className="size-4 accent-primary"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ChoiceCards
+        label={<Trans>Protocol</Trans>}
+        columns={2}
+        value={kind}
+        onChange={(value) => {
+          setKind(value as AuthProviderKind);
+          setChosen(true);
+        }}
+        options={[
+          {
+            value: "oidc",
+            title: t`OpenID Connect`,
+            description: t`Okta, Entra ID, Google Workspace, Keycloak and most others. You enter an issuer URL, a client ID and a secret.`,
+          },
+          {
+            value: "saml",
+            title: t`SAML`,
+            description: t`For an identity provider or a policy that asks for SAML 2.0. You exchange metadata documents.`,
+          },
+        ]}
+      />
       {kind === "oidc" ? (
         <AuthProviderForm
           layout="dialog"

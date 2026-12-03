@@ -276,6 +276,10 @@ msgstr "{live, plural, one {Отозвать # сессию} few {Отозват
 msgid "{n, plural, one {# change} other {# changes}}"
 msgstr "{n, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
 
+#: src/routes/_signed-in/admin/members/index.tsx
+msgid "{n, plural, one {# member} other {# members}}"
+msgstr "{n, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
+
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "{n, plural, one {# segment} other {# segments}}"
 msgstr "{n, plural, one {# сегмент} few {# сегмента} many {# сегментов} other {# сегмента}}"
@@ -459,6 +463,10 @@ msgstr "{parameter}: в Firebase значение оставлено прило�
 #: src/components/firebase-wizard.tsx
 msgid "{percent}% of {unitType} units"
 msgstr "{percent}% юнитов {unitType}"
+
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "{projects, plural, one {# project} other {# projects}}"
+msgstr "{projects, plural, one {# проект} few {# проекта} many {# проектов} other {# проекта}}"
 
 #: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
@@ -1374,7 +1382,8 @@ msgid "API token revoked"
 msgstr "API-токен отозван"
 
 #: src/components/auth-settings-form.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/api-tokens.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/tokens.tsx
 msgid "API tokens"
@@ -2169,6 +2178,10 @@ msgstr "Выберите день, когда эксперимент долже�
 msgid "Choose the event types this subscription is sent."
 msgstr "Выберите типы событий, которые отправляются этой подписке."
 
+#: src/components/auth-provider-list.tsx
+msgid "Choose the protocol and fill in the connection. The provider stays off the sign-in page until you enable it, here or on its page."
+msgstr "Выберите протокол и заполните подключение. Провайдер не появится на странице входа, пока вы его не включите, здесь или на его странице."
+
 #: src/lib/experiment-transitions.ts
 msgid "Choose the variation that won."
 msgstr "Выберите победивший вариант."
@@ -2702,6 +2715,7 @@ msgid "Degraded"
 msgstr "Деградация"
 
 #: src/components/auth-provider-detail.tsx
+#: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
@@ -2891,6 +2905,7 @@ msgid "Directory group"
 msgstr "Группа каталога"
 
 #: src/components/auth-provider-detail.tsx
+#: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
 msgid "Disable"
 msgstr "Отключить"
@@ -3167,6 +3182,7 @@ msgid "Empty context"
 msgstr "Пустой контекст"
 
 #: src/components/auth-provider-detail.tsx
+#: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 msgid "Enable"
@@ -3742,10 +3758,6 @@ msgstr "Каждая реплика инстанса применяет изме
 msgid "Every SDK using the key {keyId} is refused at once, even within a rotation overlap. This cannot be undone."
 msgstr "Все SDK с ключом {keyId} сразу получат отказ, даже во время перекрытия при ротации. Это нельзя отменить."
 
-#: src/routes/_signed-in/admin/members/index.tsx
-msgid "Every status"
-msgstr "Любой статус"
-
 #: src/components/sink-editor.tsx
 msgid "Every table name starts with this, such as flagnetic_exposures; the default is flagnetic"
 msgstr "Имя каждой таблицы начинается с него, например flagnetic_exposures; по умолчанию flagnetic"
@@ -3761,6 +3773,10 @@ msgstr "Все юниты заново распределяются по бак�
 #: src/components/kill-switch-dialog.tsx
 msgid "Everyone receives the off variation in {name}, whatever the rules and overrides say. Switching the flag back on is an ordinary configuration change."
 msgstr "Все в окружении {name} получат вариант при выключении, что бы ни говорили правила и overrides. Обратное включение флага — обычное изменение конфигурации."
+
+#: src/routes/_signed-in/admin/members/index.tsx
+msgid "Everyone who can sign in to this instance."
+msgstr "Все, кто может войти в этот инстанс."
 
 #: src/components/enforced-domains-field.tsx
 msgid "Everyone with an email address in an enforced domain signs in through its provider only"
@@ -4144,6 +4160,10 @@ msgstr "Как в браузере"
 msgid "Following the browser uses the first of its languages the console offers."
 msgstr "«Как в браузере» — первый из языков браузера, который есть в консоли."
 
+#: src/components/new-auth-provider.tsx
+msgid "For an identity provider or a policy that asks for SAML 2.0. You exchange metadata documents."
+msgstr "Для провайдера идентификации или политики, требующих SAML 2.0. Вы обмениваетесь документами метаданных."
+
 #: src/components/saml-provider-form.tsx
 msgid "For an identity provider that checks them against the certificate in the SP metadata."
 msgstr "Для провайдера идентификации, который проверяет их по сертификату из метаданных SP."
@@ -4237,7 +4257,7 @@ msgstr "К экспериментам"
 msgid "Go to the flags"
 msgstr "К флагам"
 
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Go to the members"
 msgstr "К участникам"
 
@@ -4526,7 +4546,7 @@ msgstr "Инстанс"
 
 #: src/components/group-mappings.tsx
 #: src/components/personal-header.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Instance admin"
 msgstr "Администратор инстанса"
@@ -4732,6 +4752,10 @@ msgstr "Это работает, только пока SMTP-сервер нас�
 msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
 msgstr "Его условия не покидают сервер: его использует только вычисление на сервере, а клиентский SDK-ключ никогда его не получает"
 
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "Its directory decides their email, name and whether they are active, so those cannot be edited here."
+msgstr "Его каталог определяет почту, имя участника и то, активен ли он, поэтому изменить их здесь нельзя."
+
 #: src/lib/stale-flags.ts
 msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
 msgstr "Его владелец деактивирован либо не является администратором инстанса и не имеет роли в проекте."
@@ -4828,7 +4852,6 @@ msgstr "Сработал kill switch"
 msgid "Kill switch: {flagKey} in {name}"
 msgstr "Kill switch: {flagKey} в окружении {name}"
 
-#: src/components/auth-provider-list.tsx
 #: src/components/change-requests-panel.tsx
 #: src/components/import-project.tsx
 #: src/components/sdk-keys.tsx
@@ -4900,10 +4923,13 @@ msgid "Last seen"
 msgstr "Последний раз замечен"
 
 #: src/components/identity-list.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Last sign-in"
 msgstr "Последний вход"
+
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "Last sign-in <0/>"
+msgstr "Последний вход <0/>"
 
 #: src/components/webhook-detail.tsx
 #: src/components/webhook-list.tsx
@@ -4965,6 +4991,10 @@ msgstr "Если оставить пустым, останется «{sourceName
 #: src/components/daily-chart.tsx
 msgid "Legend"
 msgstr "Легенда"
+
+#: src/components/auth-provider-list.tsx
+msgid "Let members sign in through your company's identity provider. Each enabled provider is a button on the sign-in page."
+msgstr "Позвольте участникам входить через провайдера идентификации вашей компании. Каждый включённый провайдер — кнопка на странице входа."
 
 #: src/lib/project-members.ts
 msgid "Lets the holder {list}."
@@ -5209,7 +5239,7 @@ msgstr "Я ({myName})"
 #: src/components/grant-form.tsx
 #: src/components/project-invitations.tsx
 #: src/lib/audit.ts
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Member"
@@ -5227,7 +5257,7 @@ msgstr "Участник деактивирован"
 msgid "Member invited"
 msgstr "Участник приглашён"
 
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Member not found"
 msgstr "Участник не найден"
 
@@ -5235,9 +5265,9 @@ msgstr "Участник не найден"
 msgid "Member reactivated"
 msgstr "Участник активирован снова"
 
-#: src/routes/_signed-in/admin/members/$member.tsx
-msgid "Member since"
-msgstr "Участник с"
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "Member since <0/>"
+msgstr "Участник с <0/>"
 
 #: src/lib/audit.ts
 msgid "Member updated"
@@ -5267,6 +5297,10 @@ msgstr "У участников есть учётные записи, привя
 #: src/components/project-invitations.tsx
 msgid "Members invited to the project"
 msgstr "Участники, приглашённые в проект"
+
+#: src/components/auth-provider-list.tsx
+msgid "Members keep signing in with their password as well, unless local login is switched off or their domain is enforced in Auth settings."
+msgstr "Участники по-прежнему могут входить и по паролю, если локальный вход не отключён и их домен не закреплён за провайдером в настройках аутентификации."
 
 #: src/components/group-mappings.tsx
 msgid "Members of a directory group hold the role in the project, or are instance admins, that the group maps to. A sign-in through the provider grants what the member's groups map to and removes what they no longer map to. A grant made this way can be removed only here."
@@ -5417,6 +5451,7 @@ msgid "Name identifier format"
 msgstr "Формат идентификатора имени"
 
 #: src/components/search-field.tsx
+#: src/routes/_signed-in/admin/members/index.tsx
 msgid "Name or email"
 msgstr "Имя или адрес почты"
 
@@ -5460,10 +5495,12 @@ msgstr "Слишком глубокая вложенность."
 #: src/components/scim-tokens.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
-#: src/routes/_signed-in/admin/members/index.tsx
 msgid "Never"
 msgstr "Никогда"
+
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "Never signed in"
+msgstr "Ни разу не входил"
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Never used on this flag in {name}."
@@ -5575,7 +5612,6 @@ msgstr "Следующее правило"
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/sink-status.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "No"
 msgstr "Нет"
@@ -5685,7 +5721,7 @@ msgstr "Больше не администратор инстанса"
 msgid "No longer private."
 msgstr "Больше не приватный."
 
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "No member has this identifier. The link may be mistyped or old."
 msgstr "Участника с таким ID нет. Возможно, ссылка набрана с ошибкой или устарела."
 
@@ -6010,8 +6046,12 @@ msgstr "Вариант при выключении изменён: был <0>{be
 
 #: src/components/auth-provider-form.tsx
 #: src/components/saml-provider-form.tsx
-msgid "Offer the provider on the sign-in page now; turn it off to test it first"
-msgstr "Предлагать провайдера на странице входа сразу; выключите, чтобы сначала проверить его"
+msgid "Offer the provider on the sign-in page at once; leave it off to set it up and test it first"
+msgstr "Сразу показать провайдера на странице входа; оставьте выключенным, чтобы сначала настроить и проверить его"
+
+#: src/components/new-auth-provider.tsx
+msgid "Okta, Entra ID, Google Workspace, Keycloak and most others. You enter an issuer URL, a client ID and a secret."
+msgstr "Okta, Entra ID, Google Workspace, Keycloak и большинство других. Вы указываете URL издателя, идентификатор клиента и секрет."
 
 #: src/components/audit-log.tsx
 msgid "Older entries"
@@ -6295,6 +6335,10 @@ msgstr "Страницы экспериментов"
 msgid "Pages of flags"
 msgstr "Страницы флагов"
 
+#: src/routes/_signed-in/admin/members/index.tsx
+msgid "Pages of members"
+msgstr "Страницы участников"
+
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Pages of segments"
 msgstr "Страницы сегментов"
@@ -6575,7 +6619,6 @@ msgstr "Проект:"
 
 #: src/components/area-screens.ts
 #: src/components/project-switcher.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/index.tsx
@@ -6627,6 +6670,7 @@ msgstr "Защищено"
 msgid "Protection"
 msgstr "Защита"
 
+#: src/components/auth-provider-list.tsx
 #: src/components/new-auth-provider.tsx
 msgid "Protocol"
 msgstr "Протокол"
@@ -6648,17 +6692,14 @@ msgstr "Провайдер отключён"
 msgid "Providers you can link"
 msgstr "Провайдеры, которых можно привязать"
 
-#: src/routes/_signed-in/admin/members/$member.tsx
-msgid "Provisioned by"
-msgstr "Заведён провайдером"
-
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Provisioned by {provider}"
 msgstr "Заведён провайдером {provider}"
 
-#: src/components/member-actions.tsx
-msgid "Provisioned by {provider}: its directory decides their email, name and whether they are active."
-msgstr "Заведён провайдером {provider}: его каталог определяет почту, имя участника и то, активен ли он."
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+msgid "Provisioned by <0>{provider}</0>"
+msgstr "Заведён провайдером <0>{provider}</0>"
 
 #. Inserted into "The provider is still used by {uses}" as one item of a list; Russian writes it in the nominative case, in lower case.
 #: src/lib/problem-messages.ts
@@ -7656,7 +7697,8 @@ msgid "Session idle timeout"
 msgstr "Тайм-аут бездействия сессии"
 
 #: src/components/auth-settings-form.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+#: src/routes/_signed-in/admin/members/$member/sessions.tsx
 #: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sessions.tsx
 msgid "Sessions"
@@ -7786,7 +7828,8 @@ msgstr "Вход"
 msgid "Sign-in failed"
 msgstr "Неудачный вход"
 
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
+#: src/routes/_signed-in/admin/members/$member/sign-in-methods.tsx
 #: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sign-in-methods.tsx
 msgid "Sign-in methods"
@@ -8054,13 +8097,13 @@ msgstr "Состояние в {where}: {state}"
 msgid "State: {state}"
 msgstr "Состояние: {state}"
 
+#: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 #: src/components/webhook-delivery-sheet.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/members.tsx
@@ -10251,7 +10294,7 @@ msgstr "Веса изменены на <0>{weights}</0>."
 msgid "Welcome, {name}. Choose a project to work in."
 msgstr "Здравствуйте, {name}. Выберите проект для работы."
 
-#: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "What {name} holds"
 msgstr "Что есть у участника {name}"
 
@@ -10434,7 +10477,6 @@ msgstr "Операции записи, меняющие то, что SDK пол�
 
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
-#: src/routes/_signed-in/admin/members/$member.tsx
 msgid "Yes"
 msgstr "Да"
 

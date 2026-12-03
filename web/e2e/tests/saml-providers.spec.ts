@@ -56,13 +56,15 @@ test.describe("SAML providers", () => {
 
     await page.getByRole("button", { name: "New provider" }).click();
     const dialog = page.getByRole("dialog", { name: "New auth provider" });
-    await dialog.getByRole("radio", { name: "SAML" }).check();
+    await dialog.getByRole("radio", { name: /^SAML/ }).check();
     await dialog.getByLabel("Name", { exact: true }).fill("Keycloak");
     await dialog.getByLabel("Slug").fill(keycloakSlug);
     await dialog.getByLabel("Metadata URL").fill(keycloak.metadataURL);
     await dialog.getByLabel("Domains").fill(keycloakDomain);
     // Kai has no member yet: the first sign-in makes one.
     await dialog.getByRole("switch", { name: "Create members on first sign-in" }).click();
+    // A new provider starts off the sign-in page; Kai signs in through it below.
+    await dialog.getByRole("switch", { name: "Enabled" }).click();
     await expectNoSeriousViolations(page, "the new SAML provider dialog");
     await dialog.getByRole("button", { name: "Add provider" }).click();
 

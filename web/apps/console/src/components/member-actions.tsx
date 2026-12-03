@@ -11,16 +11,16 @@ import {
 } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { InvitationLinkDialog } from "@/components/invitation-link-dialog";
 import { MemberForm, type MemberValues } from "@/components/member-form";
 import { PasswordResetLinkDialog } from "@/components/password-reset-link-dialog";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
-import { Tooltip } from "@/components/ui/tooltip";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/cn";
 import { unwrap } from "@/lib/errors";
 import { directoryOwns, type MemberAction, memberActions, memberName } from "@/lib/members";
 import { meQuery, projectsQuery } from "@/lib/queries";
@@ -29,33 +29,31 @@ import { forgetsSecret } from "@/lib/mutations";
 /** A change of a member confirmed in a dialog, by the action that asks for it. */
 type Confirmed = Exclude<MemberAction, "edit">;
 
-/**
- * Why a provisioned member's email, name and status cannot be changed by
- * hand: their identity provider's directory decides them.
- */
-export function ProvisionedReason({ provider }: { provider: string }) {
-  return (
-    <Trans>
-      Provisioned by {provider}: its directory decides their email, name and whether they are
-      active.
-    </Trans>
-  );
-}
-
 export type MemberActionsProps = {
   member: Member;
   /** Whether the member is the instance admin looking at them. */
   self: boolean;
 };
 
+export type MemberActions = {
+  /** The actions as items of the page header's "More actions" menu. */
+  items: ReactNode;
+  /** The dialogs the items open, rendered beside the header. */
+  dialogs: ReactNode;
+};
+
 /**
  * What an instance admin does to one member: edit them, make them instance
  * admin or not, replace their invitation link, issue a password reset
- * link, and deactivate or reactivate them. Each change but editing is confirmed first, saying what
- * it does; a refusal, such as the last instance admin's, is explained in
- * the dialog that asked for it.
+ * link, and deactivate or reactivate them, as menu items of the member's
+ * page header. Each change but editing is confirmed first, saying what it
+ * does; a refusal, such as the last instance admin's, is explained in the
+ * dialog that asked for it. What a provisioned member's directory decides
+ * is offered disabled; the page's banner says why, since a disabled menu
+ * item takes neither the pointer nor the keyboard and so cannot carry the
+ * reason itself.
  */
-export function MemberActions({ member, self }: MemberActionsProps) {
+export function useMemberActions({ member, self }: MemberActionsProps): MemberActions {
   const { t } = useLingui();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -187,30 +185,25 @@ export function MemberActions({ member, self }: MemberActionsProps) {
   };
   const confirm = confirming ? confirmation[confirming] : undefined;
 
-  return (
-    <>
-      {memberActions(member).map((action) => {
-        const button = (
-          <Button
-            key={action}
-            variant="outline"
-            disabled={member.provider !== null && directoryOwns(action)}
-            onClick={() => (action === "edit" ? setEditing(true) : setConfirming(action))}
-          >
-            {actionLabel[action]}
-          </Button>
-        );
-        // A disabled button takes no focus or hover of its own, so the
-        // reason is its description and shown beside it.
-        return member.provider !== null && directoryOwns(action) ? (
-          <Tooltip key={action} content={<ProvisionedReason provider={member.provider} />}>
-            {button}
-          </Tooltip>
-        ) : (
-          button
-        );
-      })}
+  const items = memberActions(member).map((action) => {
+    const owned = member.provider !== null && directoryOwns(action);
+    return (
+      <Fragment key={action}>
+        {/* Deactivating ends what the member holds, so it stands apart at the end. */}
+        {action === "deactivate" ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem
+          disabled={owned}
+          className={cn(action === "deactivate" && "text-destructive focus:text-destructive")}
+          onSelect={() => (action === "edit" ? setEditing(true) : setConfirming(action))}
+        >
+          {actionLabel[action]}
+        </DropdownMenuItem>
+      </Fragment>
+    );
+  });
 
+  const dialogs = (
+    <>
       <Dialog
         open={editing}
         onOpenChange={(open) => {
@@ -278,4 +271,5 @@ export function MemberActions({ member, self }: MemberActionsProps) {
       />
     </>
   );
+  return { items, dialogs };
 }

@@ -63,7 +63,7 @@ describe("the SAML provider form", () => {
       slug: "corp",
       kind: "saml",
       display_name: "Corp",
-      enabled: true,
+      enabled: false,
       domains: ["corp.example"],
       link_by_email: false,
       auto_provision: true,

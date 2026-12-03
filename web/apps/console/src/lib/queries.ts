@@ -95,7 +95,6 @@ import { type ChangeRequestsSearch, listChangeRequestsQueryOf } from "./change-r
 import { unwrap } from "./errors";
 import { type ExperimentsSearch, listExperimentsQueryOf } from "./experiments";
 import { type FlagsSearch, listFlagsQueryOf } from "./flags";
-import { withListFilters } from "./list-filters";
 import { listStaleFlagsQueryOf, type StaleFlagsSearch } from "./stale-flags";
 
 /** The caller: who is signed in, and with which credential. */
@@ -608,12 +607,11 @@ export const membersQuery = queryOptions<Member[]>({
   queryFn: async () => (await unwrap(listMembers())).items,
 });
 
-/** The members a search of the members screen finds, by text and by status. */
-export function memberSearchQuery(search: { q?: string; status?: MemberStatus }) {
+/** The instance's members matching a text and any of the statuses given. */
+export function memberSearchQuery(search: { q?: string; status?: MemberStatus[] }) {
   return queryOptions<Member[]>({
     queryKey: ["members", "search", search],
-    queryFn: async () =>
-      (await unwrap(listMembers({ query: withListFilters(search, ["status"]) }))).items,
+    queryFn: async () => (await unwrap(listMembers({ query: search }))).items,
     placeholderData: keepPreviousData,
   });
 }

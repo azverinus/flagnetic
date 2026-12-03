@@ -114,10 +114,10 @@ const signedIn: Route[] = [
     path: () => "/settings/sessions",
   },
   { name: "instance members", route: "/admin/members", path: () => "/admin/members" },
-  ...["sessions", "tokens", "identities"].map((tab) => ({
+  ...["sessions", "api-tokens", "sign-in-methods"].map((tab) => ({
     name: `instance member: ${tab}`,
-    route: "/admin/members/$member",
-    path: (s: Seeded) => `/admin/members/${s.member}?tab=${tab}`,
+    route: `/admin/members/$member/${tab}`,
+    path: (s: Seeded) => `/admin/members/${s.member}/${tab}`,
   })),
   { name: "instance projects", route: "/admin/projects", path: () => "/admin/projects" },
   {
@@ -239,13 +239,15 @@ const signedIn: Route[] = [
  * Routes of the console that are no screen of their own: the instance's
  * layout, which only frames its screens, the personal settings, which
  * open on the profile, a project's attributes, which open on the declared
- * ones, and a segment's page, which opens on its definition.
+ * ones, a segment's page, which opens on its definition, and a member's
+ * page, which opens on their sessions.
  */
 const notScreens = [
   "/admin",
   "/settings",
   "/projects/$project/attributes",
   "/projects/$project/segments/$segment",
+  "/admin/members/$member",
 ];
 
 /**
