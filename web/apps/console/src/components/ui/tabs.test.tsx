@@ -2,9 +2,9 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { renderWithRouter } from "@/test/render";
+import { activateForTests, renderWithRouter } from "@/test/render";
 
-import { Tabs } from "./tabs";
+import { TabLinks, Tabs } from "./tabs";
 
 const tabs = [
   { value: "general", label: "General", content: <p>General settings</p> },
@@ -65,5 +65,27 @@ describe("tabs", () => {
     await renderWithRouter(() => <Tabs label="Settings" tabs={tabs} />);
 
     expect(screen.getByRole("tablist").parentElement).toHaveClass("overflow-x-auto");
+  });
+});
+
+describe("tab links", () => {
+  it("mark the tab of the current address and carry a count after a label", async () => {
+    activateForTests("en");
+    await renderWithRouter(() => (
+      <TabLinks
+        label="Webhook"
+        links={[
+          { to: "/" as const, label: "Settings" },
+          { to: "/elsewhere" as "/", label: "Deliveries", count: 1204 },
+        ]}
+      />
+    ));
+
+    const nav = await screen.findByRole("navigation", { name: "Webhook" });
+    expect(nav).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    const deliveries = screen.getByRole("link", { name: /^Deliveries/ });
+    expect(deliveries).not.toHaveAttribute("aria-current");
+    expect(deliveries).toHaveTextContent("Deliveries1,204");
   });
 });

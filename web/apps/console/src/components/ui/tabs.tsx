@@ -1,7 +1,9 @@
+import { useLingui } from "@lingui/react/macro";
 import { Link, type LinkProps, useNavigate, useSearch } from "@tanstack/react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
+import { formatNumber } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 
 /** The muted pill that holds a row of tabs, as wide as its tabs. */
@@ -96,20 +98,36 @@ export function Tabs({
   );
 }
 
-export type TabLink = Pick<LinkProps, "to" | "params"> & { label: ReactNode };
+export type TabLink = Pick<LinkProps, "to" | "params"> & {
+  label: ReactNode;
+  /** How many things the tab holds, such as a webhook's deliveries, after its label. */
+  count?: number;
+};
 
 /**
  * Tabs that are pages of their own, each its own address: links in the
- * same pill as `Tabs`, the current one lifted, for a screen whose parts
- * are routes rather than one search parameter.
+ * same pill as `Tabs`, the current one lifted and marked as the current
+ * page, for a screen whose parts are routes rather than one search
+ * parameter. A tab may carry a count after its label.
  */
 export function TabLinks({ links, label }: { links: readonly TabLink[]; label: string }) {
+  const { i18n } = useLingui();
   return (
     <nav aria-label={label} className="min-w-0 overflow-x-auto">
       <div className={tabListClassName}>
         {links.map((link) => (
-          <Link key={String(link.to)} to={link.to} params={link.params} className={tabClassName}>
+          <Link
+            key={String(link.to)}
+            to={link.to}
+            params={link.params}
+            className={cn(tabClassName, "gap-1.5")}
+          >
             {link.label}
+            {link.count === undefined ? null : (
+              <span className="rounded-sm bg-foreground/10 px-1.5 text-xs/5 font-normal tabular-nums">
+                {formatNumber(i18n, link.count)}
+              </span>
+            )}
           </Link>
         ))}
       </div>
