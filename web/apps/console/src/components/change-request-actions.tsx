@@ -540,7 +540,7 @@ export function ChangeApplyAt({ project, changeRequest }: ChangeRequestActionsPr
         setOpen(true);
       }}
     >
-      <Trans>Change</Trans>
+      <Trans context="verb on a button">Change</Trans>
     </Button>
   );
   return (

@@ -168,11 +168,11 @@ test.describe("scheduled changes", () => {
     const facet = page.getByRole("button", { name: /^Schedule/ });
     const schedule = page.getByRole("radiogroup", { name: "Schedule", exact: true });
     await facet.click();
-    await schedule.getByRole("radio", { name: "Not scheduled", exact: true }).check();
+    await schedule.getByRole("radio", { name: "Not scheduled", exact: true }).click();
     await expect(page).toHaveURL(/scheduled=false/);
     await expect(page.getByText("No change request matches these filters.")).toBeVisible();
     await facet.click();
-    await schedule.getByRole("radio", { name: "Scheduled", exact: true }).check();
+    await schedule.getByRole("radio", { name: "Scheduled", exact: true }).click();
     await expect(page).toHaveURL(/scheduled=true/);
     await expect(page.getByRole("link", { name: "Start the copy test tonight" })).toBeVisible();
     await expectNoSeriousViolations(page, "the scheduled change requests");

@@ -1797,8 +1797,12 @@ msgstr ""
 msgid "Certificates"
 msgstr ""
 
-#: src/components/change-request-actions.tsx
 #: src/components/firebase-wizard.tsx
+msgid "Change"
+msgstr ""
+
+#: src/components/change-request-actions.tsx
+msgctxt "verb on a button"
 msgid "Change"
 msgstr ""
 
