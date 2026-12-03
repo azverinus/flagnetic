@@ -158,11 +158,35 @@ describe("the project tokens", () => {
     });
     renderList();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Revoke deploy pipeline" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for deploy pipeline" }));
+    await user.click(screen.getByRole("menuitem", { name: "Revoke deploy pipeline" }));
     const confirm = await screen.findByRole("dialog", { name: "Revoke deploy pipeline" });
     await user.click(within(confirm).getByRole("button", { name: "Revoke token" }));
     await waitFor(() =>
       expect(screen.getByRole("row", { name: /deploy pipeline/ })).toHaveTextContent("Revoked"),
     );
+    // A revoked token has nothing left to do.
+    expect(
+      screen.queryByRole("button", { name: "Actions for deploy pipeline" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("say under each token's name who created it and when, beside its hint", async () => {
+    fakeServer({ "GET /projects/checkout/tokens": { status: 200, body: { items: [token] } } });
+    renderList();
+    const row = await screen.findByRole("row", { name: /deploy pipeline/ });
+    const name = within(row).getAllByRole("cell")[0]!;
+    expect(name).toHaveTextContent(
+      `deploy pipelinefn_prj_BBBB · Created by Grace Hopper on ${formatDateTime(i18n, token.created_at)}`,
+    );
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "Name",
+      "Role",
+      "Scopes",
+      "Expires",
+      "Last used",
+      "State",
+      "Actions",
+    ]);
   });
 });

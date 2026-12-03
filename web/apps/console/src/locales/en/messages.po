@@ -503,6 +503,7 @@ msgstr "{webhookCount, plural, one {# webhook disabled by the platform} other {#
 msgid "{what} in {environment}"
 msgstr "{what} in {environment}"
 
+#: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
 msgid "{when} from {ip}"
 msgstr "{when} from {ip}"
@@ -985,7 +986,18 @@ msgstr "Action, key or actor"
 msgid "Actions"
 msgstr "Actions"
 
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
+msgid "Actions for {key}"
+msgstr "Actions for {key}"
+
+#: src/components/project-token-list.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Actions for {name}"
+msgstr "Actions for {name}"
+
 #: src/components/experiment-alerts.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/members.ts
@@ -1539,7 +1551,7 @@ msgstr "Attribute declared"
 msgid "Attribute deleted"
 msgstr "Attribute deleted"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Attribute lists"
 msgstr "Attribute lists"
 
@@ -1551,7 +1563,8 @@ msgstr "Attribute updated"
 #: src/components/import-project.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/tester-panel.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Attributes"
 msgstr "Attributes"
 
@@ -1995,13 +2008,13 @@ msgstr "Choose a time in the future."
 msgid "Choose a time."
 msgstr "Choose a time."
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 msgid "Choose a type"
 msgstr "Choose a type"
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 msgid "Choose a type."
 msgstr "Choose a type."
 
@@ -2414,7 +2427,7 @@ msgstr "Create an active member on a first sign-in from the domains above"
 msgid "Create an active member on a first sign-in with a verified email from the domains above"
 msgstr "Create an active member on a first sign-in with a verified email from the domains above"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 msgid "Create attribute"
 msgstr "Create attribute"
 
@@ -2504,8 +2517,12 @@ msgid "Created"
 msgstr "Created"
 
 #: src/components/project-token-list.tsx
-msgid "Created by"
-msgstr "Created by"
+msgid "Created by {maker} on {when}"
+msgstr "Created by {maker} on {when}"
+
+#: src/components/project-token-list.tsx
+msgid "Created on {when}"
+msgstr "Created on {when}"
 
 #: src/components/import-project.tsx
 msgid "Creates or updates what the document names and leaves everything else alone"
@@ -2590,6 +2607,10 @@ msgid "Decision note"
 msgstr "Decision note"
 
 #: src/components/discovered-attributes.tsx
+msgid "Declare"
+msgstr "Declare"
+
+#: src/components/discovered-attributes.tsx
 msgid "Declare {key}"
 msgstr "Declare {key}"
 
@@ -2601,7 +2622,8 @@ msgstr "Declare attribute"
 msgid "Declare the kinds of unit its flags are served to."
 msgstr "Declare the kinds of unit its flags are served to."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Declared"
 msgstr "Declared"
 
@@ -2627,14 +2649,16 @@ msgstr "Degraded"
 #: src/components/experiment-transitions.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete"
 msgstr "Delete"
 
 #: src/components/delete-project.tsx
 #: src/components/experiment-transitions.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment.tsx
@@ -2651,7 +2675,7 @@ msgstr "Delete {key}"
 msgid "Delete {name}"
 msgstr "Delete {name}"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "Delete attribute"
 msgstr "Delete attribute"
 
@@ -2742,13 +2766,14 @@ msgstr "Delivery ID"
 msgid "Delivery sets this setting itself."
 msgstr "Delivery sets this setting itself."
 
+#: src/components/attribute-form.tsx
 #: src/components/change-request-actions.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/propose-dialog.tsx
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
@@ -2857,7 +2882,8 @@ msgstr "Discard the {eventKind} dead letter"
 msgid "Discard this dead letter"
 msgstr "Discard this dead letter"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/discovered.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Discovered"
 msgstr "Discovered"
 
@@ -2865,6 +2891,7 @@ msgstr "Discovered"
 msgid "Discovered attributes"
 msgstr "Discovered attributes"
 
+#: src/components/discovered-attributes.tsx
 #: src/components/sink-recovery.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
@@ -2990,10 +3017,12 @@ msgstr "Each variation's share of the units the traffic allocation includes; the
 
 #: src/components/change-request-actions.tsx
 #: src/components/member-actions.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Edit"
 msgstr "Edit"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Edit {key}"
 msgstr "Edit {key}"
@@ -3761,6 +3790,7 @@ msgstr "Experiment updated"
 msgid "Experiments"
 msgstr "Experiments"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/sdk-keys.ts
@@ -3772,6 +3802,7 @@ msgstr "Expired"
 msgid "Expired on {until}"
 msgstr "Expired on {until}"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-create-form.tsx
@@ -3941,7 +3972,7 @@ msgstr "Fix what is marked above before proposing."
 msgid "Fix what is marked above before saving."
 msgstr "Fix what is marked above before saving."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Fixed once declared"
 msgstr "Fixed once declared"
@@ -4106,6 +4137,7 @@ msgid "Gaps ({gaps})"
 msgstr "Gaps ({gaps})"
 
 #: src/components/area-screens.ts
+#: src/routes/_signed-in/projects/$project/settings.tsx
 msgid "General"
 msgstr "General"
 
@@ -4665,6 +4697,7 @@ msgstr "Keep the old key working for"
 msgid "Kept in this browser, and used on the sign-in page too."
 msgstr "Kept in this browser, and used on the sign-in page too."
 
+#: src/components/attribute-form.tsx
 #: src/components/create-from-document.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/experiment-fields.tsx
@@ -4676,7 +4709,7 @@ msgstr "Kept in this browser, and used on the sign-in page too."
 #: src/components/sdk-inventory.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -4801,6 +4834,7 @@ msgstr "Last success"
 msgid "Last updated"
 msgstr "Last updated"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-list.tsx
@@ -4961,7 +4995,7 @@ msgstr "Locked out after failed sign-ins"
 msgid "Look up"
 msgstr "Look up"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Lowercase letters, digits, - and _; it never changes"
@@ -5254,12 +5288,14 @@ msgstr "Move the project's configuration as one project document, in JSON or YAM
 msgid "Moved {from} to {path}"
 msgstr "Moved {from} to {path}"
 
+#: src/components/attribute-form.tsx
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/create-from-document.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-definition-sheet.tsx
+#: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/sdk-keys.tsx
@@ -5275,7 +5311,7 @@ msgstr "Moved {from} to {path}"
 #: src/lib/sinks.ts
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5340,6 +5376,7 @@ msgstr "Nested too deep."
 
 #: src/components/identity-list.tsx
 #: src/components/moment.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
@@ -5356,7 +5393,8 @@ msgstr "Never used on this flag in {name}."
 msgid "New API token"
 msgstr "New API token"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "New attribute"
 msgstr "New attribute"
 
@@ -5573,6 +5611,10 @@ msgstr "No member has this identifier. The link may be mistyped or old."
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "No member matches the search and the status filter."
 msgstr "No member matches the search and the status filter."
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "No member matches."
+msgstr "No member matches."
 
 #: src/lib/sso-errors.ts
 msgid "No member of this instance matches that account. Ask an instance admin to invite you."
@@ -6913,10 +6955,15 @@ msgstr "Revert to version {version}"
 msgid "Reverts the configuration to version {revertTo}."
 msgstr "Reverts the configuration to version {revertTo}."
 
+#: src/components/project-token-list.tsx
+msgid "Revoke"
+msgstr "Revoke"
+
 #: src/components/scim-tokens.tsx
 msgid "Revoke {hint}"
 msgstr "Revoke {hint}"
 
+#: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
 msgid "Revoke {name}"
 msgstr "Revoke {name}"
@@ -6974,6 +7021,7 @@ msgstr "Revoke the session on {revokingDevice}"
 msgid "Revoke token"
 msgstr "Revoke token"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/sdk-keys.ts
@@ -6982,6 +7030,7 @@ msgstr "Revoked"
 
 #: src/components/project-token-list.tsx
 #: src/components/role-field.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Role"
 msgstr "Role"
 
@@ -7140,6 +7189,7 @@ msgstr "Sample-ratio check"
 msgid "Sample-ratio mismatch"
 msgstr "Sample-ratio mismatch"
 
+#: src/components/attribute-form.tsx
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-settings-form.tsx
 #: src/components/change-request-actions.tsx
@@ -7151,7 +7201,6 @@ msgstr "Sample-ratio mismatch"
 #: src/components/sink-editor.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
 #: src/components/webhook-editor.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
@@ -7234,6 +7283,7 @@ msgid "SCIM tokens"
 msgstr "SCIM tokens"
 
 #: src/components/auth-provider-form.tsx
+#: src/components/project-token-list.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
 #: src/lib/auth-providers.ts
@@ -7278,6 +7328,10 @@ msgstr "Search"
 #: src/components/ui/facet-filter.tsx
 msgid "Search {label}"
 msgstr "Search {label}"
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Search by name or email"
+msgstr "Search by name or email"
 
 #: src/components/project-switcher.tsx
 msgid "Search projects"
@@ -7500,7 +7554,6 @@ msgstr "Setting value"
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
-#: src/routes/_signed-in/projects/$project/settings.tsx
 msgid "Settings"
 msgstr "Settings"
 
@@ -7766,7 +7819,7 @@ msgstr "Stale for"
 msgid "Stale for: {name}"
 msgstr "Stale for: {name}"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "Standard"
 msgstr "Standard"
 
@@ -7842,6 +7895,7 @@ msgstr "STARTTLS, usually port 587"
 
 #: src/components/change-requests-panel.tsx
 #: src/components/flags-panel.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -7869,6 +7923,7 @@ msgstr "State: {state}"
 #: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Status"
 msgstr "Status"
 
@@ -8150,7 +8205,7 @@ msgstr "The API tokens of {name}"
 msgid "The attribute {dismissedKey} leaves this list. It comes back if SDKs send it with a type not seen before."
 msgstr "The attribute {dismissedKey} leaves this list. It comes back if SDKs send it with a type not seen before."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The attribute {key} is no longer declared, and its key can be declared again."
 msgstr "The attribute {key} is no longer declared, and its key can be declared again."
 
@@ -8622,6 +8677,10 @@ msgstr "The invitation is mailed to {email}. Its link works once, until {until}.
 msgid "The kill switch and import skip it."
 msgstr "The kill switch and import skip it."
 
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
+msgid "The kinds of unit the project's flags are served to and its experiments split."
+msgstr "The kinds of unit the project's flags are served to and its experiments split."
+
 #: src/components/mail-settings.tsx
 msgid "The mail settings are saved."
 msgstr "The mail settings are saved."
@@ -9055,7 +9114,7 @@ msgstr "The SMTP server the instance sends its mail through."
 msgid "The SMTP server's host name or address"
 msgstr "The SMTP server's host name or address"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr "The standard attributes are in every project; they can be renamed but not deleted."
 
@@ -9378,7 +9437,7 @@ msgstr "This project already has a flag with that key."
 msgid "This project already has a segment with that key."
 msgstr "This project already has a segment with that key."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "This project already has a unit type or an attribute with that key."
 msgstr "This project already has a unit type or an attribute with that key."
@@ -9391,7 +9450,7 @@ msgstr "This project already has an environment with that key."
 msgid "This project already has an experiment with that key."
 msgstr "This project already has an experiment with that key."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "This project has no attribute yet."
 msgstr "This project has no attribute yet."
 
@@ -9601,12 +9660,13 @@ msgstr "Turns the parameters of a Firebase Remote Config template into flags, an
 msgid "Two identifiers were declared to be the same unit."
 msgstr "Two identifiers were declared to be the same unit."
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/flag-panel.tsx
 #: src/components/flags-panel.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Type"
@@ -9815,21 +9875,15 @@ msgid "Use unsaved draft"
 msgstr "Use unsaved draft"
 
 #: src/components/firebase-wizard.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Used by"
 msgstr "Used by"
 
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Used by flags"
 msgstr "Used by flags"
-
-#: src/routes/_signed-in/projects/$project/attributes.tsx
-msgid "Used by flags and segments"
-msgstr "Used by flags and segments"
-
-#: src/routes/_signed-in/projects/$project/unit-types.tsx
-msgid "Used by flags, segments and experiments"
-msgstr "Used by flags, segments and experiments"
 
 #: src/components/auth-provider-detail.tsx
 msgid "User info endpoint"
@@ -10141,6 +10195,10 @@ msgstr "While the experiment is a draft, SDKs do not receive this rule: units co
 #: src/components/mail-settings.tsx
 msgid "Who every mail comes from: one address, optionally with a name, such as Flagnetic <flags@example.com>"
 msgstr "Who every mail comes from: one address, optionally with a name, such as Flagnetic <flags@example.com>"
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Who holds a role in this project."
+msgstr "Who holds a role in this project."
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."

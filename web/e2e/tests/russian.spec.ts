@@ -290,7 +290,7 @@ test.describe("the console in Russian", () => {
 
     await signIn(page, anna, russian);
     await page.goto(`/projects/${project}/attributes`);
-    await page.getByRole("tab", { name: "Обнаруженные", exact: true }).click();
+    await page.getByRole("link", { name: /^Обнаруженные/ }).click();
     const level = page.getByRole("row", { name: /^level/ });
     await expect(async () => {
       await page.reload();

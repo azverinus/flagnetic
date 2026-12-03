@@ -4,6 +4,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 
+import { MemberAvatar } from "@/components/member-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,14 +24,6 @@ import { meQuery } from "@/lib/queries";
 import { announceSessionChange, forgetMemberData } from "@/lib/signed-in";
 import { isTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/use-theme";
-
-/** The initials shown for a member: of their name, else of their email. */
-function initialsOf(name: string, email: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    words.length >= 2 ? `${words[0]![0]}${words[words.length - 1]![0]}` : (words[0] ?? email)[0];
-  return (letters ?? "?").toUpperCase();
-}
 
 /**
  * The signed-in member's menu, the account row at the sidebar's foot: who they are, their settings, the theme,
@@ -74,12 +67,7 @@ export function PersonalMenu({ collapsed = false }: { collapsed?: boolean }) {
             collapsed && "justify-center px-0",
           )}
         >
-          <span
-            aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-raised text-xs font-medium text-foreground"
-          >
-            {initialsOf(name, email)}
-          </span>
+          <MemberAvatar name={name} email={email} />
           {/* The name is the button's accessible name, read out even in the rail. */}
           <span className={cn("flex min-w-0 flex-1 flex-col", collapsed && "sr-only")}>
             <span className="truncate leading-4 font-medium">{name}</span>

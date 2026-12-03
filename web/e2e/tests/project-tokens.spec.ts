@@ -83,7 +83,8 @@ test.describe("project tokens", () => {
     });
     expect(granted.response?.status).toBe(403);
 
-    await row.getByRole("button", { name: "Revoke deploy pipeline" }).click();
+    await row.getByRole("button", { name: "Actions for deploy pipeline" }).click();
+    await page.getByRole("menuitem", { name: "Revoke deploy pipeline" }).click();
     const revoke = page.getByRole("dialog", { name: "Revoke deploy pipeline" });
     await revoke.getByRole("button", { name: "Revoke token" }).click();
     await expect(revoke).toBeHidden();

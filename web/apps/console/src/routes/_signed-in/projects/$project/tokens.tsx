@@ -8,7 +8,6 @@ import { useContext } from "react";
 import { PermissionGate } from "@/components/can";
 import { ProjectTokenList } from "@/components/project-token-list";
 import { QueryError } from "@/components/query-error";
-import { PageHeader } from "@/components/ui/page-header";
 import { AccessContext } from "@/lib/access";
 import { tokenPolicy } from "@/lib/personal-tokens";
 import { meQuery } from "@/lib/queries";
@@ -34,7 +33,6 @@ function ProjectTokens() {
 }
 
 function ProjectTokensScreen() {
-  const { t } = useLingui();
   const { project } = Route.useParams();
   const { data: me } = useSuspenseQuery(meQuery);
   const { roles } = useContext(AccessContext);
@@ -42,9 +40,13 @@ function ProjectTokensScreen() {
   const { names, failure } = useKnownMembers(project);
   return (
     <Page>
-      <PageHeader title={t`Project tokens`} />
-      {failure ? <QueryError error={failure.error} onRetry={failure.retry} /> : null}
-      <ProjectTokenList project={project} roles={roles} policy={tokenPolicy(me)} names={names} />
+      <ProjectTokenList
+        project={project}
+        roles={roles}
+        policy={tokenPolicy(me)}
+        names={names}
+        notice={failure ? <QueryError error={failure.error} onRetry={failure.retry} /> : null}
+      />
     </Page>
   );
 }
