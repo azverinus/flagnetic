@@ -89,6 +89,8 @@ export type ParameterRow = {
   key: string;
   type: FlagType;
   tags: string[];
+  /** The conditions its conditional values use, in the template's order of conditions. */
+  conditions: string[];
   included: boolean;
 };
 
@@ -102,12 +104,19 @@ export function parameterRows(
   excluded: readonly string[],
 ): ParameterRow[] {
   const flags = new Map((proposed ?? []).map((flag) => [flag.key, flag]));
+  const order = (template.conditions ?? []).map((condition) => String(condition.name ?? ""));
+  // A value under a condition the template does not declare goes last; the server names it.
+  const rank = (name: string) => {
+    const index = order.indexOf(name);
+    return index === -1 ? order.length : index;
+  };
   return parametersOf(template).map(({ key, group, parameter }) => {
     const flag = flags.get(key);
     return {
       key,
       type: (flag?.type as FlagType | undefined) ?? flagTypeOf(parameter.valueType),
       tags: flag?.tags ?? (group === undefined ? [] : [group]),
+      conditions: Object.keys(parameter.conditionalValues ?? {}).sort((a, b) => rank(a) - rank(b)),
       included: !excluded.includes(key),
     };
   });

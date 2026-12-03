@@ -3,15 +3,19 @@ import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, TriangleAlertIcon } from "lucide-react";
-import { type ChangeEvent, type ReactNode, useState } from "react";
+import { ArrowRightIcon, CheckIcon } from "lucide-react";
+import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
 
-import { ImportChanges, ImportRefusal, ImportWarnings } from "@/components/import-project";
+import { ImportRefusal, ImportWarnings } from "@/components/import-project";
 import { Badge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
+import { Table, type TableColumn } from "@/components/ui/table";
+import { cn } from "@/lib/cn";
 import { describeCondition, describeServe } from "@/lib/conditions";
 import { ApiError } from "@/lib/errors";
 import {
@@ -20,9 +24,11 @@ import {
   type FirebaseSession,
   type FirebaseStep,
   type FirebaseTarget,
+  type ConditionMapping,
   dryRunFirebase,
   firebaseSteps,
   loadFirebaseSession,
+  type ParameterRow,
   parameterRows,
   parseTemplate,
   pruneTemplate,
@@ -113,8 +119,8 @@ export function FirebaseWizard({ project }: { project: string }) {
 
   const current = template === undefined ? "upload" : session.step;
   return (
-    <div className="flex flex-col gap-4">
-      <StepList current={current} />
+    <div className="flex flex-col gap-5">
+      <Stepper current={current} />
       {current === "upload" || template === undefined ? (
         <Upload
           fileName={session.fileName}
@@ -132,11 +138,15 @@ export function FirebaseWizard({ project }: { project: string }) {
           <Trans>Loading the project's environments and unit types…</Trans>
         </p>
       ) : target === undefined ? (
-        <p role="alert" className="text-sm text-destructive">
-          <Trans>
-            The project needs an environment and a unit type before a template can be imported.
-          </Trans>
-        </p>
+        <Banner
+          tone="error"
+          role="alert"
+          title={
+            <Trans>
+              The project needs an environment and a unit type before a template can be imported.
+            </Trans>
+          }
+        />
       ) : current === "parameters" ? (
         <Parameters
           project={project}
@@ -185,20 +195,75 @@ export function FirebaseWizard({ project }: { project: string }) {
   );
 }
 
-function StepList({ current }: { current: FirebaseStep }) {
+/**
+ * Where the walk stands: each step numbered, the ones behind ticked and
+ * the current one marked, in a row the width of the page.
+ */
+function Stepper({ current }: { current: FirebaseStep }) {
   const { i18n } = useLingui();
+  const at = firebaseSteps.indexOf(current);
   return (
-    <ol aria-label={i18n._(msg`Steps`)} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      {firebaseSteps.map((step, index) => (
-        <li
-          key={step}
-          aria-current={step === current ? "step" : undefined}
-          className={step === current ? "font-medium" : "text-muted-foreground"}
-        >
-          {index + 1}. {i18n._(stepNames[step])}
-        </li>
-      ))}
+    <ol aria-label={i18n._(msg`Steps`)} className="flex flex-wrap items-center gap-2 text-sm">
+      {firebaseSteps.map((step, index) => {
+        const reached = index <= at;
+        return (
+          <li
+            key={step}
+            aria-current={step === current ? "step" : undefined}
+            className="flex items-center gap-2"
+          >
+            {index > 0 ? <span aria-hidden className="h-px w-6 bg-border sm:w-8" /> : null}
+            <span
+              aria-hidden
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full border text-xs",
+                reached && "border-primary bg-primary text-primary-foreground",
+              )}
+            >
+              {index < at ? <CheckIcon className="size-3" /> : index + 1}
+            </span>
+            <span className={step === current ? "font-medium" : "text-muted-foreground"}>
+              <span className="sr-only">{index + 1}. </span>
+              {i18n._(stepNames[step])}
+            </span>
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+/**
+ * One step's card: its title and what it does, its content, and its
+ * buttons at the end, the one going on rightmost. A card that is a step's
+ * landmark is a region named by its title.
+ */
+function StepCard({
+  title,
+  titleId,
+  description,
+  region = true,
+  footer,
+  children,
+}: {
+  title: ReactNode;
+  /** The title's id, for a control the title names. */
+  titleId?: string;
+  description?: ReactNode;
+  region?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const fallbackId = useId();
+  const id = titleId ?? fallbackId;
+  return (
+    <Card aria-labelledby={region ? id : undefined}>
+      <CardHeader title={title} titleId={id} description={description} />
+      <CardContent className="pt-4">
+        {children}
+        {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -214,6 +279,8 @@ function Upload({
   onContinue: () => void;
 }) {
   const { t } = useLingui();
+  const titleId = useId();
+  const errorId = useId();
   const [unreadable, setUnreadable] = useState<string | undefined>();
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -240,18 +307,33 @@ function Upload({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Field
-        label={t`Remote Config template`}
-        hint={t`The template as "firebase remoteconfig:get" or the Remote Config REST API returns it, a JSON file`}
-        error={unreadable}
-      >
+    <StepCard
+      // The card's title names the file input, so the step is not titled twice.
+      region={false}
+      title={t`Remote Config template`}
+      titleId={titleId}
+      description={t`The template as "firebase remoteconfig:get" or the Remote Config REST API returns it, a JSON file`}
+      footer={
+        <Button disabled={!canContinue || unreadable !== undefined} onClick={onContinue}>
+          <Trans>Continue</Trans>
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-2">
         <Input
           type="file"
           accept=".json,application/json"
+          aria-labelledby={titleId}
+          aria-invalid={unreadable !== undefined || undefined}
+          aria-describedby={unreadable !== undefined ? errorId : undefined}
           onChange={(event) => void choose(event)}
         />
-      </Field>
+        {unreadable !== undefined ? (
+          <p id={errorId} className="text-sm text-destructive">
+            {unreadable}
+          </p>
+        ) : null}
+      </div>
       {fileName !== undefined && unreadable === undefined ? (
         <p className="text-sm">
           <Trans>
@@ -259,12 +341,7 @@ function Upload({
           </Trans>
         </p>
       ) : null}
-      <div>
-        <Button disabled={!canContinue || unreadable !== undefined} onClick={onContinue}>
-          <Trans>Continue</Trans>
-        </Button>
-      </div>
-    </div>
+    </StepCard>
   );
 }
 
@@ -308,83 +385,101 @@ function Parameters({
   });
   const rows = parameterRows(template, mapping.data?.result.flags, excluded);
   const included = rows.filter((row) => row.included).length;
+  const columns = useMemo<TableColumn<ParameterRow>[]>(
+    () => [
+      {
+        id: "include",
+        header: t`Include`,
+        cell: ({ row }) => {
+          const key = row.original.key;
+          return (
+            <input
+              type="checkbox"
+              aria-label={t`Include ${key}`}
+              checked={row.original.included}
+              onChange={(event) => onToggle(key, event.target.checked)}
+              className="size-4 accent-primary"
+            />
+          );
+        },
+      },
+      {
+        id: "key",
+        header: t`Flag key`,
+        cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
+      },
+      {
+        id: "type",
+        header: t`Type`,
+        cell: ({ row }) => flagTypeName(i18n, row.original.type),
+      },
+      {
+        id: "tags",
+        header: t`Tags`,
+        cell: ({ row }) =>
+          row.original.tags.length === 0 ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <span className="flex flex-wrap gap-1">
+              {row.original.tags.map((tag) => (
+                <Badge key={tag} variant="muted">
+                  {tag}
+                </Badge>
+              ))}
+            </span>
+          ),
+      },
+      {
+        id: "conditions",
+        header: t`Conditions`,
+        cell: ({ row }) =>
+          row.original.conditions.length === 0 ? (
+            <span className="text-muted-foreground">{t`None`}</span>
+          ) : (
+            <span className="font-mono text-xs text-muted-foreground">
+              {row.original.conditions.join(", ")}
+            </span>
+          ),
+      },
+    ],
+    [i18n, onToggle, t],
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="firebase-parameters" className="flex flex-col gap-2">
-        <h3 id="firebase-parameters" className="text-sm font-medium">
-          <Trans>Parameters as flags</Trans>
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          <Trans>
-            Each parameter you include becomes the flag with its key, typed by its value type, with
-            its group as a tag. A parameter you leave out is not imported.
-          </Trans>
-        </p>
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">
-              <Trans>The parameters of the template</Trans>
-            </caption>
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th scope="col" className="p-3 font-medium">
-                  <Trans>Include</Trans>
-                </th>
-                <th scope="col" className="p-3 font-medium">
-                  <Trans>Flag key</Trans>
-                </th>
-                <th scope="col" className="p-3 font-medium">
-                  <Trans>Type</Trans>
-                </th>
-                <th scope="col" className="p-3 font-medium">
-                  <Trans>Tags</Trans>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const key = row.key;
-                return (
-                  <tr key={row.key} className="border-b last:border-b-0">
-                    <td className="p-3">
-                      <input
-                        type="checkbox"
-                        aria-label={t`Include ${key}`}
-                        checked={row.included}
-                        onChange={(event) => onToggle(row.key, event.target.checked)}
-                        className="size-4 accent-primary"
-                      />
-                    </td>
-                    <td className="p-3">
-                      <code className="font-mono text-xs">{row.key}</code>
-                    </td>
-                    <td className="p-3">{flagTypeName(i18n, row.type)}</td>
-                    <td className="p-3">
-                      {row.tags.length === 0 ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        row.tags.join(", ")
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section aria-labelledby="firebase-conditions" className="flex flex-col gap-2">
-        <h3 id="firebase-conditions" className="text-sm font-medium">
-          <Trans>Conditions</Trans>
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          <Trans>
-            Each Firebase condition becomes one rule per alternative, in the template's order. A
-            condition the server cannot reproduce is skipped, and said so.
-          </Trans>
-        </p>
+    <>
+      <StepCard
+        title={t`Parameters as flags`}
+        description={t`Each parameter you include becomes the flag with its key, typed by its value type, with its group as a tag. A parameter you leave out is not imported.`}
+      >
+        <Table
+          caption={t`The parameters of the template`}
+          hideCaption
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.key}
+        />
+      </StepCard>
+      <StepCard
+        title={t`Conditions`}
+        description={t`Each Firebase condition becomes one rule per alternative, in the template's order. A condition the server cannot reproduce is skipped, and said so.`}
+        footer={
+          <>
+            <Button variant="outline" onClick={onBack}>
+              <Trans>Back</Trans>
+            </Button>
+            <Button
+              disabled={included === 0 || mapping.isPending || mapping.isFetching}
+              onClick={onContinue}
+            >
+              <Plural
+                value={included}
+                one="Continue with # parameter"
+                other="Continue with # parameters"
+              />
+            </Button>
+          </>
+        }
+      >
         {mapping.isPending || mapping.isFetching ? (
           <p role="status" className="text-sm text-muted-foreground">
             <Trans>Reading how the conditions map…</Trans>
@@ -394,30 +489,48 @@ function Parameters({
         ) : (
           <ConditionList template={template} result={mapping.data.result} />
         )}
-      </section>
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={onBack}>
-          <Trans>Back</Trans>
-        </Button>
-        <Button
-          disabled={included === 0 || mapping.isPending || mapping.isFetching}
-          onClick={onContinue}
-        >
-          <Plural
-            value={included}
-            one="Continue with # parameter"
-            other="Continue with # parameters"
-          />
-        </Button>
-      </div>
-    </div>
+      </StepCard>
+    </>
   );
 }
 
 function ConditionList({ template, result }: { template: Template; result: FirebaseImportResult }) {
-  const { i18n, t } = useLingui();
+  const { t } = useLingui();
   const mappings = conditionMappings(template, result);
+  const columns = useMemo<TableColumn<ConditionMapping>[]>(
+    () => [
+      {
+        id: "condition",
+        header: t`Condition`,
+        cell: ({ row }) => (
+          <span className="flex min-w-40 flex-col gap-1">
+            <code className="font-mono text-xs font-medium">{row.original.name}</code>
+            <code className="font-mono text-xs break-all text-muted-foreground">
+              {row.original.expression}
+            </code>
+          </span>
+        ),
+      },
+      {
+        id: "becomes",
+        header: t`Becomes`,
+        cell: ({ row }) => <MappedRules mapping={row.original} />,
+      },
+      {
+        id: "used",
+        header: t`Used by`,
+        cell: ({ row }) =>
+          row.original.parameters.length === 0 ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <span className="font-mono text-xs text-muted-foreground">
+              {row.original.parameters.join(", ")}
+            </span>
+          ),
+      },
+    ],
+    [t],
+  );
   if (mappings.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -427,14 +540,10 @@ function ConditionList({ template, result }: { template: Template; result: Fireb
   }
   const skipped = mappings.filter((mapping) => mapping.skippedFor.length > 0);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {skipped.length > 0 ? (
-        <section aria-label={t`Conditions that are skipped`} className="flex flex-col gap-1">
-          <h4 className="flex items-center gap-2 text-sm font-medium">
-            <TriangleAlertIcon aria-hidden className="size-4 text-destructive" />
-            <Trans>Conditions that are skipped</Trans>
-          </h4>
-          <ul className="flex flex-col gap-1 text-sm">
+        <Banner tone="warning" title={t`Conditions that are skipped`}>
+          <ul className="flex flex-col gap-1">
             {skipped.map((mapping) => {
               const parameters = mapping.skippedFor.join(", ");
               const name = mapping.name;
@@ -447,58 +556,51 @@ function ConditionList({ template, result }: { template: Template; result: Fireb
               );
             })}
           </ul>
-        </section>
+        </Banner>
       ) : null}
-      <ul aria-label={t`Condition mapping`} className="flex flex-col gap-2">
-        {mappings.map((mapping) => {
-          const usedBy = mapping.parameters.join(", ");
-          return (
-            <li key={mapping.name} className="flex flex-col gap-1.5 rounded-md border p-3 text-sm">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-medium">{mapping.name}</span>
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all">
-                  {mapping.expression}
-                </code>
-              </div>
-              {mapping.rules.length === 0 ? (
-                <p className="text-muted-foreground">
-                  {mapping.parameters.length === 0 ? (
-                    <Trans>No parameter uses it.</Trans>
-                  ) : (
-                    <Trans>It becomes no rule.</Trans>
-                  )}
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {mapping.rules.map((rule, index) => {
-                    const rollout = rule.rollout;
-                    const percent = formatNumber(i18n, (rollout?.percentage ?? 0) / 100);
-                    const unitType = rollout?.unitType ?? "";
-                    const parts = [
-                      ...rule.conditions.map((condition) => describeCondition(i18n, condition)),
-                      ...(rollout === undefined
-                        ? []
-                        : [i18n._(msg`${percent}% of ${unitType} units`)]),
-                    ];
-                    return (
-                      <li key={index} className="flex items-start gap-2">
-                        <ArrowRightIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        <span>{parts.join(i18n._(msg` and `)) || i18n._(msg`every context`)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {mapping.parameters.length > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  <Trans>Used by {usedBy}</Trans>
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <Table
+        caption={t`Condition mapping`}
+        hideCaption
+        columns={columns}
+        data={mappings}
+        getRowId={(mapping) => mapping.name}
+      />
     </div>
+  );
+}
+
+/** The rules one condition became, or why it became none. */
+function MappedRules({ mapping }: { mapping: ConditionMapping }) {
+  const { i18n } = useLingui();
+  if (mapping.rules.length === 0) {
+    return (
+      <span className="text-muted-foreground">
+        {mapping.parameters.length === 0 ? (
+          <Trans>No parameter uses it.</Trans>
+        ) : (
+          <Trans>It becomes no rule.</Trans>
+        )}
+      </span>
+    );
+  }
+  return (
+    <ul className="flex flex-col gap-1">
+      {mapping.rules.map((rule, index) => {
+        const rollout = rule.rollout;
+        const percent = formatNumber(i18n, (rollout?.percentage ?? 0) / 100);
+        const unitType = rollout?.unitType ?? "";
+        const parts = [
+          ...rule.conditions.map((condition) => describeCondition(i18n, condition)),
+          ...(rollout === undefined ? [] : [i18n._(msg`${percent}% of ${unitType} units`)]),
+        ];
+        return (
+          <li key={index} className="flex items-start gap-2">
+            <ArrowRightIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>{parts.join(i18n._(msg` and `)) || i18n._(msg`every context`)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -519,49 +621,53 @@ function Target({
   const environments = useQuery(environmentsQuery(project));
   const unitTypes = useQuery(unitTypesQuery(project));
   return (
-    <div className="flex flex-col gap-4">
-      <Field
-        label={t`Environment`}
-        hint={t`The flags are on here, serving what the template says; every other environment gets them off, serving the default`}
-        className="w-72"
-      >
-        <Select
-          value={target.environment}
-          onValueChange={(environment) => onChange({ ...target, environment })}
+    <StepCard
+      title={t`Where the flags are on`}
+      footer={
+        <>
+          <Button variant="outline" onClick={onBack}>
+            <Trans>Back</Trans>
+          </Button>
+          <Button onClick={onContinue}>
+            <Trans>Preview the import</Trans>
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-5 md:grid-cols-2">
+        <Field
+          label={t`Environment`}
+          hint={t`The flags are on here, serving what the template says; every other environment gets them off, serving the default`}
         >
-          {(environments.data ?? []).map((environment) => (
-            <SelectItem key={environment.key} value={environment.key}>
-              {environment.name}
-              {environment.protected ? ` (${t`protected`})` : ""}
-            </SelectItem>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        label={t`Unit type for percent rollouts`}
-        hint={t`Firebase's percent conditions become rollouts that bucket this unit type`}
-        className="w-72"
-      >
-        <Select
-          value={target.unitType}
-          onValueChange={(unitType) => onChange({ ...target, unitType })}
+          <Select
+            value={target.environment}
+            onValueChange={(environment) => onChange({ ...target, environment })}
+          >
+            {(environments.data ?? []).map((environment) => (
+              <SelectItem key={environment.key} value={environment.key}>
+                {environment.name}
+                {environment.protected ? ` (${t`protected`})` : ""}
+              </SelectItem>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label={t`Unit type for percent rollouts`}
+          hint={t`Firebase's percent conditions become rollouts that bucket this unit type`}
         >
-          {(unitTypes.data ?? []).map((unitType) => (
-            <SelectItem key={unitType.key} value={unitType.key}>
-              {unitType.key}
-            </SelectItem>
-          ))}
-        </Select>
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={onBack}>
-          <Trans>Back</Trans>
-        </Button>
-        <Button onClick={onContinue}>
-          <Trans>Preview the import</Trans>
-        </Button>
+          <Select
+            value={target.unitType}
+            onValueChange={(unitType) => onChange({ ...target, unitType })}
+          >
+            {(unitTypes.data ?? []).map((unitType) => (
+              <SelectItem key={unitType.key} value={unitType.key}>
+                {unitType.key}
+              </SelectItem>
+            ))}
+          </Select>
+        </Field>
       </div>
-    </div>
+    </StepCard>
   );
 }
 
@@ -582,6 +688,7 @@ function Preview({
   onBack: () => void;
   onApplied: (result: FirebaseImportResult) => void;
 }) {
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const dryRun = useQuery({
     queryKey: [
@@ -615,9 +722,13 @@ function Preview({
       onApplied(result);
     },
   });
+  const environment =
+    environments.data?.find((env) => env.key === target.environment)?.name ?? target.environment;
+  const checking = dryRun.isPending || dryRun.isFetching || environments.isPending;
 
   let body: ReactNode;
-  if (dryRun.isPending || dryRun.isFetching || environments.isPending) {
+  let applyButton: ReactNode = null;
+  if (checking) {
     body = (
       <p role="status" className="text-sm text-muted-foreground">
         <Trans>Checking what the import would change…</Trans>
@@ -634,72 +745,68 @@ function Preview({
     const moved = apply.error instanceof ApiError && apply.error.status === 412;
     body = (
       <>
-        <ImportChanges result={result} />
-        <Flags result={result} preview />
+        <FlagsTable result={result} environment={environment} />
         <Attributes result={result} preview />
         {touched.length > 0 ? (
-          <p className="flex items-start gap-2 text-sm">
-            <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-            <span>
-              <Trans>
-                This import writes to protected environments directly, without a change request:{" "}
-                {touchedNames}.
-              </Trans>
-            </span>
-          </p>
+          <Banner tone="warning" title={t`This import writes to protected environments directly`}>
+            <p>
+              <Trans>Without a change request: {touchedNames}</Trans>
+            </p>
+          </Banner>
         ) : null}
         <ImportWarnings result={result} />
         {moved ? (
-          <div
+          <Banner
+            tone="error"
             role="alert"
-            className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive/5 p-4 text-sm"
+            title={t`The project changed after this check, so nothing was imported.`}
           >
-            <p className="font-medium">
-              <Trans>
-                The project changed after this check, so nothing was imported. Check again to see
-                what the import would change now.
-              </Trans>
+            <p>
+              <Trans>Check again to see what the import would change now.</Trans>
             </p>
-            <div>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  apply.reset();
-                  void dryRun.refetch();
-                }}
-              >
-                <Trans>Check again</Trans>
-              </Button>
-            </div>
-          </div>
+          </Banner>
         ) : apply.isError ? (
           <ImportRefusal error={apply.error} />
         ) : null}
-        <div>
-          <Button disabled={unchanged || apply.isPending} onClick={() => apply.mutate(etag)}>
-            <Trans>Apply</Trans>
-          </Button>
-        </div>
       </>
+    );
+    applyButton = (
+      <Button disabled={unchanged || moved || apply.isPending} onClick={() => apply.mutate(etag)}>
+        <Trans>Apply</Trans>
+      </Button>
     );
   }
 
-  const environment = target.environment;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm">
+    <StepCard
+      title={t`Flags and rules`}
+      description={
         <Trans>
-          Template: <code className="font-mono">{fileName}</code>, into{" "}
-          <code className="font-mono">{environment}</code>
+          What applying makes of <code className="font-mono">{fileName}</code> in {environment}.
+          Nothing is written until you apply.
         </Trans>
-      </p>
+      }
+      footer={
+        <>
+          <Button variant="outline" onClick={onBack} disabled={apply.isPending}>
+            <Trans>Back</Trans>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={checking || apply.isPending}
+            onClick={() => {
+              apply.reset();
+              void dryRun.refetch();
+            }}
+          >
+            <Trans>Check again</Trans>
+          </Button>
+          {applyButton}
+        </>
+      }
+    >
       {body}
-      <div>
-        <Button variant="outline" onClick={onBack} disabled={apply.isPending}>
-          <Trans>Back</Trans>
-        </Button>
-      </div>
-    </div>
+    </StepCard>
   );
 }
 
@@ -710,55 +817,72 @@ function isNothing(result: FirebaseImportResult): boolean {
   );
 }
 
-/** The flags of the template as the project would store them, with each one's rules. */
-function Flags({ result, preview }: { result: FirebaseImportResult; preview?: boolean }) {
+type ProposedFlag = FirebaseImportResult["flags"][number];
+
+/** The flags of the template as the project would store them, with each one's rules in the environment. */
+function FlagsTable({ result, environment }: { result: FirebaseImportResult; environment: string }) {
   const { i18n, t } = useLingui();
-  const created = new Set(result.changes.flags.created);
+  const created = useMemo(() => new Set(result.changes.flags.created), [result]);
+  const columns = useMemo<TableColumn<ProposedFlag>[]>(
+    () => [
+      {
+        id: "flag",
+        header: t`Flag`,
+        cell: ({ row }) => (
+          <span className="flex flex-col gap-0.5">
+            <code className="font-mono text-xs">{row.original.key}</code>
+            <span className="text-xs text-muted-foreground">
+              {flagTypeName(i18n, row.original.type as Parameters<typeof flagTypeName>[1])}
+            </span>
+          </span>
+        ),
+      },
+      {
+        id: "change",
+        header: t`Change`,
+        cell: ({ row }) => (
+          <Badge variant="muted">{created.has(row.original.key) ? t`Created` : t`Updated`}</Badge>
+        ),
+      },
+      {
+        id: "rules",
+        header: t`Rules in ${environment}`,
+        cell: ({ row }) => {
+          const flag = row.original;
+          const fallthrough = flag.fallthrough;
+          return flag.rules.length === 0 ? (
+            <span className="text-muted-foreground">
+              <Trans>No rules; everyone gets {fallthrough}.</Trans>
+            </span>
+          ) : (
+            <ol className="flex min-w-56 list-decimal flex-col gap-1 pl-5">
+              {flag.rules.map((rule, index) => (
+                <li key={rule.id ?? index}>
+                  {rule.conditions.length === 0
+                    ? i18n._(msg`Every context`)
+                    : rule.conditions
+                        .map((condition) => describeCondition(i18n, condition))
+                        .join(i18n._(msg` and `))}
+                  {": "}
+                  {describeServe(i18n, rule.serve)}
+                </li>
+              ))}
+            </ol>
+          );
+        },
+      },
+    ],
+    [created, environment, i18n, t],
+  );
   if (result.flags.length === 0) return null;
   return (
-    <section
-      aria-label={preview ? t`Flags and rules` : t`Imported flags`}
-      className="flex flex-col gap-2"
-    >
-      <h3 className="text-sm font-medium">
-        {preview ? <Trans>Flags and rules</Trans> : <Trans>Imported flags</Trans>}
-      </h3>
-      <ul className="flex flex-col gap-2">
-        {result.flags.map((flag) => {
-          const fallthrough = flag.fallthrough;
-          return (
-            <li key={flag.key} className="flex flex-col gap-1.5 rounded-md border p-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <code className="font-mono text-xs">{flag.key}</code>
-                <span className="text-muted-foreground">
-                  {flagTypeName(i18n, flag.type as Parameters<typeof flagTypeName>[1])}
-                </span>
-                <Badge variant="muted">{created.has(flag.key) ? t`Created` : t`Updated`}</Badge>
-              </div>
-              {flag.rules.length === 0 ? (
-                <p className="text-muted-foreground">
-                  <Trans>No rules; everyone gets {fallthrough}.</Trans>
-                </p>
-              ) : (
-                <ol className="flex list-decimal flex-col gap-1 pl-5">
-                  {flag.rules.map((rule, index) => (
-                    <li key={rule.id ?? index}>
-                      {rule.conditions.length === 0
-                        ? i18n._(msg`Every context`)
-                        : rule.conditions
-                            .map((condition) => describeCondition(i18n, condition))
-                            .join(i18n._(msg` and `))}
-                      {": "}
-                      {describeServe(i18n, rule.serve)}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <Table
+      caption={t`The flags the import makes`}
+      hideCaption
+      columns={columns}
+      data={result.flags}
+      getRowId={(flag) => flag.key}
+    />
   );
 }
 
@@ -806,44 +930,41 @@ function Summary({
     ...result.changes.flags.updated.map((update) => update.key),
   ]);
   return (
-    <div className="flex flex-col gap-4">
-      <p role="status" className="text-sm font-medium">
-        <Trans>Imported into {name}.</Trans>
-      </p>
-      <section aria-label={t`Flags`} className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">
-          <Trans>Flags</Trans>
-        </h3>
-        <ul className="flex flex-col gap-1 text-sm">
-          {result.flags
-            .filter((flag) => touched.has(flag.key))
-            .map((flag) => (
-              <li key={flag.key} className="flex items-center gap-2">
-                <Link
-                  to="/projects/$project/flags/$flag"
-                  params={{ project, flag: flag.key }}
-                  search={{ environment }}
-                  className="font-mono underline underline-offset-4"
-                >
-                  {flag.key}
-                </Link>
-                <Badge variant="muted">{created.has(flag.key) ? t`Created` : t`Updated`}</Badge>
-              </li>
-            ))}
-        </ul>
-        {touched.size === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            <Trans>The project already matched the template, so no flag changed.</Trans>
-          </p>
-        ) : null}
-      </section>
-      <Attributes result={result} />
-      <ImportWarnings result={result} />
-      <div>
+    <StepCard
+      title={t`Imported flags`}
+      footer={
         <Button variant="outline" onClick={onAgain}>
           <Trans>Import another template</Trans>
         </Button>
-      </div>
-    </div>
+      }
+    >
+      <p role="status" className="text-sm font-medium">
+        <Trans>Imported into {name}.</Trans>
+      </p>
+      <ul aria-label={t`Flags`} className="flex flex-col gap-1 text-sm">
+        {result.flags
+          .filter((flag) => touched.has(flag.key))
+          .map((flag) => (
+            <li key={flag.key} className="flex items-center gap-2">
+              <Link
+                to="/projects/$project/flags/$flag"
+                params={{ project, flag: flag.key }}
+                search={{ environment }}
+                className="font-mono underline underline-offset-4"
+              >
+                {flag.key}
+              </Link>
+              <Badge variant="muted">{created.has(flag.key) ? t`Created` : t`Updated`}</Badge>
+            </li>
+          ))}
+      </ul>
+      {touched.size === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          <Trans>The project already matched the template, so no flag changed.</Trans>
+        </p>
+      ) : null}
+      <Attributes result={result} />
+      <ImportWarnings result={result} />
+    </StepCard>
   );
 }

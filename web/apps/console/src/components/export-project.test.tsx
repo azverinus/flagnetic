@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,8 +58,12 @@ describe("exporting a project", () => {
     });
     renderWithProviders(<ExportProject project="checkout" />);
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Document format" }));
-    await userEvent.click(await screen.findByRole("option", { name: "YAML" }));
+    const format = screen.getByRole("group", { name: "Document format" });
+    expect(within(format).getByRole("button", { name: "JSON" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(format).getByRole("button", { name: "YAML" }));
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
 
     await waitFor(() => expect(clicked).toEqual(["checkout.yaml"]));

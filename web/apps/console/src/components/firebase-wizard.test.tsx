@@ -148,8 +148,13 @@ describe("the Firebase wizard", () => {
     const row = within(table).getByRole("row", { name: /onboarding_steps/ });
     expect(row).toHaveTextContent("Number");
     expect(row).toHaveTextContent("Onboarding");
-    const mapping = await screen.findByRole("list", { name: "Condition mapping" });
-    expect(mapping).toHaveTextContent("platform equals android");
+    expect(within(table).getByRole("row", { name: /new_matching/ })).toHaveTextContent(
+      "android_old, launch_day",
+    );
+    const mapping = await screen.findByRole("table", { name: "Condition mapping" });
+    expect(within(mapping).getByRole("row", { name: /^android_old/ })).toHaveTextContent(
+      "platform equals android",
+    );
     const skipped = screen.getByRole("region", { name: "Conditions that are skipped" });
     expect(skipped).toHaveTextContent("launch_day is skipped for new_matching");
   });
@@ -162,7 +167,7 @@ describe("the Firebase wizard", () => {
     await renderWithRouter(() => <FirebaseWizard project="mobile" />, "/", signedInClient());
 
     await upload();
-    await screen.findByRole("list", { name: "Condition mapping" });
+    await screen.findByRole("table", { name: "Condition mapping" });
 
     const url = new URL(server.requests.find((r) => r.method === "POST")!.url);
     expect(url.searchParams.get("environment")).toBe("development");
@@ -197,7 +202,7 @@ describe("the Firebase wizard", () => {
       "platform_x",
     );
     expect(screen.getByRole("region", { name: "Warnings" })).toHaveTextContent("launch_day");
-    expect(screen.getByText(/without a change request: Production/)).toBeInTheDocument();
+    expect(screen.getByText(/Without a change request: Production/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
 
@@ -259,8 +264,10 @@ describe("the Firebase wizard", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The project changed after this check");
-    await userEvent.click(within(alert).getByRole("button", { name: "Check again" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Imported into");
   });
 
@@ -339,7 +346,7 @@ describe("the Firebase wizard", () => {
     );
 
     await renderWithRouter(() => <FirebaseWizard project="mobile" />, "/", signedInClient());
-    await screen.findByRole("list", { name: "Condition mapping" });
+    await screen.findByRole("table", { name: "Condition mapping" });
 
     const url = new URL(server.requests.find((r) => r.method === "POST")!.url);
     expect(url.searchParams.get("environment")).toBe("development");
