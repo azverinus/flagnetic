@@ -151,7 +151,7 @@ function Members() {
     return withRowActions(columns, canManage, (row) => {
       const name = memberName(row);
       return (
-        <RowMenu label={t`Actions for ${name}`}>
+        <RowMenu name={name}>
           <RowMenuItem label={t`Grant a role to ${name}`} onSelect={() => setGrantingTo(row)}>
             <Trans>Grant a role</Trans>
           </RowMenuItem>

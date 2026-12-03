@@ -137,7 +137,7 @@ export function ProjectTokenList({ project, roles, policy, names, notice }: Proj
       if (token.revoked_at) return null;
       const { name } = token;
       return (
-        <RowMenu label={t`Actions for ${name}`}>
+        <RowMenu name={name}>
           <RowMenuItem label={t`Revoke ${name}`} destructive onSelect={() => ask(token)}>
             <Trans>Revoke</Trans>
           </RowMenuItem>

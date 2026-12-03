@@ -79,7 +79,7 @@ function Declared() {
     return withRowActions(columns, canManage, (row) => {
       const { key } = row;
       return (
-        <RowMenu label={t`Actions for ${key}`}>
+        <RowMenu name={key}>
           <RowMenuItem label={t`Edit ${key}`} onSelect={() => setEditing(row)}>
             <Trans>Edit</Trans>
           </RowMenuItem>

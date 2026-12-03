@@ -40,55 +40,59 @@ describe("a row's action", () => {
 });
 
 describe("a row's menu", () => {
-  it("opens from a button naming the row and acts by the item's own name", async () => {
-    const edit = vi.fn();
-    const remove = vi.fn();
+  it("names its button and each item for the row, and runs the item chosen by keyboard", async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
     renderWithProviders(
-      <RowMenu label="Actions for staging">
-        <RowMenuItem label="Edit staging" onSelect={edit}>
-          Edit
-        </RowMenuItem>
-        <RowMenuItem label="Delete staging" destructive onSelect={remove}>
+      <RowMenu name="staging">
+        <RowMenuItem label="Delete staging" icon={Trash2Icon} destructive onSelect={onSelect}>
           Delete
         </RowMenuItem>
       </RowMenu>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Actions for staging" }));
-    const item = screen.getByRole("menuitem", { name: "Delete staging" });
+    screen.getByRole("button", { name: "Actions for staging" }).focus();
+    await user.keyboard("{Enter}");
+    const item = await screen.findByRole("menuitem", { name: "Delete staging" });
     expect(item).toHaveTextContent("Delete");
-    await userEvent.click(item);
+    await waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard("{Enter}");
 
-    expect(remove).toHaveBeenCalledOnce();
-    expect(edit).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("gives focus back to its button when a dialog it opened closes", async () => {
+  it("gives focus back to its button when the dialog an item opened closes", async () => {
+    const user = userEvent.setup();
     function Row() {
-      const [editing, setEditing] = useState(false);
+      const [open, setOpen] = useState(false);
       return (
         <>
-          <RowMenu label="Actions for staging">
-            <RowMenuItem label="Edit staging" onSelect={() => setEditing(true)}>
-              Edit
+          <RowMenu name="staging">
+            <RowMenuItem label="Delete staging" onSelect={() => setOpen(true)}>
+              Delete
             </RowMenuItem>
           </RowMenu>
-          <Dialog open={editing} onOpenChange={setEditing} title="Edit staging">
-            <p>The form</p>
+          <Dialog open={open} onOpenChange={setOpen} title="Delete staging">
+            <p>Gone for good.</p>
           </Dialog>
         </>
       );
     }
     renderWithProviders(<Row />);
+    const trigger = screen.getByRole("button", { name: "Actions for staging" });
 
-    const button = screen.getByRole("button", { name: "Actions for staging" });
-    await userEvent.click(button);
-    await userEvent.click(screen.getByRole("menuitem", { name: "Edit staging" }));
-    expect(await screen.findByRole("dialog", { name: "Edit staging" })).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: "Delete staging" })).toHaveFocus(),
+    );
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Delete staging" });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await user.keyboard("{Escape}");
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(button).toHaveFocus());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
