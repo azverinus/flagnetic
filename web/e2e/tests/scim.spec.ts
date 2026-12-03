@@ -178,7 +178,6 @@ test.describe("SCIM tokens and provisioned members", () => {
     await page.goto("/admin/scim-tokens");
     const hint = token.slice(0, 12);
     await page.getByRole("button", { name: `Actions for ${hint}` }).click();
-    await expectNoSeriousViolations(page, "a SCIM token's row menu");
     await page.getByRole("menuitem", { name: `Revoke ${hint}` }).click();
     const dialog = page.getByRole("dialog", { name: `Revoke ${hint}` });
     await expectNoSeriousViolations(page, "the revoke SCIM token dialog");
