@@ -762,6 +762,29 @@ export function flagHistoryQuery(project: string, flagId: string, cursor: string
 }
 
 /**
+ * One page of a segment's history, by the segment's identifier: its audit
+ * entries, newest first, from the page's cursor. The page shown stays
+ * while the next one loads.
+ */
+export function segmentHistoryQuery(
+  project: string,
+  segmentId: string,
+  cursor: string | undefined,
+) {
+  return queryOptions<AuditEntryList>({
+    queryKey: [...auditQueryKey, { project }, "segment", segmentId, "history", cursor],
+    queryFn: () =>
+      unwrap(
+        listProjectAuditEntries({
+          path: { project },
+          query: { entity_kind: ["segment"], entity_id: segmentId, ...(cursor ? { cursor } : {}) },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
  * The newest audit entries of one entity of a project, such as a segment
  * or an environment, by its kind and identifier: who made the version a
  * save ran into, and when.
