@@ -60,6 +60,12 @@ func TestTheInstancesMembersAreListedFilteredAndRead(t *testing.T) {
 		slices.Contains(got, active.Email) {
 		t.Errorf("invited members = %v, want the invited one and not the active one", got)
 	}
+	deactivated := testkit.NewMember(t, pool, testkit.WithStatus(access.MemberDeactivated), testkit.WithEmail("bea-"+unique+"@example.com"))
+	if got := listedEmails(t, admin, management.ListMembersParams{
+		Status: &[]management.MemberStatus{status, management.MemberStatusDeactivated}, Q: ptr(unique),
+	}); !slices.Equal(got, []string{deactivated.Email, invited.Email}) {
+		t.Errorf("invited or deactivated members = %v, want %s and %s", got, deactivated.Email, invited.Email)
+	}
 	for _, q := range []string{strings.ToUpper("grace-" + unique), "grace HOPPER " + unique} {
 		if got := listedEmails(t, admin, management.ListMembersParams{Q: &q}); !slices.Equal(got, []string{invited.Email}) {
 			t.Errorf("q=%q: members = %v, want only %s", q, got, invited.Email)
@@ -72,6 +78,11 @@ func TestTheInstancesMembersAreListedFilteredAndRead(t *testing.T) {
 	bogus := management.MemberStatus("gone")
 	res := do(admin.ListMembersWithResponse(t.Context(), &management.ListMembersParams{Status: &[]management.MemberStatus{bogus}}))
 	assertProblem(t, "unknown status", res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
+	res = do(admin.ListMembersWithResponse(t.Context(), &management.ListMembersParams{Status: &[]management.MemberStatus{status, bogus}}))
+	if p := assertProblem(t, "an unknown status among known", res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request"); valueOr(p.Detail) !=
+		`status must be one of invited, active and deactivated, not "gone"` {
+		t.Errorf("detail = %q, want it to name the unknown status", valueOr(p.Detail))
+	}
 
 	got := memberOf(t, admin, invited.ID)
 	if got.Email != invited.Email || got.DisplayName != "Grace Hopper "+unique || got.Status != management.MemberStatusInvited ||
