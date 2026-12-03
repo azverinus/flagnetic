@@ -121,7 +121,10 @@ describe("the segments list", () => {
         sent = await request.json();
         return { status: 201, body: segment("beta", "Beta testers") };
       },
-      "GET /projects/checkout/segments/beta": { status: 200, body: segment("beta", "Beta testers") },
+      "GET /projects/checkout/segments/beta": {
+        status: 200,
+        body: segment("beta", "Beta testers"),
+      },
       "GET /projects/checkout/segments/beta/usages": { status: 200, body: { items: [] } },
     });
     const { router } = await renderRoute("/projects/checkout/segments/-/new");
@@ -165,7 +168,10 @@ describe("a segment's page", () => {
           ],
         },
       },
-      "GET /projects/checkout/audit": { status: 200, body: { items: [entry({})], next_cursor: null } },
+      "GET /projects/checkout/audit": {
+        status: 200,
+        body: { items: [entry({})], next_cursor: null },
+      },
     });
     const { router } = await renderRoute("/projects/checkout/segments/vip");
 
@@ -174,7 +180,10 @@ describe("a segment's page", () => {
     expect(await screen.findByText("Used by 2 flags")).toBeVisible();
     expect(screen.getByText("1 condition")).toBeVisible();
     expect(await screen.findByText(/by Mira Kovač/)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Definition" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Definition" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("says up front that a protected environment's use makes a change to the conditions a proposal", async () => {
@@ -236,11 +245,12 @@ describe("a segment's page", () => {
     await renderRoute("/projects/checkout/segments/vip/used-by");
 
     await screen.findByRole("link", { name: "search" });
-    expect(screen.getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
-      "checkout-flowDevelopment",
-      "checkout-flowProduction",
-      "searchDevelopment",
-    ]);
+    expect(
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual(["checkout-flowDevelopment", "checkout-flowProduction", "searchDevelopment"]);
     expect(screen.getByRole("link", { name: "search" })).toHaveAttribute(
       "href",
       "/projects/checkout/flags/search?environment=development",
