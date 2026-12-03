@@ -938,10 +938,6 @@ msgstr "Accept with a provider"
 msgid "Accept your invitation"
 msgstr "Accept your invitation"
 
-#: src/components/area-screens.ts
-msgid "Access"
-msgstr "Access"
-
 #: src/components/sink-editor.tsx
 msgid "Access key ID"
 msgstr "Access key ID"
@@ -1317,8 +1313,8 @@ msgid "API token revoked"
 msgstr "API token revoked"
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/tokens.tsx
 msgid "API tokens"
 msgstr "API tokens"
@@ -2688,7 +2684,6 @@ msgstr "Deleting removes the project with its flags, segments, experiments, envi
 msgid "Deliveries"
 msgstr "Deliveries"
 
-#: src/components/area-screens.ts
 #: src/components/webhook-delivery-sheet.tsx
 msgid "Delivery"
 msgstr "Delivery"
@@ -4345,7 +4340,6 @@ msgstr "Inserts events into tables of your ClickHouse database over its HTTP int
 #: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/navigation.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/audit.$entry.tsx
 msgid "Instance"
 msgstr "Instance"
@@ -4367,10 +4361,6 @@ msgstr "Instance administration"
 #: src/components/webhook-list.tsx
 msgid "Instance webhooks"
 msgstr "Instance webhooks"
-
-#: src/components/area-screens.ts
-msgid "Integrations"
-msgstr "Integrations"
 
 #: src/lib/audit.ts
 msgid "Invitation accepted"
@@ -5156,10 +5146,6 @@ msgstr "Mode: Merge"
 #: src/components/import-project.tsx
 msgid "Mode: Replace"
 msgstr "Mode: Replace"
-
-#: src/components/area-screens.ts
-msgid "Model"
-msgstr "Model"
 
 #: src/components/experiment-transitions.tsx
 #: src/components/ui/page-header.tsx
@@ -6182,7 +6168,6 @@ msgid "Persistent: the same at every sign-in"
 msgstr "Persistent: the same at every sign-in"
 
 #: src/components/personal-menu.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/route.tsx
 msgid "Personal settings"
 msgstr "Personal settings"
@@ -6286,13 +6271,12 @@ msgstr "Private only"
 msgid "Private: evaluated on the server only."
 msgstr "Private: evaluated on the server only."
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/profile.tsx
+#: src/routes/_signed-in/settings/route.tsx
 msgid "Profile"
 msgstr "Profile"
 
 #. A kind of entity in the audit log.
-#: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/group-mappings.tsx
 #: src/components/invite-form.tsx
@@ -6321,7 +6305,6 @@ msgid "Project not found"
 msgstr "Project not found"
 
 #: src/components/area-screens.ts
-#: src/components/navigation.tsx
 msgid "Project settings"
 msgstr "Project settings"
 
@@ -7393,8 +7376,8 @@ msgid "Session idle timeout"
 msgstr "Session idle timeout"
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sessions.tsx
 msgid "Sessions"
 msgstr "Sessions"
@@ -7424,7 +7407,7 @@ msgid "Setting value"
 msgstr "Setting value"
 
 #: src/components/auth-provider-detail.tsx
-#: src/components/settings-panels.tsx
+#: src/components/navigation.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
@@ -7517,7 +7500,6 @@ msgstr "Sign the requests the instance sends with its current key"
 msgid "Sign yourself out everywhere"
 msgstr "Sign yourself out everywhere"
 
-#: src/components/area-screens.ts
 #: src/components/auth-settings-form.tsx
 msgid "Sign-in"
 msgstr "Sign-in"
@@ -7526,8 +7508,8 @@ msgstr "Sign-in"
 msgid "Sign-in failed"
 msgstr "Sign-in failed"
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sign-in-methods.tsx
 msgid "Sign-in methods"
 msgstr "Sign-in methods"
@@ -10066,10 +10048,6 @@ msgstr "With none, nothing is encrypted, and a username and password are sent on
 #: src/components/project-invitations.tsx
 msgid "Works until <0>{until}</0>"
 msgstr "Works until <0>{until}</0>"
-
-#: src/components/area-screens.ts
-msgid "Workspace"
-msgstr "Workspace"
 
 #: src/lib/experiments.ts
 msgid "Write the hypothesis: an experiment starts only with one."

@@ -938,10 +938,6 @@ msgstr ""
 msgid "Accept your invitation"
 msgstr ""
 
-#: src/components/area-screens.ts
-msgid "Access"
-msgstr ""
-
 #: src/components/sink-editor.tsx
 msgid "Access key ID"
 msgstr ""
@@ -1317,8 +1313,8 @@ msgid "API token revoked"
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/tokens.tsx
 msgid "API tokens"
 msgstr ""
@@ -2688,7 +2684,6 @@ msgstr ""
 msgid "Deliveries"
 msgstr ""
 
-#: src/components/area-screens.ts
 #: src/components/webhook-delivery-sheet.tsx
 msgid "Delivery"
 msgstr ""
@@ -4345,7 +4340,6 @@ msgstr ""
 #: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/navigation.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/audit.$entry.tsx
 msgid "Instance"
 msgstr ""
@@ -4366,10 +4360,6 @@ msgstr ""
 
 #: src/components/webhook-list.tsx
 msgid "Instance webhooks"
-msgstr ""
-
-#: src/components/area-screens.ts
-msgid "Integrations"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -5155,10 +5145,6 @@ msgstr ""
 
 #: src/components/import-project.tsx
 msgid "Mode: Replace"
-msgstr ""
-
-#: src/components/area-screens.ts
-msgid "Model"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -6182,7 +6168,6 @@ msgid "Persistent: the same at every sign-in"
 msgstr ""
 
 #: src/components/personal-menu.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/route.tsx
 msgid "Personal settings"
 msgstr ""
@@ -6286,13 +6271,12 @@ msgstr ""
 msgid "Private: evaluated on the server only."
 msgstr ""
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/settings/profile.tsx
+#: src/routes/_signed-in/settings/route.tsx
 msgid "Profile"
 msgstr ""
 
 #. A kind of entity in the audit log.
-#: src/components/area-screens.ts
 #: src/components/audit-filters.tsx
 #: src/components/group-mappings.tsx
 #: src/components/invite-form.tsx
@@ -6321,7 +6305,6 @@ msgid "Project not found"
 msgstr ""
 
 #: src/components/area-screens.ts
-#: src/components/navigation.tsx
 msgid "Project settings"
 msgstr ""
 
@@ -7393,8 +7376,8 @@ msgid "Session idle timeout"
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sessions.tsx
 msgid "Sessions"
 msgstr ""
@@ -7424,7 +7407,7 @@ msgid "Setting value"
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
-#: src/components/settings-panels.tsx
+#: src/components/navigation.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
@@ -7517,7 +7500,6 @@ msgstr ""
 msgid "Sign yourself out everywhere"
 msgstr ""
 
-#: src/components/area-screens.ts
 #: src/components/auth-settings-form.tsx
 msgid "Sign-in"
 msgstr ""
@@ -7526,8 +7508,8 @@ msgstr ""
 msgid "Sign-in failed"
 msgstr ""
 
-#: src/components/settings-panels.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/settings/route.tsx
 #: src/routes/_signed-in/settings/sign-in-methods.tsx
 msgid "Sign-in methods"
 msgstr ""
@@ -10065,10 +10047,6 @@ msgstr ""
 
 #: src/components/project-invitations.tsx
 msgid "Works until <0>{until}</0>"
-msgstr ""
-
-#: src/components/area-screens.ts
-msgid "Workspace"
 msgstr ""
 
 #: src/lib/experiments.ts
