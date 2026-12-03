@@ -1,35 +1,31 @@
-import { msg } from "@lingui/core/macro";
-import { Page } from "@/components/ui/page";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRightIcon } from "lucide-react";
 
 import { ExportProject } from "@/components/export-project";
-import { FirebaseWizard } from "@/components/firebase-wizard";
 import { ImportProject } from "@/components/import-project";
+import { Button } from "@/components/ui/button";
+import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { useCan } from "@/lib/access";
-import { projectSettingsArea } from "@/components/area-screens";
 
-export const Route = createFileRoute("/_signed-in/projects/$project/import-export")({
-  staticData: {
-    crumb: msg`Import and export`,
-    area: projectSettingsArea,
-  },
+export const Route = createFileRoute("/_signed-in/projects/$project/import-export/")({
   component: ImportExport,
 });
 
 /**
  * Where a project's configuration leaves and enters as a project
  * document. Every reader of the project exports; the sections that write
- * are listed to owners alone, since nobody else may import.
+ * are listed to owners alone, since nobody else may import. The Firebase
+ * import is a walk of its own, on its own page.
  */
 function ImportExport() {
   const { t } = useLingui();
   const { project } = Route.useParams();
   const mayImport = useCan("project.import");
   return (
-    <Page measure="form">
+    <Page>
       <PageHeader
         title={t`Import and export`}
         description={
@@ -73,7 +69,14 @@ function ImportExport() {
               </Trans>
             }
           >
-            <FirebaseWizard project={project} />
+            <div>
+              <Button variant="outline" asChild>
+                <Link to="/projects/$project/import-export/firebase" params={{ project }}>
+                  <Trans>Start the import</Trans>
+                  <ArrowRightIcon aria-hidden />
+                </Link>
+              </Button>
+            </div>
           </SettingsSection>
         </>
       ) : null}

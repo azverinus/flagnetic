@@ -4,8 +4,7 @@ import { DownloadIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Select, SelectItem } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type DocumentFormat,
   documentFormats,
@@ -25,16 +24,16 @@ export function ExportProject({ project }: { project: string }) {
     meta: { readsAuditAgain: false },
   });
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <Field label={t`Document format`} className="w-40">
-        <Select value={format} onValueChange={(value) => setFormat(value as DocumentFormat)}>
-          {documentFormats.map((option) => (
-            <SelectItem key={option} value={option}>
-              {option === "json" ? "JSON" : "YAML"}
-            </SelectItem>
-          ))}
-        </Select>
-      </Field>
+    <div className="flex flex-wrap items-center gap-3">
+      <SegmentedControl
+        label={t`Document format`}
+        options={documentFormats.map((option) => ({
+          value: option,
+          label: option === "json" ? "JSON" : "YAML",
+        }))}
+        value={format}
+        onValueChange={(value) => setFormat(value as DocumentFormat)}
+      />
       <Button disabled={download.isPending} onClick={() => download.mutate()}>
         <DownloadIcon aria-hidden />
         <Trans>Export</Trans>

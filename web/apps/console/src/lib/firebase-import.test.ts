@@ -54,10 +54,36 @@ describe("parseTemplate", () => {
 describe("parameterRows", () => {
   it("reads key, type and the group as a tag from the template, top-level parameters first", () => {
     expect(parameterRows(template, undefined, [])).toEqual([
-      { key: "new_matching", type: "boolean", tags: [], included: true },
-      { key: "banner_text", type: "string", tags: [], included: true },
-      { key: "onboarding_steps", type: "number", tags: ["Onboarding"], included: true },
-      { key: "legacy_limits", type: "json", tags: ["Legacy"], included: true },
+      {
+        key: "new_matching",
+        type: "boolean",
+        tags: [],
+        conditions: ["android_old", "ten_percent", "launch_day"],
+        included: true,
+      },
+      { key: "banner_text", type: "string", tags: [], conditions: [], included: true },
+      {
+        key: "onboarding_steps",
+        type: "number",
+        tags: ["Onboarding"],
+        conditions: ["android_old"],
+        included: true,
+      },
+      { key: "legacy_limits", type: "json", tags: ["Legacy"], conditions: [], included: true },
+    ]);
+  });
+
+  it("names a parameter's conditions in the template's order, whatever order its values are in", () => {
+    const reordered: Template = {
+      conditions: [{ name: "first" }, { name: "second" }],
+      parameters: {
+        p: { conditionalValues: { stray: {}, second: {}, first: {} } },
+      },
+    };
+    expect(parameterRows(reordered, undefined, [])[0]?.conditions).toEqual([
+      "first",
+      "second",
+      "stray",
     ]);
   });
 

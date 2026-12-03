@@ -38,8 +38,10 @@ async function openPage(page: Page, project: string) {
 
 /** Exports in the format chosen and returns the file as saved. */
 async function exportAs(page: Page, format: "JSON" | "YAML") {
-  await page.getByRole("combobox", { name: "Document format" }).click();
-  await page.getByRole("option", { name: format }).click();
+  await page
+    .getByRole("group", { name: "Document format" })
+    .getByRole("button", { name: format })
+    .click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export" }).click();
   const download = await downloading;
@@ -195,10 +197,11 @@ test.describe("importing a project document", () => {
 
     await check(page, await documentWithFlagToggled(project, "checkout_redesign", "production"));
 
-    const flags = page.getByRole("region", { name: "Flags" });
+    const changes = page.getByRole("table", { name: "What the import would change" });
+    const flags = changes.getByRole("row", { name: /^Flags/ });
     const patch = flags.getByRole("list", { name: "Changes to checkout_redesign" });
     await expect(patch).toContainText("/configurations/production/on");
-    await expect(page.getByText(/without a change request: .*Production/)).toBeVisible();
+    await expect(page.getByText(/Without a change request: .*Production/)).toBeVisible();
     await expectNoSeriousViolations(page, "the import review with changes");
 
     await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -228,7 +231,7 @@ test.describe("importing a project document", () => {
       before.on,
     );
 
-    await alert.getByRole("button", { name: "Check again" }).click();
+    await page.getByRole("button", { name: "Check again" }).click();
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Imported.");
     expect((await readConfiguration(project, "checkout_redesign", "production")).on).toBe(
@@ -255,8 +258,7 @@ test.describe("importing a project document", () => {
 
 /** Switches the import to replace mode. */
 async function chooseReplace(page: Page) {
-  await page.getByRole("combobox", { name: "Mode" }).click();
-  await page.getByRole("option", { name: "Replace" }).click();
+  await page.getByRole("radio", { name: /^Replace/ }).check();
 }
 
 test.describe("replacing a project's configuration with a document", () => {
@@ -275,7 +277,9 @@ test.describe("replacing a project's configuration with a document", () => {
     await expect(page.getByRole("alert")).toContainText(
       "This import deletes 1 entity from the project",
     );
-    const flags = page.getByRole("region", { name: "Flags" });
+    const flags = page
+      .getByRole("table", { name: "What the import would change" })
+      .getByRole("row", { name: /^Flags/ });
     await expect(flags).toContainText("Deleted");
     await expect(flags).toContainText("legacy_banner");
     await expectNoSeriousViolations(page, "the replace review with a deletion");
@@ -325,8 +329,7 @@ test.describe("replacing a project's configuration with a document", () => {
       const document = await exportedObject(project);
       document.flags = [];
 
-      await page.getByRole("combobox", { name: "Режим" }).click();
-      await page.getByRole("option", { name: "Замена" }).click();
+      await page.getByRole("radio", { name: /^Замена/ }).check();
       await page.getByLabel("Документ проекта").setInputFiles(documentFile(document, "p.json"));
       await page.getByRole("button", { name: "Проверить, что изменится" }).click();
 

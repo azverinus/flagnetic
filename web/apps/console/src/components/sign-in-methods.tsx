@@ -7,13 +7,14 @@ import {
 } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CircleAlertIcon } from "lucide-react";
+import { KeyRoundIcon, ShieldCheckIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { IdentityList, UnlinkIdentityDialog } from "@/components/identity-list";
 import { PasswordForm } from "@/components/password-form";
 import { QueryError } from "@/components/query-error";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormRefusal } from "@/components/ui/form-page";
@@ -58,16 +59,8 @@ export function SignInMethods({
   const identities = methods.data?.identities;
 
   return (
-    <div className="flex measure-form flex-col gap-5">
-      {error ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
-        >
-          <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-          {linkErrorMessage(i18n, error)}
-        </p>
-      ) : null}
+    <div className="flex flex-col gap-5">
+      {error ? <Banner tone="error" role="alert" title={linkErrorMessage(i18n, error)} /> : null}
       <SettingsSection
         title={<Trans>Password</Trans>}
         description={
@@ -157,22 +150,23 @@ function PasswordSet({ setAt }: { setAt?: string }) {
   );
   const setOn = setAt ? formatDateTime(i18n, setAt) : "";
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {setAt ? (
-            <Trans>
-              Your password was set on <time dateTime={setAt}>{setOn}</time>.
-            </Trans>
-          ) : (
-            <Trans>You have a password.</Trans>
-          )}
-        </p>
-        <Button variant="outline" onClick={() => setRemoving(true)}>
-          <Trans>Remove password</Trans>
-        </Button>
-      </div>
-      <PasswordForm />
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-muted-foreground">
+        {setAt ? (
+          <Trans>
+            Your password was set on <time dateTime={setAt}>{setOn}</time>.
+          </Trans>
+        ) : (
+          <Trans>You have a password.</Trans>
+        )}
+      </p>
+      <PasswordForm
+        secondaryAction={
+          <Button type="button" variant="outline" onClick={() => setRemoving(true)}>
+            <Trans>Remove password</Trans>
+          </Button>
+        }
+      />
       <ConfirmDialog
         open={removing}
         onOpenChange={(open) => {
@@ -250,6 +244,8 @@ function LinkableProviders({
       <ul aria-label={t`Providers you can link`} className="flex flex-wrap gap-2">
         {providers.map((provider) => {
           const name = provider.display_name;
+          // The kind's icon, as on the sign-in page, so a member finds their organization's provider at a glance.
+          const Icon = provider.kind === "saml" ? ShieldCheckIcon : KeyRoundIcon;
           return (
             <li key={provider.slug}>
               <Button
@@ -257,6 +253,7 @@ function LinkableProviders({
                 disabled={link.isPending}
                 onClick={() => link.mutate(provider)}
               >
+                <Icon aria-hidden data-kind={provider.kind} />
                 <Trans>Link {name}</Trans>
               </Button>
             </li>

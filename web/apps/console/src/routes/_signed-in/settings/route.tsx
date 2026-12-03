@@ -1,10 +1,12 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
+import { PersonalHeader } from "@/components/personal-header";
 import { Page } from "@/components/ui/page";
-import { PageHeader } from "@/components/ui/page-header";
 import { TabLinks } from "@/components/ui/tabs";
+import { meQuery } from "@/lib/queries";
 
 /**
  * The member's own account: who they are, how they sign in, and their
@@ -17,9 +19,10 @@ export const Route = createFileRoute("/_signed-in/settings")({
 
 function PersonalSettings() {
   const { t } = useLingui();
+  const { data: me } = useSuspenseQuery(meQuery);
   return (
     <Page>
-      <PageHeader title={t`Personal settings`} />
+      <PersonalHeader me={me} />
       <TabLinks
         label={t`Personal settings`}
         links={[

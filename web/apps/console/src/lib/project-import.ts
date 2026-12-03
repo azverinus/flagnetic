@@ -183,15 +183,20 @@ const changeKinds: ChangeKind[] = [
   "experiments",
 ];
 
+/** Every kind a project document holds, in the order the page lists them, with what the import does to it. */
+export function kindChanges(
+  result: ImportResult,
+): { kind: ChangeKind; changes: ImportKindChanges }[] {
+  return changeKinds.map((kind) => ({ kind, changes: result.changes[kind] }));
+}
+
 /** The kinds the import changes, in the order the page lists them; the ones it leaves alone are absent. */
 export function changedKinds(
   result: ImportResult,
 ): { kind: ChangeKind; changes: ImportKindChanges }[] {
-  return changeKinds
-    .map((kind) => ({ kind, changes: result.changes[kind] }))
-    .filter(
-      ({ changes }) => changes.created.length + changes.updated.length + changes.deleted.length > 0,
-    );
+  return kindChanges(result).filter(
+    ({ changes }) => changes.created.length + changes.updated.length + changes.deleted.length > 0,
+  );
 }
 
 /** Whether the import would change nothing, which leaves nothing to apply. */
