@@ -325,7 +325,7 @@ function Review({
         <span className="text-sm font-medium">
           <Trans>Project document</Trans>
         </span>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 text-sm break-all">
             <Trans>
               Document: <code className="font-mono">{name}</code>
