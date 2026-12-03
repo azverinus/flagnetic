@@ -15,9 +15,11 @@ import (
 func TestEveryMultiValueListFilterTakesFiftyValuesAndRefusesMore(t *testing.T) {
 	srv := testkit.StartServer(t)
 	token := testkit.InstanceAdminToken(t)
-	p := createProject(t, testkit.Client(t, srv, token), projectKey())
+	admin := testkit.Client(t, srv, token)
+	p := createProject(t, admin, projectKey())
 	member := "0190c1e0-0000-7000-8000-000000000001"
-	webhook := "0190c1e0-0000-7000-8000-000000000002"
+	webhook := createWebhook(t, admin, p.Key, siem()).Id.String()
+	instanceWebhook := createInstanceWebhook(t, admin, instanceArchive("https://receiver.example/archive")).Id.String()
 	project := "/api/v1/projects/" + p.Key
 	filters := map[string][][2]string{
 		project + "/flags":       {{"type", "boolean"}, {"tag", "payments"}, {"owner", member}, {"state", "on"}},
@@ -33,10 +35,10 @@ func TestEveryMultiValueListFilterTakesFiftyValuesAndRefusesMore(t *testing.T) {
 			{"project", member}, {"actor", member}, {"actor_kind", "member"}, {"action", "flag.created"}, {"entity_kind", "flag"},
 			{"environment", member},
 		},
-		"/api/v1/audit/export":                           {{"project", member}, {"entity_kind", "flag"}},
-		project + "/webhooks/" + webhook + "/deliveries": {{"status", "pending"}, {"event_type", "flag.created"}},
-		"/api/v1/webhooks/" + webhook + "/deliveries":    {{"status", "failed"}, {"event_type", "audit.entry"}},
-		"/api/v1/members":                                {{"status", "active"}},
+		"/api/v1/audit/export":                                {{"project", member}, {"entity_kind", "flag"}},
+		project + "/webhooks/" + webhook + "/deliveries":      {{"status", "pending"}, {"event_type", "flag.created"}},
+		"/api/v1/webhooks/" + instanceWebhook + "/deliveries": {{"status", "failed"}, {"event_type", "audit.entry"}},
+		"/api/v1/members":                                     {{"status", "active"}},
 	}
 	for path, params := range filters {
 		for _, param := range params {
@@ -51,7 +53,7 @@ func TestEveryMultiValueListFilterTakesFiftyValuesAndRefusesMore(t *testing.T) {
 				}
 				return srv.URL + path + "?" + q.Encode()
 			}
-			if res := request(t, http.MethodGet, repeated(50), token); res.status != http.StatusOK && res.status != http.StatusNotFound {
+			if res := request(t, http.MethodGet, repeated(50), token); res.status != http.StatusOK {
 				t.Errorf("%s with 50 %s = %d %s, want it read", path, name, res.status, res.body)
 			}
 			res := request(t, http.MethodGet, repeated(51), token)

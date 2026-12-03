@@ -351,6 +351,9 @@ func TestTheDeliveryLogIsFilteredAndPaged(t *testing.T) {
 		if res.StatusCode() != http.StatusBadRequest {
 			t.Errorf("%s: GET deliveries = %d %s, want 400", name, res.StatusCode(), res.Body)
 		}
+		if params.Status != nil && !strings.Contains(string(res.Body), `status must be one of pending, succeeded, failed, exhausted and dropped, not \"lost\"`) {
+			t.Errorf("%s: GET deliveries = %s, want the unknown status named", name, res.Body)
+		}
 	}
 
 	// A delivery is read under its own subscription only.

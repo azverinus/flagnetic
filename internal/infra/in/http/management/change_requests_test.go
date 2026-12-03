@@ -586,7 +586,14 @@ func TestChangeRequestsAreListedNewestFirstByFilter(t *testing.T) {
 		"51 environments":                {Environment: ptr(slices.Repeat([]string{"staging"}, 51))},
 	} {
 		res := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, params))
-		assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
+		pr := assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
+		if want, ok := map[string]string{
+			"an unknown kind":                `kind must be one of flag_configuration, definition and experiment, not "flag"`,
+			"an unknown state":               `state must be one of draft, open, approved, rejected, applied, cancelled and superseded, not "pending"`,
+			"an unknown state after a known": `state must be one of draft, open, approved, rejected, applied, cancelled and superseded, not "pending"`,
+		}[name]; ok && valueOr(pr.Detail) != want {
+			t.Errorf("%s: detail = %q, want %q", name, valueOr(pr.Detail), want)
+		}
 	}
 }
 
