@@ -335,10 +335,8 @@ test.describe("the console in Russian", () => {
       page.getByRole("heading", { name: "Запросы на изменение", level: 1 }),
     ).toBeVisible();
     await expect(
-      page
-        .getByRole("navigation", { name: "Представления и фильтры" })
-        .getByRole("link", { name: "Ждут моего решения" }),
-    ).toHaveAttribute("aria-current", "page");
+      page.getByRole("group", { name: "Вид" }).getByRole("button", { name: "Ждут моего решения" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await expect(
       page
         .getByRole("navigation", { name: "Проект" })
@@ -566,6 +564,7 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "an experiment change request in Russian");
 
     await page.goto(`/projects/${stopping}/change-requests`);
+    await page.getByRole("button", { name: "Расписание", exact: true }).click();
     await expect(page.getByRole("radiogroup", { name: "Расписание", exact: true })).toBeVisible();
     await expectNoSeriousViolations(
       page,

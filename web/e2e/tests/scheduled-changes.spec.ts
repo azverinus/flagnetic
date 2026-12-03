@@ -151,7 +151,9 @@ test.describe("scheduled changes", () => {
     await expect(page.getByText(/Starts the experiment/)).toBeVisible();
     await expect(page.getByText("Applies at", { exact: true })).toBeVisible();
     await expect(page.getByText("once approved")).toBeVisible();
-    await expect(page.getByRole("link", { name: "cta_copy" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Summary" }).getByRole("link", { name: "cta_copy" }),
+    ).toBeVisible();
     await expect(
       page
         .locator("[data-sonner-toast]")
@@ -163,11 +165,14 @@ test.describe("scheduled changes", () => {
     // The list tells scheduled from unscheduled ones.
     await page.goto(`/projects/${project}/change-requests`);
     await expect(page.getByRole("link", { name: "Start the copy test tonight" })).toBeVisible();
+    const facet = page.getByRole("button", { name: /^Schedule/ });
     const schedule = page.getByRole("radiogroup", { name: "Schedule", exact: true });
-    await schedule.getByRole("radio", { name: "Not scheduled", exact: true }).check();
+    await facet.click();
+    await schedule.getByRole("radio", { name: "Not scheduled", exact: true }).click();
     await expect(page).toHaveURL(/scheduled=false/);
     await expect(page.getByText("No change request matches these filters.")).toBeVisible();
-    await schedule.getByRole("radio", { name: "Scheduled", exact: true }).check();
+    await facet.click();
+    await schedule.getByRole("radio", { name: "Scheduled", exact: true }).click();
     await expect(page).toHaveURL(/scheduled=true/);
     await expect(page.getByRole("link", { name: "Start the copy test tonight" })).toBeVisible();
     await expectNoSeriousViolations(page, "the scheduled change requests");

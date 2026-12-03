@@ -191,16 +191,34 @@ describe("the change requests list's search", () => {
       }),
     ).toEqual({
       tab: "mine",
-      flag: "checkout_title",
-      environment: "production",
-      kind: "flag_configuration",
-      state: "open",
-      author: other,
+      flag: ["checkout_title"],
+      environment: ["production"],
+      kind: ["flag_configuration"],
+      state: ["open"],
+      author: [other],
       cursor: "abc",
     });
     expect(
       validateChangeRequestsSearch({ tab: "everything", state: "pending", kind: "x" }),
     ).toEqual({});
+  });
+
+  it("reads a facet's several values, repeated or as an older address's list", () => {
+    expect(
+      validateChangeRequestsSearch({
+        state: ["open", "pending", "approved"],
+        kind: ["definition", "experiment"],
+        flag: ["a", "", "b"],
+        environment: ["staging", "production"],
+        author: [other, me],
+      }),
+    ).toEqual({
+      state: ["open", "approved"],
+      kind: ["definition", "experiment"],
+      flag: ["a", "b"],
+      environment: ["staging", "production"],
+      author: [other, me],
+    });
   });
 
   it("keeps the scheduled filter as a boolean, from the address or from text", () => {
@@ -213,17 +231,32 @@ describe("the change requests list's search", () => {
   });
 
   it("asks for the caller's decisions, the caller's own or all", () => {
-    expect(listChangeRequestsQueryOf({ tab: "awaiting", state: "open" }, me)).toEqual({
-      state: ["open"],
+    expect(listChangeRequestsQueryOf({ tab: "awaiting", kind: ["definition"] }, me)).toEqual({
+      kind: ["definition"],
       awaiting_my_decision: true,
     });
-    expect(listChangeRequestsQueryOf({ tab: "mine", flag: "f" }, me)).toEqual({
-      flag: ["f"],
+    expect(listChangeRequestsQueryOf({ tab: "mine", flag: ["f", "g"] }, me)).toEqual({
+      flag: ["f", "g"],
       author: [me],
     });
-    expect(listChangeRequestsQueryOf({ author: other, cursor: "c" }, me)).toEqual({
+    expect(
+      listChangeRequestsQueryOf({ author: [other], state: ["open", "approved"], cursor: "c" }, me),
+    ).toEqual({
       author: [other],
+      state: ["open", "approved"],
       cursor: "c",
+    });
+  });
+
+  it("leaves out the facet a view fixes", () => {
+    // Only open change requests await a decision, and the caller's own are
+    // those the caller wrote, so an older address's state or author under
+    // those views asks for nothing more.
+    expect(listChangeRequestsQueryOf({ tab: "awaiting", state: ["rejected"] }, me)).toEqual({
+      awaiting_my_decision: true,
+    });
+    expect(listChangeRequestsQueryOf({ tab: "mine", author: [other] }, me)).toEqual({
+      author: [me],
     });
   });
 });

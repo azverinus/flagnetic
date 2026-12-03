@@ -50,6 +50,7 @@ const maxCommentLength = 2_000;
 /** A write of one change request under the version the page shows. */
 type ChangeRequestWrite =
   | { action: "edit"; title: string; description: string }
+  | { action: "schedule"; applyAt: string | null }
   | { action: "open" | "rebase" | "apply" | "cancel" }
   | { action: "approve" | "reject"; comment: string };
 
@@ -79,6 +80,8 @@ function useChangeRequestWrite(project: string, changeRequest: ChangeRequest) {
               body: { title: write.title, description: write.description },
             }),
           );
+        case "schedule":
+          return unwrap(updateChangeRequest({ ...options, body: { apply_at: write.applyAt } }));
         case "open":
           return unwrap(openChangeRequest(options));
         case "rebase":
@@ -132,6 +135,8 @@ function doneMessage(i18n: I18n, action: ChangeRequestWrite["action"]): string {
   switch (action) {
     case "edit":
       return i18n._(msg`The change request is saved.`);
+    case "schedule":
+      return i18n._(msg`The apply time is saved.`);
     case "open":
       return i18n._(msg`The change request is open for review.`);
     case "rebase":
@@ -492,5 +497,124 @@ function CopyDialog({
         </Trans>
       </p>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * A moment as a `datetime-local` input holds it: the caller's local date
+ * and time to the minute, which is what the input shows and takes.
+ */
+export function localDateTimeInput(at: string): string {
+  const date = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/**
+ * "Change" beside a change request's apply time: a dialog that sets the
+ * time, or clears it so the change request is applied by hand. Only the
+ * author changes a draft or an open change request, as they edit it, so
+ * the button is shown where editing is offered, and disabled, with why,
+ * to an author without the permission to propose.
+ */
+export function ChangeApplyAt({ project, changeRequest }: ChangeRequestActionsProps) {
+  const { t } = useLingui();
+  const access = useContext(AccessContext);
+  const me = useQuery(meQuery);
+  const reason = useRefusalReason();
+  const [open, setOpen] = useState(false);
+  const write = useChangeRequestWrite(project, changeRequest);
+  const offer = changeRequestOffers(changeRequest, {
+    member: me.data?.member?.id,
+    permissions: access.permissions,
+  }).find((candidate) => candidate.action === "edit");
+  if (offer === undefined) return null;
+
+  const button = (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={t`Change the apply time`}
+      onClick={() => {
+        write.reset();
+        setOpen(true);
+      }}
+    >
+      <Trans context="verb on a button">Change</Trans>
+    </Button>
+  );
+  return (
+    <>
+      {offer.refusal === undefined ? (
+        button
+      ) : (
+        <DisabledAction reason={reason(offer.refusal)}>{button}</DisabledAction>
+      )}
+      <Dialog open={open} onOpenChange={setOpen} title={t`Change when it is applied`}>
+        {open ? (
+          <ApplyAtForm
+            changeRequest={changeRequest}
+            pending={write.isPending}
+            refusal={write.error}
+            onCancel={() => setOpen(false)}
+            onSave={(applyAt) =>
+              write.mutate({ action: "schedule", applyAt }, { onSuccess: () => setOpen(false) })
+            }
+          />
+        ) : null}
+      </Dialog>
+    </>
+  );
+}
+
+function ApplyAtForm({
+  changeRequest,
+  pending,
+  refusal,
+  onCancel,
+  onSave,
+}: {
+  changeRequest: ChangeRequest;
+  pending: boolean;
+  refusal: unknown;
+  onCancel: () => void;
+  onSave: (applyAt: string | null) => void;
+}) {
+  // The time the dialog opened with: a refetch while it is open must not
+  // make the unchanged field look edited.
+  const [initial] = useState(() =>
+    changeRequest.apply_at === null ? "" : localDateTimeInput(changeRequest.apply_at),
+  );
+  const [applyAt, setApplyAt] = useState(initial);
+  return (
+    <DialogForm
+      dirty={applyAt !== initial}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(applyAt === "" ? null : new Date(applyAt).toISOString());
+      }}
+      onCancel={onCancel}
+      submitLabel={<Trans>Save</Trans>}
+      pending={pending}
+      refusal={refusal}
+    >
+      <Field
+        label={<Trans>Apply at</Trans>}
+        hint={
+          <Trans>
+            Optional, in your time zone: once approved, it is applied then; left empty, by hand
+          </Trans>
+        }
+        refusal={refusal}
+        pointer="/apply_at"
+        className="sm:w-72"
+      >
+        <Input
+          type="datetime-local"
+          value={applyAt}
+          onChange={(event) => setApplyAt(event.target.value)}
+        />
+      </Field>
+    </DialogForm>
   );
 }
