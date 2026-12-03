@@ -717,11 +717,13 @@ test.describe("the console in Russian", () => {
       .getByLabel("Документ проекта")
       .setInputFiles(await documentWithFlagToggled(imported, "checkout_redesign", "production"));
     await page.getByRole("button", { name: "Проверить, что изменится" }).click();
-    const flags = page.getByRole("region", { name: "Флаги" });
+    const flags = page
+      .getByRole("table", { name: "Что изменит импорт" })
+      .getByRole("row", { name: /^Флаги/ });
     await expect(flags.getByRole("list", { name: "Изменения в checkout_redesign" })).toContainText(
       "/configurations/production/on",
     );
-    await expect(page.getByText(/без запроса на изменение: .*Production/)).toBeVisible();
+    await expect(page.getByText(/Без запроса на изменение: .*Production/)).toBeVisible();
     await expectNoSeriousViolations(page, "the import review in Russian");
 
     await seedFlag(imported, stringFlag("another_flag"));

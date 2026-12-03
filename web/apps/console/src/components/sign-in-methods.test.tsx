@@ -229,7 +229,10 @@ describe("the sign-in methods", () => {
 
     const list = await screen.findByRole("list", { name: "Providers you can link" });
     expect(within(list).queryByRole("button", { name: "Link Acme SSO" })).toBeNull();
-    await user.click(within(list).getByRole("button", { name: "Link Globex" }));
+    // The button carries the icon of the provider's kind, its name its text alone.
+    const globexButton = within(list).getByRole("button", { name: "Link Globex" });
+    expect(globexButton.querySelector('svg[data-kind="saml"]')).not.toBeNull();
+    await user.click(globexButton);
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sso/globex/start?attempt=1"));
     const post = server.requests.find((request) => request.method === "POST");
@@ -295,5 +298,25 @@ describe("the sign-in methods", () => {
     renderWithProviders(<SignInMethods error={code} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+  });
+
+  it("puts removing the password beside changing it, the change last", async () => {
+    fakeServer({
+      "GET /me/identities": {
+        status: 200,
+        body: { password: { set: true, set_at: "2026-10-01T09:00:00Z" }, identities: [] },
+      },
+      "GET /auth/methods": authMethods,
+    });
+    renderWithProviders(<SignInMethods />);
+
+    const change = await screen.findByRole("button", { name: "Change password" });
+    const remove = screen.getByRole("button", { name: "Remove password" });
+    expect(change.parentElement).toBe(remove.parentElement);
+    expect(remove.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Removing opens its confirmation rather than submitting the form around it.
+    await userEvent.click(remove);
+    expect(await screen.findByRole("dialog", { name: "Remove your password" })).toBeVisible();
+    expect(screen.queryByText("Enter your current password.")).not.toBeInTheDocument();
   });
 });

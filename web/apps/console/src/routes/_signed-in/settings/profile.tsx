@@ -16,13 +16,16 @@ export const Route = createFileRoute("/_signed-in/settings/profile")({
 function Profile() {
   const { data: me } = useSuspenseQuery(meQuery);
   return (
-    <div className="flex measure-form flex-col gap-5">
+    <div className="flex flex-col gap-5">
       {me.member ? (
         <SettingsSection title={<Trans>Profile</Trans>}>
           <ProfileForm member={me.member} />
         </SettingsSection>
       ) : null}
-      <SettingsSection title={<Trans>Appearance</Trans>}>
+      <SettingsSection
+        title={<Trans>Appearance</Trans>}
+        description={<Trans>Kept in this browser, and used on the sign-in page too.</Trans>}
+      >
         <ThemeChoice />
       </SettingsSection>
     </div>

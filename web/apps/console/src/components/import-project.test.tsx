@@ -85,7 +85,7 @@ describe("importing a project document", () => {
 
     await chooseAndCheck("checkout.yaml", "schema_version: 1\nproject: {}\n");
 
-    await screen.findByRole("region", { name: "Flags" });
+    await screen.findByRole("row", { name: /^Flags/ });
     const request = server.requests.find((r) => r.method === "POST")!;
     const url = new URL(request.url);
     expect(url.searchParams.get("mode")).toBe("merge");
@@ -94,7 +94,7 @@ describe("importing a project document", () => {
     expect(await request.text()).toBe("schema_version: 1\nproject: {}\n");
   });
 
-  it("groups the changes by kind with each update's patch", async () => {
+  it("counts the changes of every kind with each key and each update's patch", async () => {
     fakeServer({
       "GET /projects/checkout/environments": environments,
       // Applying an import reads who the member is again; the test does not look at the answer.
@@ -105,14 +105,22 @@ describe("importing a project document", () => {
 
     await chooseAndCheck();
 
-    const flags = await screen.findByRole("region", { name: "Flags" });
+    const table = await screen.findByRole("table", { name: "What the import would change" });
+    const cells = (name: RegExp) =>
+      within(within(table).getByRole("row", { name }))
+        .getAllByRole("cell")
+        .map((c) => c.textContent);
+    const flags = within(table).getByRole("row", { name: /^Flags/ });
+    expect(cells(/^Flags/).slice(0, 4)).toEqual(["Flags", "1", "1", "0"]);
     expect(within(flags).getByText("new_flag")).toBeInTheDocument();
     expect(within(flags).getByText("Created")).toBeInTheDocument();
     const patch = within(flags).getByRole("list", { name: "Changes to checkout_redesign" });
     expect(patch).toHaveTextContent("Set /configurations/production/on to true");
-    const segments = screen.getByRole("region", { name: "Segments" });
-    expect(within(segments).getByText("Deleted")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Experiments" })).not.toBeInTheDocument();
+    expect(cells(/^Segments/).slice(0, 4)).toEqual(["Segments", "0", "0", "1"]);
+    expect(
+      within(within(table).getByRole("row", { name: /^Segments/ })).getByText("beta"),
+    ).toBeVisible();
+    expect(cells(/^Experiments/)).toEqual(["Experiments", "0", "0", "0", "Unchanged"]);
   });
 
   it("names the protected environments the import writes to", async () => {
@@ -126,7 +134,7 @@ describe("importing a project document", () => {
 
     await chooseAndCheck();
 
-    expect(await screen.findByText(/without a change request: Production/)).toBeInTheDocument();
+    expect(await screen.findByText(/Without a change request: Production/)).toBeInTheDocument();
   });
 
   it("offers Apply only once the protected environments can be named", async () => {
@@ -145,7 +153,7 @@ describe("importing a project document", () => {
     expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
 
     answerEnvironments(environments);
-    expect(await screen.findByText(/without a change request: Production/)).toBeInTheDocument();
+    expect(await screen.findByText(/Without a change request: Production/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
   });
 
@@ -239,7 +247,9 @@ describe("importing a project document", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The project changed after this check");
-    await userEvent.click(within(alert).getByRole("button", { name: "Check again" }));
+    // The apply of a check the project moved past would only be refused again.
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Imported.");
@@ -293,12 +303,12 @@ describe("importing a project document", () => {
     });
     const first = renderWithProviders(<ImportProject project="checkout" />, signedInClient());
     await chooseAndCheck("checkout.json", '{"schema_version":1}');
-    await screen.findByRole("region", { name: "Flags" });
+    await screen.findByRole("row", { name: /^Flags/ });
     first.unmount();
 
     renderWithProviders(<ImportProject project="checkout" />, signedInClient());
 
-    await screen.findByRole("region", { name: "Flags" });
+    await screen.findByRole("row", { name: /^Flags/ });
     const posts = server.requests.filter((r) => r.method === "POST");
     expect(posts).toHaveLength(2);
     expect(posts[1]!.headers.get("Content-Type")).toBe("application/json");
@@ -335,8 +345,7 @@ describe("importing a project document", () => {
       },
     });
     const first = renderWithProviders(<ImportProject project="checkout" />, signedInClient());
-    await userEvent.click(screen.getByRole("combobox", { name: "Mode" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Replace" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Replace/ }));
     await chooseAndCheck();
 
     const warning = await screen.findByRole("alert");
@@ -366,8 +375,7 @@ describe("importing a project document", () => {
       }),
     });
     renderWithProviders(<ImportProject project="checkout" />, signedInClient());
-    await userEvent.click(screen.getByRole("combobox", { name: "Mode" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Replace" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Replace/ }));
 
     await chooseAndCheck();
 
@@ -378,5 +386,52 @@ describe("importing a project document", () => {
     );
     expect(references).toHaveTextContent("the experiment pricing");
     expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+  });
+
+  it("checks again in the other mode when the mode changes during the review", async () => {
+    const server = fakeServer({
+      "GET /projects/checkout/environments": environments,
+      [path]: { status: 200, body: changed, headers: { ETag: '"entry-7"' } },
+    });
+    renderWithProviders(<ImportProject project="checkout" />, signedInClient());
+    await chooseAndCheck();
+    await screen.findByRole("row", { name: /^Flags/ });
+
+    await userEvent.click(screen.getByRole("radio", { name: /^Replace/ }));
+
+    await waitFor(() => {
+      const posts = server.requests.filter((r) => r.method === "POST");
+      expect(posts.map((r) => new URL(r.url).searchParams.get("mode"))).toEqual([
+        "merge",
+        "replace",
+      ]);
+    });
+    expect(screen.getByRole("radio", { name: /^Replace/ })).toBeChecked();
+    // The review stays open on the same document.
+    expect(screen.getByRole("button", { name: "Choose another file" })).toBeInTheDocument();
+  });
+
+  it("holds the mode while an apply is under way", async () => {
+    let finish: (answer: { status: number; body: ImportResult }) => void = () => undefined;
+    fakeServer({
+      "GET /projects/checkout/environments": environments,
+      "GET /me": problem(404, "not_found"),
+      [path]: (request) =>
+        new URL(request.url).searchParams.get("dry_run") === "true"
+          ? { status: 200, body: changed, headers: { ETag: '"entry-7"' } }
+          : new Promise((resolve) => {
+              finish = resolve;
+            }),
+    });
+    renderWithProviders(<ImportProject project="checkout" />, signedInClient());
+    await chooseAndCheck();
+    await screen.findByRole("row", { name: /^Flags/ });
+
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^Replace/ })).toBeDisabled());
+    expect(screen.getByRole("radio", { name: /^Merge/ })).toBeDisabled();
+    finish({ status: 200, body: answer(changed.changes, [], false) });
+    expect(await screen.findByRole("status")).toHaveTextContent("Imported.");
   });
 });

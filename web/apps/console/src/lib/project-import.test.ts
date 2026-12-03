@@ -11,6 +11,7 @@ import {
   documentIdentity,
   documentMediaType,
   isUnchanged,
+  kindChanges,
   loadImportSession,
   patchLines,
   patchValue,
@@ -68,6 +69,19 @@ describe("grouping what an import changes", () => {
       }),
     );
     expect(grouped.map(({ kind }) => kind)).toEqual(["environments", "flags"]);
+  });
+
+  it("lists every kind in the page's order, those left alone included", () => {
+    const all = kindChanges(result({ flags: { created: ["a"], updated: [], deleted: [] } }));
+    expect(all.map(({ kind }) => kind)).toEqual([
+      "environments",
+      "unit_types",
+      "attributes",
+      "segments",
+      "flags",
+      "experiments",
+    ]);
+    expect(all[4]!.changes.created).toEqual(["a"]);
   });
 
   it("counts an import that changes nothing as unchanged", () => {

@@ -24,8 +24,8 @@ const russian: SignInWords = {
 const file = { name: "remoteconfig.template.json", mimeType: "application/json", buffer: template };
 
 async function openPage(page: Page, project: string) {
-  await page.goto(`/projects/${project}/import-export`);
-  await expect(page.getByRole("heading", { name: "Import from Firebase", level: 2 })).toBeVisible();
+  await page.goto(`/projects/${project}/import-export/firebase`);
+  await expect(page.getByRole("heading", { name: "Import from Firebase", level: 1 })).toBeVisible();
 }
 
 async function flagKeys(project: string): Promise<string[]> {
@@ -67,10 +67,10 @@ test.describe("the Firebase wizard", () => {
     await expect(parameters.getByRole("row", { name: /onboarding_steps/ })).toContainText(
       "Onboarding",
     );
-    const mapping = page.getByRole("list", { name: "Condition mapping" });
-    await expect(
-      mapping.getByRole("listitem").filter({ hasText: "android_old" }).first(),
-    ).toContainText("platform equals android");
+    const mapping = page.getByRole("table", { name: "Condition mapping" });
+    await expect(mapping.getByRole("row", { name: /^android_old/ })).toContainText(
+      "platform equals android",
+    );
     const skipped = page.getByRole("region", { name: "Conditions that are skipped" });
     await expect(skipped).toContainText("launch_day is skipped for new_matching");
     await expectNoSeriousViolations(page, "the Firebase wizard's parameters step");
@@ -95,7 +95,7 @@ test.describe("the Firebase wizard", () => {
     await expect(flags).toContainText("new_matching");
     await expect(flags).not.toContainText("legacy_limits");
     await expect(page.getByRole("region", { name: "Warnings" })).toContainText("launch_day");
-    await expect(page.getByText(/without a change request: .*Production/)).toBeVisible();
+    await expect(page.getByText(/Without a change request: .*Production/)).toBeVisible();
     await expectNoSeriousViolations(page, "the Firebase wizard's preview");
     expect(await flagKeys(project)).toEqual([]);
 
@@ -164,7 +164,7 @@ test.describe("the Firebase wizard", () => {
     await expect(alert).toContainText("The project changed after this check");
     expect(await flagKeys(project)).toEqual(["another_flag"]);
 
-    await alert.getByRole("button", { name: "Check again" }).click();
+    await page.getByRole("button", { name: "Check again" }).click();
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Imported into Development");
     expect(await flagKeys(project)).toEqual([
@@ -203,7 +203,7 @@ test.describe("the Firebase wizard", () => {
     test("reads the steps and the preview in Russian", async ({ page }) => {
       const project = await seedProject("firebaseru");
       await signIn(page, admin, russian);
-      await page.goto(`/projects/${project}/import-export`);
+      await page.goto(`/projects/${project}/import-export/firebase`);
 
       await page.getByLabel("Шаблон Remote Config").setInputFiles(file);
       await page.getByRole("button", { name: "Продолжить", exact: true }).click();

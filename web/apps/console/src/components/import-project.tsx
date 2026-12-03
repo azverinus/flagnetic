@@ -2,14 +2,16 @@ import type { ImportKindChanges, ImportResult, ImportUpdate } from "@flagnetic/a
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
-import { type ChangeEvent, type ReactNode, useState } from "react";
+import { CircleAlertIcon } from "lucide-react";
+import { type ChangeEvent, type ReactNode, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectItem } from "@/components/ui/select";
+import { Table, type TableColumn } from "@/components/ui/table";
 import { ApiError } from "@/lib/errors";
 import { problemMessage, referenceNames, violationMessage } from "@/lib/problem-messages";
 import {
@@ -23,6 +25,7 @@ import {
   type ImportMode,
   type ImportSession,
   isUnchanged,
+  kindChanges,
   loadImportSession,
   type PatchLine,
   patchLines,
@@ -54,7 +57,7 @@ export function ImportProject({ project }: { project: string }) {
   // A draft is the signed-in member's own: another member never finds it.
   const member = me.member?.id ?? "";
   const [session, setSession] = useState<ImportSession>(() => loadImportSession(member, project));
-  // Names a document chosen, so a dry run of an earlier choice is never taken for this one.
+  // Names a document and mode chosen, so a dry run of an earlier choice is never taken for this one.
   const [generation, setGeneration] = useState(0);
   const [applied, setApplied] = useState<ImportResult | undefined>();
   const mode = session.mode ?? "merge";
@@ -67,12 +70,26 @@ export function ImportProject({ project }: { project: string }) {
   if (applied) {
     return <Applied result={applied} onAgain={() => setApplied(undefined)} />;
   }
+  const modeChoice = (disabled: boolean) => (
+    <ModeChoice
+      mode={mode}
+      disabled={disabled}
+      onMode={(next) => {
+        // A dry run answers for one mode, so choosing the other asks again.
+        setGeneration((value) => value + 1);
+        move({ ...session, mode: next });
+      }}
+    />
+  );
   if (session.step === "review" && session.document) {
     return (
       <Review
+        // A new choice starts the review afresh, with no refusal of the last apply left over.
+        key={generation}
         project={project}
         document={session.document}
         mode={mode}
+        modeChoice={modeChoice}
         generation={generation}
         onBack={() => move({ step: "upload", mode, document: session.document })}
         onApplied={(result) => {
@@ -85,12 +102,7 @@ export function ImportProject({ project }: { project: string }) {
   return (
     <Upload
       document={session.document}
-      mode={mode}
-      onMode={(next) => {
-        // A dry run answers for one mode, so choosing the other asks again.
-        setGeneration((value) => value + 1);
-        move({ step: "upload", mode: next, document: session.document });
-      }}
+      modeChoice={modeChoice}
       onChosen={(document) => {
         setGeneration((value) => value + 1);
         move({ step: "upload", mode, document });
@@ -100,16 +112,49 @@ export function ImportProject({ project }: { project: string }) {
   );
 }
 
+/** Merge or replace, each with what it does to what the document leaves out. */
+function ModeChoice({
+  mode,
+  disabled,
+  onMode,
+}: {
+  mode: ImportMode;
+  disabled: boolean;
+  onMode: (mode: ImportMode) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <ChoiceCards
+      label={t`Mode`}
+      columns={2}
+      value={mode}
+      onChange={(value) => onMode(value as ImportMode)}
+      options={[
+        {
+          value: "merge",
+          disabled,
+          title: t`Merge`,
+          description: t`Creates or updates what the document names and leaves everything else alone`,
+        },
+        {
+          value: "replace",
+          disabled,
+          title: t`Replace`,
+          description: t`Makes the configuration equal to the document, deleting what it does not name. Something still in use is not deleted`,
+        },
+      ]}
+    />
+  );
+}
+
 function Upload({
   document,
-  mode,
-  onMode,
+  modeChoice,
   onChosen,
   onContinue,
 }: {
   document: HeldDocument | undefined;
-  mode: ImportMode;
-  onMode: (mode: ImportMode) => void;
+  modeChoice: (disabled: boolean) => ReactNode;
   onChosen: (document: HeldDocument) => void;
   onContinue: () => void;
 }) {
@@ -130,28 +175,13 @@ function Upload({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <Field
         label={t`Project document`}
         hint={t`A JSON or YAML file, such as an export of this or another project`}
         error={unreadable}
       >
         <Input type="file" accept=".json,.yaml,.yml" onChange={(event) => void choose(event)} />
-      </Field>
-      <Field
-        label={t`Mode`}
-        hint={
-          mode === "replace"
-            ? t`Replace makes the configuration equal to the document, deleting what it does not name`
-            : t`Merge creates or updates what the document names and leaves everything else alone`
-        }
-        details={mode === "replace" ? t`Something that is still in use is not deleted.` : undefined}
-        className="w-64"
-      >
-        <Select value={mode} onValueChange={(value) => onMode(value as ImportMode)}>
-          <SelectItem value="merge">{t`Merge`}</SelectItem>
-          <SelectItem value="replace">{t`Replace`}</SelectItem>
-        </Select>
       </Field>
       {document ? (
         <p className="text-sm">
@@ -160,7 +190,8 @@ function Upload({
           </Trans>
         </p>
       ) : null}
-      <div>
+      {modeChoice(false)}
+      <div className="flex justify-end">
         <Button disabled={document === undefined} onClick={onContinue}>
           <Trans>Check what it would change</Trans>
         </Button>
@@ -173,6 +204,7 @@ function Review({
   project,
   document,
   mode,
+  modeChoice,
   generation,
   onBack,
   onApplied,
@@ -180,10 +212,12 @@ function Review({
   project: string;
   document: HeldDocument;
   mode: ImportMode;
+  modeChoice: (disabled: boolean) => ReactNode;
   generation: number;
   onBack: () => void;
   onApplied: (result: ImportResult) => void;
 }) {
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const name = document.name;
   const dryRun = useQuery({
@@ -213,11 +247,13 @@ function Review({
     apply.reset();
     void dryRun.refetch();
   };
+  const checking = dryRun.isPending || dryRun.isFetching || environments.isPending;
 
   let body: ReactNode;
+  let applyButton: ReactNode = null;
   // The environments name the protected ones the import writes to, so Apply
   // waits for them rather than being offered before that notice can show.
-  if (dryRun.isPending || dryRun.isFetching || environments.isPending) {
+  if (checking) {
     body = (
       <p role="status" className="text-sm text-muted-foreground">
         <Trans>Checking what the import would change…</Trans>
@@ -237,68 +273,77 @@ function Review({
     body = (
       <>
         {deletions > 0 ? <Deletions count={deletions} /> : null}
-        <ImportChanges result={result} />
+        <section aria-labelledby="import-changes" className="flex flex-col gap-2">
+          <h3 id="import-changes" className="text-sm font-medium">
+            <Trans>What it would change</Trans>
+          </h3>
+          {unchanged ? (
+            <p className="text-sm">
+              <Trans>Unchanged. The project already matches this document.</Trans>
+            </p>
+          ) : (
+            <ImportChangeTable result={result} caption={t`What the import would change`} />
+          )}
+        </section>
         {touched.length > 0 ? (
-          <p className="flex items-start gap-2 text-sm">
-            <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-            <span>
-              <Trans>
-                This import writes to protected environments directly, without a change request:{" "}
-                {touchedNames}.
-              </Trans>
-            </span>
-          </p>
+          <Banner tone="warning" title={t`This import writes to protected environments directly`}>
+            <p>
+              <Trans>Without a change request: {touchedNames}</Trans>
+            </p>
+          </Banner>
         ) : null}
         <ImportWarnings result={result} />
         {moved ? (
-          <div
+          <Banner
+            tone="error"
             role="alert"
-            className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive/5 p-4 text-sm"
+            title={t`The project changed after this check, so nothing was imported.`}
           >
-            <p className="flex items-start gap-2 font-medium">
-              <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-              <Trans>
-                The project changed after this check, so nothing was imported. Check again to see
-                what the import would change now.
-              </Trans>
+            <p>
+              <Trans>Check again to see what the import would change now.</Trans>
             </p>
-            <div>
-              <Button variant="outline" onClick={again}>
-                <Trans>Check again</Trans>
-              </Button>
-            </div>
-          </div>
+          </Banner>
         ) : apply.isError ? (
           <ImportRefusal error={apply.error} />
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant={deletions > 0 ? "destructive" : "default"}
-            disabled={unchanged || apply.isPending}
-            onClick={() => apply.mutate(etag)}
-          >
-            <Trans>Apply</Trans>
-          </Button>
-        </div>
       </>
+    );
+    applyButton = (
+      <Button
+        variant={deletions > 0 ? "destructive" : "default"}
+        disabled={unchanged || moved || apply.isPending}
+        onClick={() => apply.mutate(etag)}
+      >
+        <Trans>Apply</Trans>
+      </Button>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm">
-        <Trans>
-          Document: <code className="font-mono">{name}</code>
-        </Trans>
-      </p>
-      <p className="text-sm">
-        {mode === "replace" ? <Trans>Mode: Replace</Trans> : <Trans>Mode: Merge</Trans>}
-      </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium">
+          <Trans>Project document</Trans>
+        </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 text-sm break-all">
+            <Trans>
+              Document: <code className="font-mono">{name}</code>
+            </Trans>
+          </p>
+          <Button variant="outline" size="sm" onClick={onBack} disabled={apply.isPending}>
+            <Trans>Choose another file</Trans>
+          </Button>
+        </div>
+      </div>
+      {/* An apply under way answers for the mode it was asked in; another mode would start a dry run under it. */}
+      {modeChoice(apply.isPending)}
       {body}
-      <div>
-        <Button variant="outline" onClick={onBack} disabled={apply.isPending}>
-          <Trans>Choose another file</Trans>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={again} disabled={checking || apply.isPending}>
+          <Trans>Check again</Trans>
         </Button>
+        {applyButton}
       </div>
     </div>
   );
@@ -348,17 +393,100 @@ export function ImportRefusal({ error }: { error: unknown }) {
 /** What a replace deletes, said before the list so it is not read past. */
 function Deletions({ count }: { count: number }) {
   return (
-    <div
+    <Banner
+      tone="error"
       role="alert"
-      className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/5 p-4 text-sm font-medium"
-    >
-      <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <Plural
-        value={count}
-        one="This import deletes # entity from the project. Deletions cannot be undone."
-        other="This import deletes # entities from the project. Deletions cannot be undone."
-      />
-    </div>
+      title={
+        <Plural
+          value={count}
+          one="This import deletes # entity from the project. Deletions cannot be undone."
+          other="This import deletes # entities from the project. Deletions cannot be undone."
+        />
+      }
+    />
+  );
+}
+
+type KindRow = { kind: ChangeKind; changes: ImportKindChanges };
+
+/**
+ * What an import creates, updates and deletes, one row for each kind a
+ * project document holds: how many of each, then every key with each
+ * update's patch. A kind the import leaves alone says so.
+ */
+export function ImportChangeTable({ result, caption }: { result: ImportResult; caption: string }) {
+  const { i18n, t } = useLingui();
+  const columns = useMemo<TableColumn<KindRow>[]>(
+    () => [
+      {
+        id: "kind",
+        header: t`Kind`,
+        cell: ({ row }) => (
+          <span className="font-medium whitespace-nowrap">
+            {i18n._(kindNames[row.original.kind])}
+          </span>
+        ),
+      },
+      {
+        id: "created",
+        header: t`Created`,
+        cell: ({ row }) => row.original.changes.created.length,
+      },
+      {
+        id: "updated",
+        header: t`Updated`,
+        cell: ({ row }) => row.original.changes.updated.length,
+      },
+      {
+        id: "deleted",
+        header: t`Deleted`,
+        cell: ({ row }) => {
+          const count = row.original.changes.deleted.length;
+          return count > 0 ? <span className="font-medium text-destructive">{count}</span> : count;
+        },
+      },
+      {
+        id: "detail",
+        header: t`Detail`,
+        cell: ({ row }) => <KindDetail changes={row.original.changes} />,
+      },
+    ],
+    [i18n, t],
+  );
+  return (
+    <Table
+      caption={caption}
+      hideCaption
+      columns={columns}
+      data={kindChanges(result)}
+      getRowId={(row) => row.kind}
+    />
+  );
+}
+
+function KindDetail({ changes }: { changes: ImportKindChanges }) {
+  const { t } = useLingui();
+  if (changes.created.length + changes.updated.length + changes.deleted.length === 0) {
+    return <span className="text-muted-foreground">{t`Unchanged`}</span>;
+  }
+  return (
+    <ul className="flex min-w-48 flex-col gap-2 py-1 text-sm">
+      {changes.created.map((key) => (
+        <li key={`created-${key}`} className="flex items-center gap-2">
+          <Badge>{t`Created`}</Badge>
+          <code className="font-mono break-all">{key}</code>
+        </li>
+      ))}
+      {changes.updated.map((update) => (
+        <UpdatedEntry key={`updated-${update.key}`} update={update} />
+      ))}
+      {changes.deleted.map((key) => (
+        <li key={`deleted-${key}`} className="flex items-center gap-2 font-medium text-destructive">
+          <Badge variant="destructive">{t`Deleted`}</Badge>
+          <code className="font-mono break-all">{key}</code>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -495,12 +623,13 @@ export function ImportWarnings({ result }: { result: ImportResult }) {
 }
 
 function Applied({ result, onAgain }: { result: ImportResult; onAgain: () => void }) {
+  const { t } = useLingui();
   return (
     <div className="flex flex-col gap-4">
       <p role="status" className="text-sm font-medium">
         <Trans>Imported.</Trans>
       </p>
-      <ImportChanges result={result} />
+      <ImportChangeTable result={result} caption={t`What the import changed`} />
       <ImportWarnings result={result} />
       <div>
         <Button variant="outline" onClick={onAgain}>

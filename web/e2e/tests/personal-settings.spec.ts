@@ -149,18 +149,22 @@ test.describe("personal settings", () => {
   test("switches to dark on the profile page and keeps it after a reload", async ({ page }) => {
     await signIn(page, grace);
     await page.goto("/settings/profile");
-    await page.getByRole("radio", { name: "Dark" }).check();
+    const theme = page.getByRole("group", { name: "Theme" });
+    await theme.getByRole("button", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await expect(theme.getByRole("button", { name: "Dark" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await personalMenu(page, grace.name).click();
     await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
     await page.keyboard.press("Escape");
-    await page.getByRole("radio", { name: "System" }).check();
+    await theme.getByRole("button", { name: "System" }).click();
   });
 
   test("refuses a weak or a wrong password, then changes it and signs in with the new one", async ({

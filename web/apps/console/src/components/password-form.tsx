@@ -3,12 +3,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { FormPage } from "@/components/ui/form-page";
+import { FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/errors";
 import { formRefusal } from "@/lib/problem-messages";
@@ -22,8 +24,10 @@ const fieldPointers = ["/current_password", "/new_password"];
  * Changing the member's password. Only the server judges the new password
  * against the policy, whose minimum an instance admin sets; the form asks
  * only for what is missing and that the new one was typed the same twice.
+ * The three fields sit side by side on a wide screen; `secondaryAction`,
+ * such as removing the password, goes before "Change password".
  */
-export function PasswordForm() {
+export function PasswordForm({ secondaryAction }: { secondaryAction?: ReactNode }) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
   const schema = z
@@ -59,39 +63,51 @@ export function PasswordForm() {
   const refusal = formRefusal(change.error, fieldPointers);
 
   return (
-    <FormPage
+    <form
+      noValidate
       onSubmit={form.handleSubmit((values) => change.mutate(values))}
-      submitLabel={<Trans>Change password</Trans>}
-      pending={change.isPending}
-      refusal={refusal}
+      className="flex flex-col gap-6"
     >
-      <Field
-        label={<Trans>Current password</Trans>}
-        error={errors.current_password?.message}
-        refusal={change.error}
-        pointer="/current_password"
-      >
-        <Input
-          type="password"
-          autoComplete="current-password"
-          {...form.register("current_password")}
-        />
-      </Field>
-      <Field
-        label={<Trans>New password</Trans>}
-        hint={<Trans>At least 12 characters, or as many as this instance asks for</Trans>}
-        error={errors.new_password?.message}
-        refusal={change.error}
-        pointer="/new_password"
-      >
-        <Input type="password" autoComplete="new-password" {...form.register("new_password")} />
-      </Field>
-      <Field
-        label={<Trans>Confirm the new password</Trans>}
-        error={errors.confirm_password?.message}
-      >
-        <Input type="password" autoComplete="new-password" {...form.register("confirm_password")} />
-      </Field>
-    </FormPage>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Field
+          label={<Trans>Current password</Trans>}
+          error={errors.current_password?.message}
+          refusal={change.error}
+          pointer="/current_password"
+        >
+          <Input
+            type="password"
+            autoComplete="current-password"
+            {...form.register("current_password")}
+          />
+        </Field>
+        <Field
+          label={<Trans>New password</Trans>}
+          hint={<Trans>At least 12 characters, or as many as this instance asks for</Trans>}
+          error={errors.new_password?.message}
+          refusal={change.error}
+          pointer="/new_password"
+        >
+          <Input type="password" autoComplete="new-password" {...form.register("new_password")} />
+        </Field>
+        <Field
+          label={<Trans>Confirm the new password</Trans>}
+          error={errors.confirm_password?.message}
+        >
+          <Input
+            type="password"
+            autoComplete="new-password"
+            {...form.register("confirm_password")}
+          />
+        </Field>
+      </div>
+      <FormRefusal refusal={refusal} />
+      <div className="flex flex-wrap justify-end gap-2">
+        {secondaryAction}
+        <Button type="submit" disabled={change.isPending}>
+          <Trans>Change password</Trans>
+        </Button>
+      </div>
+    </form>
   );
 }

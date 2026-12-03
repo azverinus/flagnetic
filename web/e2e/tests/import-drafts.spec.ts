@@ -33,6 +33,7 @@ async function owner(project: string, prefix: string, name: string) {
 }
 
 const importPage = (project: string) => `/projects/${project}/import-export`;
+const firebasePage = (project: string) => `/projects/${project}/import-export/firebase`;
 
 /** Reads a project document into the review step of the project import. */
 async function draftProjectImport(page: Page, project: string, name: string) {
@@ -46,7 +47,7 @@ async function draftProjectImport(page: Page, project: string, name: string) {
 
 /** Reads the template into the parameters step of the Firebase wizard. */
 async function draftFirebaseImport(page: Page, project: string) {
-  await page.goto(importPage(project));
+  await page.goto(firebasePage(project));
   await page.getByLabel("Remote Config template").setInputFiles(template);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("table", { name: "The parameters of the template" })).toBeVisible();
@@ -81,8 +82,12 @@ test.describe("the import wizards' drafts", () => {
     // Neither wizard resumes: both start at the upload, and nothing of the
     // first person's file is left in the tab.
     await expect(page.getByLabel("Project document")).toBeVisible();
-    await expect(page.getByLabel("Remote Config template")).toBeVisible();
     await expect(page.getByText("first-persons-document.json")).toHaveCount(0);
+    await page.goto(firebasePage(project));
+    await expect(page.getByLabel("Remote Config template")).toBeVisible();
+    await expect(page.getByRole("table", { name: "The parameters of the template" })).toHaveCount(
+      0,
+    );
     const kept = await page.evaluate(() => Object.keys(window.sessionStorage));
     expect(kept.filter((key) => key.startsWith("flagnetic.import"))).toEqual([]);
   });
