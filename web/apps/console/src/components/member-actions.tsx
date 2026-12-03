@@ -49,8 +49,9 @@ export type MemberActions = {
  * page header. Each change but editing is confirmed first, saying what it
  * does; a refusal, such as the last instance admin's, is explained in the
  * dialog that asked for it. What a provisioned member's directory decides
- * is offered disabled, its reason in the item's title and in the page's
- * banner.
+ * is offered disabled; the page's banner says why, since a disabled menu
+ * item takes neither the pointer nor the keyboard and so cannot carry the
+ * reason itself.
  */
 export function useMemberActions({ member, self }: MemberActionsProps): MemberActions {
   const { t } = useLingui();
@@ -183,8 +184,6 @@ export function useMemberActions({ member, self }: MemberActionsProps): MemberAc
     },
   };
   const confirm = confirming ? confirmation[confirming] : undefined;
-  const provider = member.provider ?? "";
-  const directoryReason = t`Provisioned by ${provider}: its directory decides their email, name and whether they are active.`;
 
   const items = memberActions(member).map((action) => {
     const owned = member.provider !== null && directoryOwns(action);
@@ -194,7 +193,6 @@ export function useMemberActions({ member, self }: MemberActionsProps): MemberAc
         {action === "deactivate" ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem
           disabled={owned}
-          title={owned ? directoryReason : undefined}
           className={cn(action === "deactivate" && "text-destructive focus:text-destructive")}
           onSelect={() => (action === "edit" ? setEditing(true) : setConfirming(action))}
         >

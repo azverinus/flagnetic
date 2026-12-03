@@ -18,7 +18,13 @@ export const Route = createFileRoute("/_signed-in/admin/members/$member/")({
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     typeof search.tab === "string" ? { tab: search.tab } : {},
   beforeLoad: ({ params, search }) => {
-    const to = tabs[search.tab as keyof typeof tabs] ?? tabs.sessions;
+    // Only the table's own keys name a tab: `?tab=constructor` or the like
+    // would otherwise read the object's prototype and redirect nowhere.
+    const tab = search.tab;
+    const to =
+      tab !== undefined && Object.hasOwn(tabs, tab)
+        ? tabs[tab as keyof typeof tabs]
+        : tabs.sessions;
     throw redirect({ to, params, replace: true });
   },
 });

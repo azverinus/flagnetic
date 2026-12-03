@@ -607,7 +607,6 @@ export const membersQuery = queryOptions<Member[]>({
   queryFn: async () => (await unwrap(listMembers())).items,
 });
 
-/** The members a search of the members screen finds, by text and by status. */
 /** The instance's members matching a text and any of the statuses given. */
 export function memberSearchQuery(search: { q?: string; status?: MemberStatus[] }) {
   return queryOptions<Member[]>({

@@ -6645,10 +6645,6 @@ msgstr "Провайдеры, которых можно привязать"
 msgid "Provisioned by {provider}"
 msgstr "Заведён провайдером {provider}"
 
-#: src/components/member-actions.tsx
-msgid "Provisioned by {provider}: its directory decides their email, name and whether they are active."
-msgstr "Заведён провайдером {provider}: его каталог определяет почту, имя участника и то, активен ли он."
-
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Provisioned by <0>{provider}</0>"
 msgstr "Заведён провайдером <0>{provider}</0>"

@@ -111,6 +111,15 @@ describe("a member's page", () => {
     expect(await screen.findByText("Grace Hopper holds no password.")).toBeVisible();
   });
 
+  it("opens on the sessions tab when the tab parameter names no tab", async () => {
+    fakeServer(routes);
+    const { router } = await renderRoute(`/admin/members/${grace.id}?tab=constructor`, admin());
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/admin/members/${grace.id}/sessions`),
+    );
+  });
+
   it("says who the member is in the header, and why the directory owns them", async () => {
     fakeServer(routes);
     await renderRoute(`/admin/members/${grace.id}/api-tokens`, admin());

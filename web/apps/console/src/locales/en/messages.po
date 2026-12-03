@@ -6645,10 +6645,6 @@ msgstr "Providers you can link"
 msgid "Provisioned by {provider}"
 msgstr "Provisioned by {provider}"
 
-#: src/components/member-actions.tsx
-msgid "Provisioned by {provider}: its directory decides their email, name and whether they are active."
-msgstr "Provisioned by {provider}: its directory decides their email, name and whether they are active."
-
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Provisioned by <0>{provider}</0>"
 msgstr "Provisioned by <0>{provider}</0>"

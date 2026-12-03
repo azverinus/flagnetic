@@ -286,18 +286,14 @@ describe("what an instance admin does to a member", () => {
   });
 
   describe("a member the directory provisions", () => {
-    it("disables the actions the directory owns and gives the reason", async () => {
+    it("disables the actions the directory owns", async () => {
       renderWithProviders(<MemberActions member={member({ provider: "acme" })} self={false} />);
       const menu = await openMenu(userEvent.setup());
 
       for (const name of ["Edit", "Deactivate"]) {
-        const item = within(menu).getByRole("menuitem", { name });
-        expect(item).toHaveAttribute("aria-disabled", "true");
-        expect(item).toHaveAttribute(
-          "title",
-          expect.stringMatching(
-            /provisioned by acme.*decides their email, name and whether they are active/i,
-          ),
+        expect(within(menu).getByRole("menuitem", { name })).toHaveAttribute(
+          "aria-disabled",
+          "true",
         );
       }
       // What the directory does not own stays available.

@@ -114,14 +114,15 @@ test.describe("SCIM tokens and provisioned members", () => {
 
     await row.getByRole("link", { name: userName }).click();
     await expect(heading(page, userName)).toBeVisible();
-    await expect(page.getByRole("note")).toContainText(`Provisioned by ${slug}`);
+    await expect(page.getByRole("region", { name: `Provisioned by ${slug}` })).toContainText(
+      "Its directory decides their email, name and whether they are active",
+    );
+    await page.getByRole("button", { name: "More actions" }).click();
     for (const name of ["Edit", "Deactivate"]) {
-      await expect(page.getByRole("button", { name })).toBeDisabled();
-      await expect(page.getByRole("button", { name })).toHaveAccessibleDescription(
-        /its directory decides their email, name and whether they are active/,
-      );
+      await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
     }
-    await expect(page.getByRole("button", { name: "Make instance admin" })).toBeEnabled();
+    await expect(page.getByRole("menuitem", { name: "Make instance admin" })).toBeEnabled();
+    await page.keyboard.press("Escape");
     await expectNoSeriousViolations(page, "a provisioned member's page");
 
     await page.goto(`/admin/auth-providers/${slug}`);
@@ -158,8 +159,12 @@ test.describe("SCIM tokens and provisioned members", () => {
 
       await page.goto(`/admin/members/${memberId}`);
       await expect(heading(page, userName)).toBeVisible();
-      await expect(page.getByRole("note")).toContainText(`Заведён провайдером ${slug}`);
-      await expect(page.getByRole("button", { name: "Деактивировать" })).toBeDisabled();
+      await expect(page.getByRole("region", { name: `Заведён провайдером ${slug}` })).toBeVisible();
+      await page.getByRole("button", { name: "Другие действия" }).click();
+      await expect(
+        page.getByRole("menuitem", { name: "Деактивировать", exact: true }),
+      ).toBeDisabled();
+      await page.keyboard.press("Escape");
       await expectNoSeriousViolations(page, "a provisioned member in Russian");
 
       await page.goto(`/admin/auth-providers/${slug}`);
