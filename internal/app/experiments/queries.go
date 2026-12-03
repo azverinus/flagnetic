@@ -24,16 +24,20 @@ func (h *GetExperiment) Handle(ctx context.Context, project workspace.ProjectID,
 
 // ExperimentFilter narrows a list of experiments; every field given applies.
 type ExperimentFilter struct {
-	// Status lists the experiments in that status; "" for any.
-	Status experiments.Status
-	// Flag lists the experiments comparing the flag with that key; "" for any.
-	Flag string
-	// Owner lists the experiments owned by that member; nil for any.
-	Owner *access.MemberID
-	// Tag lists the experiments carrying that tag, matched exactly; "" for any.
-	Tag string
+	// Statuses lists the experiments in one of those statuses; empty for
+	// any.
+	Statuses []experiments.Status
+	// Flags lists the experiments comparing the flag with one of those
+	// keys; empty for any.
+	Flags []string
+	// Owners lists the experiments owned by one of those members; empty for
+	// any.
+	Owners []access.MemberID
+	// Tags lists the experiments carrying one of those tags, matched
+	// exactly; empty for any.
+	Tags []string
 	// IncludeArchived lists archived experiments too. They are hidden
-	// otherwise, unless Status asks for them.
+	// otherwise, unless Statuses asks for them.
 	IncludeArchived bool
 	// PastExpectedEnd lists only the running experiments past their
 	// expected end, from the UTC day after it.

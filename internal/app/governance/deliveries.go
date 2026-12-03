@@ -114,8 +114,10 @@ func (h *RunFanOut) batch(ctx context.Context) (int, error) {
 // DeliveryFilter selects a subscription's deliveries; every field set
 // narrows the selection.
 type DeliveryFilter struct {
-	Status governance.DeliveryStatus
-	Type   string
+	// Statuses and Types select the deliveries in any of the statuses and
+	// of any of the event types; empty selects any.
+	Statuses []governance.DeliveryStatus
+	Types    []string
 	// From and To bound when a delivery was made, both included;
 	// zero for none.
 	From, To time.Time

@@ -3032,21 +3032,27 @@ export const zSmtpSettingsUpdateWritable = z.object({
 });
 
 /**
- * A member's identifier; their own changes and those of their personal access tokens.
+ * A member's identifier; their own changes and those of their personal
+ * access tokens. Up to 50, repeating the parameter, for the entries of
+ * any of them.
+ *
  */
-export const zAuditActor = z.uuid();
-
-export const zAuditActorKind = zActorKind;
-
-/**
- * An action, such as `environment.updated`.
- */
-export const zAuditAction = z.string();
+export const zAuditActor = z.array(z.uuid()).max(50);
 
 /**
- * A kind of entity, such as `environment`.
+ * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
  */
-export const zAuditEntityKind = z.string();
+export const zAuditActorKind = z.array(zActorKind).max(50);
+
+/**
+ * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
+ */
+export const zAuditAction = z.array(z.string()).max(50);
+
+/**
+ * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+ */
+export const zAuditEntityKind = z.array(z.string()).max(50);
 
 /**
  * An entity's identifier, which follows the entity whatever key it had.
@@ -3054,9 +3060,12 @@ export const zAuditEntityKind = z.string();
 export const zAuditEntityId = z.string();
 
 /**
- * An environment's identifier; entries addressing no environment are left out.
+ * An environment's identifier; entries addressing no environment are
+ * left out. Up to 50, repeating the parameter, for the entries of any
+ * of them.
+ *
  */
-export const zAuditEnvironment = z.uuid();
+export const zAuditEnvironment = z.array(z.uuid()).max(50);
 
 /**
  * The earliest time of an entry, included.
@@ -3857,12 +3866,15 @@ export const zListFlagsPath = z.object({
 
 export const zListFlagsQuery = z.object({
   q: z.string().optional(),
-  type: zFlagType.optional(),
-  tag: z.string().optional(),
-  owner: z.uuid().optional(),
+  type: z.array(zFlagType).max(50).optional(),
+  tag: z.array(z.string()).max(50).optional(),
+  owner: z.array(z.uuid()).max(50).optional(),
   archived: z.boolean().optional().default(false),
   environment: zKey.optional(),
-  state: z.enum(["on", "off", "rules", "rollout", "experiment"]).optional(),
+  state: z
+    .array(z.enum(["on", "off", "rules", "rollout", "experiment"]))
+    .max(50)
+    .optional(),
   differs_between: z.tuple([zKey, zKey]).optional(),
   sort: z.enum(["key", "name", "updated"]).optional().default("key"),
   cursor: z.string().optional(),
@@ -4107,10 +4119,10 @@ export const zListExperimentsPath = z.object({
 });
 
 export const zListExperimentsQuery = z.object({
-  status: zExperimentStatus.optional(),
-  flag: z.string().optional(),
-  owner: z.uuid().optional(),
-  tag: z.string().optional(),
+  status: z.array(zExperimentStatus).max(50).optional(),
+  flag: z.array(z.string()).max(50).optional(),
+  owner: z.array(z.uuid()).max(50).optional(),
+  tag: z.array(z.string()).max(50).optional(),
   include_archived: z.boolean().optional().default(false),
   past_expected_end: z.boolean().optional().default(false),
   awaiting_code_removal: z.boolean().optional().default(false),
@@ -4386,13 +4398,13 @@ export const zListChangeRequestsPath = z.object({
 });
 
 export const zListChangeRequestsQuery = z.object({
-  flag: z.string().optional(),
-  environment: z.string().optional(),
+  flag: z.array(z.string()).max(50).optional(),
+  environment: z.array(z.string()).max(50).optional(),
   segment: z.string().optional(),
   experiment: z.string().optional(),
-  kind: zChangeRequestKind.optional(),
-  state: zChangeRequestState.optional(),
-  author: z.uuid().optional(),
+  kind: z.array(zChangeRequestKind).max(50).optional(),
+  state: z.array(zChangeRequestState).max(50).optional(),
+  author: z.array(z.uuid()).max(50).optional(),
   awaiting_my_decision: z.boolean().optional(),
   scheduled: z.boolean().optional(),
   cursor: z.string().optional(),
@@ -4703,12 +4715,12 @@ export const zListProjectAuditEntriesPath = z.object({
 });
 
 export const zListProjectAuditEntriesQuery = z.object({
-  actor: z.uuid().optional(),
-  actor_kind: zActorKind.optional(),
-  action: z.string().optional(),
-  entity_kind: z.string().optional(),
+  actor: z.array(z.uuid()).max(50).optional(),
+  actor_kind: z.array(zActorKind).max(50).optional(),
+  action: z.array(z.string()).max(50).optional(),
+  entity_kind: z.array(z.string()).max(50).optional(),
   entity_id: z.string().optional(),
-  environment: z.uuid().optional(),
+  environment: z.array(z.uuid()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   q: z.string().optional(),
@@ -4728,12 +4740,12 @@ export const zExportProjectAuditEntriesPath = z.object({
 });
 
 export const zExportProjectAuditEntriesQuery = z.object({
-  actor: z.uuid().optional(),
-  actor_kind: zActorKind.optional(),
-  action: z.string().optional(),
-  entity_kind: z.string().optional(),
+  actor: z.array(z.uuid()).max(50).optional(),
+  actor_kind: z.array(zActorKind).max(50).optional(),
+  action: z.array(z.string()).max(50).optional(),
+  entity_kind: z.array(z.string()).max(50).optional(),
   entity_id: z.string().optional(),
-  environment: z.uuid().optional(),
+  environment: z.array(z.uuid()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   q: z.string().optional(),
@@ -4771,7 +4783,7 @@ export const zStreamProjectChangesPath = z.object({
 export const zStreamProjectChangesResponse = z.string();
 
 export const zListMembersQuery = z.object({
-  status: zMemberStatus.optional(),
+  status: z.array(zMemberStatus).max(50).optional(),
   q: z.string().optional(),
 });
 
@@ -5078,13 +5090,13 @@ export const zUpdateMailSettingsResponse = zSmtpSettings;
 export const zSendTestMailResponse = z.void();
 
 export const zListAuditEntriesQuery = z.object({
-  project: z.uuid().optional(),
-  actor: z.uuid().optional(),
-  actor_kind: zActorKind.optional(),
-  action: z.string().optional(),
-  entity_kind: z.string().optional(),
+  project: z.array(z.uuid()).max(50).optional(),
+  actor: z.array(z.uuid()).max(50).optional(),
+  actor_kind: z.array(zActorKind).max(50).optional(),
+  action: z.array(z.string()).max(50).optional(),
+  entity_kind: z.array(z.string()).max(50).optional(),
   entity_id: z.string().optional(),
-  environment: z.uuid().optional(),
+  environment: z.array(z.uuid()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   q: z.string().optional(),
@@ -5100,13 +5112,13 @@ export const zListAuditEntriesQuery = z.object({
 export const zListAuditEntriesResponse = zAuditEntryList;
 
 export const zExportAuditEntriesQuery = z.object({
-  project: z.uuid().optional(),
-  actor: z.uuid().optional(),
-  actor_kind: zActorKind.optional(),
-  action: z.string().optional(),
-  entity_kind: z.string().optional(),
+  project: z.array(z.uuid()).max(50).optional(),
+  actor: z.array(z.uuid()).max(50).optional(),
+  actor_kind: z.array(zActorKind).max(50).optional(),
+  action: z.array(z.string()).max(50).optional(),
+  entity_kind: z.array(z.string()).max(50).optional(),
   entity_id: z.string().optional(),
-  environment: z.uuid().optional(),
+  environment: z.array(z.uuid()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   q: z.string().optional(),
@@ -5217,8 +5229,8 @@ export const zListWebhookDeliveriesPath = z.object({
 });
 
 export const zListWebhookDeliveriesQuery = z.object({
-  status: zWebhookDeliveryStatus.optional(),
-  event_type: z.string().optional(),
+  status: z.array(zWebhookDeliveryStatus).max(50).optional(),
+  event_type: z.array(z.string()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   cursor: z.string().optional(),
@@ -5521,8 +5533,8 @@ export const zListInstanceWebhookDeliveriesPath = z.object({
 });
 
 export const zListInstanceWebhookDeliveriesQuery = z.object({
-  status: zWebhookDeliveryStatus.optional(),
-  event_type: z.string().optional(),
+  status: z.array(zWebhookDeliveryStatus).max(50).optional(),
+  event_type: z.array(z.string()).max(50).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   cursor: z.string().optional(),

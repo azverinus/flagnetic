@@ -426,7 +426,7 @@ func TestOnlyAnOwnerImportsAFirebaseTemplateAndIfMatchGuardsTheState(t *testing.
 	if f := getFlag(t, admin, k, "new_matching"); f.Owner != ownerID || f.Lifetime != management.LifetimeTemporary || f.ExpectedRemovalAt == nil {
 		t.Errorf("new_matching = owner %s, lifetime %s until %v, want the importing owner and the default lifetime", f.Owner, f.Lifetime, f.ExpectedRemovalAt)
 	}
-	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), k, &management.ListProjectAuditEntriesParams{Action: ptr("project.imported")}))
+	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), k, &management.ListProjectAuditEntriesParams{Action: &management.AuditAction{"project.imported"}}))
 	if entries.JSON200 == nil || len(entries.JSON200.Items) != 1 || field(entries.JSON200.Items[0].After, "source") != "firebase" ||
 		field(entries.JSON200.Items[0].After, "mode") != "merge" {
 		t.Errorf("project.imported entries = %s, want one with source firebase in merge mode", entries.Body)

@@ -301,15 +301,15 @@ func TestTheDeliveryLogIsFilteredAndPaged(t *testing.T) {
 	if raw(paged) != raw(all.Items) {
 		t.Errorf("pages of 3 = %s, want %s", raw(paged), raw(all.Items))
 	}
-	if got := list(management.ListWebhookDeliveriesParams{EventType: ptr("flag.created")}); len(got.Items) != 3 {
+	if got := list(management.ListWebhookDeliveriesParams{EventType: &[]string{"flag.created"}}); len(got.Items) != 3 {
 		t.Errorf("flag.created deliveries %s, want three", raw(got))
 	}
 	pending := management.WebhookDeliveryStatusPending
-	if got := list(management.ListWebhookDeliveriesParams{Status: &pending}); len(got.Items) != 4 {
+	if got := list(management.ListWebhookDeliveriesParams{Status: &[]management.WebhookDeliveryStatus{pending}}); len(got.Items) != 4 {
 		t.Errorf("pending deliveries %s, want four", raw(got))
 	}
 	succeeded := management.WebhookDeliveryStatusSucceeded
-	if got := list(management.ListWebhookDeliveriesParams{Status: &succeeded}); len(got.Items) != 0 {
+	if got := list(management.ListWebhookDeliveriesParams{Status: &[]management.WebhookDeliveryStatus{succeeded}}); len(got.Items) != 0 {
 		t.Errorf("succeeded deliveries %s, want none", raw(got))
 	}
 	before, after := start.Add(-time.Hour), time.Now().UTC().Add(time.Hour)
@@ -321,7 +321,7 @@ func TestTheDeliveryLogIsFilteredAndPaged(t *testing.T) {
 	}
 
 	for name, params := range map[string]management.ListWebhookDeliveriesParams{
-		"unknown status": {Status: ptr(management.WebhookDeliveryStatus("lost"))},
+		"unknown status": {Status: &[]management.WebhookDeliveryStatus{"lost"}},
 		"foreign cursor": {Cursor: ptr("not-a-cursor")},
 		"limit too big":  {Limit: ptr(201)},
 	} {

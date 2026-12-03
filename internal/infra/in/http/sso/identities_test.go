@@ -591,7 +591,7 @@ func TestReactivatingAMemberWhoseOnlyIdentityIsAtADisabledProviderInvitesThemAga
 // field key equals value.
 func (e env) auditedBefore(t *testing.T, action, key, value string) []map[string]any {
 	t.Helper()
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}
@@ -744,7 +744,7 @@ func TestUnlinkingTheLastIdentityAtAProviderTakesBackWhatItBrought(t *testing.T)
 func (e env) unlinkedAfter(t *testing.T, email string) any {
 	t.Helper()
 	action := "identity.unlinked"
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}

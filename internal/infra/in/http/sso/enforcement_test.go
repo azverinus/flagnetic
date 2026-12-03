@@ -202,7 +202,7 @@ func TestEnforcingADomainRefusesItsPasswordsWhileItsProviderStillSignsIn(t *test
 	})
 	t.Run("the change is audited with the settings before and after", func(t *testing.T) {
 		action := "auth_settings.updated"
-		res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+		res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 		if err != nil || res.JSON200 == nil || len(res.JSON200.Items) != 1 {
 			t.Fatalf("auth_settings.updated entries = %v: %s, want 1", err, res.Body)
 		}
@@ -536,7 +536,7 @@ func TestEnforcingADomainWhileLocalLoginIsOffNeedsAnIdentityItStillLetsIn(t *tes
 		t.Errorf("the keeper's password session after closing local login = %v, %v; want 401", res.StatusCode(), err)
 	}
 	action := "auth_settings.updated"
-	if audit, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action}); err != nil ||
+	if audit, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}}); err != nil ||
 		audit.JSON200 == nil || len(audit.JSON200.Items) != 1 {
 		t.Errorf("auth_settings.updated entries = %v: %s, want 1", err, audit.Body)
 	} else if after, _ := audit.JSON200.Items[0].After.(map[string]any); after["sessions_revoked"].(float64) < 1 {

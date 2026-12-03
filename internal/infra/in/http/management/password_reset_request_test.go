@@ -44,7 +44,7 @@ func startResetInstance(t *testing.T, mode testkit.MailpitMode, serverOpts ...te
 // instance's own admin: the instance has a database of its own.
 func (in smtpInstance) auditOf(t *testing.T, action, entityID string) []management.AuditEntry {
 	t.Helper()
-	res := do(in.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, EntityId: &entityID}))
+	res := do(in.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &entityID}))
 	if res.JSON200 == nil {
 		t.Fatalf("GET /audit = %d: %s", res.StatusCode(), res.Body)
 	}

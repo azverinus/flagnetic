@@ -253,7 +253,7 @@ func TestRevokingAKeySetsItsRevocationOnce(t *testing.T) {
 		t.Errorf("revoking again = %d %s, want the key unchanged", again.StatusCode(), again.Body)
 	}
 	revoked := "sdk_key.revoked"
-	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{Action: &revoked}))
+	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{Action: &management.AuditAction{revoked}}))
 	if got := actions(t, "revocations", entries); len(got) != 1 {
 		t.Errorf("revocations recorded %v, want one", got)
 	}
@@ -306,7 +306,7 @@ func TestAnUpdateRenamesAKeyAndReplacesItsRequiredAllowedOrigins(t *testing.T) {
 	// A change to the values the key has records nothing.
 	res = patch(`{"name": "shop", "allowed_origins": []}`)
 	updated := "sdk_key.updated"
-	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{Action: &updated}))
+	entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{Action: &management.AuditAction{updated}}))
 	if got := actions(t, "updates", entries); res.JSON200 == nil || len(got) != 2 {
 		t.Errorf("an update to the same values = %d, updates recorded %v, want the two that changed something", res.StatusCode(), got)
 	}
@@ -357,7 +357,7 @@ func TestEverySDKKeyChangeIsAuditedWithoutItsValue(t *testing.T) {
 	revoke(t, admin, p.Key, "staging", key)
 
 	kind, id := "sdk_key", key
-	res := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{EntityKind: &kind, EntityId: &id}))
+	res := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ListProjectAuditEntriesParams{EntityKind: &management.AuditEntityKind{kind}, EntityId: &id}))
 	if got := actions(t, "the key's entries", res); !slices.Equal(got, []string{"sdk_key.revoked", "sdk_key.updated", "sdk_key.rotated", "sdk_key.created"}) {
 		t.Fatalf("entries = %v", got)
 	}

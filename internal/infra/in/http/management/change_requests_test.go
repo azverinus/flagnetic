@@ -478,7 +478,7 @@ func TestAProjectTokenAuthorsItsOwnChangeRequests(t *testing.T) {
 		t.Errorf("the token cancelling = %d: %s", c.StatusCode(), c.Body)
 	}
 	author := cr.Author.Id
-	listed := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, &management.ListChangeRequestsParams{Author: &author}))
+	listed := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, &management.ListChangeRequestsParams{Author: &[]openapi_types.UUID{author}}))
 	if listed.JSON200 == nil || len(listed.JSON200.Items) != 1 || listed.JSON200.Items[0].Id != cr.Id {
 		t.Errorf("listed by the token = %d: %s", listed.StatusCode(), listed.Body)
 	}
@@ -517,12 +517,12 @@ func TestChangeRequestsAreListedNewestFirstByFilter(t *testing.T) {
 		want   []string
 	}{
 		"all":         {nil, []string{"Banner", "Staging", "First"}},
-		"flag":        {&management.ListChangeRequestsParams{Flag: ptr("checkout_title")}, []string{"Staging", "First"}},
-		"environment": {&management.ListChangeRequestsParams{Environment: ptr("staging")}, []string{"Staging"}},
-		"state":       {&management.ListChangeRequestsParams{State: &open}, []string{"Banner"}},
-		"draft kind":  {&management.ListChangeRequestsParams{State: &draft, Kind: &kind}, []string{"Staging", "First"}},
-		"author":      {&management.ListChangeRequestsParams{Author: &otherID}, []string{"Banner"}},
-		"unknown":     {&management.ListChangeRequestsParams{Flag: ptr("nothing")}, nil},
+		"flag":        {&management.ListChangeRequestsParams{Flag: &[]string{"checkout_title"}}, []string{"Staging", "First"}},
+		"environment": {&management.ListChangeRequestsParams{Environment: &[]string{"staging"}}, []string{"Staging"}},
+		"state":       {&management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{open}}, []string{"Banner"}},
+		"draft kind":  {&management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{draft}, Kind: &[]management.ChangeRequestKind{kind}}, []string{"Staging", "First"}},
+		"author":      {&management.ListChangeRequestsParams{Author: &[]openapi_types.UUID{otherID}}, []string{"Banner"}},
+		"unknown":     {&management.ListChangeRequestsParams{Flag: &[]string{"nothing"}}, nil},
 	} {
 		if got := list(tc.params); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
@@ -549,8 +549,8 @@ func TestChangeRequestsAreListedNewestFirstByFilter(t *testing.T) {
 	over := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, &management.ListChangeRequestsParams{Limit: ptr(201)}))
 	assertProblem(t, "a limit over 200", over.StatusCode(), over.Body, http.StatusBadRequest, "invalid_request")
 	for name, params := range map[string]*management.ListChangeRequestsParams{
-		"an unknown kind":  {Kind: ptr(management.ChangeRequestKind("flag"))},
-		"an unknown state": {State: ptr(management.ChangeRequestState("pending"))},
+		"an unknown kind":  {Kind: &[]management.ChangeRequestKind{"flag"}},
+		"an unknown state": {State: &[]management.ChangeRequestState{"pending"}},
 	} {
 		res := do(f.dev.ListChangeRequestsWithResponse(t.Context(), f.project.Key, params))
 		assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
@@ -600,11 +600,11 @@ func TestAwaitingMyDecisionListsTheOpenChangeRequestsTheCallerMayApprove(t *test
 	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{}); !slices.Equal(got, []openapi_types.UUID{byToken.Id, byDeveloper.Id}) {
 		t.Errorf("the maintainer's = %v, want the token's and the developer's open ones", got)
 	}
-	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{Environment: ptr("production")}); !slices.Equal(got, []openapi_types.UUID{byDeveloper.Id}) {
+	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{Environment: &[]string{"production"}}); !slices.Equal(got, []openapi_types.UUID{byDeveloper.Id}) {
 		t.Errorf("the maintainer's in production = %v, want the developer's", got)
 	}
 	approved := management.ChangeRequestStateApproved
-	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{State: &approved}); len(got) != 0 {
+	if got := awaiting(maintainer.ClientWithResponses, management.ListChangeRequestsParams{State: &[]management.ChangeRequestState{approved}}); len(got) != 0 {
 		t.Errorf("the maintainer's approved = %v, want none: only open ones await a decision", got)
 	}
 	if got := awaiting(f.dev.ClientWithResponses, management.ListChangeRequestsParams{}); len(got) != 0 {

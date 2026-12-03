@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"slices"
 	"unicode/utf8"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	appexperiments "github.com/azverinus/flagnetic/internal/app/experiments"
+	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/experiments"
 	"github.com/azverinus/flagnetic/internal/domain/flags"
 	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
@@ -25,16 +25,24 @@ const (
 // ListExperiments answers a page of the project's experiments by key.
 func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObject) (ListExperimentsResponseObject, error) {
 	page := appexperiments.ExperimentPage{Limit: defaultExperimentLimit}
-	page.Flag, page.Tag = valueOf(req.Params.Flag), valueOf(req.Params.Tag)
 	page.IncludeArchived = valueOr(req.Params.IncludeArchived, false)
 	page.PastExpectedEnd = valueOr(req.Params.PastExpectedEnd, false)
 	page.AwaitingCodeRemoval = valueOr(req.Params.AwaitingCodeRemoval, false)
-	page.Owner = ownerOf(req.Params.Owner)
-	if st := req.Params.Status; st != nil {
-		page.Status = experiments.Status(*st)
-		if !slices.Contains([]experiments.Status{experiments.StatusDraft, experiments.StatusRunning, experiments.StatusStopped, experiments.StatusArchived}, page.Status) {
-			return nil, flaghttp.InvalidRequest("status must be one of draft, running, stopped and archived")
-		}
+	statuses, err := filterValues("status", req.Params.Status, ExperimentStatus.Valid, "draft, running, stopped and archived")
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range statuses {
+		page.Statuses = append(page.Statuses, experiments.Status(st))
+	}
+	if page.Flags, err = filterValues("flag", req.Params.Flag, nil, ""); err != nil {
+		return nil, err
+	}
+	if page.Owners, err = filterIDs[access.Member]("owner", req.Params.Owner); err != nil {
+		return nil, err
+	}
+	if page.Tags, err = filterValues("tag", req.Params.Tag, nil, ""); err != nil {
+		return nil, err
 	}
 	if l := req.Params.Limit; l != nil {
 		if *l < 1 || *l > maxExperimentLimit {

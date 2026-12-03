@@ -365,7 +365,7 @@ func TestAnOverLongPasswordOpensNoSessionForAMemberWhosePasswordIsThePlaceholder
 func failuresOf(t *testing.T, m testkit.Member) []governance.Entry {
 	t.Helper()
 	entries, err := pggovernance.NewAuditLog(testkit.Pool(t)).Entries(t.Context(),
-		appgovernance.AuditFilter{Action: "auth.sign_in_failed", EntityID: m.ID.String()}, governance.EntryID{}, 10)
+		appgovernance.AuditFilter{Actions: []string{"auth.sign_in_failed"}, EntityID: m.ID.String()}, governance.EntryID{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

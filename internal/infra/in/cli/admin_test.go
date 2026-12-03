@@ -265,8 +265,8 @@ func signIn(t *testing.T, baseURL, email, password string) *testkit.Browser {
 // "actor action entity-key", read by the instance admin b is signed in as.
 func cliAudit(t *testing.T, b *testkit.Browser) []string {
 	t.Helper()
-	kind := management.AuditActorKind("cli")
-	res, err := b.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{ActorKind: &kind})
+	kind := management.ActorKind("cli")
+	res, err := b.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{ActorKind: &management.AuditActorKind{kind}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit: %v", err)
 	}
@@ -601,7 +601,7 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 func assertUnlockEntry(t *testing.T, b *testkit.Browser) {
 	t.Helper()
 	action := "auth_settings.unlocked"
-	res, err := b.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := b.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil || len(res.JSON200.Items) != 2 {
 		t.Fatalf("GET /audit: %v", err)
 	}

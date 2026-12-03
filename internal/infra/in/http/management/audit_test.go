@@ -90,13 +90,13 @@ func TestAuditFiltersSelectExactlyTheMatchingEntries(t *testing.T) {
 	}{
 		"nothing": {management.ListProjectAuditEntriesParams{},
 			[]string{"attribute.created", "unit_type.created", "environment.updated", "environment.created", "project.created"}},
-		"a member, through both their tokens": {management.ListProjectAuditEntriesParams{Actor: &l.adminID},
+		"a member, through both their tokens": {management.ListProjectAuditEntriesParams{Actor: &management.AuditActor{l.adminID}},
 			[]string{"environment.updated", "environment.created", "project.created"}},
-		"an actor kind":  {management.ListProjectAuditEntriesParams{ActorKind: &actorKind}, []string{"attribute.created", "unit_type.created", "environment.updated", "environment.created", "project.created"}},
-		"an action":      {management.ListProjectAuditEntriesParams{Action: ptr("environment.updated")}, []string{"environment.updated"}},
-		"an entity kind": {management.ListProjectAuditEntriesParams{EntityKind: ptr("environment")}, []string{"environment.updated", "environment.created"}},
+		"an actor kind":  {management.ListProjectAuditEntriesParams{ActorKind: &management.AuditActorKind{actorKind}}, []string{"attribute.created", "unit_type.created", "environment.updated", "environment.created", "project.created"}},
+		"an action":      {management.ListProjectAuditEntriesParams{Action: &management.AuditAction{"environment.updated"}}, []string{"environment.updated"}},
+		"an entity kind": {management.ListProjectAuditEntriesParams{EntityKind: &management.AuditEntityKind{"environment"}}, []string{"environment.updated", "environment.created"}},
 		"an entity":      {management.ListProjectAuditEntriesParams{EntityId: ptr(l.qa.Id.String())}, []string{"environment.updated", "environment.created"}},
-		"an environment": {management.ListProjectAuditEntriesParams{Environment: &qa}, []string{"environment.updated", "environment.created"}},
+		"an environment": {management.ListProjectAuditEntriesParams{Environment: &management.AuditEnvironment{qa}}, []string{"environment.updated", "environment.created"}},
 		"a period, both ends included": {management.ListProjectAuditEntriesParams{From: &from, To: &to},
 			[]string{"unit_type.created", "environment.updated", "environment.created"}},
 		"text in an entity key, whatever its case": {management.ListProjectAuditEntriesParams{Q: ptr("QA")}, []string{"environment.updated", "environment.created"}},
@@ -104,7 +104,7 @@ func TestAuditFiltersSelectExactlyTheMatchingEntries(t *testing.T) {
 		"text in an action":                        {management.ListProjectAuditEntriesParams{Q: ptr("unit_type.")}, []string{"unit_type.created"}},
 		"an underscore matches itself":             {management.ListProjectAuditEntriesParams{Q: ptr("plan_tier")}, []string{"attribute.created"}},
 		"wildcards match themselves":               {management.ListProjectAuditEntriesParams{Q: ptr("plan%tier")}, nil},
-		"filters together": {management.ListProjectAuditEntriesParams{Actor: &l.adminID, EntityKind: ptr("project")},
+		"filters together": {management.ListProjectAuditEntriesParams{Actor: &management.AuditActor{l.adminID}, EntityKind: &management.AuditEntityKind{"project"}},
 			[]string{"project.created"}},
 	} {
 		got := actions(t, name, do(l.admin.ListProjectAuditEntriesWithResponse(t.Context(), "mobile", &tc.params)))
@@ -138,7 +138,7 @@ func TestOneAuditEntryIsReadByIDWithinItsProject(t *testing.T) {
 	}
 
 	webEntry := do(l.admin.ListProjectAuditEntriesWithResponse(ctx, "web", &management.ListProjectAuditEntriesParams{})).JSON200.Items[0]
-	instance := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{ActorKind: ptr(management.ActorKind("cli"))}))
+	instance := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{ActorKind: &management.AuditActorKind{management.ActorKind("cli")}}))
 	for name, entry := range map[string]string{
 		"another project's entry": webEntry.Id.String(),
 		"an instance entry":       instance.JSON200.Items[0].Id.String(),
@@ -263,7 +263,7 @@ func TestInstanceAuditLogSpansEveryProjectAndTheEntriesWithNone(t *testing.T) {
 	if len(projects) != len(want) || projects["none"] != 2 || projects[l.mobile.Id.String()] != 5 || projects[l.web.Id.String()] != 1 {
 		t.Errorf("entries per project = %v, want %v", projects, want)
 	}
-	cli := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{ActorKind: ptr(management.ActorKind("cli"))}))
+	cli := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{ActorKind: &management.AuditActorKind{management.ActorKind("cli")}}))
 	var cliActions []string
 	for _, e := range cli.JSON200.Items {
 		cliActions = append(cliActions, e.Action)
@@ -275,14 +275,14 @@ func TestInstanceAuditLogSpansEveryProjectAndTheEntriesWithNone(t *testing.T) {
 		t.Errorf("command line entries = %v", cliActions)
 	}
 
-	web := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &l.web.Id}))
+	web := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{l.web.Id}}))
 	if web.JSON200 == nil || len(web.JSON200.Items) != 1 || web.JSON200.Items[0].Action != "project.created" {
 		t.Errorf("web's entries = %s", web.Body)
 	}
 	// A project that no longer exists, or never did, simply has no entries
 	// left to list.
 	unknown := openapi_types.UUID(id.New[struct{}](id.NewSource(l.clock)).Bytes())
-	none := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &unknown}))
+	none := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{unknown}}))
 	if none.JSON200 == nil || len(none.JSON200.Items) != 0 {
 		t.Errorf("an unknown project's entries = %d %s, want none", none.StatusCode(), none.Body)
 	}
@@ -415,7 +415,7 @@ func TestAnAuditEntryKeepsTheRequestIDOfATrustedProxyOnly(t *testing.T) {
 			t.Fatalf("%s: POST /projects = %d: %s", name, res.StatusCode(), res.Body)
 		}
 		answered := res.HTTPResponse.Header.Get("X-Request-ID")
-		entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), key, &management.ListProjectAuditEntriesParams{Action: ptr("project.created")})).JSON200.Items
+		entries := do(admin.ListProjectAuditEntriesWithResponse(t.Context(), key, &management.ListProjectAuditEntriesParams{Action: &management.AuditAction{"project.created"}})).JSON200.Items
 		if len(entries) != 1 || entries[0].RequestId == nil {
 			t.Fatalf("%s: entries = %+v, want one with a request ID", name, entries)
 		}

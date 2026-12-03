@@ -473,7 +473,7 @@ func TestExperimentChangeRequestsAreListedAndAuthoredByAProjectToken(t *testing.
 	}
 	// The change request names the experiment's flag, so listing by the flag
 	// finds it beside the flag's configuration change request.
-	byFlag := do(f.admin.ListChangeRequestsWithResponse(t.Context(), key, &management.ListChangeRequestsParams{Flag: ptr("checkout_title")}))
+	byFlag := do(f.admin.ListChangeRequestsWithResponse(t.Context(), key, &management.ListChangeRequestsParams{Flag: &[]string{"checkout_title"}}))
 	if byFlag.JSON200 == nil || !slices.ContainsFunc(byFlag.JSON200.Items, func(cr management.ChangeRequest) bool {
 		return cr.Id == other.Id && valueOr(cr.Flag) == "checkout_title"
 	}) {

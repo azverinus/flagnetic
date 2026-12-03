@@ -5402,13 +5402,13 @@ type WebhookWithSecret struct {
 type AttributeKey = string
 
 // AuditAction defines model for AuditAction.
-type AuditAction = string
+type AuditAction = []string
 
 // AuditActor defines model for AuditActor.
-type AuditActor = openapi_types.UUID
+type AuditActor = []openapi_types.UUID
 
 // AuditActorKind defines model for AuditActorKind.
-type AuditActorKind = ActorKind
+type AuditActorKind = []ActorKind
 
 // AuditChangeRequest defines model for AuditChangeRequest.
 type AuditChangeRequest = openapi_types.UUID
@@ -5417,10 +5417,10 @@ type AuditChangeRequest = openapi_types.UUID
 type AuditEntityID = string
 
 // AuditEntityKind defines model for AuditEntityKind.
-type AuditEntityKind = string
+type AuditEntityKind = []string
 
 // AuditEnvironment defines model for AuditEnvironment.
-type AuditEnvironment = openapi_types.UUID
+type AuditEnvironment = []openapi_types.UUID
 
 // AuditExportFormat defines model for AuditExportFormat.
 type AuditExportFormat string
@@ -5565,23 +5565,29 @@ type VersionMismatch = Problem
 
 // ListAuditEntriesParams defines parameters for ListAuditEntries.
 type ListAuditEntriesParams struct {
-	// Project The identifier of the project whose entries to list, kept by its entries after the project is gone.
-	Project *openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
+	// Project The identifier of a project whose entries to list, kept by its entries after the project is gone; any of these.
+	Project *[]openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
 
-	// Actor A member's identifier; their own changes and those of their personal access tokens.
-	Actor     *AuditActor     `form:"actor,omitempty" json:"actor,omitempty"`
+	// Actor A member's identifier; their own changes and those of their personal
+	// access tokens. Up to 50, repeating the parameter, for the entries of
+	// any of them.
+	Actor *AuditActor `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// ActorKind A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
 	ActorKind *AuditActorKind `form:"actor_kind,omitempty" json:"actor_kind,omitempty"`
 
-	// Action An action, such as `environment.updated`.
+	// Action An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
 	Action *AuditAction `form:"action,omitempty" json:"action,omitempty"`
 
-	// EntityKind A kind of entity, such as `environment`.
+	// EntityKind A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
 	EntityKind *AuditEntityKind `form:"entity_kind,omitempty" json:"entity_kind,omitempty"`
 
 	// EntityId An entity's identifier, which follows the entity whatever key it had.
 	EntityId *AuditEntityID `form:"entity_id,omitempty" json:"entity_id,omitempty"`
 
-	// Environment An environment's identifier; entries addressing no environment are left out.
+	// Environment An environment's identifier; entries addressing no environment are
+	// left out. Up to 50, repeating the parameter, for the entries of any
+	// of them.
 	Environment *AuditEnvironment `form:"environment,omitempty" json:"environment,omitempty"`
 
 	// From The earliest time of an entry, included.
@@ -5608,23 +5614,29 @@ type ListAuditEntriesParams struct {
 
 // ExportAuditEntriesParams defines parameters for ExportAuditEntries.
 type ExportAuditEntriesParams struct {
-	// Project The identifier of the project whose entries to download, kept by its entries after the project is gone.
-	Project *openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
+	// Project The identifier of a project whose entries to download, kept by its entries after the project is gone; any of these.
+	Project *[]openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
 
-	// Actor A member's identifier; their own changes and those of their personal access tokens.
-	Actor     *AuditActor     `form:"actor,omitempty" json:"actor,omitempty"`
+	// Actor A member's identifier; their own changes and those of their personal
+	// access tokens. Up to 50, repeating the parameter, for the entries of
+	// any of them.
+	Actor *AuditActor `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// ActorKind A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
 	ActorKind *AuditActorKind `form:"actor_kind,omitempty" json:"actor_kind,omitempty"`
 
-	// Action An action, such as `environment.updated`.
+	// Action An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
 	Action *AuditAction `form:"action,omitempty" json:"action,omitempty"`
 
-	// EntityKind A kind of entity, such as `environment`.
+	// EntityKind A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
 	EntityKind *AuditEntityKind `form:"entity_kind,omitempty" json:"entity_kind,omitempty"`
 
 	// EntityId An entity's identifier, which follows the entity whatever key it had.
 	EntityId *AuditEntityID `form:"entity_id,omitempty" json:"entity_id,omitempty"`
 
-	// Environment An environment's identifier; entries addressing no environment are left out.
+	// Environment An environment's identifier; entries addressing no environment are
+	// left out. Up to 50, repeating the parameter, for the entries of any
+	// of them.
 	Environment *AuditEnvironment `form:"environment,omitempty" json:"environment,omitempty"`
 
 	// From The earliest time of an entry, included.
@@ -5691,8 +5703,8 @@ type RevokeMySessionsParams struct {
 
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
-	// Status Only the members in this status.
-	Status *MemberStatus `form:"status,omitempty" json:"status,omitempty"`
+	// Status Only the members in one of these statuses, up to 50, repeating the parameter.
+	Status *[]MemberStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// Q Text found, whatever its case, in the member's email or display name.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -5771,20 +5783,26 @@ type UpdateAttributeParams struct {
 
 // ListProjectAuditEntriesParams defines parameters for ListProjectAuditEntries.
 type ListProjectAuditEntriesParams struct {
-	// Actor A member's identifier; their own changes and those of their personal access tokens.
-	Actor     *AuditActor     `form:"actor,omitempty" json:"actor,omitempty"`
+	// Actor A member's identifier; their own changes and those of their personal
+	// access tokens. Up to 50, repeating the parameter, for the entries of
+	// any of them.
+	Actor *AuditActor `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// ActorKind A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
 	ActorKind *AuditActorKind `form:"actor_kind,omitempty" json:"actor_kind,omitempty"`
 
-	// Action An action, such as `environment.updated`.
+	// Action An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
 	Action *AuditAction `form:"action,omitempty" json:"action,omitempty"`
 
-	// EntityKind A kind of entity, such as `environment`.
+	// EntityKind A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
 	EntityKind *AuditEntityKind `form:"entity_kind,omitempty" json:"entity_kind,omitempty"`
 
 	// EntityId An entity's identifier, which follows the entity whatever key it had.
 	EntityId *AuditEntityID `form:"entity_id,omitempty" json:"entity_id,omitempty"`
 
-	// Environment An environment's identifier; entries addressing no environment are left out.
+	// Environment An environment's identifier; entries addressing no environment are
+	// left out. Up to 50, repeating the parameter, for the entries of any
+	// of them.
 	Environment *AuditEnvironment `form:"environment,omitempty" json:"environment,omitempty"`
 
 	// From The earliest time of an entry, included.
@@ -5811,20 +5829,26 @@ type ListProjectAuditEntriesParams struct {
 
 // ExportProjectAuditEntriesParams defines parameters for ExportProjectAuditEntries.
 type ExportProjectAuditEntriesParams struct {
-	// Actor A member's identifier; their own changes and those of their personal access tokens.
-	Actor     *AuditActor     `form:"actor,omitempty" json:"actor,omitempty"`
+	// Actor A member's identifier; their own changes and those of their personal
+	// access tokens. Up to 50, repeating the parameter, for the entries of
+	// any of them.
+	Actor *AuditActor `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// ActorKind A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
 	ActorKind *AuditActorKind `form:"actor_kind,omitempty" json:"actor_kind,omitempty"`
 
-	// Action An action, such as `environment.updated`.
+	// Action An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
 	Action *AuditAction `form:"action,omitempty" json:"action,omitempty"`
 
-	// EntityKind A kind of entity, such as `environment`.
+	// EntityKind A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
 	EntityKind *AuditEntityKind `form:"entity_kind,omitempty" json:"entity_kind,omitempty"`
 
 	// EntityId An entity's identifier, which follows the entity whatever key it had.
 	EntityId *AuditEntityID `form:"entity_id,omitempty" json:"entity_id,omitempty"`
 
-	// Environment An environment's identifier; entries addressing no environment are left out.
+	// Environment An environment's identifier; entries addressing no environment are
+	// left out. Up to 50, repeating the parameter, for the entries of any
+	// of them.
 	Environment *AuditEnvironment `form:"environment,omitempty" json:"environment,omitempty"`
 
 	// From The earliest time of an entry, included.
@@ -5851,27 +5875,31 @@ type ExportProjectAuditEntriesParamsFormat string
 
 // ListChangeRequestsParams defines parameters for ListChangeRequests.
 type ListChangeRequestsParams struct {
-	// Flag Only those naming the flag with this key.
-	Flag *string `form:"flag,omitempty" json:"flag,omitempty"`
+	// Flag Only those naming the flag with one of these keys.
+	Flag *[]string `form:"flag,omitempty" json:"flag,omitempty"`
 
-	// Environment Only those naming the environment with this key.
-	Environment *string `form:"environment,omitempty" json:"environment,omitempty"`
+	// Environment Only those naming the environment with one of these keys.
+	Environment *[]string `form:"environment,omitempty" json:"environment,omitempty"`
 
 	// Segment Only those naming the segment with this key.
 	Segment *string `form:"segment,omitempty" json:"segment,omitempty"`
 
 	// Experiment Only those proposing a transition of the experiment with this key.
-	Experiment *string             `form:"experiment,omitempty" json:"experiment,omitempty"`
-	Kind       *ChangeRequestKind  `form:"kind,omitempty" json:"kind,omitempty"`
-	State      *ChangeRequestState `form:"state,omitempty" json:"state,omitempty"`
+	Experiment *string `form:"experiment,omitempty" json:"experiment,omitempty"`
 
-	// Author Only those authored by the member or the project token with this identifier.
-	Author *openapi_types.UUID `form:"author,omitempty" json:"author,omitempty"`
+	// Kind Only those of one of these kinds.
+	Kind *[]ChangeRequestKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// State Only those in one of these states.
+	State *[]ChangeRequestState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Author Only those authored by the member or the project token with one of these identifiers.
+	Author *[]openapi_types.UUID `form:"author,omitempty" json:"author,omitempty"`
 
 	// AwaitingMyDecision When true, only the open change requests the caller may approve
 	// or reject: those of others, for a member holding
 	// `change_request.approve`. None for anyone else, a project token
-	// included.
+	// included, and none when `state` leaves out `open`.
 	AwaitingMyDecision *bool `form:"awaiting_my_decision,omitempty" json:"awaiting_my_decision,omitempty"`
 
 	// Scheduled When true, only those with an apply time; when false, only those without one.
@@ -6035,17 +6063,17 @@ type GetEventVolumeParams struct {
 
 // ListExperimentsParams defines parameters for ListExperiments.
 type ListExperimentsParams struct {
-	// Status Lists the experiments in this status.
-	Status *ExperimentStatus `form:"status,omitempty" json:"status,omitempty"`
+	// Status Lists the experiments in one of these statuses.
+	Status *[]ExperimentStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// Flag The key of the flag the experiments compare; a flag the project does not have lists nothing.
-	Flag *string `form:"flag,omitempty" json:"flag,omitempty"`
+	// Flag The key of the flag the experiments compare, one of these; a flag the project does not have lists nothing.
+	Flag *[]string `form:"flag,omitempty" json:"flag,omitempty"`
 
-	// Owner The member owning the experiment.
-	Owner *openapi_types.UUID `form:"owner,omitempty" json:"owner,omitempty"`
+	// Owner The member owning the experiment, one of these.
+	Owner *[]openapi_types.UUID `form:"owner,omitempty" json:"owner,omitempty"`
 
-	// Tag A tag the experiment carries, matched exactly.
-	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+	// Tag A tag the experiment carries, matched exactly; any of these.
+	Tag *[]string `form:"tag,omitempty" json:"tag,omitempty"`
 
 	// IncludeArchived Lists archived experiments too.
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
@@ -6216,14 +6244,16 @@ type ExportProjectParamsFormat string
 type ListFlagsParams struct {
 	// Q Text the flag's key or name contains, ignoring case; `%`, `_`
 	// and `\` stand for themselves.
-	Q    *string   `form:"q,omitempty" json:"q,omitempty"`
-	Type *FlagType `form:"type,omitempty" json:"type,omitempty"`
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Tag A tag the flag carries, matched exactly.
-	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+	// Type The flag's type, one of these.
+	Type *[]FlagType `form:"type,omitempty" json:"type,omitempty"`
 
-	// Owner The member owning the flag.
-	Owner *openapi_types.UUID `form:"owner,omitempty" json:"owner,omitempty"`
+	// Tag A tag the flag carries, matched exactly; any of these.
+	Tag *[]string `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Owner The member owning the flag, one of these.
+	Owner *[]openapi_types.UUID `form:"owner,omitempty" json:"owner,omitempty"`
 
 	// Archived Lists the archived flags instead of the others.
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
@@ -6234,8 +6264,8 @@ type ListFlagsParams struct {
 	// State Lists the flags whose configuration in `environment` is on, is
 	// off, has rules, has a rule serving a rollout, or has a rule
 	// serving an experiment; rules count whether the flag is on or
-	// off.
-	State *ListFlagsParamsState `form:"state,omitempty" json:"state,omitempty"`
+	// off. Given several times, a flag in any of these states.
+	State *[]ListFlagsParamsState `form:"state,omitempty" json:"state,omitempty"`
 
 	// DiffersBetween Two environment keys, comma separated: lists the flags whose
 	// configurations differ between them in what their rulesets carry
@@ -6555,10 +6585,11 @@ type UpdateWebhookParams struct {
 
 // ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
 type ListWebhookDeliveriesParams struct {
-	Status *WebhookDeliveryStatus `form:"status,omitempty" json:"status,omitempty"`
+	// Status A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
+	Status *[]WebhookDeliveryStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// EventType An event type, such as `flag.kill_switch`.
-	EventType *string `form:"event_type,omitempty" json:"event_type,omitempty"`
+	// EventType An event type, such as `flag.kill_switch`; up to 50, repeating the parameter, for the deliveries of any of them.
+	EventType *[]string `form:"event_type,omitempty" json:"event_type,omitempty"`
 
 	// From The earliest time a delivery was made, included.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
@@ -6589,10 +6620,11 @@ type UpdateInstanceWebhookParams struct {
 
 // ListInstanceWebhookDeliveriesParams defines parameters for ListInstanceWebhookDeliveries.
 type ListInstanceWebhookDeliveriesParams struct {
-	Status *WebhookDeliveryStatus `form:"status,omitempty" json:"status,omitempty"`
+	// Status A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
+	Status *[]WebhookDeliveryStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// EventType An event type, such as `audit.entry`.
-	EventType *string `form:"event_type,omitempty" json:"event_type,omitempty"`
+	// EventType An event type, such as `audit.entry`; up to 50, repeating the parameter, for the deliveries of any of them.
+	EventType *[]string `form:"event_type,omitempty" json:"event_type,omitempty"`
 
 	// From The earliest time a delivery was made, included.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
@@ -7896,8 +7928,11 @@ type ClientInterface interface {
 	// ListAuditEntries The instance's audit log
 	//
 	// Every entry of the instance, of every project and of none (members,
-	// sign-ins, settings), newest first. `project` narrows it to one
-	// project's entries.
+	// sign-ins, settings), newest first, filtered by every parameter given.
+	// `project` narrows it to the entries of those projects. `project`,
+	// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+	// take up to 50 values, repeating the parameter, and list the entries
+	// matching any of them.
 	//
 	// Corresponds with GET /audit (the `ListAuditEntries` operationId).
 	ListAuditEntries(ctx context.Context, params *ListAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7922,7 +7957,7 @@ type ClientInterface interface {
 	// `too_many_exports` with `Retry-After`. A client that stops taking the
 	// download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 	//
-	// `project` narrows it to one project's entries.
+	// `project` narrows it to the entries of those projects.
 	//
 	// Corresponds with GET /audit/export (the `ExportAuditEntries` operationId).
 	ExportAuditEntries(ctx context.Context, params *ExportAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9321,8 +9356,11 @@ type ClientInterface interface {
 	// ListProjectAuditEntries The project's audit log
 	//
 	// Every change made in the project, newest first, filtered by every
-	// parameter given. Page with `cursor` set to the `next_cursor` of the
-	// previous page: entries written meanwhile never shift a page.
+	// parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+	// `environment` each take up to 50 values, repeating the parameter, and
+	// list the entries matching any of them. Page with `cursor` set to the
+	// `next_cursor` of the previous page, under the same filters: entries
+	// written meanwhile never shift a page.
 	//
 	// Corresponds with GET /projects/{project}/audit (the `ListProjectAuditEntries` operationId).
 	ListProjectAuditEntries(ctx context.Context, project ProjectKey, params *ListProjectAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9360,8 +9398,10 @@ type ClientInterface interface {
 	// ListChangeRequests The project's change requests
 	//
 	// The project's change requests, newest first, narrowed by every
-	// filter given. Page with `cursor` set to the `next_cursor` of the
-	// previous page.
+	// filter given; `flag`, `environment`, `kind`, `state` and `author`
+	// each take up to 50 values, repeating the parameter, and list the
+	// change requests matching any of them. Page with `cursor` set to the
+	// `next_cursor` of the previous page, under the same filters.
 	//
 	// Corresponds with GET /projects/{project}/change-requests (the `ListChangeRequests` operationId).
 	ListChangeRequests(ctx context.Context, project ProjectKey, params *ListChangeRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9884,8 +9924,10 @@ type ClientInterface interface {
 	// ListExperiments The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies. Archived experiments are
-	// left out unless `include_archived` is true or `status` is
+	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// and `tag` each take up to 50 values, repeating the parameter, and
+	// list the experiments matching any of them. Archived experiments are
+	// left out unless `include_archived` is true or `status` names
 	// `archived`. Page with `cursor` set to the `next_cursor` of the
 	// previous page, under the same filters.
 	//
@@ -10298,9 +10340,11 @@ type ClientInterface interface {
 	// ListFlags The project's flags
 	//
 	// The project's flags, each with its flag state in every environment,
-	// in the order `sort` names. Every filter given applies. Page with
+	// in the order `sort` names. Every filter given applies; `type`,
+	// `tag`, `owner` and `state` each take up to 50 values, repeating the
+	// parameter, and list the flags matching any of them. Page with
 	// `cursor` set to the `next_cursor` of the previous page, under the
-	// same `sort`; a cursor of another sort, `state` without
+	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
 	// different environments is `invalid_request`, and an environment
 	// the project does not have is `not_found`.
@@ -11919,7 +11963,8 @@ type ClientInterface interface {
 	// filtered by every parameter given: one delivery per event the
 	// subscription wanted when the event happened, pending until it is
 	// sent. Page with `cursor` set to the `next_cursor` of the previous
-	// page: deliveries made meanwhile never shift a page.
+	// page, under the same filters: deliveries made meanwhile never shift a
+	// page.
 	//
 	// Corresponds with GET /projects/{project}/webhooks/{webhook}/deliveries (the `ListWebhookDeliveries` operationId).
 	ListWebhookDeliveries(ctx context.Context, project ProjectKey, webhook WebhookID, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12117,8 +12162,11 @@ type ClientInterface interface {
 // ListAuditEntries The instance's audit log
 //
 // Every entry of the instance, of every project and of none (members,
-// sign-ins, settings), newest first. `project` narrows it to one
-// project's entries.
+// sign-ins, settings), newest first, filtered by every parameter given.
+// `project` narrows it to the entries of those projects. `project`,
+// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+// take up to 50 values, repeating the parameter, and list the entries
+// matching any of them.
 //
 // Corresponds with GET /audit (the `ListAuditEntries` operationId).
 func (c *Client) ListAuditEntries(ctx context.Context, params *ListAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12153,7 +12201,7 @@ func (c *Client) ListAuditEntries(ctx context.Context, params *ListAuditEntriesP
 // `too_many_exports` with `Retry-After`. A client that stops taking the
 // download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 //
-// `project` narrows it to one project's entries.
+// `project` narrows it to the entries of those projects.
 //
 // Corresponds with GET /audit/export (the `ExportAuditEntries` operationId).
 func (c *Client) ExportAuditEntries(ctx context.Context, params *ExportAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14492,8 +14540,11 @@ func (c *Client) UpdateAttribute(ctx context.Context, project ProjectKey, attrib
 // ListProjectAuditEntries The project's audit log
 //
 // Every change made in the project, newest first, filtered by every
-// parameter given. Page with `cursor` set to the `next_cursor` of the
-// previous page: entries written meanwhile never shift a page.
+// parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+// `environment` each take up to 50 values, repeating the parameter, and
+// list the entries matching any of them. Page with `cursor` set to the
+// `next_cursor` of the previous page, under the same filters: entries
+// written meanwhile never shift a page.
 //
 // Corresponds with GET /projects/{project}/audit (the `ListProjectAuditEntries` operationId).
 func (c *Client) ListProjectAuditEntries(ctx context.Context, project ProjectKey, params *ListProjectAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14561,8 +14612,10 @@ func (c *Client) GetProjectAuditEntry(ctx context.Context, project ProjectKey, e
 // ListChangeRequests The project's change requests
 //
 // The project's change requests, newest first, narrowed by every
-// filter given. Page with `cursor` set to the `next_cursor` of the
-// previous page.
+// filter given; `flag`, `environment`, `kind`, `state` and `author`
+// each take up to 50 values, repeating the parameter, and list the
+// change requests matching any of them. Page with `cursor` set to the
+// `next_cursor` of the previous page, under the same filters.
 //
 // Corresponds with GET /projects/{project}/change-requests (the `ListChangeRequests` operationId).
 func (c *Client) ListChangeRequests(ctx context.Context, project ProjectKey, params *ListChangeRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15455,8 +15508,10 @@ func (c *Client) GetEventVolume(ctx context.Context, project ProjectKey, params 
 // ListExperiments The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies. Archived experiments are
-// left out unless `include_archived` is true or `status` is
+// lower case). Every filter given applies; `status`, `flag`, `owner`
+// and `tag` each take up to 50 values, repeating the parameter, and
+// list the experiments matching any of them. Archived experiments are
+// left out unless `include_archived` is true or `status` names
 // `archived`. Page with `cursor` set to the `next_cursor` of the
 // previous page, under the same filters.
 //
@@ -16099,9 +16154,11 @@ func (c *Client) ExportProject(ctx context.Context, project ProjectKey, params *
 // ListFlags The project's flags
 //
 // The project's flags, each with its flag state in every environment,
-// in the order `sort` names. Every filter given applies. Page with
+// in the order `sort` names. Every filter given applies; `type`,
+// `tag`, `owner` and `state` each take up to 50 values, repeating the
+// parameter, and list the flags matching any of them. Page with
 // `cursor` set to the `next_cursor` of the previous page, under the
-// same `sort`; a cursor of another sort, `state` without
+// same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
 // different environments is `invalid_request`, and an environment
 // the project does not have is `not_found`.
@@ -18630,7 +18687,8 @@ func (c *Client) UpdateWebhook(ctx context.Context, project ProjectKey, webhook 
 // filtered by every parameter given: one delivery per event the
 // subscription wanted when the event happened, pending until it is
 // sent. Page with `cursor` set to the `next_cursor` of the previous
-// page: deliveries made meanwhile never shift a page.
+// page, under the same filters: deliveries made meanwhile never shift a
+// page.
 //
 // Corresponds with GET /projects/{project}/webhooks/{webhook}/deliveries (the `ListWebhookDeliveries` operationId).
 func (c *Client) ListWebhookDeliveries(ctx context.Context, project ProjectKey, webhook WebhookID, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19064,7 +19122,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.Project != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19076,7 +19134,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.Actor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19088,7 +19146,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.ActorKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19100,7 +19158,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.Action != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19112,7 +19170,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.EntityKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19136,7 +19194,7 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		if params.Environment != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19274,7 +19332,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.Project != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19286,7 +19344,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.Actor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19298,7 +19356,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.ActorKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19310,7 +19368,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.Action != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19322,7 +19380,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.EntityKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19346,7 +19404,7 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 
 		if params.Environment != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21039,7 +21097,7 @@ func NewListMembersRequest(server string, params *ListMembersParams) (*http.Requ
 
 		if params.Status != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22266,7 +22324,7 @@ func NewListProjectAuditEntriesRequest(server string, project ProjectKey, params
 
 		if params.Actor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22278,7 +22336,7 @@ func NewListProjectAuditEntriesRequest(server string, project ProjectKey, params
 
 		if params.ActorKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22290,7 +22348,7 @@ func NewListProjectAuditEntriesRequest(server string, project ProjectKey, params
 
 		if params.Action != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22302,7 +22360,7 @@ func NewListProjectAuditEntriesRequest(server string, project ProjectKey, params
 
 		if params.EntityKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22326,7 +22384,7 @@ func NewListProjectAuditEntriesRequest(server string, project ProjectKey, params
 
 		if params.Environment != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22471,7 +22529,7 @@ func NewExportProjectAuditEntriesRequest(server string, project ProjectKey, para
 
 		if params.Actor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22483,7 +22541,7 @@ func NewExportProjectAuditEntriesRequest(server string, project ProjectKey, para
 
 		if params.ActorKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor_kind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22495,7 +22553,7 @@ func NewExportProjectAuditEntriesRequest(server string, project ProjectKey, para
 
 		if params.Action != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22507,7 +22565,7 @@ func NewExportProjectAuditEntriesRequest(server string, project ProjectKey, para
 
 		if params.EntityKind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_kind", *params.EntityKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22531,7 +22589,7 @@ func NewExportProjectAuditEntriesRequest(server string, project ProjectKey, para
 
 		if params.Environment != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22705,7 +22763,7 @@ func NewListChangeRequestsRequest(server string, project ProjectKey, params *Lis
 
 		if params.Flag != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flag", *params.Flag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flag", *params.Flag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22717,7 +22775,7 @@ func NewListChangeRequestsRequest(server string, project ProjectKey, params *Lis
 
 		if params.Environment != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22753,7 +22811,7 @@ func NewListChangeRequestsRequest(server string, project ProjectKey, params *Lis
 
 		if params.Kind != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22765,7 +22823,7 @@ func NewListChangeRequestsRequest(server string, project ProjectKey, params *Lis
 
 		if params.State != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22777,7 +22835,7 @@ func NewListChangeRequestsRequest(server string, project ProjectKey, params *Lis
 
 		if params.Author != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "author", *params.Author, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "author", *params.Author, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24236,7 +24294,7 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 
 		if params.Status != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24248,7 +24306,7 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 
 		if params.Flag != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flag", *params.Flag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flag", *params.Flag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24260,7 +24318,7 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 
 		if params.Owner != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24272,7 +24330,7 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 
 		if params.Tag != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25435,7 +25493,7 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 
 		if params.Type != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25447,7 +25505,7 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 
 		if params.Tag != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25459,7 +25517,7 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 
 		if params.Owner != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25495,7 +25553,7 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 
 		if params.State != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28966,7 +29024,7 @@ func NewListWebhookDeliveriesRequest(server string, project ProjectKey, webhook 
 
 		if params.Status != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28978,7 +29036,7 @@ func NewListWebhookDeliveriesRequest(server string, project ProjectKey, webhook 
 
 		if params.EventType != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "event_type", *params.EventType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "event_type", *params.EventType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29557,7 +29615,7 @@ func NewListInstanceWebhookDeliveriesRequest(server string, webhook WebhookID, p
 
 		if params.Status != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29569,7 +29627,7 @@ func NewListInstanceWebhookDeliveriesRequest(server string, webhook WebhookID, p
 
 		if params.EventType != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "event_type", *params.EventType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "event_type", *params.EventType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29872,8 +29930,11 @@ type ClientWithResponsesInterface interface {
 	// ListAuditEntriesWithResponse The instance's audit log
 	//
 	// Every entry of the instance, of every project and of none (members,
-	// sign-ins, settings), newest first. `project` narrows it to one
-	// project's entries.
+	// sign-ins, settings), newest first, filtered by every parameter given.
+	// `project` narrows it to the entries of those projects. `project`,
+	// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+	// take up to 50 values, repeating the parameter, and list the entries
+	// matching any of them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -29900,7 +29961,7 @@ type ClientWithResponsesInterface interface {
 	// `too_many_exports` with `Retry-After`. A client that stops taking the
 	// download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 	//
-	// `project` narrows it to one project's entries.
+	// `project` narrows it to the entries of those projects.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31401,8 +31462,11 @@ type ClientWithResponsesInterface interface {
 	// ListProjectAuditEntriesWithResponse The project's audit log
 	//
 	// Every change made in the project, newest first, filtered by every
-	// parameter given. Page with `cursor` set to the `next_cursor` of the
-	// previous page: entries written meanwhile never shift a page.
+	// parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+	// `environment` each take up to 50 values, repeating the parameter, and
+	// list the entries matching any of them. Page with `cursor` set to the
+	// `next_cursor` of the previous page, under the same filters: entries
+	// written meanwhile never shift a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31446,8 +31510,10 @@ type ClientWithResponsesInterface interface {
 	// ListChangeRequestsWithResponse The project's change requests
 	//
 	// The project's change requests, newest first, narrowed by every
-	// filter given. Page with `cursor` set to the `next_cursor` of the
-	// previous page.
+	// filter given; `flag`, `environment`, `kind`, `state` and `author`
+	// each take up to 50 values, repeating the parameter, and list the
+	// change requests matching any of them. Page with `cursor` set to the
+	// `next_cursor` of the previous page, under the same filters.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32004,8 +32070,10 @@ type ClientWithResponsesInterface interface {
 	// ListExperimentsWithResponse The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies. Archived experiments are
-	// left out unless `include_archived` is true or `status` is
+	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// and `tag` each take up to 50 values, repeating the parameter, and
+	// list the experiments matching any of them. Archived experiments are
+	// left out unless `include_archived` is true or `status` names
 	// `archived`. Page with `cursor` set to the `next_cursor` of the
 	// previous page, under the same filters.
 	//
@@ -32444,9 +32512,11 @@ type ClientWithResponsesInterface interface {
 	// ListFlagsWithResponse The project's flags
 	//
 	// The project's flags, each with its flag state in every environment,
-	// in the order `sort` names. Every filter given applies. Page with
+	// in the order `sort` names. Every filter given applies; `type`,
+	// `tag`, `owner` and `state` each take up to 50 values, repeating the
+	// parameter, and list the flags matching any of them. Page with
 	// `cursor` set to the `next_cursor` of the previous page, under the
-	// same `sort`; a cursor of another sort, `state` without
+	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
 	// different environments is `invalid_request`, and an environment
 	// the project does not have is `not_found`.
@@ -34145,7 +34215,8 @@ type ClientWithResponsesInterface interface {
 	// filtered by every parameter given: one delivery per event the
 	// subscription wanted when the event happened, pending until it is
 	// sent. Page with `cursor` set to the `next_cursor` of the previous
-	// page: deliveries made meanwhile never shift a page.
+	// page, under the same filters: deliveries made meanwhile never shift a
+	// page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -51073,8 +51144,11 @@ func (r TestInstanceWebhookResponse) ContentType() string {
 // ListAuditEntriesWithResponse The instance's audit log
 //
 // Every entry of the instance, of every project and of none (members,
-// sign-ins, settings), newest first. `project` narrows it to one
-// project's entries.
+// sign-ins, settings), newest first, filtered by every parameter given.
+// `project` narrows it to the entries of those projects. `project`,
+// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+// take up to 50 values, repeating the parameter, and list the entries
+// matching any of them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -51107,7 +51181,7 @@ func (c *ClientWithResponses) ListAuditEntriesWithResponse(ctx context.Context, 
 // `too_many_exports` with `Retry-After`. A client that stops taking the
 // download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 //
-// `project` narrows it to one project's entries.
+// `project` narrows it to the entries of those projects.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -53172,8 +53246,11 @@ func (c *ClientWithResponses) UpdateAttributeWithResponse(ctx context.Context, p
 // ListProjectAuditEntriesWithResponse The project's audit log
 //
 // Every change made in the project, newest first, filtered by every
-// parameter given. Page with `cursor` set to the `next_cursor` of the
-// previous page: entries written meanwhile never shift a page.
+// parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+// `environment` each take up to 50 values, repeating the parameter, and
+// list the entries matching any of them. Page with `cursor` set to the
+// `next_cursor` of the previous page, under the same filters: entries
+// written meanwhile never shift a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -53235,8 +53312,10 @@ func (c *ClientWithResponses) GetProjectAuditEntryWithResponse(ctx context.Conte
 // ListChangeRequestsWithResponse The project's change requests
 //
 // The project's change requests, newest first, narrowed by every
-// filter given. Page with `cursor` set to the `next_cursor` of the
-// previous page.
+// filter given; `flag`, `environment`, `kind`, `state` and `author`
+// each take up to 50 values, repeating the parameter, and list the
+// change requests matching any of them. Page with `cursor` set to the
+// `next_cursor` of the previous page, under the same filters.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -54015,8 +54094,10 @@ func (c *ClientWithResponses) GetEventVolumeWithResponse(ctx context.Context, pr
 // ListExperimentsWithResponse The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies. Archived experiments are
-// left out unless `include_archived` is true or `status` is
+// lower case). Every filter given applies; `status`, `flag`, `owner`
+// and `tag` each take up to 50 values, repeating the parameter, and
+// list the experiments matching any of them. Archived experiments are
+// left out unless `include_archived` is true or `status` names
 // `archived`. Page with `cursor` set to the `next_cursor` of the
 // previous page, under the same filters.
 //
@@ -54593,9 +54674,11 @@ func (c *ClientWithResponses) ExportProjectWithResponse(ctx context.Context, pro
 // ListFlagsWithResponse The project's flags
 //
 // The project's flags, each with its flag state in every environment,
-// in the order `sort` names. Every filter given applies. Page with
+// in the order `sort` names. Every filter given applies; `type`,
+// `tag`, `owner` and `state` each take up to 50 values, repeating the
+// parameter, and list the flags matching any of them. Page with
 // `cursor` set to the `next_cursor` of the previous page, under the
-// same `sort`; a cursor of another sort, `state` without
+// same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
 // different environments is `invalid_request`, and an environment
 // the project does not have is `not_found`.
@@ -56840,7 +56923,8 @@ func (c *ClientWithResponses) UpdateWebhookWithResponse(ctx context.Context, pro
 // filtered by every parameter given: one delivery per event the
 // subscription wanted when the event happened, pending until it is
 // sent. Page with `cursor` set to the `next_cursor` of the previous
-// page: deliveries made meanwhile never shift a page.
+// page, under the same filters: deliveries made meanwhile never shift a
+// page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73092,7 +73176,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "project" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73105,7 +73189,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "actor" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73118,7 +73202,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "actor_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73131,7 +73215,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "action" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73144,7 +73228,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "entity_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73170,7 +73254,7 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "environment" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73294,7 +73378,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "project" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73307,7 +73391,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "actor" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73320,7 +73404,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "actor_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73333,7 +73417,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "action" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73346,7 +73430,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "entity_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -73372,7 +73456,7 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "environment" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -74411,7 +74495,7 @@ func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Re
 
 	// ------------- Optional query parameter "status" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75324,7 +75408,7 @@ func (siw *ServerInterfaceWrapper) ListProjectAuditEntries(w http.ResponseWriter
 
 	// ------------- Optional query parameter "actor" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75337,7 +75421,7 @@ func (siw *ServerInterfaceWrapper) ListProjectAuditEntries(w http.ResponseWriter
 
 	// ------------- Optional query parameter "actor_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75350,7 +75434,7 @@ func (siw *ServerInterfaceWrapper) ListProjectAuditEntries(w http.ResponseWriter
 
 	// ------------- Optional query parameter "action" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75363,7 +75447,7 @@ func (siw *ServerInterfaceWrapper) ListProjectAuditEntries(w http.ResponseWriter
 
 	// ------------- Optional query parameter "entity_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75389,7 +75473,7 @@ func (siw *ServerInterfaceWrapper) ListProjectAuditEntries(w http.ResponseWriter
 
 	// ------------- Optional query parameter "environment" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75522,7 +75606,7 @@ func (siw *ServerInterfaceWrapper) ExportProjectAuditEntries(w http.ResponseWrit
 
 	// ------------- Optional query parameter "actor" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75535,7 +75619,7 @@ func (siw *ServerInterfaceWrapper) ExportProjectAuditEntries(w http.ResponseWrit
 
 	// ------------- Optional query parameter "actor_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_kind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75548,7 +75632,7 @@ func (siw *ServerInterfaceWrapper) ExportProjectAuditEntries(w http.ResponseWrit
 
 	// ------------- Optional query parameter "action" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75561,7 +75645,7 @@ func (siw *ServerInterfaceWrapper) ExportProjectAuditEntries(w http.ResponseWrit
 
 	// ------------- Optional query parameter "entity_kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_kind", r.URL.Query(), &params.EntityKind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75587,7 +75671,7 @@ func (siw *ServerInterfaceWrapper) ExportProjectAuditEntries(w http.ResponseWrit
 
 	// ------------- Optional query parameter "environment" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75742,7 +75826,7 @@ func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "flag" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "flag", r.URL.Query(), &params.Flag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "flag", r.URL.Query(), &params.Flag, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75755,7 +75839,7 @@ func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "environment" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75794,7 +75878,7 @@ func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "kind" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75807,7 +75891,7 @@ func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "state" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -75820,7 +75904,7 @@ func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *
 
 	// ------------- Optional query parameter "author" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -77049,7 +77133,7 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// ------------- Optional query parameter "status" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -77062,7 +77146,7 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// ------------- Optional query parameter "flag" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "flag", r.URL.Query(), &params.Flag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "flag", r.URL.Query(), &params.Flag, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -77075,7 +77159,7 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// ------------- Optional query parameter "owner" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "owner", r.URL.Query(), &params.Owner, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "owner", r.URL.Query(), &params.Owner, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -77088,7 +77172,7 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// ------------- Optional query parameter "tag" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -78084,7 +78168,7 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 
 	// ------------- Optional query parameter "type" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -78097,7 +78181,7 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 
 	// ------------- Optional query parameter "tag" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -78110,7 +78194,7 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 
 	// ------------- Optional query parameter "owner" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "owner", r.URL.Query(), &params.Owner, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "owner", r.URL.Query(), &params.Owner, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -78149,7 +78233,7 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 
 	// ------------- Optional query parameter "state" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -80997,7 +81081,7 @@ func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, 
 
 	// ------------- Optional query parameter "status" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -81010,7 +81094,7 @@ func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, 
 
 	// ------------- Optional query parameter "event_type" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "event_type", r.URL.Query(), &params.EventType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "event_type", r.URL.Query(), &params.EventType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -81455,7 +81539,7 @@ func (siw *ServerInterfaceWrapper) ListInstanceWebhookDeliveries(w http.Response
 
 	// ------------- Optional query parameter "status" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -81468,7 +81552,7 @@ func (siw *ServerInterfaceWrapper) ListInstanceWebhookDeliveries(w http.Response
 
 	// ------------- Optional query parameter "event_type" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "event_type", r.URL.Query(), &params.EventType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "event_type", r.URL.Query(), &params.EventType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

@@ -381,21 +381,21 @@ func TestListingExperimentsFiltersByStatusFlagOwnerTagAndArchived(t *testing.T) 
 	}{
 		{"no filter hides the archived", management.ListExperimentsParams{}, []string{"a_checkout", "b_mobile"}},
 		{"include_archived", management.ListExperimentsParams{IncludeArchived: ptr(true)}, []string{"a_checkout", "b_mobile", "c_other"}},
-		{"status draft", management.ListExperimentsParams{Status: &draft}, []string{"a_checkout", "b_mobile"}},
-		{"status running", management.ListExperimentsParams{Status: &running}, nil},
-		{"status archived alone", management.ListExperimentsParams{Status: &archived}, []string{"c_other"}},
-		{"flag", management.ListExperimentsParams{Flag: ptr("checkout_title")}, []string{"a_checkout", "b_mobile"}},
-		{"a flag the project lacks", management.ListExperimentsParams{Flag: ptr("absent")}, nil},
-		{"owner", management.ListExperimentsParams{Owner: &devID}, []string{"b_mobile"}},
-		{"owner admin", management.ListExperimentsParams{Owner: &adminID}, []string{"a_checkout"}},
-		{"tag", management.ListExperimentsParams{Tag: ptr("web")}, []string{"a_checkout"}},
-		{"tag with archived", management.ListExperimentsParams{Tag: ptr("web"), IncludeArchived: ptr(true)}, []string{"a_checkout", "c_other"}},
-		{"several filters", management.ListExperimentsParams{Flag: ptr("checkout_title"), Owner: &devID, Tag: ptr("mobile")}, []string{"b_mobile"}},
-		{"a tag matches exactly", management.ListExperimentsParams{Tag: ptr("web ")}, nil},
+		{"status draft", management.ListExperimentsParams{Status: &[]management.ExperimentStatus{draft}}, []string{"a_checkout", "b_mobile"}},
+		{"status running", management.ListExperimentsParams{Status: &[]management.ExperimentStatus{running}}, nil},
+		{"status archived alone", management.ListExperimentsParams{Status: &[]management.ExperimentStatus{archived}}, []string{"c_other"}},
+		{"flag", management.ListExperimentsParams{Flag: &[]string{"checkout_title"}}, []string{"a_checkout", "b_mobile"}},
+		{"a flag the project lacks", management.ListExperimentsParams{Flag: &[]string{"absent"}}, nil},
+		{"owner", management.ListExperimentsParams{Owner: &[]openapi_types.UUID{devID}}, []string{"b_mobile"}},
+		{"owner admin", management.ListExperimentsParams{Owner: &[]openapi_types.UUID{adminID}}, []string{"a_checkout"}},
+		{"tag", management.ListExperimentsParams{Tag: &[]string{"web"}}, []string{"a_checkout"}},
+		{"tag with archived", management.ListExperimentsParams{Tag: &[]string{"web"}, IncludeArchived: ptr(true)}, []string{"a_checkout", "c_other"}},
+		{"several filters", management.ListExperimentsParams{Flag: &[]string{"checkout_title"}, Owner: &[]openapi_types.UUID{devID}, Tag: &[]string{"mobile"}}, []string{"b_mobile"}},
+		{"a tag matches exactly", management.ListExperimentsParams{Tag: &[]string{"web "}}, nil},
 		// Page by page, a filter narrows every page, not only the first.
-		{"flag one per page", management.ListExperimentsParams{Flag: ptr("checkout_title"), Limit: ptr(1)}, []string{"a_checkout", "b_mobile"}},
-		{"tag with archived one per page", management.ListExperimentsParams{Tag: ptr("web"), IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
-		{"owner one per page", management.ListExperimentsParams{Owner: &adminID, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
+		{"flag one per page", management.ListExperimentsParams{Flag: &[]string{"checkout_title"}, Limit: ptr(1)}, []string{"a_checkout", "b_mobile"}},
+		{"tag with archived one per page", management.ListExperimentsParams{Tag: &[]string{"web"}, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
+		{"owner one per page", management.ListExperimentsParams{Owner: &[]openapi_types.UUID{adminID}, IncludeArchived: ptr(true), Limit: ptr(1)}, []string{"a_checkout", "c_other"}},
 	} {
 		if got := keys(c.what, c.params); !slices.Equal(got, c.want) {
 			t.Errorf("%s: experiments = %v, want %v", c.what, got, c.want)
@@ -413,7 +413,7 @@ func TestListingExperimentsFiltersByStatusFlagOwnerTagAndArchived(t *testing.T) 
 	}
 
 	bad := management.ExperimentStatus("paused")
-	res := do(f.admin.ListExperimentsWithResponse(t.Context(), f.project.Key, &management.ListExperimentsParams{Status: &bad}))
+	res := do(f.admin.ListExperimentsWithResponse(t.Context(), f.project.Key, &management.ListExperimentsParams{Status: &[]management.ExperimentStatus{bad}}))
 	assertProblem(t, "an unknown status", res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
 }
 

@@ -80,7 +80,7 @@ func TestReadingAndUpdatingEveryAuthSetting(t *testing.T) {
 	putSettings(t, admin, want) // the same settings again change nothing
 
 	action := "auth_settings.updated"
-	res, err := admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}

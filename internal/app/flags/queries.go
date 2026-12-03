@@ -85,16 +85,17 @@ type FlagPage struct {
 	// Text is contained in the key or the name of every flag listed,
 	// ignoring case; "" for any.
 	Text string
-	// Type, Tag and Owner, when set, are every listed flag's.
-	Type  flags.Type
-	Tag   string
-	Owner *access.MemberID
+	// Types, Tags and Owners, when not empty, list the flags of one of the
+	// types, carrying one of the tags and owned by one of the members.
+	Types  []flags.Type
+	Tags   []string
+	Owners []access.MemberID
 	// Archived lists the archived flags instead of the others.
 	Archived bool
-	// Environment is the key of the environment State is judged in; ""
-	// for none. State is "" for any.
+	// Environment is the key of the environment States are judged in; ""
+	// for none. States list the flags in any of them there; empty for any.
 	Environment string
-	State       StateFilter
+	States      []StateFilter
 	// DiffersBetween are the keys of two environments every listed flag's
 	// configurations differ between in what their rulesets carry; nil for
 	// no comparison.
@@ -131,13 +132,13 @@ type ListedFlag struct {
 type FlagQuery struct {
 	Project  workspace.ProjectID
 	Text     string
-	Type     flags.Type
-	Tag      string
-	Owner    *access.MemberID
+	Types    []flags.Type
+	Tags     []string
+	Owners   []access.MemberID
 	Archived bool
-	// In is the environment State is judged in, nil for no state filter.
-	In    *workspace.EnvironmentID
-	State StateFilter
+	// In is the environment States are judged in, nil for no state filter.
+	In     *workspace.EnvironmentID
+	States []StateFilter
 	// Compared are the two environments whose configurations a comparison
 	// reads, nil for none.
 	Compared *[2]workspace.EnvironmentID
@@ -185,12 +186,12 @@ func NewListFlags(snapshots Snapshotter, environments Environments, store FlagLi
 // read in one more query.
 func (h *ListFlags) Handle(ctx context.Context, project workspace.ProjectID, p FlagPage) ([]ListedFlag, *FlagCursor, error) {
 	q := FlagQuery{
-		Project: project, Text: p.Text, Type: p.Type, Tag: p.Tag, Owner: p.Owner, Archived: p.Archived,
-		State: p.State, Sort: p.Sort, After: p.After, Limit: p.Limit + 1,
+		Project: project, Text: p.Text, Types: p.Types, Tags: p.Tags, Owners: p.Owners, Archived: p.Archived,
+		States: p.States, Sort: p.Sort, After: p.After, Limit: p.Limit + 1,
 	}
 	var page []ListedFlag
 	err := h.snapshots.Snapshot(ctx, func(ctx context.Context) error {
-		if p.State != "" || p.Environment != "" || p.DiffersBetween != nil {
+		if len(p.States) > 0 || p.Environment != "" || p.DiffersBetween != nil {
 			if err := h.findEnvironments(ctx, project, p, &q); err != nil {
 				return err
 			}
@@ -258,7 +259,7 @@ func (h *ListFlags) findEnvironments(ctx context.Context, project workspace.Proj
 		if in, err = find(p.Environment); err != nil {
 			return err
 		}
-		if p.State != "" {
+		if len(p.States) > 0 {
 			q.In = &in
 		}
 	}

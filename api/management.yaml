@@ -2301,9 +2301,11 @@ paths:
       summary: The project's flags
       description: |
         The project's flags, each with its flag state in every environment,
-        in the order `sort` names. Every filter given applies. Page with
+        in the order `sort` names. Every filter given applies; `type`,
+        `tag`, `owner` and `state` each take up to 50 values, repeating the
+        parameter, and list the flags matching any of them. Page with
         `cursor` set to the `next_cursor` of the previous page, under the
-        same `sort`; a cursor of another sort, `state` without
+        same `sort` and filters; a cursor of another sort, `state` without
         `environment`, or `differs_between` naming other than two
         different environments is `invalid_request`, and an environment
         the project does not have is `not_found`.
@@ -2319,19 +2321,35 @@ paths:
             type: string
         - name: type
           in: query
+          description: The flag's type, one of these.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/FlagType"
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/FlagType"
         - name: tag
           in: query
-          description: A tag the flag carries, matched exactly.
+          description: A tag the flag carries, matched exactly; any of these.
+          style: form
+          explode: true
           schema:
-            type: string
+            type: array
+            maxItems: 50
+            items:
+              type: string
         - name: owner
           in: query
-          description: The member owning the flag.
+          description: The member owning the flag, one of these.
+          style: form
+          explode: true
           schema:
-            type: string
-            format: uuid
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
         - name: archived
           in: query
           description: Lists the archived flags instead of the others.
@@ -2349,10 +2367,15 @@ paths:
             Lists the flags whose configuration in `environment` is on, is
             off, has rules, has a rule serving a rollout, or has a rule
             serving an experiment; rules count whether the flag is on or
-            off.
+            off. Given several times, a flag in any of these states.
+          style: form
+          explode: true
           schema:
-            type: string
-            enum: ["on", "off", rules, rollout, experiment]
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              enum: ["on", "off", rules, rollout, experiment]
         - name: differs_between
           in: query
           description: |
@@ -3090,8 +3113,10 @@ paths:
       summary: The project's experiments
       description: |
         The project's experiments by key in byte order (capitals before
-        lower case). Every filter given applies. Archived experiments are
-        left out unless `include_archived` is true or `status` is
+        lower case). Every filter given applies; `status`, `flag`, `owner`
+        and `tag` each take up to 50 values, repeating the parameter, and
+        list the experiments matching any of them. Archived experiments are
+        left out unless `include_archived` is true or `status` names
         `archived`. Page with `cursor` set to the `next_cursor` of the
         previous page, under the same filters.
       x-permission: project.read
@@ -3099,25 +3124,45 @@ paths:
       parameters:
         - name: status
           in: query
-          description: Lists the experiments in this status.
+          description: Lists the experiments in one of these statuses.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/ExperimentStatus"
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/ExperimentStatus"
         - name: flag
           in: query
-          description: The key of the flag the experiments compare; a flag the project does not have lists nothing.
+          description: The key of the flag the experiments compare, one of these; a flag the project does not have lists nothing.
+          style: form
+          explode: true
           schema:
-            type: string
+            type: array
+            maxItems: 50
+            items:
+              type: string
         - name: owner
           in: query
-          description: The member owning the experiment.
+          description: The member owning the experiment, one of these.
+          style: form
+          explode: true
           schema:
-            type: string
-            format: uuid
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
         - name: tag
           in: query
-          description: A tag the experiment carries, matched exactly.
+          description: A tag the experiment carries, matched exactly; any of these.
+          style: form
+          explode: true
           schema:
-            type: string
+            type: array
+            maxItems: 50
+            items:
+              type: string
         - name: include_archived
           in: query
           description: Lists archived experiments too.
@@ -4037,21 +4082,33 @@ paths:
       summary: The project's change requests
       description: |
         The project's change requests, newest first, narrowed by every
-        filter given. Page with `cursor` set to the `next_cursor` of the
-        previous page.
+        filter given; `flag`, `environment`, `kind`, `state` and `author`
+        each take up to 50 values, repeating the parameter, and list the
+        change requests matching any of them. Page with `cursor` set to the
+        `next_cursor` of the previous page, under the same filters.
       x-permission: project.read
       tags: [change-requests]
       parameters:
         - name: flag
           in: query
-          description: Only those naming the flag with this key.
+          description: Only those naming the flag with one of these keys.
+          style: form
+          explode: true
           schema:
-            type: string
+            type: array
+            maxItems: 50
+            items:
+              type: string
         - name: environment
           in: query
-          description: Only those naming the environment with this key.
+          description: Only those naming the environment with one of these keys.
+          style: form
+          explode: true
           schema:
-            type: string
+            type: array
+            maxItems: 50
+            items:
+              type: string
         - name: segment
           in: query
           description: Only those naming the segment with this key.
@@ -4064,25 +4121,42 @@ paths:
             type: string
         - name: kind
           in: query
+          description: Only those of one of these kinds.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/ChangeRequestKind"
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/ChangeRequestKind"
         - name: state
           in: query
+          description: Only those in one of these states.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/ChangeRequestState"
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/ChangeRequestState"
         - name: author
           in: query
-          description: Only those authored by the member or the project token with this identifier.
+          description: Only those authored by the member or the project token with one of these identifiers.
+          style: form
+          explode: true
           schema:
-            type: string
-            format: uuid
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
         - name: awaiting_my_decision
           in: query
           description: |
             When true, only the open change requests the caller may approve
             or reject: those of others, for a member holding
             `change_request.approve`. None for anyone else, a project token
-            included.
+            included, and none when `state` leaves out `open`.
           schema:
             type: boolean
         - name: scheduled
@@ -5012,8 +5086,11 @@ paths:
       summary: The project's audit log
       description: |
         Every change made in the project, newest first, filtered by every
-        parameter given. Page with `cursor` set to the `next_cursor` of the
-        previous page: entries written meanwhile never shift a page.
+        parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+        `environment` each take up to 50 values, repeating the parameter, and
+        list the entries matching any of them. Page with `cursor` set to the
+        `next_cursor` of the previous page, under the same filters: entries
+        written meanwhile never shift a page.
       x-permission: project.read
       tags: [audit]
       parameters:
@@ -5239,9 +5316,14 @@ paths:
       parameters:
         - name: status
           in: query
-          description: Only the members in this status.
+          description: Only the members in one of these statuses, up to 50, repeating the parameter.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/MemberStatus"
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/MemberStatus"
         - name: q
           in: query
           description: Text found, whatever its case, in the member's email or display name.
@@ -6331,17 +6413,25 @@ paths:
       summary: The instance's audit log
       description: |
         Every entry of the instance, of every project and of none (members,
-        sign-ins, settings), newest first. `project` narrows it to one
-        project's entries.
+        sign-ins, settings), newest first, filtered by every parameter given.
+        `project` narrows it to the entries of those projects. `project`,
+        `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+        take up to 50 values, repeating the parameter, and list the entries
+        matching any of them.
       x-permission: instance_admin
       tags: [audit]
       parameters:
         - name: project
           in: query
-          description: The identifier of the project whose entries to list, kept by its entries after the project is gone.
+          description: The identifier of a project whose entries to list, kept by its entries after the project is gone; any of these.
+          style: form
+          explode: true
           schema:
-            type: string
-            format: uuid
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
         - $ref: "#/components/parameters/AuditActor"
         - $ref: "#/components/parameters/AuditActorKind"
         - $ref: "#/components/parameters/AuditAction"
@@ -6393,16 +6483,21 @@ paths:
         `too_many_exports` with `Retry-After`. A client that stops taking the
         download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 
-        `project` narrows it to one project's entries.
+        `project` narrows it to the entries of those projects.
       x-permission: instance_admin
       tags: [audit]
       parameters:
         - name: project
           in: query
-          description: The identifier of the project whose entries to download, kept by its entries after the project is gone.
+          description: The identifier of a project whose entries to download, kept by its entries after the project is gone; any of these.
+          style: form
+          explode: true
           schema:
-            type: string
-            format: uuid
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
         - $ref: "#/components/parameters/AuditActor"
         - $ref: "#/components/parameters/AuditActorKind"
         - $ref: "#/components/parameters/AuditAction"
@@ -6747,19 +6842,31 @@ paths:
         filtered by every parameter given: one delivery per event the
         subscription wanted when the event happened, pending until it is
         sent. Page with `cursor` set to the `next_cursor` of the previous
-        page: deliveries made meanwhile never shift a page.
+        page, under the same filters: deliveries made meanwhile never shift a
+        page.
       x-permission: webhook.manage
       tags: [webhooks]
       parameters:
       - name: status
         in: query
+        description: A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
+        style: form
+        explode: true
         schema:
-          $ref: "#/components/schemas/WebhookDeliveryStatus"
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/WebhookDeliveryStatus"
       - name: event_type
         in: query
-        description: An event type, such as `flag.kill_switch`.
+        description: An event type, such as `flag.kill_switch`; up to 50, repeating the parameter, for the deliveries of any of them.
+        style: form
+        explode: true
         schema:
-          type: string
+          type: array
+          maxItems: 50
+          items:
+            type: string
       - name: from
         in: query
         description: The earliest time a delivery was made, included.
@@ -7720,13 +7827,24 @@ paths:
       parameters:
       - name: status
         in: query
+        description: A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
+        style: form
+        explode: true
         schema:
-          $ref: "#/components/schemas/WebhookDeliveryStatus"
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/WebhookDeliveryStatus"
       - name: event_type
         in: query
-        description: An event type, such as `audit.entry`.
+        description: An event type, such as `audit.entry`; up to 50, repeating the parameter, for the deliveries of any of them.
+        style: form
+        explode: true
         schema:
-          type: string
+          type: array
+          maxItems: 50
+          items:
+            type: string
       - name: from
         in: query
         description: The earliest time a delivery was made, included.
@@ -7823,27 +7941,51 @@ components:
     AuditActor:
       name: actor
       in: query
-      description: A member's identifier; their own changes and those of their personal access tokens.
+      description: |
+        A member's identifier; their own changes and those of their personal
+        access tokens. Up to 50, repeating the parameter, for the entries of
+        any of them.
+      style: form
+      explode: true
       schema:
-        type: string
-        format: uuid
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          format: uuid
     AuditActorKind:
       name: actor_kind
       in: query
+      description: A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
+      style: form
+      explode: true
       schema:
-        $ref: "#/components/schemas/ActorKind"
+        type: array
+        maxItems: 50
+        items:
+          $ref: "#/components/schemas/ActorKind"
     AuditAction:
       name: action
       in: query
-      description: An action, such as `environment.updated`.
+      description: An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
+      style: form
+      explode: true
       schema:
-        type: string
+        type: array
+        maxItems: 50
+        items:
+          type: string
     AuditEntityKind:
       name: entity_kind
       in: query
-      description: A kind of entity, such as `environment`.
+      description: A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+      style: form
+      explode: true
       schema:
-        type: string
+        type: array
+        maxItems: 50
+        items:
+          type: string
     AuditEntityID:
       name: entity_id
       in: query
@@ -7853,10 +7995,18 @@ components:
     AuditEnvironment:
       name: environment
       in: query
-      description: An environment's identifier; entries addressing no environment are left out.
+      description: |
+        An environment's identifier; entries addressing no environment are
+        left out. Up to 50, repeating the parameter, for the entries of any
+        of them.
+      style: form
+      explode: true
       schema:
-        type: string
-        format: uuid
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          format: uuid
     AuditFrom:
       name: from
       in: query

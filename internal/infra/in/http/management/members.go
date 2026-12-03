@@ -9,18 +9,17 @@ import (
 	appaccess "github.com/azverinus/flagnetic/internal/app/access"
 	appworkspace "github.com/azverinus/flagnetic/internal/app/workspace"
 	"github.com/azverinus/flagnetic/internal/domain/access"
-	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
 )
 
 // ListMembers answers the instance's members.
 func (a *api) ListMembers(ctx context.Context, req ListMembersRequestObject) (ListMembersResponseObject, error) {
 	var f appaccess.MemberFilter
-	if s := req.Params.Status; s != nil {
-		status, ok := access.ParseMemberStatus(string(*s))
-		if !ok {
-			return nil, flaghttp.InvalidRequest("status must be invited, active or deactivated")
-		}
-		f.Status = status
+	statuses, err := filterValues("status", req.Params.Status, MemberStatus.Valid, "invited, active and deactivated")
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range statuses {
+		f.Statuses = append(f.Statuses, access.MemberStatus(s))
 	}
 	if req.Params.Q != nil {
 		f.Q = *req.Params.Q

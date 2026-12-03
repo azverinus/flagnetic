@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"io"
 	"net"
 	"net/http"
@@ -84,7 +85,7 @@ func TestTheProjectAuditLogDownloadsAsJSONLinesEachLineTheEntryTheAPIReads(t *te
 func TestADownloadAppliesTheFiltersOfTheList(t *testing.T) {
 	l := writeAuditLog(t)
 	res := do(l.admin.ExportProjectAuditEntriesWithResponse(t.Context(), "mobile", &management.ExportProjectAuditEntriesParams{
-		EntityKind: ptr("environment"), Q: ptr("qa"),
+		EntityKind: &management.AuditEntityKind{"environment"}, Q: ptr("qa"),
 	}))
 	if res.StatusCode() != http.StatusOK {
 		t.Fatalf("export: status = %d, body %s", res.StatusCode(), res.Body)
@@ -193,7 +194,7 @@ func TestADownloadAboveTheCapIsRefusedBeforeAnythingIsSent(t *testing.T) {
 	if cd := res.HTTPResponse.Header.Get("Content-Disposition"); cd != "" {
 		t.Errorf("Content-Disposition = %q on a refusal", cd)
 	}
-	within := do(admin.ExportProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ExportProjectAuditEntriesParams{EntityKind: ptr("environment")}))
+	within := do(admin.ExportProjectAuditEntriesWithResponse(t.Context(), p.Key, &management.ExportProjectAuditEntriesParams{EntityKind: &management.AuditEntityKind{"environment"}}))
 	if within.StatusCode() != http.StatusOK || bytes.Count(within.Body, []byte("\n")) != 3 {
 		t.Errorf("exactly the cap: status = %d, body %s", within.StatusCode(), within.Body)
 	}
@@ -209,7 +210,7 @@ func TestTheInstanceAuditLogDownloadsForAnInstanceAdminAlone(t *testing.T) {
 	refused := do(owner.ExportAuditEntriesWithResponse(ctx, &management.ExportAuditEntriesParams{}))
 	assertProblem(t, "a project owner", refused.StatusCode(), refused.Body, http.StatusForbidden, "forbidden")
 
-	res := do(l.admin.ExportAuditEntriesWithResponse(ctx, &management.ExportAuditEntriesParams{Project: &l.mobile.Id}))
+	res := do(l.admin.ExportAuditEntriesWithResponse(ctx, &management.ExportAuditEntriesParams{Project: &[]openapi_types.UUID{l.mobile.Id}}))
 	if res.StatusCode() != http.StatusOK {
 		t.Fatalf("instance export: status = %d, body %s", res.StatusCode(), res.Body)
 	}

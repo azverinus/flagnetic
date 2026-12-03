@@ -22,7 +22,7 @@ const (
 
 // ListProjectAuditEntries answers a page of the project's audit log.
 func (a *api) ListProjectAuditEntries(ctx context.Context, req ListProjectAuditEntriesRequestObject) (ListProjectAuditEntriesResponseObject, error) {
-	list, err := a.auditPage(ctx, projectID(ctx), req.Params)
+	list, err := a.auditPage(ctx, []workspace.ProjectID{projectID(ctx)}, req.Params)
 	if err != nil {
 		return nil, err
 	}
@@ -30,17 +30,17 @@ func (a *api) ListProjectAuditEntries(ctx context.Context, req ListProjectAuditE
 }
 
 // ListAuditEntries answers a page of the instance's audit log, narrowed to
-// one project when the request names one.
+// the projects the request names, if any.
 func (a *api) ListAuditEntries(ctx context.Context, req ListAuditEntriesRequestObject) (ListAuditEntriesResponseObject, error) {
-	// The project is named by its identifier, which its entries keep after
+	// A project is named by its identifier, which its entries keep after
 	// the project is gone and which a later project reusing its key never
 	// has.
-	var project workspace.ProjectID
-	if req.Params.Project != nil {
-		project = id.FromBytes[workspace.Project](*req.Params.Project)
+	projects, err := filterIDs[workspace.Project]("project", req.Params.Project)
+	if err != nil {
+		return nil, err
 	}
 	q := req.Params
-	list, err := a.auditPage(ctx, project, ListProjectAuditEntriesParams{
+	list, err := a.auditPage(ctx, projects, ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest, Cursor: q.Cursor,
 		Limit: q.Limit,
@@ -65,21 +65,32 @@ func (a *api) GetProjectAuditEntry(ctx context.Context, req GetProjectAuditEntry
 	return GetProjectAuditEntry200JSONResponse(auditEntryOut(e)), nil
 }
 
-// auditFilter returns the filter that q asks for, over project's entries
-// (zero for the whole instance).
-func auditFilter(project workspace.ProjectID, q ListProjectAuditEntriesParams) appgovernance.AuditFilter {
+// auditFilter returns the filter that q asks for, over the entries of
+// projects (none for the whole instance), refusing a filter given too many
+// values.
+func auditFilter(projects []workspace.ProjectID, q ListProjectAuditEntriesParams) (appgovernance.AuditFilter, error) {
 	f := appgovernance.AuditFilter{
-		Project: project, Action: valueOf(q.Action), EntityKind: valueOf(q.EntityKind), EntityID: valueOf(q.EntityId), Q: valueOf(q.Q),
-		KillSwitch: q.KillSwitch,
+		Projects: projects, EntityID: valueOf(q.EntityId), Q: valueOf(q.Q), KillSwitch: q.KillSwitch,
 	}
-	if q.Actor != nil {
-		f.Actor = id.FromBytes[access.Member](*q.Actor)
+	var err error
+	if f.Actors, err = filterIDs[access.Member]("actor", q.Actor); err != nil {
+		return f, err
 	}
-	if q.ActorKind != nil {
-		f.ActorKind = governance.ActorKind(*q.ActorKind)
+	kinds, err := filterValues("actor_kind", q.ActorKind, nil, "")
+	if err != nil {
+		return f, err
 	}
-	if q.Environment != nil {
-		f.Environment = id.FromBytes[workspace.Environment](*q.Environment)
+	for _, k := range kinds {
+		f.ActorKinds = append(f.ActorKinds, governance.ActorKind(k))
+	}
+	if f.Actions, err = filterValues("action", q.Action, nil, ""); err != nil {
+		return f, err
+	}
+	if f.EntityKinds, err = filterValues("entity_kind", q.EntityKind, nil, ""); err != nil {
+		return f, err
+	}
+	if f.Environments, err = filterIDs[workspace.Environment]("environment", q.Environment); err != nil {
+		return f, err
 	}
 	if q.ChangeRequest != nil {
 		f.ChangeRequest = id.FromBytes[governance.ChangeRequest](*q.ChangeRequest)
@@ -90,13 +101,16 @@ func auditFilter(project workspace.ProjectID, q ListProjectAuditEntriesParams) a
 	if q.To != nil {
 		f.To = *q.To
 	}
-	return f
+	return f, nil
 }
 
-// auditPage answers the page of the log of project (zero for the whole
+// auditPage answers the page of the log of projects (none for the whole
 // instance) that q asks for.
-func (a *api) auditPage(ctx context.Context, project workspace.ProjectID, q ListProjectAuditEntriesParams) (AuditEntryList, error) {
-	f := auditFilter(project, q)
+func (a *api) auditPage(ctx context.Context, projects []workspace.ProjectID, q ListProjectAuditEntriesParams) (AuditEntryList, error) {
+	f, err := auditFilter(projects, q)
+	if err != nil {
+		return AuditEntryList{}, err
+	}
 	page := appgovernance.AuditPage{Limit: defaultAuditLimit}
 	if q.Limit != nil {
 		if *q.Limit < 1 || *q.Limit > maxAuditLimit {

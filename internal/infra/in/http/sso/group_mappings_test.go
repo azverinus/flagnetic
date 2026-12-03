@@ -164,7 +164,7 @@ func (e env) wantGrants(t *testing.T, project string, member openapi_types.UUID,
 func (e env) entries(t *testing.T, action string, kind management.ActorKind) []management.AuditEntry {
 	t.Helper()
 	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{
-		Action: &action, ActorKind: &kind, Limit: ptr(200),
+		Action: &management.AuditAction{action}, ActorKind: &management.AuditActorKind{kind}, Limit: ptr(200),
 	})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)

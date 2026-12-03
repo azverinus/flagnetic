@@ -115,27 +115,35 @@ func auditWhere(f appgovernance.AuditFilter, after governance.EntryID) (string, 
 		args = append(args, arg)
 		conds = append(conds, strings.ReplaceAll(cond, "$?", "$"+strconv.Itoa(len(args))))
 	}
-	if !f.Project.IsZero() {
-		where("project_id = $?", f.Project.Bytes())
+	// One value compares with =, so a filter given once is planned as it
+	// always was; several compare with = ANY, which the same index answers.
+	whereIDs := func(column string, ids [][16]byte) {
+		switch len(ids) {
+		case 0:
+		case 1:
+			where(column+" = $?", ids[0])
+		default:
+			where(column+" = ANY($?::uuid[])", ids)
+		}
 	}
-	if !f.Actor.IsZero() {
-		where("actor_member_id = $?", f.Actor.Bytes())
+	whereTexts := func(column string, values []string) {
+		switch len(values) {
+		case 0:
+		case 1:
+			where(column+" = $?", values[0])
+		default:
+			where(column+" = ANY($?::text[])", values)
+		}
 	}
-	if f.ActorKind != "" {
-		where("actor_kind = $?", string(f.ActorKind))
-	}
-	if f.Action != "" {
-		where("action = $?", f.Action)
-	}
-	if f.EntityKind != "" {
-		where("entity_kind = $?", f.EntityKind)
-	}
+	whereIDs("project_id", idBytes(f.Projects))
+	whereIDs("actor_member_id", idBytes(f.Actors))
+	whereTexts("actor_kind", texts(f.ActorKinds))
+	whereTexts("action", f.Actions)
+	whereTexts("entity_kind", f.EntityKinds)
 	if f.EntityID != "" {
 		where("entity_id = $?", f.EntityID)
 	}
-	if !f.Environment.IsZero() {
-		where("environment_id = $?", f.Environment.Bytes())
-	}
+	whereIDs("environment_id", idBytes(f.Environments))
 	if !f.From.IsZero() {
 		where("occurred_at >= $?", f.From)
 	}
@@ -266,4 +274,13 @@ func (l *AuditLog) RecordedVersion(ctx context.Context, project workspace.Projec
 		return nil, false, fmt.Errorf("reading a recorded version: %w", err)
 	}
 	return values, true, nil
+}
+
+// idBytes returns ids as the uuid array a filter binds.
+func idBytes[T any](ids []id.Of[T]) [][16]byte {
+	out := make([][16]byte, len(ids))
+	for i, v := range ids {
+		out[i] = v.Bytes()
+	}
+	return out
 }

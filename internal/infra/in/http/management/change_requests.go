@@ -29,25 +29,39 @@ const (
 func (a *api) ListChangeRequests(ctx context.Context, req ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error) {
 	p := req.Params
 	f := appgovernance.ChangeRequestFilter{
-		Project: projectID(ctx), Flag: valueOf(p.Flag), Environment: valueOf(p.Environment), Segment: valueOf(p.Segment),
-		Experiment: valueOf(p.Experiment),
+		Project: projectID(ctx), Segment: valueOf(p.Segment), Experiment: valueOf(p.Experiment),
+	}
+	var err error
+	if f.Flags, err = filterValues("flag", p.Flag, nil, ""); err != nil {
+		return nil, err
+	}
+	if f.Environments, err = filterValues("environment", p.Environment, nil, ""); err != nil {
+		return nil, err
 	}
 	// An unknown kind or state would match nothing, which reads as no
 	// change request of it rather than as a filter misspelt.
-	if p.Kind != nil {
-		if !p.Kind.Valid() {
-			return nil, flaghttp.InvalidRequest("kind must be one of flag_configuration, definition and experiment")
-		}
-		f.Kind = governance.ChangeRequestKind(*p.Kind)
+	kinds, err := filterValues("kind", p.Kind, ChangeRequestKind.Valid, "flag_configuration, definition and experiment")
+	if err != nil {
+		return nil, err
 	}
-	if p.State != nil {
-		if !p.State.Valid() {
-			return nil, flaghttp.InvalidRequest("state must be one of draft, open, approved, rejected, applied, cancelled and superseded")
-		}
-		f.State = governance.ChangeRequestState(*p.State)
+	for _, k := range kinds {
+		f.Kinds = append(f.Kinds, governance.ChangeRequestKind(k))
+	}
+	states, err := filterValues("state", p.State, ChangeRequestState.Valid,
+		"draft, open, approved, rejected, applied, cancelled and superseded")
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range states {
+		f.States = append(f.States, governance.ChangeRequestState(s))
 	}
 	if p.Author != nil {
-		f.Author = p.Author.String()
+		if len(*p.Author) > maxFilterValues {
+			return nil, flaghttp.InvalidRequest(fmt.Sprintf("author takes at most %d values", maxFilterValues))
+		}
+		for _, a := range *p.Author {
+			f.Authors = append(f.Authors, a.String())
+		}
 	}
 	f.Scheduled = p.Scheduled
 	if p.AwaitingMyDecision != nil && *p.AwaitingMyDecision {

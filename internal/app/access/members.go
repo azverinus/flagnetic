@@ -22,12 +22,12 @@ type MemberView struct {
 	ProjectCount int
 }
 
-// MemberFilter narrows the members listed: to one status when Status is
-// not "", to those whose email or display name holds Q whatever its case
-// when Q is not "".
+// MemberFilter narrows the members listed: to those in any of Statuses
+// when it is not empty, to those whose email or display name holds Q
+// whatever its case when Q is not "".
 type MemberFilter struct {
-	Status access.MemberStatus
-	Q      string
+	Statuses []access.MemberStatus
+	Q        string
 }
 
 // MemberDirectory reads members as an instance admin sees them.
