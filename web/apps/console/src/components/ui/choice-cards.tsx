@@ -59,7 +59,7 @@ export function ChoiceCards({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer flex-col gap-1 rounded-lg border p-4 text-sm transition-colors hover:bg-accent/50 has-checked:border-foreground has-checked:bg-accent has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            className="relative flex cursor-pointer flex-col gap-1 rounded-lg border p-4 text-sm transition-colors hover:bg-accent/50 has-checked:border-foreground has-checked:bg-accent has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             <input
               type="radio"
@@ -68,7 +68,9 @@ export function ChoiceCards({
               checked={value === option.value}
               disabled={option.disabled}
               onChange={() => onChange(option.value)}
-              className="sr-only"
+              // Over the whole card rather than visually hidden, so a click
+              // anywhere on the card lands on the radio itself.
+              className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
             />
             <span className="font-medium">{option.title}</span>
             <span className="text-xs text-muted-foreground">{option.description}</span>
