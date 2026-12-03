@@ -12,7 +12,7 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
 import type { Permission } from "./access-names";
-import { withListFilters } from "./list-filters";
+import { valuesOf } from "./search-params";
 
 export const changeRequestStates: readonly ChangeRequestState[] = zChangeRequestState.options;
 export const changeRequestKinds: readonly ChangeRequestKind[] = zChangeRequestKind.options;
@@ -54,25 +54,36 @@ export function changeRequestKindName(i18n: I18n, kind: ChangeRequestKind): stri
 export type ChangeRequestsTab = "awaiting" | "mine" | "all";
 
 /**
- * The change requests list's tab and filters as search parameters, as the
+ * The change requests list's view and filters as search parameters, as the
  * API takes them, so a filtered view and its page can be shared and
- * survive a reload. No tab is all of them.
+ * survive a reload. No view is all of them. A facet holding several values
+ * matches any of them, and is the parameter repeated in the address.
  */
 export type ChangeRequestsSearch = {
   tab?: Exclude<ChangeRequestsTab, "all">;
-  flag?: string;
-  environment?: string;
-  kind?: ChangeRequestKind;
-  state?: ChangeRequestState;
+  flag?: string[];
+  environment?: string[];
+  kind?: ChangeRequestKind[];
+  state?: ChangeRequestState[];
   /** Only those with an apply time (true) or only those without one (false). */
   scheduled?: boolean;
-  /** The member or project token who wrote them. */
-  author?: string;
+  /** The members or project tokens who wrote them. */
+  author?: string[];
   cursor?: string;
 };
 
-function text(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined;
+/** The list facets the search holds, each as the parameter of the same name. */
+export const changeRequestsFacets = [
+  "state",
+  "kind",
+  "flag",
+  "environment",
+  "scheduled",
+  "author",
+] as const;
+
+function nonEmpty<T>(values: T[]): T[] | undefined {
+  return values.length > 0 ? values : undefined;
 }
 
 export function validateChangeRequestsSearch(
@@ -80,25 +91,52 @@ export function validateChangeRequestsSearch(
 ): ChangeRequestsSearch {
   const out: ChangeRequestsSearch = {};
   if (search.tab === "awaiting" || search.tab === "mine") out.tab = search.tab;
-  for (const name of ["flag", "environment", "author", "cursor"] as const) {
-    const value = text(search[name]);
-    if (value !== undefined) out[name] = value;
+  if (typeof search.cursor === "string" && search.cursor !== "") out.cursor = search.cursor;
+  for (const name of ["flag", "environment", "author"] as const) {
+    const values = nonEmpty(valuesOf(search[name]).filter((value) => value !== ""));
+    if (values) out[name] = values;
   }
-  const kind = zChangeRequestKind.safeParse(search.kind);
-  if (kind.success) out.kind = kind.data;
-  const state = zChangeRequestState.safeParse(search.state);
-  if (state.success) out.state = state.data;
+  const kinds = nonEmpty(
+    valuesOf(search.kind).filter((value): value is ChangeRequestKind =>
+      zChangeRequestKind.safeParse(value).success,
+    ),
+  );
+  if (kinds) out.kind = kinds;
+  const states = nonEmpty(
+    valuesOf(search.state).filter((value): value is ChangeRequestState =>
+      zChangeRequestState.safeParse(value).success,
+    ),
+  );
+  if (states) out.state = states;
   // The router reads a boolean in the address as one, a pasted text as text.
   if (search.scheduled === true || search.scheduled === "true") out.scheduled = true;
   if (search.scheduled === false || search.scheduled === "false") out.scheduled = false;
   return out;
 }
 
-/** Whether any filter is set; the tab and the page shown are not filters. */
+/**
+ * Whether any filter is set; the view and the page shown are not filters,
+ * nor is the facet a view fixes.
+ */
 export function isChangeRequestsFiltered(search: ChangeRequestsSearch): boolean {
-  return Object.entries(search).some(
+  return Object.entries(effectiveFilters(search)).some(
     ([name, value]) => value !== undefined && name !== "cursor" && name !== "tab",
   );
+}
+
+/**
+ * The search without the facet its view fixes: only open change requests
+ * await a decision, and the caller's own are those the caller wrote, so an
+ * address holding a state or an author under those views narrows nothing
+ * the view does not already.
+ */
+function effectiveFilters(search: ChangeRequestsSearch): ChangeRequestsSearch {
+  const { state, author, ...rest } = search;
+  return {
+    ...rest,
+    ...(search.tab === "awaiting" ? {} : { state }),
+    ...(search.tab === "mine" ? {} : { author }),
+  };
 }
 
 /** The list request of a search, by the caller's member identifier. */
@@ -106,11 +144,13 @@ export function listChangeRequestsQueryOf(
   search: ChangeRequestsSearch,
   member: string | undefined,
 ): NonNullable<ListChangeRequestsData["query"]> {
-  const { tab, ...filters } = search;
-  const rest = withListFilters(filters, ["flag", "environment", "kind", "state", "author"]);
-  if (tab === "awaiting") return { ...rest, awaiting_my_decision: true };
-  if (tab === "mine" && member !== undefined) return { ...rest, author: [member] };
-  return rest;
+  const { tab, ...filters } = effectiveFilters(search);
+  const query = Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value !== undefined),
+  ) as NonNullable<ListChangeRequestsData["query"]>;
+  if (tab === "awaiting") return { ...query, awaiting_my_decision: true };
+  if (tab === "mine" && member !== undefined) return { ...query, author: [member] };
+  return query;
 }
 
 /** A transition of a change request, and editing its title and description. */
