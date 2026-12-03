@@ -19,17 +19,19 @@ var ErrNotFound = errors.New("governance: not found")
 
 // AuditFilter selects audit entries; every field set narrows the selection.
 type AuditFilter struct {
-	// Project selects one project's entries; zero selects the entries of
-	// every project and of none.
-	Project workspace.ProjectID
-	// Actor selects a member's changes, made directly or through their
-	// personal access tokens.
-	Actor       access.MemberID
-	ActorKind   governance.ActorKind
-	Action      string
-	EntityKind  string
-	EntityID    string
-	Environment workspace.EnvironmentID
+	// Projects selects the entries of those projects; empty selects the
+	// entries of every project and of none.
+	Projects []workspace.ProjectID
+	// Actors selects the changes of those members, made directly or
+	// through their personal access tokens.
+	Actors []access.MemberID
+	// ActorKinds, Actions, EntityKinds and Environments select the entries
+	// matching any of their values; empty selects any.
+	ActorKinds   []governance.ActorKind
+	Actions      []string
+	EntityKinds  []string
+	EntityID     string
+	Environments []workspace.EnvironmentID
 	// From and To bound the time of an entry, both included; zero for none.
 	From, To time.Time
 	// KillSwitch selects the entries of kill switches when true, every

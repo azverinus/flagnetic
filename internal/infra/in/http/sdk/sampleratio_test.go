@@ -170,7 +170,7 @@ func (f *sampleRatioFixture) acknowledge(t *testing.T, alert openapi_types.UUID)
 func (f *sampleRatioFixture) audited(t *testing.T, action string) []management.AuditEntry {
 	t.Helper()
 	pid := openapi_types.UUID(f.p.projectID(t).Bytes())
-	res := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Project: &pid, Action: &action}))
+	res := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{pid}, Action: &management.AuditAction{action}}))
 	if res.JSON200 == nil {
 		t.Fatalf("GET /audit = %d: %s", res.StatusCode(), res.Body)
 	}

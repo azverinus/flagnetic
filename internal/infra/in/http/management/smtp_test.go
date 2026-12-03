@@ -66,7 +66,7 @@ func putSMTP(t *testing.T, c *management.ClientWithResponses, body management.Sm
 
 func smtpAudit(t *testing.T, c *management.ClientWithResponses, action string) []management.AuditEntry {
 	t.Helper()
-	res, err := c.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := c.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}

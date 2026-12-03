@@ -153,7 +153,7 @@ func (e env) grantByHand(t *testing.T, project, member, role string) {
 func (e env) scimEntries(t *testing.T, action string) []management.AuditEntry {
 	t.Helper()
 	kind := management.ActorKindScim
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, ActorKind: &kind, Limit: ptr(200)})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, ActorKind: &management.AuditActorKind{kind}, Limit: ptr(200)})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %d", err, res.StatusCode())
 	}

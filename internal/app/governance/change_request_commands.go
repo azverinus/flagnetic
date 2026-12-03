@@ -2,6 +2,7 @@ package governance
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
@@ -396,19 +397,21 @@ func (h *CountWaitingChangeRequests) Handle(ctx context.Context, flag flags.Flag
 // narrows the selection.
 type ChangeRequestFilter struct {
 	Project workspace.ProjectID
-	// Flag, Environment and Segment select by the keys of the flag, the
-	// environment and the segment a change request names.
-	Flag        string
-	Environment string
-	Segment     string
+	// Flags and Environments select by the keys of the flag and the
+	// environment a change request names, any of them; Segment by the key
+	// of the segment it names.
+	Flags        []string
+	Environments []string
+	Segment      string
 	// Experiment selects by the key of the experiment a change request
 	// proposes a transition of.
 	Experiment string
-	Kind       governance.ChangeRequestKind
-	State      governance.ChangeRequestState
-	// Author selects the change requests of a member or a project token,
-	// by its identifier.
-	Author string
+	// Kinds and States select the change requests of any of them.
+	Kinds  []governance.ChangeRequestKind
+	States []governance.ChangeRequestState
+	// Authors selects the change requests of members or project tokens,
+	// by their identifiers.
+	Authors []string
 	// AwaitingDecisionOf, when set, selects the open change requests it
 	// may approve or reject: none unless it may decide change requests and
 	// is a member, since a project token never decides, and none it
@@ -445,10 +448,10 @@ func NewListChangeRequests(store ChangeRequestReader) *ListChangeRequests {
 func (h *ListChangeRequests) Handle(ctx context.Context, f ChangeRequestFilter, p ChangeRequestPage,
 ) ([]governance.ChangeRequest, governance.ChangeRequestID, error) {
 	if by := f.AwaitingDecisionOf; by != nil {
-		if !by.MayDecide || by.As.Member == nil || (f.State != "" && f.State != governance.StateOpen) {
+		if !by.MayDecide || by.As.Member == nil || (len(f.States) > 0 && !slices.Contains(f.States, governance.StateOpen)) {
 			return []governance.ChangeRequest{}, governance.ChangeRequestID{}, nil
 		}
-		f.State, f.NotAuthoredBy = governance.StateOpen, by.As.Member.String()
+		f.States, f.NotAuthoredBy = []governance.ChangeRequestState{governance.StateOpen}, by.As.Member.String()
 	}
 	list, err := h.store.ChangeRequests(ctx, f, p.After, p.Limit+1)
 	if err != nil || len(list) <= p.Limit {

@@ -547,7 +547,7 @@ func TestSinkFailingIsToldOncePerEpisodeAndReachesASubscription(t *testing.T) {
 func (f delivering) audited(t *testing.T, action string, sink management.Sink) []management.AuditEntry {
 	t.Helper()
 	id := sink.Id.String()
-	res := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, EntityId: &id}))
+	res := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &id}))
 	if res.JSON200 == nil {
 		t.Fatalf("GET /audit = %d: %s", res.StatusCode(), res.Body)
 	}
@@ -1006,7 +1006,7 @@ func TestTestingASinkAnswersWhetherItsTargetWorksAndStoresNothingForAnUnsavedOne
 		t.Errorf("sinks after testing unsaved configurations %s, want none", list.Body)
 	}
 	configAction, project := "sink.config_tested", openapi_types.UUID(f.p.projectID(t).Bytes())
-	entries := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Project: &project, Action: &configAction}))
+	entries := do(f.p.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{project}, Action: &management.AuditAction{configAction}}))
 	if entries.JSON200 == nil || len(entries.JSON200.Items) != 2 {
 		t.Errorf("audit entries of tested unsaved configurations %s, want one for each of the two that reached a target", entries.Body)
 	}

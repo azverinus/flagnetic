@@ -178,12 +178,18 @@ func (a *api) ListWebhookDeliveries(ctx context.Context, req ListWebhookDeliveri
 func (a *api) listDeliveries(ctx context.Context, project workspace.ProjectID, webhook WebhookID,
 	q ListWebhookDeliveriesParams,
 ) ([]governance.Delivery, governance.DeliveryID, error) {
-	f := appgovernance.DeliveryFilter{Type: valueOf(q.EventType)}
-	if q.Status != nil {
-		f.Status = governance.DeliveryStatus(*q.Status)
-		if !slices.Contains(governance.DeliveryStatuses, f.Status) {
-			return nil, governance.DeliveryID{}, flaghttp.InvalidRequest("status is not a delivery status")
-		}
+	var f appgovernance.DeliveryFilter
+	statuses, err := filterValues("status", q.Status, func(s WebhookDeliveryStatus) bool {
+		return slices.Contains(governance.DeliveryStatuses, governance.DeliveryStatus(s))
+	}, deliveryStatusNames)
+	if err != nil {
+		return nil, governance.DeliveryID{}, err
+	}
+	for _, s := range statuses {
+		f.Statuses = append(f.Statuses, governance.DeliveryStatus(s))
+	}
+	if f.Types, err = filterValues("event_type", q.EventType, nil, ""); err != nil {
+		return nil, governance.DeliveryID{}, err
 	}
 	if q.From != nil {
 		f.From = *q.From
@@ -267,3 +273,7 @@ func deliveryOut(d governance.Delivery) WebhookDelivery {
 		}),
 	}
 }
+
+// deliveryStatusNames are the delivery statuses a filter accepts, as a
+// refusal names them.
+const deliveryStatusNames = "pending, succeeded, failed, exhausted and dropped"

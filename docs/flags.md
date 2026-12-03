@@ -140,16 +140,18 @@ To compare, `GET /flags?differs_between=staging,production` lists the flags whos
 
 `GET /flags` lists the project's flags, each with its **flag state** in every environment: `{environment, on, has_rules, has_rollout, has_experiment, last_evaluated_at}`, and its `updated_at`.
 
-| Parameter                 | Lists                                                                                                     |
-| ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `q`                       | Flags whose key or name contains the text, whatever its case.                                             |
-| `type`, `tag`, `owner`    | Flags of that type, carrying that tag, owned by that member.                                              |
-| `archived`                | The archived flags instead of the others.                                                                 |
-| `environment` and `state` | Flags whose configuration in that environment is `on`, `off`, has `rules`, a `rollout` or an `experiment`. |
-| `differs_between`         | Flags whose configurations differ between two environments (above).                                       |
-| `sort`                    | By `key` (the default) or `name` in byte order, or by `updated`, the last change to the definition first. |
+| Parameter                 | Lists                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `q`                       | Flags whose key or name contains the text, whatever its case.                                                                      |
+| `type`, `tag`, `owner`    | Flags of one of those types, carrying one of those tags, owned by one of those members.                                            |
+| `archived`                | The archived flags instead of the others.                                                                                          |
+| `environment` and `state` | Flags whose configuration in that environment is in one of those states: `on`, `off`, has `rules`, a `rollout` or an `experiment`. |
+| `differs_between`         | Flags whose configurations differ between two environments (above).                                                                |
+| `sort`                    | By `key` (the default) or `name` in byte order, or by `updated`, the last change to the definition first.                          |
 
-Pages hold `limit` flags; `next_cursor` fetches the next page under the same `sort`.
+Every parameter given applies. `type`, `tag`, `owner` and `state` each take up to 50 values by repeating the parameter (`?tag=payments&tag=checkout`) and list the flags matching any of them; a single value lists as it always has. More than 50 values is refused `400 invalid_request`, as is a `type` or `state` the API does not know, named in the answer.
+
+Pages hold `limit` flags; `next_cursor` fetches the next page under the same `sort` and filters.
 
 In the console, **Flags** in the project navigation lists the project's flags with their type, their state in every environment (on or off, whether it has rules, whether a rule serves a rollout or an experiment), owner, tags and last update, filtered by text, type, tag, owner, archived, state in the chosen environment and **Differs between** two environments, sorted by key, name or last update, the filters, the order and the page kept in the address so a view can be shared. The list opens in the environment the address names, else the one this browser showed last in the project, else the first; a flag opens in that environment's tab. **New flag**, offered to a member holding `flag.edit`, creates a flag of any type: a boolean flag is created with its `true` and `false`, any other starts with two variations to fill in, and the owner is the member creating it unless they choose another member of the project. Creating it opens the flag's page.
 

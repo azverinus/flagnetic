@@ -444,11 +444,11 @@ func (s *ChangeRequests) ChangeRequests(ctx context.Context, f appgovernance.Cha
 	}
 	rows, err := s.db(ctx).Query(ctx, `SELECT `+changeRequestColumns+changeRequestFrom+`
 		WHERE cr.project_id = $1
-		  AND ($2 = '' OR f.key = $2)
-		  AND ($3 = '' OR e.key = $3)
-		  AND ($4 = '' OR cr.kind = $4)
-		  AND ($5 = '' OR cr.state = $5)
-		  AND ($6 = '' OR cr.author_id::text = $6 OR cr.author_token_id::text = $6)
+		  AND (coalesce(cardinality($2::text[]), 0) = 0 OR f.key = ANY ($2))
+		  AND (coalesce(cardinality($3::text[]), 0) = 0 OR e.key = ANY ($3))
+		  AND (coalesce(cardinality($4::text[]), 0) = 0 OR cr.kind = ANY ($4))
+		  AND (coalesce(cardinality($5::text[]), 0) = 0 OR cr.state = ANY ($5))
+		  AND (coalesce(cardinality($6::text[]), 0) = 0 OR cr.author_id::text = ANY ($6) OR cr.author_token_id::text = ANY ($6))
 		  AND ($7::uuid IS NULL OR cr.id < $7)
 		  AND ($9 = '' OR ((cr.author_id IS NULL OR cr.author_id::text <> $9)
 		       AND NOT EXISTS (SELECT FROM api_tokens t WHERE t.id = cr.author_token_id AND t.created_by::text = $9)))
@@ -457,7 +457,7 @@ func (s *ChangeRequests) ChangeRequests(ctx context.Context, f appgovernance.Cha
 		  AND ($12 = '' OR x.key = $12)
 		ORDER BY cr.id DESC
 		LIMIT $8`,
-		f.Project.Bytes(), f.Flag, f.Environment, string(f.Kind), string(f.State), f.Author, cursor, limit, f.NotAuthoredBy,
+		f.Project.Bytes(), f.Flags, f.Environments, texts(f.Kinds), texts(f.States), f.Authors, cursor, limit, f.NotAuthoredBy,
 		f.Segment, f.Scheduled, f.Experiment)
 	if err != nil {
 		return nil, fmt.Errorf("listing change requests: %w", err)
@@ -542,4 +542,13 @@ func (s *ChangeRequests) WaitingOn(ctx context.Context, flag flags.FlagID, envir
 		w.NextApplyAt = &at
 	}
 	return w, nil
+}
+
+// texts returns values as the text array a filter binds.
+func texts[T ~string](values []T) []string {
+	out := make([]string, len(values))
+	for i, v := range values {
+		out[i] = string(v)
+	}
+	return out
 }

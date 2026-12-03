@@ -32,7 +32,7 @@ func auditOf(t *testing.T, srv *testkit.Server, action, entityID string) []manag
 	t.Helper()
 	srv.WaitBackground(t) // a failed sign-in is recorded after its answer
 	res, err := testkit.Client(t, srv, testkit.InstanceAdminToken(t)).ListAuditEntriesWithResponse(t.Context(),
-		&management.ListAuditEntriesParams{Action: &action, EntityId: &entityID})
+		&management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &entityID})
 	if err != nil {
 		t.Fatal(err)
 	}

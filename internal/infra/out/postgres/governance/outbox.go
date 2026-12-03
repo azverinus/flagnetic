@@ -257,12 +257,12 @@ func (s *Webhooks) Deliveries(ctx context.Context, webhook governance.WebhookID,
 	rows, err := s.db(ctx).Query(ctx, `SELECT `+deliveryColumns+` FROM webhook_deliveries
 		WHERE subscription_id = $1
 		  AND ($2::uuid IS NULL OR id < $2)
-		  AND (NULLIF($3, '') IS NULL OR status = $3)
-		  AND (NULLIF($4, '') IS NULL OR event_type = $4)
+		  AND (coalesce(cardinality($3::text[]), 0) = 0 OR status = ANY ($3))
+		  AND (coalesce(cardinality($4::text[]), 0) = 0 OR event_type = ANY ($4))
 		  AND ($5::timestamptz IS NULL OR created_at >= $5)
 		  AND ($6::timestamptz IS NULL OR created_at <= $6)
 		ORDER BY id DESC LIMIT $7`,
-		webhook.Bytes(), optional(after), string(f.Status), f.Type, from, to, limit)
+		webhook.Bytes(), optional(after), texts(f.Statuses), f.Types, from, to, limit)
 	if err != nil {
 		return nil, fmt.Errorf("listing deliveries: %w", err)
 	}

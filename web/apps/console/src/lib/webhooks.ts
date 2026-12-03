@@ -36,6 +36,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { unwrap } from "./errors";
 import { ifMatch } from "./http";
+import { withListFilters } from "./list-filters";
 
 /**
  * Where a webhook subscription lives: in one project, or at the instance,
@@ -121,8 +122,8 @@ export function webhookApi(scope: WebhookScope) {
     deliveries: (webhook: string, query: DeliveryQuery) =>
       unwrap(
         project
-          ? listWebhookDeliveries({ path: { project, webhook }, query })
-          : listInstanceWebhookDeliveries({ path: { webhook }, query }),
+          ? listWebhookDeliveries({ path: { project, webhook }, query: deliveryRequestOf(query) })
+          : listInstanceWebhookDeliveries({ path: { webhook }, query: deliveryRequestOf(query) }),
       ),
     delivery: (webhook: string, delivery: string) =>
       unwrap(
@@ -214,6 +215,15 @@ function instantOf(value: string, end: boolean): string {
       ? new Date(year, month - 1, date, 23, 59, 59, 999)
       : new Date(year, month - 1, date, 0, 0, 0, 0)
   ).toISOString();
+}
+
+/**
+ * A page's query as the listing operations take it: the status and the
+ * event type are lists there. Converted only here, so the delivery log's
+ * cache key keeps the single values the screen filters by.
+ */
+function deliveryRequestOf(query: DeliveryQuery) {
+  return withListFilters(query, ["status", "event_type"]);
 }
 
 /** What the listing operations are asked for a filter. */

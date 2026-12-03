@@ -43,7 +43,7 @@ func (e env) member(t *testing.T, member string) management.Member {
 // audited returns the entries of action about member, newest first.
 func (e env) audited(t *testing.T, action, member string) []management.AuditEntry {
 	t.Helper()
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, EntityId: &member})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &member})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %d: %s", err, res.StatusCode(), res.Body)
 	}

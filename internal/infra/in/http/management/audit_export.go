@@ -12,7 +12,6 @@ import (
 	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
 	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
-	"github.com/azverinus/flagnetic/internal/shared/id"
 )
 
 // The formats of an audit download.
@@ -28,29 +27,35 @@ func (a *api) ExportProjectAuditEntries(ctx context.Context, req ExportProjectAu
 	if err != nil {
 		return nil, err
 	}
-	f := auditFilter(projectID(ctx), ListProjectAuditEntriesParams{
+	f, err := auditFilter([]workspace.ProjectID{projectID(ctx)}, ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest,
 	})
+	if err != nil {
+		return nil, err
+	}
 	return a.download(ctx, f, projectOf(ctx).project.Key, format), nil
 }
 
 // ExportAuditEntries answers the download of the instance's audit log,
-// narrowed to one project when the request names one.
+// narrowed to the projects the request names, if any.
 func (a *api) ExportAuditEntries(ctx context.Context, req ExportAuditEntriesRequestObject) (ExportAuditEntriesResponseObject, error) {
 	q := req.Params
 	format, err := exportFormat((*string)(q.Format))
 	if err != nil {
 		return nil, err
 	}
-	var project workspace.ProjectID
-	if q.Project != nil {
-		project = id.FromBytes[workspace.Project](*q.Project)
+	projects, err := filterIDs[workspace.Project]("project", q.Project)
+	if err != nil {
+		return nil, err
 	}
-	f := auditFilter(project, ListProjectAuditEntriesParams{
+	f, err := auditFilter(projects, ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest,
 	})
+	if err != nil {
+		return nil, err
+	}
 	return a.download(ctx, f, "instance", format), nil
 }
 

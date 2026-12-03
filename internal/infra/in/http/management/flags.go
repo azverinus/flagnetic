@@ -48,7 +48,7 @@ func (a *api) ListFlags(ctx context.Context, req ListFlagsRequestObject) (ListFl
 // filters or cursor do not make one.
 func flagPageOf(params ListFlagsParams) (appflags.FlagPage, error) {
 	page := appflags.FlagPage{
-		Limit: defaultFlagLimit, Sort: appflags.SortByKey, Text: valueOf(params.Q), Tag: valueOf(params.Tag),
+		Limit: defaultFlagLimit, Sort: appflags.SortByKey, Text: valueOf(params.Q),
 		Archived: valueOr(params.Archived, false), Environment: valueOf(params.Environment),
 	}
 	if l := params.Limit; l != nil {
@@ -57,24 +57,28 @@ func flagPageOf(params ListFlagsParams) (appflags.FlagPage, error) {
 		}
 		page.Limit = *l
 	}
-	if t := params.Type; t != nil {
-		if !slices.Contains(flags.Types(), flags.Type(*t)) {
-			return page, flaghttp.InvalidRequest("type must be one of boolean, string, number and json")
-		}
-		page.Type = flags.Type(*t)
+	types, err := filterValues("type", params.Type, FlagType.Valid, "boolean, string, number and json")
+	if err != nil {
+		return page, err
 	}
-	if o := params.Owner; o != nil {
-		m := id.FromBytes[access.Member](*o)
-		page.Owner = &m
+	for _, t := range types {
+		page.Types = append(page.Types, flags.Type(t))
 	}
-	if st := params.State; st != nil {
-		page.State = appflags.StateFilter(*st)
-		if !slices.Contains([]appflags.StateFilter{appflags.StateOn, appflags.StateOff, appflags.StateRules, appflags.StateRollout, appflags.StateExperiment}, page.State) {
-			return page, flaghttp.InvalidRequest("state must be one of on, off, rules, rollout and experiment")
-		}
-		if page.Environment == "" {
-			return page, flaghttp.InvalidRequest("state is judged in the environment named by environment")
-		}
+	if page.Tags, err = filterValues("tag", params.Tag, nil, ""); err != nil {
+		return page, err
+	}
+	if page.Owners, err = filterIDs[access.Member]("owner", params.Owner); err != nil {
+		return page, err
+	}
+	states, err := filterValues("state", params.State, ListFlagsParamsState.Valid, "on, off, rules, rollout and experiment")
+	if err != nil {
+		return page, err
+	}
+	for _, st := range states {
+		page.States = append(page.States, appflags.StateFilter(st))
+	}
+	if len(page.States) > 0 && page.Environment == "" {
+		return page, flaghttp.InvalidRequest("state is judged in the environment named by environment")
 	}
 	if d := params.DiffersBetween; d != nil {
 		if len(*d) != 2 || (*d)[0] == (*d)[1] {

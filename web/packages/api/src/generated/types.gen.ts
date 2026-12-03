@@ -4447,21 +4447,27 @@ export type SmtpSettingsUpdateWritable = {
 };
 
 /**
- * A member's identifier; their own changes and those of their personal access tokens.
+ * A member's identifier; their own changes and those of their personal
+ * access tokens. Up to 50, repeating the parameter, for the entries of
+ * any of them.
+ *
  */
-export type AuditActor = string;
-
-export type AuditActorKind = ActorKind;
-
-/**
- * An action, such as `environment.updated`.
- */
-export type AuditAction = string;
+export type AuditActor = Array<string>;
 
 /**
- * A kind of entity, such as `environment`.
+ * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
  */
-export type AuditEntityKind = string;
+export type AuditActorKind = Array<ActorKind>;
+
+/**
+ * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
+ */
+export type AuditAction = Array<string>;
+
+/**
+ * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+ */
+export type AuditEntityKind = Array<string>;
 
 /**
  * An entity's identifier, which follows the entity whatever key it had.
@@ -4469,9 +4475,12 @@ export type AuditEntityKind = string;
 export type AuditEntityId = string;
 
 /**
- * An environment's identifier; entries addressing no environment are left out.
+ * An environment's identifier; entries addressing no environment are
+ * left out. Up to 50, repeating the parameter, for the entries of any
+ * of them.
+ *
  */
-export type AuditEnvironment = string;
+export type AuditEnvironment = Array<string>;
 
 /**
  * The earliest time of an entry, included.
@@ -8276,15 +8285,18 @@ export type ListFlagsData = {
      *
      */
     q?: string;
-    type?: FlagType;
     /**
-     * A tag the flag carries, matched exactly.
+     * The flag's type, one of these.
      */
-    tag?: string;
+    type?: Array<FlagType>;
     /**
-     * The member owning the flag.
+     * A tag the flag carries, matched exactly; any of these.
      */
-    owner?: string;
+    tag?: Array<string>;
+    /**
+     * The member owning the flag, one of these.
+     */
+    owner?: Array<string>;
     /**
      * Lists the archived flags instead of the others.
      */
@@ -8297,10 +8309,10 @@ export type ListFlagsData = {
      * Lists the flags whose configuration in `environment` is on, is
      * off, has rules, has a rule serving a rollout, or has a rule
      * serving an experiment; rules count whether the flag is on or
-     * off.
+     * off. Given several times, a flag in any of these states.
      *
      */
-    state?: "on" | "off" | "rules" | "rollout" | "experiment";
+    state?: Array<"on" | "off" | "rules" | "rollout" | "experiment">;
     /**
      * Two environment keys, comma separated: lists the flags whose
      * configurations differ between them in what their rulesets carry
@@ -9633,21 +9645,21 @@ export type ListExperimentsData = {
   };
   query?: {
     /**
-     * Lists the experiments in this status.
+     * Lists the experiments in one of these statuses.
      */
-    status?: ExperimentStatus;
+    status?: Array<ExperimentStatus>;
     /**
-     * The key of the flag the experiments compare; a flag the project does not have lists nothing.
+     * The key of the flag the experiments compare, one of these; a flag the project does not have lists nothing.
      */
-    flag?: string;
+    flag?: Array<string>;
     /**
-     * The member owning the experiment.
+     * The member owning the experiment, one of these.
      */
-    owner?: string;
+    owner?: Array<string>;
     /**
-     * A tag the experiment carries, matched exactly.
+     * A tag the experiment carries, matched exactly; any of these.
      */
-    tag?: string;
+    tag?: Array<string>;
     /**
      * Lists archived experiments too.
      */
@@ -11123,13 +11135,13 @@ export type ListChangeRequestsData = {
   };
   query?: {
     /**
-     * Only those naming the flag with this key.
+     * Only those naming the flag with one of these keys.
      */
-    flag?: string;
+    flag?: Array<string>;
     /**
-     * Only those naming the environment with this key.
+     * Only those naming the environment with one of these keys.
      */
-    environment?: string;
+    environment?: Array<string>;
     /**
      * Only those naming the segment with this key.
      */
@@ -11138,17 +11150,23 @@ export type ListChangeRequestsData = {
      * Only those proposing a transition of the experiment with this key.
      */
     experiment?: string;
-    kind?: ChangeRequestKind;
-    state?: ChangeRequestState;
     /**
-     * Only those authored by the member or the project token with this identifier.
+     * Only those of one of these kinds.
      */
-    author?: string;
+    kind?: Array<ChangeRequestKind>;
+    /**
+     * Only those in one of these states.
+     */
+    state?: Array<ChangeRequestState>;
+    /**
+     * Only those authored by the member or the project token with one of these identifiers.
+     */
+    author?: Array<string>;
     /**
      * When true, only the open change requests the caller may approve
      * or reject: those of others, for a member holding
      * `change_request.approve`. None for anyone else, a project token
-     * included.
+     * included, and none when `state` leaves out `open`.
      *
      */
     awaiting_my_decision?: boolean;
@@ -12906,26 +12924,35 @@ export type ListProjectAuditEntriesData = {
   };
   query?: {
     /**
-     * A member's identifier; their own changes and those of their personal access tokens.
+     * A member's identifier; their own changes and those of their personal
+     * access tokens. Up to 50, repeating the parameter, for the entries of
+     * any of them.
+     *
      */
-    actor?: string;
-    actor_kind?: ActorKind;
+    actor?: Array<string>;
     /**
-     * An action, such as `environment.updated`.
+     * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
      */
-    action?: string;
+    actor_kind?: Array<ActorKind>;
     /**
-     * A kind of entity, such as `environment`.
+     * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
      */
-    entity_kind?: string;
+    action?: Array<string>;
+    /**
+     * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+     */
+    entity_kind?: Array<string>;
     /**
      * An entity's identifier, which follows the entity whatever key it had.
      */
     entity_id?: string;
     /**
-     * An environment's identifier; entries addressing no environment are left out.
+     * An environment's identifier; entries addressing no environment are
+     * left out. Up to 50, repeating the parameter, for the entries of any
+     * of them.
+     *
      */
-    environment?: string;
+    environment?: Array<string>;
     /**
      * The earliest time of an entry, included.
      */
@@ -13013,26 +13040,35 @@ export type ExportProjectAuditEntriesData = {
   };
   query?: {
     /**
-     * A member's identifier; their own changes and those of their personal access tokens.
+     * A member's identifier; their own changes and those of their personal
+     * access tokens. Up to 50, repeating the parameter, for the entries of
+     * any of them.
+     *
      */
-    actor?: string;
-    actor_kind?: ActorKind;
+    actor?: Array<string>;
     /**
-     * An action, such as `environment.updated`.
+     * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
      */
-    action?: string;
+    actor_kind?: Array<ActorKind>;
     /**
-     * A kind of entity, such as `environment`.
+     * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
      */
-    entity_kind?: string;
+    action?: Array<string>;
+    /**
+     * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+     */
+    entity_kind?: Array<string>;
     /**
      * An entity's identifier, which follows the entity whatever key it had.
      */
     entity_id?: string;
     /**
-     * An environment's identifier; entries addressing no environment are left out.
+     * An environment's identifier; entries addressing no environment are
+     * left out. Up to 50, repeating the parameter, for the entries of any
+     * of them.
+     *
      */
-    environment?: string;
+    environment?: Array<string>;
     /**
      * The earliest time of an entry, included.
      */
@@ -13239,9 +13275,9 @@ export type ListMembersData = {
   path?: never;
   query?: {
     /**
-     * Only the members in this status.
+     * Only the members in one of these statuses, up to 50, repeating the parameter.
      */
-    status?: MemberStatus;
+    status?: Array<MemberStatus>;
     /**
      * Text found, whatever its case, in the member's email or display name.
      */
@@ -15187,30 +15223,39 @@ export type ListAuditEntriesData = {
   path?: never;
   query?: {
     /**
-     * The identifier of the project whose entries to list, kept by its entries after the project is gone.
+     * The identifier of a project whose entries to list, kept by its entries after the project is gone; any of these.
      */
-    project?: string;
+    project?: Array<string>;
     /**
-     * A member's identifier; their own changes and those of their personal access tokens.
+     * A member's identifier; their own changes and those of their personal
+     * access tokens. Up to 50, repeating the parameter, for the entries of
+     * any of them.
+     *
      */
-    actor?: string;
-    actor_kind?: ActorKind;
+    actor?: Array<string>;
     /**
-     * An action, such as `environment.updated`.
+     * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
      */
-    action?: string;
+    actor_kind?: Array<ActorKind>;
     /**
-     * A kind of entity, such as `environment`.
+     * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
      */
-    entity_kind?: string;
+    action?: Array<string>;
+    /**
+     * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+     */
+    entity_kind?: Array<string>;
     /**
      * An entity's identifier, which follows the entity whatever key it had.
      */
     entity_id?: string;
     /**
-     * An environment's identifier; entries addressing no environment are left out.
+     * An environment's identifier; entries addressing no environment are
+     * left out. Up to 50, repeating the parameter, for the entries of any
+     * of them.
+     *
      */
-    environment?: string;
+    environment?: Array<string>;
     /**
      * The earliest time of an entry, included.
      */
@@ -15291,30 +15336,39 @@ export type ExportAuditEntriesData = {
   path?: never;
   query?: {
     /**
-     * The identifier of the project whose entries to download, kept by its entries after the project is gone.
+     * The identifier of a project whose entries to download, kept by its entries after the project is gone; any of these.
      */
-    project?: string;
+    project?: Array<string>;
     /**
-     * A member's identifier; their own changes and those of their personal access tokens.
+     * A member's identifier; their own changes and those of their personal
+     * access tokens. Up to 50, repeating the parameter, for the entries of
+     * any of them.
+     *
      */
-    actor?: string;
-    actor_kind?: ActorKind;
+    actor?: Array<string>;
     /**
-     * An action, such as `environment.updated`.
+     * A kind of actor; up to 50, repeating the parameter, for the entries of any of them.
      */
-    action?: string;
+    actor_kind?: Array<ActorKind>;
     /**
-     * A kind of entity, such as `environment`.
+     * An action, such as `environment.updated`; up to 50, repeating the parameter, for the entries of any of them.
      */
-    entity_kind?: string;
+    action?: Array<string>;
+    /**
+     * A kind of entity, such as `environment`; up to 50, repeating the parameter, for the entries of any of them.
+     */
+    entity_kind?: Array<string>;
     /**
      * An entity's identifier, which follows the entity whatever key it had.
      */
     entity_id?: string;
     /**
-     * An environment's identifier; entries addressing no environment are left out.
+     * An environment's identifier; entries addressing no environment are
+     * left out. Up to 50, repeating the parameter, for the entries of any
+     * of them.
+     *
      */
-    environment?: string;
+    environment?: Array<string>;
     /**
      * The earliest time of an entry, included.
      */
@@ -15932,11 +15986,14 @@ export type ListWebhookDeliveriesData = {
     webhook: string;
   };
   query?: {
-    status?: WebhookDeliveryStatus;
     /**
-     * An event type, such as `flag.kill_switch`.
+     * A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
      */
-    event_type?: string;
+    status?: Array<WebhookDeliveryStatus>;
+    /**
+     * An event type, such as `flag.kill_switch`; up to 50, repeating the parameter, for the deliveries of any of them.
+     */
+    event_type?: Array<string>;
     /**
      * The earliest time a delivery was made, included.
      */
@@ -17645,11 +17702,14 @@ export type ListInstanceWebhookDeliveriesData = {
     webhook: string;
   };
   query?: {
-    status?: WebhookDeliveryStatus;
     /**
-     * An event type, such as `audit.entry`.
+     * A delivery status; up to 50, repeating the parameter, for the deliveries in any of them.
      */
-    event_type?: string;
+    status?: Array<WebhookDeliveryStatus>;
+    /**
+     * An event type, such as `audit.entry`; up to 50, repeating the parameter, for the deliveries of any of them.
+     */
+    event_type?: Array<string>;
     /**
      * The earliest time a delivery was made, included.
      */

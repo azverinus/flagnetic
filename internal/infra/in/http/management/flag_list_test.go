@@ -58,7 +58,7 @@ func TestListingFlagsFiltersAndPaginates(t *testing.T) {
 	createFlag(t, admin, p.Key, management.FlagCreate{Key: "checkout_v2", Type: management.FlagTypeBoolean, Name: "New pricing algorithm",
 		Tags: ptr([]string{"payments", "risky"})})
 	createFlag(t, admin, p.Key, management.FlagCreate{Key: "search_ranking", Type: management.FlagTypeString, Name: "Search ranking",
-		Variations: variations("v1", `"one"`, "v2", `"two"`)})
+		Tags: ptr([]string{"discovery"}), Variations: variations("v1", `"one"`, "v2", `"two"`)})
 	createFlag(t, admin, p.Key, management.FlagCreate{Key: "session_limit", Type: management.FlagTypeNumber, Name: "Session limit",
 		Owner: uuidOf(dev.ID), Variations: variations("short", `30`, "long", `120`)})
 	createFlag(t, admin, p.Key, management.FlagCreate{Key: "old_checkout", Type: management.FlagTypeBoolean, Name: "Old checkout", Tags: payments})
@@ -77,14 +77,25 @@ func TestListingFlagsFiltersAndPaginates(t *testing.T) {
 		"text in a name":            {management.ListFlagsParams{Q: ptr("algorithm")}, []string{"checkout_v2"}},
 		"an underscore as itself":   {management.ListFlagsParams{Q: ptr("_")}, []string{"checkout_title", "checkout_v2", "search_ranking", "session_limit"}},
 		"a percent sign as itself":  {management.ListFlagsParams{Q: ptr("%")}, []string{}},
-		"a tag":                     {management.ListFlagsParams{Tag: ptr("payments")}, []string{"checkout_title", "checkout_v2"}},
-		"a type":                    {management.ListFlagsParams{Type: &boolean}, []string{"Zeta", "checkout_v2"}},
-		"a tag and a type":          {management.ListFlagsParams{Tag: ptr("payments"), Type: &boolean}, []string{"checkout_v2"}},
-		"an owner":                  {management.ListFlagsParams{Owner: uuidOf(dev.ID)}, []string{"session_limit"}},
-		"an owner of nothing":       {management.ListFlagsParams{Owner: &unknown}, []string{}},
+		"a tag":                     {management.ListFlagsParams{Tag: &[]string{"payments"}}, []string{"checkout_title", "checkout_v2"}},
+		"a type":                    {management.ListFlagsParams{Type: &[]management.FlagType{boolean}}, []string{"Zeta", "checkout_v2"}},
+		"a tag and a type":          {management.ListFlagsParams{Tag: &[]string{"payments"}, Type: &[]management.FlagType{boolean}}, []string{"checkout_v2"}},
+		"an owner":                  {management.ListFlagsParams{Owner: &[]openapi_types.UUID{*uuidOf(dev.ID)}}, []string{"session_limit"}},
+		"an owner of nothing":       {management.ListFlagsParams{Owner: &[]openapi_types.UUID{unknown}}, []string{}},
 		"archived":                  {management.ListFlagsParams{Archived: ptr(true)}, []string{"old_checkout"}},
-		"archived, a tag and text":  {management.ListFlagsParams{Archived: ptr(true), Tag: ptr("payments"), Q: ptr("old")}, []string{"old_checkout"}},
-		"archived and another type": {management.ListFlagsParams{Archived: ptr(true), Type: ptr(management.FlagTypeString)}, []string{}},
+		"archived, a tag and text":  {management.ListFlagsParams{Archived: ptr(true), Tag: &[]string{"payments"}, Q: ptr("old")}, []string{"old_checkout"}},
+		"archived and another type": {management.ListFlagsParams{Archived: ptr(true), Type: &[]management.FlagType{management.FlagTypeString}}, []string{}},
+		"either of two tags": {management.ListFlagsParams{Tag: &[]string{"discovery", "payments"}},
+			[]string{"checkout_title", "checkout_v2", "search_ranking"}},
+		"either of two types": {management.ListFlagsParams{Type: &[]management.FlagType{management.FlagTypeString, management.FlagTypeNumber}},
+			[]string{"checkout_title", "search_ranking", "session_limit"}},
+		"either of two owners": {management.ListFlagsParams{Owner: &[]openapi_types.UUID{unknown, *uuidOf(dev.ID)}}, []string{"session_limit"}},
+		"either of two types and a tag": {management.ListFlagsParams{
+			Type: &[]management.FlagType{management.FlagTypeString, boolean}, Tag: &[]string{"payments"},
+		}, []string{"checkout_title", "checkout_v2"}},
+		"either of two tags and text": {management.ListFlagsParams{Tag: &[]string{"discovery", "payments"}, Q: ptr("search")},
+			[]string{"search_ranking"}},
+		"a tag given twice": {management.ListFlagsParams{Tag: &[]string{"payments", "payments"}}, []string{"checkout_title", "checkout_v2"}},
 	}
 	for name, tc := range cases {
 		if got := listing(t, admin, p.Key, tc.params); !slices.Equal(got, tc.want) {
@@ -100,11 +111,31 @@ func TestListingFlagsFiltersAndPaginates(t *testing.T) {
 		"limit 0":         {Limit: ptr(0)},
 		"limit 201":       {Limit: ptr(201)},
 		"a forged cursor": {Cursor: ptr("not a cursor!")},
-		"an unknown type": {Type: ptr(management.FlagType("yaml"))},
+		"an unknown type": {Type: &[]management.FlagType{"yaml"}},
 		"an unknown sort": {Sort: ptr(management.ListFlagsParamsSort("owner"))},
 	} {
 		res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &params))
 		assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
+	}
+
+	refusals := map[string]struct {
+		params management.ListFlagsParams
+		detail string
+	}{
+		"an unknown type among known ones": {management.ListFlagsParams{Type: &[]management.FlagType{boolean, "yaml"}},
+			`type must be one of boolean, string, number and json, not "yaml"`},
+		"51 tags": {management.ListFlagsParams{Tag: ptr(slices.Repeat([]string{"payments"}, 51))}, "tag takes at most 50 values"},
+		"51 owners": {management.ListFlagsParams{Owner: ptr(slices.Repeat([]openapi_types.UUID{unknown}, 51))},
+			"owner takes at most 50 values"},
+	}
+	for name, tc := range refusals {
+		res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &tc.params))
+		if pr := assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request"); valueOr(pr.Detail) != tc.detail {
+			t.Errorf("%s: detail = %q, want %q", name, valueOr(pr.Detail), tc.detail)
+		}
+	}
+	if got := listing(t, admin, p.Key, management.ListFlagsParams{Tag: ptr(slices.Repeat([]string{"discovery"}, 50))}); !slices.Equal(got, []string{"search_ranking"}) {
+		t.Errorf("50 tags list %v, want [search_ranking]", got)
 	}
 }
 
@@ -206,42 +237,47 @@ func TestListedFlagsAreFilteredByStateWithinOneEnvironment(t *testing.T) {
 
 	type filter = management.ListFlagsParamsState
 	cases := []struct {
-		env   string
-		state filter
-		want  []string
+		env    string
+		states []filter
+		want   []string
 	}{
-		{"staging", "on", []string{"on_plain", "rolled_out"}},
-		{"staging", "off", []string{"off_with_rules", "untouched"}},
-		{"staging", "rules", []string{"off_with_rules", "rolled_out"}},
-		{"staging", "rollout", []string{"rolled_out"}},
-		{"production", "on", []string{}},
-		{"production", "off", []string{"off_with_rules", "on_plain", "rolled_out", "untouched"}},
+		{"staging", []filter{"on"}, []string{"on_plain", "rolled_out"}},
+		{"staging", []filter{"off"}, []string{"off_with_rules", "untouched"}},
+		{"staging", []filter{"rules"}, []string{"off_with_rules", "rolled_out"}},
+		{"staging", []filter{"rollout"}, []string{"rolled_out"}},
+		{"production", []filter{"on"}, []string{}},
+		{"production", []filter{"off"}, []string{"off_with_rules", "on_plain", "rolled_out", "untouched"}},
+		{"staging", []filter{"on", "rules"}, []string{"off_with_rules", "on_plain", "rolled_out"}},
+		{"staging", []filter{"rollout", "off"}, []string{"off_with_rules", "rolled_out", "untouched"}},
+		{"staging", []filter{"on", "off"}, []string{"off_with_rules", "on_plain", "rolled_out", "untouched"}},
+		{"production", []filter{"on", "rules"}, []string{}},
 	}
 	for _, tc := range cases {
-		params := management.ListFlagsParams{Environment: ptr(tc.env), State: ptr(tc.state)}
+		params := management.ListFlagsParams{Environment: ptr(tc.env), State: &tc.states}
 		if got := listing(t, admin, p.Key, params); !slices.Equal(got, tc.want) {
-			t.Errorf("%s in %s: flags = %v, want %v", tc.state, tc.env, got, tc.want)
+			t.Errorf("%v in %s: flags = %v, want %v", tc.states, tc.env, got, tc.want)
 		}
 		params.Limit = ptr(1)
 		if got := listing(t, admin, p.Key, params); !slices.Equal(got, tc.want) {
-			t.Errorf("%s in %s, a flag a page: flags = %v, want %v", tc.state, tc.env, got, tc.want)
+			t.Errorf("%v in %s, a flag a page: flags = %v, want %v", tc.states, tc.env, got, tc.want)
 		}
 	}
 	if got := listing(t, admin, p.Key, management.ListFlagsParams{Environment: ptr("staging")}); len(got) != 4 {
 		t.Errorf("an environment without a state lists %v, want every flag", got)
 	}
-	if got := listing(t, admin, p.Key, management.ListFlagsParams{Environment: ptr("staging"), State: ptr(filter("on")), Q: ptr("roll")}); !slices.Equal(got, []string{"rolled_out"}) {
+	if got := listing(t, admin, p.Key, management.ListFlagsParams{Environment: ptr("staging"), State: &[]management.ListFlagsParamsState{filter("on")}, Q: ptr("roll")}); !slices.Equal(got, []string{"rolled_out"}) {
 		t.Errorf("a state and text list %v, want [rolled_out]", got)
 	}
 
 	for name, params := range map[string]management.ListFlagsParams{
-		"a state without an environment": {State: ptr(filter("on"))},
-		"an unknown state":               {Environment: ptr("staging"), State: ptr(filter("half_on"))},
+		"a state without an environment": {State: &[]management.ListFlagsParamsState{filter("on")}},
+		"an unknown state":               {Environment: ptr("staging"), State: &[]management.ListFlagsParamsState{filter("half_on")}},
+		"an unknown state after a known": {Environment: ptr("staging"), State: &[]management.ListFlagsParamsState{"on", filter("half_on")}},
 	} {
 		res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &params))
 		assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request")
 	}
-	res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &management.ListFlagsParams{Environment: ptr("qa"), State: ptr(filter("on"))}))
+	res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &management.ListFlagsParams{Environment: ptr("qa"), State: &[]management.ListFlagsParamsState{filter("on")}}))
 	assertProblem(t, "an unknown environment", res.StatusCode(), res.Body, http.StatusNotFound, "not_found")
 }
 
@@ -255,7 +291,7 @@ func TestTheStateFollowsConfigurationWritesAndKills(t *testing.T) {
 		items := listedItems(t, admin, p.Key, management.ListFlagsParams{})
 		return stateOf(items[0])[2]
 	}
-	on := management.ListFlagsParams{Environment: ptr("production"), State: ptr(management.ListFlagsParamsState("on"))}
+	on := management.ListFlagsParams{Environment: ptr("production"), State: &[]management.ListFlagsParamsState{management.ListFlagsParamsState("on")}}
 
 	mustPut(t, admin, p.Key, "matching", "production", 1, management.FlagConfigurationPut{On: true, OffVariation: "a", Fallthrough: "a",
 		Rules: &[]management.RuleInput{{Serve: rolloutOf("user", "b", 1000)}}})
@@ -354,7 +390,7 @@ func TestAPageOfFlagsCostsTheSameWhateverItsSize(t *testing.T) {
 	}
 	pages := map[string]management.ListFlagsParams{
 		"plain":     {},
-		"by state":  {Environment: ptr("production"), State: ptr(management.ListFlagsParamsState("on"))},
+		"by state":  {Environment: ptr("production"), State: &[]management.ListFlagsParamsState{"on"}},
 		"differing": {DiffersBetween: &[]string{"staging", "production"}},
 	}
 	for name, params := range pages {

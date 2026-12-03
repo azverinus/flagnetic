@@ -12,7 +12,7 @@ func TestFlagsQueryRefusesWhatItHasNoSQLFor(t *testing.T) {
 	env := workspace.EnvironmentID{}
 	cases := map[string]appflags.FlagQuery{
 		"unknown sort":  {Sort: "colour"},
-		"unknown state": {Sort: appflags.SortByKey, In: &env, State: "sideways"},
+		"unknown state": {Sort: appflags.SortByKey, In: &env, States: []appflags.StateFilter{"sideways"}},
 	}
 	for name, q := range cases {
 		t.Run(name, func(t *testing.T) {

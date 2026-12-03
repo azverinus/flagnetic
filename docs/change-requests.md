@@ -131,7 +131,7 @@ Every transition is recorded in the audit log as `change_request.drafted`, `open
 
 ## Reading
 
-`GET /projects/{project}/change-requests` lists them newest first, filtered by `flag`, `environment`, `segment` and `experiment` (keys; `flag` also finds the transitions of the flag's experiments), `kind`, `state`, `author` (a member's or a project token's identifier) and `scheduled` (`true` for those with an apply time, `false` for those without), and with `awaiting_my_decision=true` to the open change requests of others the caller may approve or reject (none for a caller without `change_request.approve`, a project token included), a page of `limit` (at most 200, 50 by default) at a time with `cursor`. `GET …/change-requests/{id}` reads one, its version as its `ETag`.
+`GET /projects/{project}/change-requests` lists them newest first, filtered by `flag`, `environment`, `segment` and `experiment` (keys; `flag` also finds the transitions of the flag's experiments), `kind`, `state`, `author` (a member's or a project token's identifier) and `scheduled` (`true` for those with an apply time, `false` for those without), where `flag`, `environment`, `kind`, `state` and `author` each take up to 50 values by repeating the parameter and list the change requests matching any of them, and with `awaiting_my_decision=true` to the open change requests of others the caller may approve or reject (none for a caller without `change_request.approve`, a project token included), a page of `limit` (at most 200, 50 by default) at a time with `cursor`. `GET …/change-requests/{id}` reads one, its version as its `ETag`.
 
 ## In the console
 

@@ -260,10 +260,14 @@ func scanMemberView(row pgx.Row) (appaccess.MemberView, error) {
 // Members returns the members f selects, ordered by email whatever its
 // case.
 func (s *Store) Members(ctx context.Context, f appaccess.MemberFilter) ([]appaccess.MemberView, error) {
+	statuses := make([]string, len(f.Statuses))
+	for i, st := range f.Statuses {
+		statuses[i] = string(st)
+	}
 	rows, err := s.db(ctx).Query(ctx, memberViewQuery+`
-		WHERE ($1 = '' OR m.status = $1)
+		WHERE (coalesce(cardinality($1::text[]), 0) = 0 OR m.status = ANY ($1))
 		AND ($2 = '' OR position(lower($2) in lower(m.email)) > 0 OR position(lower($2) in lower(m.display_name)) > 0)
-		ORDER BY lower(m.email) COLLATE "C", m.id`, string(f.Status), f.Q)
+		ORDER BY lower(m.email) COLLATE "C", m.id`, statuses, f.Q)
 	if err != nil {
 		return nil, fmt.Errorf("listing members: %w", err)
 	}

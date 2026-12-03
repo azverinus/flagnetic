@@ -95,6 +95,7 @@ import { type ChangeRequestsSearch, listChangeRequestsQueryOf } from "./change-r
 import { unwrap } from "./errors";
 import { type ExperimentsSearch, listExperimentsQueryOf } from "./experiments";
 import { type FlagsSearch, listFlagsQueryOf } from "./flags";
+import { withListFilters } from "./list-filters";
 import { listStaleFlagsQueryOf, type StaleFlagsSearch } from "./stale-flags";
 
 /** The caller: who is signed in, and with which credential. */
@@ -336,7 +337,12 @@ export function flagExperimentsQuery(project: string, flag: string) {
         const page = await unwrap(
           listExperiments({
             path: { project },
-            query: { flag, include_archived: true, limit: 200, ...(cursor ? { cursor } : {}) },
+            query: {
+              flag: [flag],
+              include_archived: true,
+              limit: 200,
+              ...(cursor ? { cursor } : {}),
+            },
           }),
         );
         items.push(...page.items);
@@ -415,7 +421,12 @@ export function flagWaitingQuery(project: string, flag: string) {
     queryFn: async () => {
       const pages = await Promise.all(
         (["open", "approved"] as const).map((state) =>
-          unwrap(listChangeRequests({ path: { project }, query: { flag, state, limit: 200 } })),
+          unwrap(
+            listChangeRequests({
+              path: { project },
+              query: { flag: [flag], state: [state], limit: 200 },
+            }),
+          ),
         ),
       );
       return pages.flatMap((page) => page.items);
@@ -601,7 +612,8 @@ export const membersQuery = queryOptions<Member[]>({
 export function memberSearchQuery(search: { q?: string; status?: MemberStatus }) {
   return queryOptions<Member[]>({
     queryKey: ["members", "search", search],
-    queryFn: async () => (await unwrap(listMembers({ query: search }))).items,
+    queryFn: async () =>
+      (await unwrap(listMembers({ query: withListFilters(search, ["status"]) }))).items,
     placeholderData: keepPreviousData,
   });
 }
@@ -718,9 +730,9 @@ export function flagEntriesQuery(
           listProjectAuditEntries({
             path: { project },
             query: {
-              entity_kind: "flag",
+              entity_kind: ["flag"],
               entity_id: flagId,
-              ...(environment ? { environment } : {}),
+              ...(environment ? { environment: [environment] } : {}),
               ...(killSwitch ? { kill_switch: true } : {}),
               limit,
             },
@@ -742,7 +754,7 @@ export function flagHistoryQuery(project: string, flagId: string, cursor: string
       unwrap(
         listProjectAuditEntries({
           path: { project },
-          query: { entity_kind: "flag", entity_id: flagId, ...(cursor ? { cursor } : {}) },
+          query: { entity_kind: ["flag"], entity_id: flagId, ...(cursor ? { cursor } : {}) },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -762,7 +774,7 @@ export function entityEntriesQuery(project: string, kind: string, id: string, li
         await unwrap(
           listProjectAuditEntries({
             path: { project },
-            query: { entity_kind: kind, entity_id: id, limit },
+            query: { entity_kind: [kind], entity_id: id, limit },
           }),
         )
       ).items,

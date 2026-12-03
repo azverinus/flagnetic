@@ -163,7 +163,7 @@ func TestListedFlagsShowAndFilterByAnExperimentServe(t *testing.T) {
 	}
 	filter := management.ListFlagsParamsState("experiment")
 	for env, want := range map[string][]string{"staging": {"checkout_title"}, "production": {}} {
-		got := listing(t, f.admin, f.project.Key, management.ListFlagsParams{Environment: ptr(env), State: ptr(filter)})
+		got := listing(t, f.admin, f.project.Key, management.ListFlagsParams{Environment: ptr(env), State: &[]management.ListFlagsParamsState{filter}})
 		if !slices.Equal(got, want) {
 			t.Errorf("experiment in %s lists %v, want %v", env, got, want)
 		}

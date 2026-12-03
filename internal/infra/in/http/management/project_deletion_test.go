@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/delivery"
 	"github.com/azverinus/flagnetic/internal/domain/events"
@@ -55,7 +57,7 @@ func TestAnOwnerDeletesAProjectWithEverythingInItAndItsKeyIsFreeAtOnce(t *testin
 	// project in the same deletion.
 	createChangeRequest(t, pipeline, p.Key, configurationRequest("From CI", proposedOn()))
 	createWebhook(t, pipeline, p.Key, siem())
-	before := instanceEntries(t, admin, management.ListAuditEntriesParams{Project: &p.Id, Limit: ptr(200)})
+	before := instanceEntries(t, admin, management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{p.Id}, Limit: ptr(200)})
 
 	unconditional := do(owner.DeleteProjectWithResponse(t.Context(), p.Key, &management.DeleteProjectParams{}))
 	assertProblem(t, "without If-Match", unconditional.StatusCode(), unconditional.Body, http.StatusPreconditionRequired, "precondition_required")
@@ -95,7 +97,7 @@ func TestAnOwnerDeletesAProjectWithEverythingInItAndItsKeyIsFreeAtOnce(t *testin
 	}
 
 	// The deleted project's entries stay, read by its identifier.
-	after := instanceEntries(t, admin, management.ListAuditEntriesParams{Project: &p.Id, Limit: ptr(200)})
+	after := instanceEntries(t, admin, management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{p.Id}, Limit: ptr(200)})
 	if !slices.EqualFunc(after, before, func(a, b management.AuditEntry) bool { return a.Id == b.Id }) {
 		t.Errorf("the deleted project's entries = %v, want the %d it had", actionsOf(after), len(before))
 	}
@@ -103,7 +105,7 @@ func TestAnOwnerDeletesAProjectWithEverythingInItAndItsKeyIsFreeAtOnce(t *testin
 		t.Error("the deletion superseded the change request with an entry of its own")
 	}
 	deleted := "project.deleted"
-	entries := instanceEntries(t, admin, management.ListAuditEntriesParams{Action: &deleted, EntityId: ptr(p.Id.String())})
+	entries := instanceEntries(t, admin, management.ListAuditEntriesParams{Action: &management.AuditAction{deleted}, EntityId: ptr(p.Id.String())})
 	if len(entries) != 1 {
 		t.Fatalf("project.deleted entries of the project = %d, want 1", len(entries))
 	}

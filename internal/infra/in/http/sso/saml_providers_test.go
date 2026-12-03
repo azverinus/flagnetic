@@ -99,7 +99,7 @@ func TestASAMLProviderIsCreatedFromMetadataAndAnswersWhatToRegisterAtTheIdentity
 
 func (e env) auditJSON(t *testing.T, action, entity string) []string {
 	t.Helper()
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, EntityId: &entity})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &entity})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}

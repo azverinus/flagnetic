@@ -2422,9 +2422,11 @@ export const updateAttribute = <ThrowOnError extends boolean = false>(
  * The project's flags
  *
  * The project's flags, each with its flag state in every environment,
- * in the order `sort` names. Every filter given applies. Page with
+ * in the order `sort` names. Every filter given applies; `type`,
+ * `tag`, `owner` and `state` each take up to 50 values, repeating the
+ * parameter, and list the flags matching any of them. Page with
  * `cursor` set to the `next_cursor` of the previous page, under the
- * same `sort`; a cursor of another sort, `state` without
+ * same `sort` and filters; a cursor of another sort, `state` without
  * `environment`, or `differs_between` naming other than two
  * different environments is `invalid_request`, and an environment
  * the project does not have is `not_found`.
@@ -2950,8 +2952,10 @@ export const getEventVolume = <ThrowOnError extends boolean = false>(
  * The project's experiments
  *
  * The project's experiments by key in byte order (capitals before
- * lower case). Every filter given applies. Archived experiments are
- * left out unless `include_archived` is true or `status` is
+ * lower case). Every filter given applies; `status`, `flag`, `owner`
+ * and `tag` each take up to 50 values, repeating the parameter, and
+ * list the experiments matching any of them. Archived experiments are
+ * left out unless `include_archived` is true or `status` names
  * `archived`. Page with `cursor` set to the `next_cursor` of the
  * previous page, under the same filters.
  *
@@ -3694,8 +3698,10 @@ export const acknowledgeExperimentAlert = <ThrowOnError extends boolean = false>
  * The project's change requests
  *
  * The project's change requests, newest first, narrowed by every
- * filter given. Page with `cursor` set to the `next_cursor` of the
- * previous page.
+ * filter given; `flag`, `environment`, `kind`, `state` and `author`
+ * each take up to 50 values, repeating the parameter, and list the
+ * change requests matching any of them. Page with `cursor` set to the
+ * `next_cursor` of the previous page, under the same filters.
  *
  */
 export const listChangeRequests = <ThrowOnError extends boolean = false>(
@@ -4498,8 +4504,11 @@ export const revokeProjectToken = <ThrowOnError extends boolean = false>(
  * The project's audit log
  *
  * Every change made in the project, newest first, filtered by every
- * parameter given. Page with `cursor` set to the `next_cursor` of the
- * previous page: entries written meanwhile never shift a page.
+ * parameter given. `actor`, `actor_kind`, `action`, `entity_kind` and
+ * `environment` each take up to 50 values, repeating the parameter, and
+ * list the entries matching any of them. Page with `cursor` set to the
+ * `next_cursor` of the previous page, under the same filters: entries
+ * written meanwhile never shift a page.
  *
  */
 export const listProjectAuditEntries = <ThrowOnError extends boolean = false>(
@@ -5757,8 +5766,11 @@ export const sendTestMail = <ThrowOnError extends boolean = false>(
  * The instance's audit log
  *
  * Every entry of the instance, of every project and of none (members,
- * sign-ins, settings), newest first. `project` narrows it to one
- * project's entries.
+ * sign-ins, settings), newest first, filtered by every parameter given.
+ * `project` narrows it to the entries of those projects. `project`,
+ * `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
+ * take up to 50 values, repeating the parameter, and list the entries
+ * matching any of them.
  *
  */
 export const listAuditEntries = <ThrowOnError extends boolean = false>(
@@ -5798,7 +5810,7 @@ export const listAuditEntries = <ThrowOnError extends boolean = false>(
  * `too_many_exports` with `Retry-After`. A client that stops taking the
  * download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
  *
- * `project` narrows it to one project's entries.
+ * `project` narrows it to the entries of those projects.
  *
  */
 export const exportAuditEntries = <ThrowOnError extends boolean = false>(
@@ -6083,7 +6095,8 @@ export const rotateWebhookSecret = <ThrowOnError extends boolean = false>(
  * filtered by every parameter given: one delivery per event the
  * subscription wanted when the event happened, pending until it is
  * sent. Page with `cursor` set to the `next_cursor` of the previous
- * page: deliveries made meanwhile never shift a page.
+ * page, under the same filters: deliveries made meanwhile never shift a
+ * page.
  *
  */
 export const listWebhookDeliveries = <ThrowOnError extends boolean = false>(

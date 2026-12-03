@@ -253,7 +253,7 @@ func experimentOf(t *testing.T, c *management.ClientWithResponses, project strin
 func startedEntries(t *testing.T, c *management.ClientWithResponses, p management.Project) int {
 	t.Helper()
 	action, entity := "experiment.started", experimentOf(t, c, p.Key).Id.String()
-	res, err := c.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action, EntityId: &entity})
+	res, err := c.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: &entity})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("list audit entries: %v", err)
 	}

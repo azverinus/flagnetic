@@ -12,6 +12,7 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
 import type { Permission } from "./access-names";
+import { withListFilters } from "./list-filters";
 
 export const changeRequestStates: readonly ChangeRequestState[] = zChangeRequestState.options;
 export const changeRequestKinds: readonly ChangeRequestKind[] = zChangeRequestKind.options;
@@ -105,9 +106,10 @@ export function listChangeRequestsQueryOf(
   search: ChangeRequestsSearch,
   member: string | undefined,
 ): NonNullable<ListChangeRequestsData["query"]> {
-  const { tab, ...rest } = search;
+  const { tab, ...filters } = search;
+  const rest = withListFilters(filters, ["flag", "environment", "kind", "state", "author"]);
   if (tab === "awaiting") return { ...rest, awaiting_my_decision: true };
-  if (tab === "mine" && member !== undefined) return { ...rest, author: member };
+  if (tab === "mine" && member !== undefined) return { ...rest, author: [member] };
   return rest;
 }
 

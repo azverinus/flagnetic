@@ -98,10 +98,14 @@ func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
 	if !ok {
 		return "", nil, fmt.Errorf("listing flags: no order for sort %q", q.Sort)
 	}
-	var state string
+	var states []string
 	if q.In != nil {
-		if state, ok = stateConditions[q.State]; !ok {
-			return "", nil, fmt.Errorf("listing flags: no condition for state %q", q.State)
+		for _, s := range q.States {
+			cond, ok := stateConditions[s]
+			if !ok {
+				return "", nil, fmt.Errorf("listing flags: no condition for state %q", s)
+			}
+			states = append(states, cond)
 		}
 	}
 	args := []any{q.Project.Bytes(), q.Archived}
@@ -137,18 +141,27 @@ func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
 		pattern := arg("%" + likeEscaper.Replace(q.Text) + "%")
 		sql.WriteString(` AND (f.key ILIKE ` + pattern + ` OR f.name ILIKE ` + pattern + `)`)
 	}
-	if q.Type != "" {
-		sql.WriteString(` AND f.type = ` + arg(string(q.Type)))
+	if len(q.Types) > 0 {
+		types := make([]string, len(q.Types))
+		for i, t := range q.Types {
+			types[i] = string(t)
+		}
+		sql.WriteString(` AND f.type = ANY(` + arg(types) + `::text[])`)
 	}
-	if q.Tag != "" {
-		sql.WriteString(` AND f.tags @> ARRAY[` + arg(q.Tag) + `::text]`)
+	if len(q.Tags) > 0 {
+		// Overlap is the operator the tags' GIN index answers.
+		sql.WriteString(` AND f.tags && ` + arg(q.Tags) + `::text[]`)
 	}
-	if q.Owner != nil {
-		sql.WriteString(` AND f.owner_id = ` + arg(q.Owner.Bytes()))
+	if len(q.Owners) > 0 {
+		owners := make([][16]byte, len(q.Owners))
+		for i, o := range q.Owners {
+			owners[i] = o.Bytes()
+		}
+		sql.WriteString(` AND f.owner_id = ANY(` + arg(owners) + `::uuid[])`)
 	}
-	if q.In != nil {
+	if len(states) > 0 {
 		sql.WriteString(` AND EXISTS (SELECT 1 FROM flag_configurations c WHERE c.flag_id = f.id AND c.environment_id = ` +
-			arg(q.In.Bytes()) + ` AND ` + state + `)`)
+			arg(q.In.Bytes()) + ` AND (` + strings.Join(states, ` OR `) + `))`)
 	}
 	if q.Compared != nil {
 		sql.WriteString(` AND a.document <> b.document`)

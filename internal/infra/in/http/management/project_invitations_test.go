@@ -80,7 +80,7 @@ func grantsOf(t *testing.T, c *management.ClientWithResponses, project, email st
 // reads it, newest first.
 func projectEntries(t *testing.T, c *management.ClientWithResponses, project, action string) []management.AuditEntry {
 	t.Helper()
-	res := do(c.ListProjectAuditEntriesWithResponse(t.Context(), project, &management.ListProjectAuditEntriesParams{Action: &action}))
+	res := do(c.ListProjectAuditEntriesWithResponse(t.Context(), project, &management.ListProjectAuditEntriesParams{Action: &management.AuditAction{action}}))
 	if res.JSON200 == nil {
 		t.Fatalf("GET /projects/%s/audit = %d: %s", project, res.StatusCode(), res.Body)
 	}

@@ -162,7 +162,7 @@ func (e env) memberCount(t *testing.T, email string) int {
 // equals value.
 func (e env) audited(t *testing.T, action, key, value string) []map[string]any {
 	t.Helper()
-	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &action})
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(), &management.ListAuditEntriesParams{Action: &management.AuditAction{action}})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
 	}
