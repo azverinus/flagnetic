@@ -46,6 +46,10 @@ function renderList() {
   return renderWithRouter(() => <WebhookList scope={{ project: "checkout" }} />);
 }
 
+async function openActions(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+}
+
 describe("the project's webhooks", () => {
   it("list each subscription with what it is sent and whether it is enabled", async () => {
     fakeServer({ [`GET ${list}`]: { status: 200, body: { items: [webhook, disabled] } } });
@@ -58,8 +62,44 @@ describe("the project's webhooks", () => {
     const chat = screen.getByRole("row", { name: /Chat/ });
     expect(chat).toHaveTextContent("Disabled after persistent failure");
     expect(chat).toHaveTextContent("25");
-    expect(within(chat).getByRole("button", { name: "Re-enable Chat" })).toBeInTheDocument();
-    expect(within(bot).queryByRole("button", { name: /enable/i })).toBeNull();
+    const user = userEvent.setup();
+    await openActions(user, "Chat");
+    expect(screen.getByRole("menuitem", { name: "Re-enable Chat" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Disable Chat" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await openActions(user, "Release bot");
+    expect(screen.getByRole("menuitem", { name: "Disable Release bot" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /enable Release bot/i })).toBeNull();
+  });
+
+  it("name the subscriptions the platform disabled over the list", async () => {
+    fakeServer({ [`GET ${list}`]: { status: 200, body: { items: [webhook, disabled] } } });
+    await renderList();
+    const banner = (await screen.findByText("1 webhook needs your attention")).closest("section")!;
+    expect(banner).toHaveAttribute("role", "status");
+    expect(within(banner).getByRole("button", { name: "Enable Chat" })).toBeInTheDocument();
+  });
+
+  it("disable an enabled subscription from its row, on the version it read", async () => {
+    let items = [webhook];
+    const server = fakeServer({
+      [`GET ${list}`]: () => ({ status: 200, body: { items } }),
+      [`PATCH ${list}/${webhook.id}`]: () => {
+        items = [{ ...webhook, enabled: false, version: 2 }];
+        return { status: 200, body: items[0] };
+      },
+    });
+    await renderList();
+    const user = userEvent.setup();
+
+    await openActions(user, "Release bot");
+    await user.click(screen.getByRole("menuitem", { name: "Disable Release bot" }));
+    await waitFor(() =>
+      expect(screen.getByRole("row", { name: /Release bot/ })).toHaveTextContent("Disabled"),
+    );
+    const patch = server.requests.find((request) => request.method === "PATCH")!;
+    expect(await patch.json()).toEqual({ enabled: false });
+    expect(patch.headers.get("If-Match")).toBe('"1"');
   });
 
   it("offer the first webhook when there is none", async () => {
@@ -80,7 +120,8 @@ describe("the project's webhooks", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Re-enable Chat" }));
+    await openActions(user, "Chat");
+    await user.click(screen.getByRole("menuitem", { name: "Re-enable Chat" }));
     await waitFor(() =>
       expect(screen.getByRole("row", { name: /Chat/ })).toHaveTextContent("Enabled"),
     );
@@ -135,7 +176,8 @@ describe("the project's webhooks", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Delete Release bot" }));
+    await openActions(user, "Release bot");
+    await user.click(screen.getByRole("menuitem", { name: "Delete Release bot" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Release bot" });
     await user.click(within(dialog).getByRole("button", { name: "Delete webhook" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(

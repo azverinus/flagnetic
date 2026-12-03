@@ -327,7 +327,8 @@ function WebhookFrame({
 export function WebhookSettings({ scope, webhook: id }: { scope: WebhookScope; webhook: string }) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
-  const webhook = useQuery(webhookQuery(scope, id)).data;
+  // The layout's read keeps it fresh; a tab opening is no reason to read it again.
+  const webhook = useQuery({ ...webhookQuery(scope, id), refetchOnMount: false }).data;
   if (webhook === undefined) return null;
   return (
     <Card>

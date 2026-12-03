@@ -11,10 +11,13 @@ export const Route = createFileRoute("/_signed-in/projects/$project/sinks/$sink/
   component: ProjectSinkReplay,
 });
 
-/** The sink is read already by the page above; the tab reads it from there. */
+/**
+ * The sink is read already by the page above, which keeps it fresh; the
+ * tab reads it from there rather than again.
+ */
 function ProjectSinkReplay() {
   const { project, sink: id } = Route.useParams();
-  const sink = useQuery(sinkQuery(project, id)).data;
+  const sink = useQuery({ ...sinkQuery(project, id), refetchOnMount: false }).data;
   const remember = useRememberSink(project);
   return sink === undefined ? null : (
     <ReplayTab project={project} sink={sink} onReplayed={remember} />

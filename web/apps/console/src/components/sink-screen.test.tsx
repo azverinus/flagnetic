@@ -9,7 +9,16 @@ import { clickhouseSink, webhookSink } from "@/test/sinks";
 
 import type { Sink } from "@flagnetic/api";
 
-import { SinkScreen } from "./sink-screen";
+import { SinkLayout, SinkSettings } from "./sink-screen";
+
+/** The page with its Settings tab open, as its route renders them. */
+function SinkScreen({ project, sink }: { project: string; sink: string }) {
+  return (
+    <SinkLayout project={project} sink={sink}>
+      <SinkSettings project={project} sink={sink} />
+    </SinkLayout>
+  );
+}
 
 const base = (id: string) => `/projects/checkout/sinks/${id}`;
 const common = {
@@ -226,7 +235,8 @@ describe("a sink's detail", () => {
     });
     await renderWithRouter(() => <SinkScreen project="checkout" sink={enabled.id} />);
 
-    expect(await screen.findByText("Failing")).toBeVisible();
+    // The header's badge and the health card's.
+    expect(await screen.findAllByText("Failing")).toHaveLength(2);
     expect(screen.getByText("2 minutes")).toBeVisible();
     expect(screen.getByText("At risk", { selector: "span" })).toBeVisible();
     const row = screen.getByRole("row", { name: /Aliases/ });
@@ -348,19 +358,48 @@ describe("a sink's detail", () => {
     expect(await sent.json()).toEqual({ event_kinds: ["exposure", "alias"] });
   });
 
-  it("counts the dead letters and the gaps in their tabs, and keeps the settings in the first", async () => {
+  it("counts the dead letters and the gaps in their tabs, each tab its own address", async () => {
     const sink: Sink = { ...webhookSink, health: "degraded", dead_letters: 2, gaps: 1 };
     fakeServer({ ...common, [`GET ${base(sink.id)}`]: { status: 200, body: sink } });
     await renderWithRouter(() => <SinkScreen project="checkout" sink={sink.id} />);
 
-    expect(await screen.findByRole("tab", { name: "Settings" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    const tabs = await screen.findByRole("navigation", { name: "Sink" });
+    expect(within(tabs).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      `${base(sink.id)}/settings`,
     );
-    expect(screen.getByRole("tab", { name: "Dead letters (2)" })).toBeVisible();
-    expect(screen.getByRole("tab", { name: "Gaps (1)" })).toBeVisible();
-    expect(screen.getByRole("tab", { name: "Replay" })).toBeVisible();
+    const letters = within(tabs).getByRole("link", { name: /Dead letters/ });
+    expect(letters).toHaveTextContent("Dead letters2");
+    expect(letters).toHaveAttribute("href", `${base(sink.id)}/dead-letters`);
+    const gaps = within(tabs).getByRole("link", { name: /Gaps/ });
+    expect(gaps).toHaveTextContent("Gaps1");
+    expect(gaps).toHaveAttribute("href", `${base(sink.id)}/gaps`);
+    expect(within(tabs).getByRole("link", { name: "Replay" })).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("Events were lost");
+  });
+
+  it("says in its header what it exports, from where, and when it last delivered", async () => {
+    const sink: Sink = {
+      ...enabled,
+      event_kinds: ["exposure", "alias"],
+      environments: ["production"],
+    };
+    fakeServer({ ...common, [`GET ${base(sink.id)}`]: { status: 200, body: sink } });
+    await renderWithRouter(() => <SinkScreen project="checkout" sink={sink.id} />);
+
+    expect(await screen.findByText("Exposures and Aliases")).toBeVisible();
+    expect(screen.getByText("production")).toBeVisible();
+    expect(
+      screen.getAllByText(
+        (_, element) =>
+          element?.tagName === "SPAN" &&
+          (element.textContent ?? "").startsWith("Last delivery ") &&
+          element.querySelector("time") !== null,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Health" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Connection" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "What to export" })).toBeVisible();
   });
 
   it("offers to resume a stopped sink", async () => {

@@ -47,7 +47,11 @@ export function SinkList({
   // The dialog's address gives way to the new sink's, so Back returns to
   // the list as it was before the dialog opened.
   const open = (sink: string) =>
-    void navigate({ to: "/projects/$project/sinks/$sink", params: { project, sink }, replace: true });
+    void navigate({
+      to: "/projects/$project/sinks/$sink",
+      params: { project, sink },
+      replace: true,
+    });
 
   const columns = useMemo<TableColumn<Sink>[]>(() => {
     const base: TableColumn<Sink>[] = [

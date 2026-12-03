@@ -1,7 +1,7 @@
 import type { Sink } from "@flagnetic/api";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithRouter } from "@/test/render";
@@ -22,8 +22,14 @@ const running: Sink = {
   ],
 };
 
-function renderList() {
-  return renderWithRouter(() => <SinkList project="checkout" />);
+function renderList(creating = false, onCreatingChange: (creating: boolean) => void = () => {}) {
+  return renderWithRouter(() => (
+    <SinkList project="checkout" creating={creating} onCreatingChange={onCreatingChange} />
+  ));
+}
+
+async function openActions(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
 }
 
 describe("the project's sinks", () => {
@@ -45,11 +51,51 @@ describe("the project's sinks", () => {
     expect(within(pipeline).getByRole("link", { name: "Pipeline" })).toBeInTheDocument();
   });
 
-  it("offer the first sink when there is none", async () => {
+  it("offer the first sink when there is none, which opens the create dialog", async () => {
     fakeServer({ [`GET ${list}`]: { status: 200, body: { items: [] } } });
-    await renderList();
+    const onCreatingChange = vi.fn();
+    await renderList(false, onCreatingChange);
     expect(await screen.findByText("No sink yet.")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "New sink" }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "New sink" }));
+    expect(onCreatingChange).toHaveBeenCalledWith(true);
+  });
+
+  it("name the sinks that need attention over the list", async () => {
+    fakeServer({ [`GET ${list}`]: { status: 200, body: { items: [clickhouseSink, running] } } });
+    await renderList();
+    const banner = (await screen.findByText("1 sink needs your attention")).closest("section")!;
+    expect(banner).toHaveAttribute("role", "status");
+    expect(within(banner).getByRole("link", { name: "Open Pipeline" })).toBeInTheDocument();
+  });
+
+  it("create a sink in a wide dialog and open its page", async () => {
+    const created = { ...clickhouseSink, id: "0192a000-0000-7000-8000-0000000000d1" };
+    const server = fakeServer({
+      [`GET ${list}`]: { status: 200, body: { items: [] } },
+      "GET /projects/checkout/environments": { status: 200, body: { items: [] } },
+      [`POST ${list}`]: { status: 201, body: created },
+    });
+    const { router } = await renderList(true);
+    const user = userEvent.setup();
+
+    const dialog = await screen.findByRole("dialog", { name: "New sink" });
+    expect(within(dialog).getByRole("radio", { name: /ClickHouse/ })).toBeChecked();
+    expect(within(dialog).getByRole("region", { name: "Connection" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("region", { name: "What to export" })).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Name"), "Warehouse");
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "URL" }),
+      "https://clickhouse.example.com:8443",
+    );
+    await user.type(within(dialog).getByLabelText("Database"), "analytics");
+    await user.type(within(dialog).getByLabelText("Username"), "writer");
+    await user.type(within(dialog).getByLabelText("Password"), "secret");
+    await user.click(within(dialog).getByRole("button", { name: "Create sink" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/projects/checkout/sinks/${created.id}`),
+    );
+    expect(server.requests.some((r) => r.method === "POST")).toBe(true);
   });
 
   it("delete a sink after confirming, naming the version it read", async () => {
@@ -64,7 +110,8 @@ describe("the project's sinks", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Delete Warehouse" }));
+    await openActions(user, "Warehouse");
+    await user.click(screen.getByRole("menuitem", { name: "Delete Warehouse" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Warehouse" });
     await user.click(within(dialog).getByRole("button", { name: "Delete sink" }));
 
@@ -83,7 +130,8 @@ describe("the project's sinks", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Delete Warehouse" }));
+    await openActions(user, "Warehouse");
+    await user.click(screen.getByRole("menuitem", { name: "Delete Warehouse" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Warehouse" });
     await user.click(within(dialog).getByRole("button", { name: "Delete sink" }));
     await waitFor(() => expect(within(dialog).getByRole("alert")).toBeInTheDocument());

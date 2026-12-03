@@ -4,13 +4,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { WebhookDeliveries } from "@/components/webhook-deliveries";
 import { validateDeliverySearch } from "@/lib/webhooks";
 
-export const Route = createFileRoute("/_signed-in/projects/$project/webhooks/$webhook/deliveries")(
-  {
-    validateSearch: validateDeliverySearch,
-    staticData: { crumb: msg`Deliveries` },
-    component: ProjectWebhookDeliveries,
-  },
-);
+export const Route = createFileRoute("/_signed-in/projects/$project/webhooks/$webhook/deliveries")({
+  validateSearch: validateDeliverySearch,
+  staticData: { crumb: msg`Deliveries` },
+  component: ProjectWebhookDeliveries,
+});
 
 function ProjectWebhookDeliveries() {
   const { project, webhook } = Route.useParams();

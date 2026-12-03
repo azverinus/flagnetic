@@ -263,9 +263,10 @@ describe("what a sink needs from the maintainer", () => {
     expect(alerts).toHaveLength(2);
     expect(alerts[0]).toHaveTextContent("At risk of losing events");
     expect(alerts[1]).toHaveTextContent("Events were lost");
+    // Both banners lead to the gaps, so the link is offered once.
     expect(screen.getByRole("link", { name: "See the gaps" })).toHaveAttribute(
       "href",
-      expect.stringContaining("tab=gaps"),
+      `/projects/checkout/sinks/${webhookSink.id}/gaps`,
     );
   });
 

@@ -264,7 +264,9 @@ describe("editing a sink", () => {
   it("fixes the kind and fills the webhook's headers", async () => {
     fakeServer(common);
     await renderEditor({ sink: webhookSink });
-    expect(screen.getByText("A sink's kind is fixed when it is created.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Webhook. A sink's kind is fixed when it is created."),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Header name")).toHaveValue("Authorization");
     expect(screen.getByLabelText("Header value")).toHaveValue("Bearer t");
   });

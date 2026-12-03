@@ -10,9 +10,12 @@ export const Route = createFileRoute("/_signed-in/projects/$project/sinks/$sink/
   component: ProjectSinkGaps,
 });
 
-/** The sink is read already by the page above; the tab reads it from there. */
+/**
+ * The sink is read already by the page above, which keeps it fresh; the
+ * tab reads it from there rather than again.
+ */
 function ProjectSinkGaps() {
   const { project, sink: id } = Route.useParams();
-  const sink = useQuery(sinkQuery(project, id)).data;
+  const sink = useQuery({ ...sinkQuery(project, id), refetchOnMount: false }).data;
   return sink === undefined ? null : <GapsTab project={project} sink={sink} />;
 }

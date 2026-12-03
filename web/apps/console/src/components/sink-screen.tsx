@@ -336,7 +336,8 @@ function SinkFrame({
 export function SinkSettings({ project, sink: id }: { project: string; sink: string }) {
   const { t } = useLingui();
   const remember = useRememberSink(project);
-  const sink = useQuery(sinkQuery(project, id)).data;
+  // The layout's read keeps it fresh; a tab opening is no reason to read it again.
+  const sink = useQuery({ ...sinkQuery(project, id), refetchOnMount: false }).data;
   if (sink === undefined) return null;
   return (
     <div className="flex flex-col gap-5">
@@ -374,9 +375,7 @@ function SinkHealth({ sink }: { sink: Sink }) {
               ) : null}
             </span>
           </KeyValueItem>
-          <KeyValueItem term={<Trans>Enabled</Trans>}>
-            {sink.enabled ? t`Yes` : t`No`}
-          </KeyValueItem>
+          <KeyValueItem term={<Trans>Enabled</Trans>}>{sink.enabled ? t`Yes` : t`No`}</KeyValueItem>
           <KeyValueItem term={<Trans>Lag</Trans>}>
             {sink.lag_seconds === null ? (
               <span className="text-muted-foreground">—</span>
