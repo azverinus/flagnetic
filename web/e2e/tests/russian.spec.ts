@@ -564,6 +564,7 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "an experiment change request in Russian");
 
     await page.goto(`/projects/${stopping}/change-requests`);
+    await page.getByRole("button", { name: "Расписание", exact: true }).click();
     await expect(page.getByRole("radiogroup", { name: "Расписание", exact: true })).toBeVisible();
     await expectNoSeriousViolations(
       page,
