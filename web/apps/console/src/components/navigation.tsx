@@ -117,7 +117,11 @@ function GroupLink({
 } & Omit<LinkProps, "children" | "className" | "title">) {
   const { collapsed } = useSidebar();
   return (
-    <Link {...link} title={collapsed ? name : undefined} className={sidebarLinkClassName(collapsed)}>
+    <Link
+      {...link}
+      title={collapsed ? name : undefined}
+      className={sidebarLinkClassName(collapsed)}
+    >
       {collapsed ? <Icon aria-hidden /> : null}
       <SidebarLinkLabel>{name}</SidebarLinkLabel>
       {attention ? <Attention>{attention}</Attention> : null}
@@ -136,9 +140,7 @@ function ProjectSettingsGroup({ project, held }: { project: string; held: Readon
   const screens = openableSettingsScreens(held);
   if (screens.length === 0) return null;
   const sinks = held.has("sink.manage") ? <SinkAttentionMarker project={project} /> : null;
-  const webhooks = held.has("webhook.manage") ? (
-    <WebhookAttentionMarker project={project} />
-  ) : null;
+  const webhooks = held.has("webhook.manage") ? <WebhookAttentionMarker project={project} /> : null;
   return (
     <nav aria-label={t`Settings`}>
       <SidebarCollapsibleGroup
@@ -250,7 +252,12 @@ export function InstanceNavigation() {
         current={pathname === "/admin" || pathname.startsWith("/admin/")}
       >
         {instanceScreens.map((screen) => (
-          <GroupLink key={screen.to} to={screen.to} icon={screen.icon} name={i18n._(screen.label)} />
+          <GroupLink
+            key={screen.to}
+            to={screen.to}
+            icon={screen.icon}
+            name={i18n._(screen.label)}
+          />
         ))}
       </SidebarCollapsibleGroup>
     </nav>

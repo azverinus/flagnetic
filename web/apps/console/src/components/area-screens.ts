@@ -180,7 +180,7 @@ export const instanceScreens: InstanceScreen[] = [
   { to: "/admin/auth-settings", label: msg`Auth settings`, icon: KeyRoundIcon },
   {
     to: "/admin/auth-providers",
-   
+
     label: msg`Auth providers`,
     icon: ShieldCheckIcon,
   },

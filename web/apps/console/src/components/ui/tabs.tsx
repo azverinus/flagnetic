@@ -4,14 +4,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-/* eslint-disable lingui/no-unlocalized-strings -- class names, not text */
 /** The muted pill that holds a row of tabs, as wide as its tabs. */
 export const tabListClassName = "flex h-10 w-max items-center gap-1 rounded-lg bg-muted p-1";
 
 /** One tab: muted until open, then lifted onto the page's surface. */
 export const tabClassName =
   "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-foreground/60 transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm dark:data-[state=active]:bg-foreground/10 dark:aria-[current=page]:bg-foreground/10";
-/* eslint-enable lingui/no-unlocalized-strings */
 
 export type Tab = {
   /** The value the search parameter takes for this tab. */
@@ -83,11 +81,7 @@ export function Tabs({
       <div className="min-w-0 overflow-x-auto">
         <TabsPrimitive.List aria-label={label} className={tabListClassName}>
           {tabs.map((tab) => (
-            <TabsPrimitive.Trigger
-              key={tab.value}
-              value={tab.value}
-              className={tabClassName}
-            >
+            <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={tabClassName}>
               {tab.label}
             </TabsPrimitive.Trigger>
           ))}

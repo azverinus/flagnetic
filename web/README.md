@@ -2,19 +2,20 @@
 
 The console is a React single-page app in `apps/console`, built into the Flagnetic binary. This page is for whoever adds or changes a screen: how a screen is laid out, which primitive holds what, and the copy rules. Read it before writing a route; ESLint refuses the mistakes it names.
 
-## The three zones
+## The shell
 
-Every signed-in screen has the same three zones, left to right:
+Every signed-in screen has the same frame:
 
-1. **The sidebar** names the screen: the project switcher, Overview, Flags, Segments, Experiments, Change requests, the activity screens, project settings, instance settings and the account menu. It shows what the member may open and nothing else. Navigation groups never appear in addresses.
-2. **The context panel** (optional, 256 px) holds every choice that changes what the whole page shows. A screen with no such choice declares none and the page takes the full width. Under 1024 px the panel becomes a sheet opened from the header.
-3. **The page** is the content, composed from the primitives below. It is the only zone a screen author writes.
+1. **The sidebar** floats at the left: the project switcher, then every screen of the project in groups (Project: Overview, Flags, Segments, Experiments, Change requests; Activity: Audit log, Event volume), then two folding groups, Settings (the project's settings screens) and Instance (instance admins only), then the account row. A folding group opens by itself while one of its screens is open and otherwise remembers whether the member left it open. The sidebar shows what the member may open and nothing else; groups never appear in addresses. Under 768 px it becomes a drawer; folded, it is an icon rail.
+2. **The context panel** (optional, 256 px) holds the choices that change what a whole list or object shows, on the screens that still declare one: lists with many facets and an object's environments. Settings, instance and personal settings screens declare none. Under 1024 px the panel becomes a sheet opened from the header.
+3. **The page** sits in a frame beside the sidebar, under a header with the sidebar toggle and the breadcrumb. It is composed from the primitives below and is the only zone a screen author writes.
 
 ## Where a second-level choice goes
 
 | The choice                                                                          | Goes to                                                                                    |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Which screen of an area (settings, instance, personal)                              | Context panel, links (`PanelGroup`, `PanelLink`)                                           |
+| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                            |
+| Which part of one page (personal settings)                                          | Page-level tabs in the address (`TabLinks`)                                                |
 | Which object-wide dimension (a flag's or experiment's environment)                  | Context panel, rows with the state lamp (`PanelEnvironment`)                               |
 | Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | Context panel, a "Views" group                                                             |
 | Narrowing a list by four or more facets                                             | Context panel, facets (`PanelFacet`, `PanelChecklist`, `PanelTextFacet`, `PanelDateFacet`) |
@@ -59,6 +60,8 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 </ContextPanel>
 ```
 
+**`TabLinks`** (`components/ui/tabs.tsx`): page-level tabs that are links, so each part of the page has its own address. `Tabs` is the same pill for views inside one card.
+
 **`Toolbar`**: one row with search, sort, the button that brings the panel back while it is folded away, and a removable chip for each facet in force.
 
 **`Table`**: the list's table, with tabular numbers.
@@ -83,27 +86,29 @@ A measure the kit does not offer is a reason to extend the kit, not to write a c
 
 Colours are tokens in `apps/console/src/styles.css`; use the token, never a hex value or a palette colour.
 
-| Token                                             | Light                                      | Dark                                       | Use                                   |
-| ------------------------------------------------- | ------------------------------------------ | ------------------------------------------ | ------------------------------------- |
-| `--sidebar`                                       | `#f1f1f3`                                  | `#0f0f10`                                  | the window behind the inset page      |
-| `--background`                                    | `#fafafa`                                  | `#141415`                                  | the inset page                        |
-| `--card`, `--popover`                             | `#ffffff`                                  | `#19191b`                                  | sections, menus                       |
-| `--raised` (`--muted`, `--secondary`, `--accent`) | `#f4f4f5`                                  | `#232325`                                  | table header, hovered row             |
-| `--border`                                        | text at 9%                                 | text at 9%                                 | hairlines                             |
-| `--input`                                         | text at 22%                                | text at 22%                                | field borders                         |
-| `--foreground`                                    | `#171717`                                  | `#ededed`                                  | text                                  |
-| `--foreground-secondary`                          | `#525252`                                  | `#a1a1a6`                                  | secondary text                        |
-| `--muted-foreground`                              | `#6b6b6b`                                  | `#909096`                                  | meta text                             |
-| `--primary`                                       | `#4f46e5`                                  | `#5b54ee`                                  | primary action, selection, focus ring |
-| `--primary-ink`                                   | `#4338ca`                                  | `#a5a8ff`                                  | accent used as text                   |
-| `--state-on`                                      | `#16a34a`                                  | `#4cc38a`                                  | serving state                         |
-| `--state-risk`                                    | `#b45309`                                  | `#e2a336`                                  | a state that asks for attention       |
-| `--destructive`                                   | `#cc2222`                                  | `#e85a5e`                                  | destructive actions                   |
-| `--series-1` to `--series-4`                      | `#4f46e5`, `#d97706`, `#0d9488`, `#e11d48` | `#8b86f7`, `#f0b24b`, `#3dc4b3`, `#f0708a` | variations in bars and charts         |
+| Token                                             | Light                                  | Dark                                   | Use                                         |
+| ------------------------------------------------- | -------------------------------------- | -------------------------------------- | ------------------------------------------- |
+| `--background`                                    | `oklch(1 0 0)`                         | `oklch(0.145 0 0)`                     | the window and the page                     |
+| `--sidebar`                                       | `oklch(0.985 0 0)`                     | `oklch(0.205 0 0)`                     | the floating sidebar, the frame of the page |
+| `--card`, `--popover`                             | `oklch(1 0 0)`                         | `oklch(0.175 0 0)`, `oklch(0.205 0 0)` | sections, menus                             |
+| `--raised` (`--muted`, `--secondary`, `--accent`) | `oklch(0.97 0 0)`                      | `oklch(0.235 0 0)`                     | table header, hovered row, tab list         |
+| `--border`                                        | `oklch(0.922 0 0)`                     | white at 10%                           | hairlines                                   |
+| `--input`                                         | `oklch(0.87 0 0)`                      | white at 18%                           | field borders                               |
+| `--foreground`                                    | `oklch(0.145 0 0)`                     | `oklch(0.985 0 0)`                     | text                                        |
+| `--foreground-secondary`                          | `oklch(0.439 0 0)`                     | `oklch(0.8 0 0)`                       | secondary text                              |
+| `--muted-foreground`                              | `oklch(0.505 0 0)`                     | `oklch(0.74 0 0)`                      | meta text                                   |
+| `--primary`                                       | `oklch(0.205 0 0)`                     | `oklch(0.922 0 0)`                     | the primary action, selection               |
+| `--ring`                                          | `oklch(0.556 0 0)`                     | `oklch(0.556 0 0)`                     | focus ring                                  |
+| `--state-on`                                      | `#16a34a`                              | `#4cc38a`                              | serving state                               |
+| `--state-risk`                                    | `#b45309`                              | `#e2a336`                              | a state that asks for attention             |
+| `--destructive`                                   | `#cc2222`                              | `#e85a5e`                              | destructive actions                         |
+| `--series-1` to `--series-4`                      | greys from `0.205` to `0.75` lightness | greys from `0.922` to `0.45` lightness | variations in bars and charts               |
+
+The console has no brand colour. The primary action is black in the light theme and white in the dark one; colour appears only where a state calls for it.
 
 State colours are always paired with a word or an icon. Both themes must pass axe.
 
-Type is Geist and Geist Mono, bundled by the build (no request leaves the instance). Page title 24/28 at 600; card title 16/24 at 500; body and controls 14/20; labels 14 at 500; meta 12 to 13, muted; keys and identifiers 12.5 in mono. 600 is for page titles only. Radius is 8 for controls, 12 for cards and the page, 4 to 6 for tags and keycaps. Tables and counts use tabular numbers.
+Type is Geist and Geist Mono, bundled by the build (no request leaves the instance). Page title 24/28 at 600; card title 16/24 at 500; body and controls 14/20; labels 14 at 500; meta 12 to 13, muted; keys and identifiers 12.5 in mono. 600 is for page titles only. Radius is 10 for controls, 14 for cards, the sidebar and the page frame, 4 to 6 for tags and keycaps. Tables and counts use tabular numbers.
 
 ## Copy
 

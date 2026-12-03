@@ -1,5 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { ChevronRightIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PanelLeftIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PanelLeftIcon,
+} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   createContext,
