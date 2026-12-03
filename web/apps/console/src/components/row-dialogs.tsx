@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import type { RowData } from "@tanstack/react-table";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useRef } from "react";
 
 import { DisabledAction } from "@/components/can";
 import { Button } from "@/components/ui/button";
@@ -80,20 +80,52 @@ export type RowMenuProps = {
 };
 
 /**
+ * Hands an item's action to its menu, which runs it once the menu has
+ * closed and given focus back to its button.
+ */
+const DeferAction = createContext<((action: () => void) => void) | null>(null);
+
+/**
  * A row's actions behind one "⋯" button at the row's end, in the column
  * `withRowActions` adds, so a list shows its rows rather than a column of
  * icons. Each item keeps the name the action would have as a button of
  * its own, such as "Delete staging", so it is found the same way.
+ *
+ * An item's action runs only after the menu has closed and focus is back
+ * on the button. A dialog the action opens then records the button as
+ * what opened it and gives focus back to it on closing; run while the
+ * menu was closing, the dialog would find focus on the page's body and
+ * leave it there.
  */
 export function RowMenu({ label, children }: RowMenuProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pending = useRef<(() => void) | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={label}>
+        <Button ref={trigger} variant="ghost" size="icon" aria-label={label}>
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const action = pending.current;
+          pending.current = null;
+          if (action === null) return;
+          event.preventDefault();
+          trigger.current?.focus();
+          action();
+        }}
+      >
+        <DeferAction.Provider
+          value={(action) => {
+            pending.current = action;
+          }}
+        >
+          {children}
+        </DeferAction.Provider>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
 }
@@ -108,12 +140,13 @@ export type RowMenuItemProps = {
   children: ReactNode;
 };
 
-/** One action in a row's menu. */
+/** One action in a row's menu, run once the menu has closed. */
 export function RowMenuItem({ label, destructive = false, onSelect, children }: RowMenuItemProps) {
+  const defer = useContext(DeferAction);
   return (
     <DropdownMenuItem
       aria-label={label}
-      onSelect={onSelect}
+      onSelect={() => (defer === null ? onSelect() : defer(onSelect))}
       className={cn(destructive && "text-destructive focus:text-destructive")}
     >
       {children}

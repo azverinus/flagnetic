@@ -1,8 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Trash2Icon } from "lucide-react";
+import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { Dialog } from "@/components/ui/dialog";
 import { activateForTests, renderWithProviders } from "@/test/render";
 
 import { RowAction, RowMenu, RowMenuItem } from "./row-dialogs";
@@ -60,5 +62,33 @@ describe("a row's menu", () => {
     expect(remove).toHaveBeenCalledOnce();
     expect(edit).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("gives focus back to its button when a dialog it opened closes", async () => {
+    function Row() {
+      const [editing, setEditing] = useState(false);
+      return (
+        <>
+          <RowMenu label="Actions for staging">
+            <RowMenuItem label="Edit staging" onSelect={() => setEditing(true)}>
+              Edit
+            </RowMenuItem>
+          </RowMenu>
+          <Dialog open={editing} onOpenChange={setEditing} title="Edit staging">
+            <p>The form</p>
+          </Dialog>
+        </>
+      );
+    }
+    renderWithProviders(<Row />);
+
+    const button = screen.getByRole("button", { name: "Actions for staging" });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit staging" }));
+    expect(await screen.findByRole("dialog", { name: "Edit staging" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(button).toHaveFocus());
   });
 });

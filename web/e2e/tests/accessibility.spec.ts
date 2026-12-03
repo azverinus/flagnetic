@@ -165,7 +165,8 @@ const signedIn: Route[] = [
     "change-requests",
     "environments",
     "unit-types",
-    "attributes",
+    "attributes/declared",
+    "attributes/discovered",
     "members",
     "tokens",
     "settings",
@@ -195,11 +196,6 @@ const signedIn: Route[] = [
     name: "project environment: SDKs",
     route: "/projects/$project/environments/$environment",
     path: (s) => `/projects/${s.project}/environments/${sweepEnvironment}?tab=sdks`,
-  },
-  {
-    name: "project attributes: discovered",
-    route: "/projects/$project/attributes",
-    path: (s) => `/projects/${s.project}/attributes?tab=discovered`,
   },
   {
     name: "project experiment",
@@ -241,10 +237,11 @@ const signedIn: Route[] = [
 
 /**
  * Routes of the console that are no screen of their own: the instance's
- * layout, which only frames its screens, and the personal settings, which
- * open on the profile.
+ * layout, which only frames its screens, the personal settings, which
+ * open on the profile, and a project's attributes, which open on the
+ * declared ones.
  */
-const notScreens = ["/admin", "/settings"];
+const notScreens = ["/admin", "/settings", "/projects/$project/attributes"];
 
 /**
  * Every address the console's router can navigate to, read from its
