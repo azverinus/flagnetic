@@ -1,4 +1,4 @@
-import type { ChangeRequest, ChangeRequestDecision } from "@flagnetic/api";
+import type { ChangeRequest } from "@flagnetic/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Page } from "@/components/ui/page";
@@ -6,14 +6,15 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
+import { LockIcon } from "lucide-react";
 
-import { ChangeRequestActions } from "@/components/change-request-actions";
+import { ChangeApplyAt, ChangeRequestActions } from "@/components/change-request-actions";
 import { ChangeRequestDiff } from "@/components/change-request-diff";
 import { ChangeRequestStateBadge } from "@/components/change-request-state-badge";
-import { ProtectedMark } from "@/components/protected-mark";
+import { ChangeRequestTimeline } from "@/components/change-request-timeline";
 import { QueryError } from "@/components/query-error";
 import { ScheduleFailureNotice } from "@/components/schedule-failure-notice";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,10 +85,15 @@ function Moment({ at }: { at: string }) {
   return <time dateTime={at}>{formatDateTime(i18n, at)}</time>;
 }
 
+/** Only a change request that can still apply has a time ahead of it. */
+function waits(state: ChangeRequest["state"]): boolean {
+  return state === "draft" || state === "open" || state === "approved";
+}
+
 /**
- * One change request: what it proposes for which flag and environment,
- * who wrote and decided it, what it would change, and the actions the
- * caller may take on it.
+ * One change request: what it would change first, then what it is about
+ * and when it applies, then what happened to it, with the actions the
+ * caller may take on it in the header.
  */
 function ChangeRequestPage({
   project,
@@ -96,7 +102,7 @@ function ChangeRequestPage({
   project: string;
   changeRequest: ChangeRequest;
 }) {
-  const { i18n, t } = useLingui();
+  const { i18n } = useLingui();
   const flag = useQuery({
     ...flagQuery(project, changeRequest.flag ?? ""),
     enabled: changeRequest.flag !== undefined,
@@ -122,180 +128,116 @@ function ChangeRequestPage({
         : flag.data?.environments.find(
             (configuration) => configuration.environment === changeRequest.environment,
           );
-  const { state, author, approval, rejection, applied_at, applied_by } = changeRequest;
-  const waiting = state === "draft" || state === "open" || state === "approved";
+  const { state, author } = changeRequest;
+  const waiting = waits(state);
   const baseMoved =
     waiting && current !== undefined && diffBasis(changeRequest, current) === "patch";
   const baseVersion = changeRequest.base_version;
   const authorName = author.name;
-
-  // Only a change request that can still apply has a time ahead of it.
-  const showSchedule =
-    (changeRequest.apply_at !== null && waiting) ||
-    applied_at !== null ||
-    changeRequest.schedule_failure !== null;
+  const environmentKey = changeRequest.environment;
+  const environmentShown = environmentKey === undefined ? "" : environmentName(environmentKey);
 
   return (
     <Page>
       <PageHeader
         title={changeRequest.title}
-        description={
-          <span className="flex flex-wrap items-center gap-2">
-            <ChangeRequestStateBadge state={state} />
-            {changeRequestKindName(i18n, changeRequest.kind)}
-          </span>
-        }
+        badge={<ChangeRequestStateBadge state={state} />}
+        meta={[
+          changeRequestKindName(i18n, changeRequest.kind),
+          changeRequest.flag ? (
+            <Link
+              to="/projects/$project/flags/$flag"
+              params={{ project, flag: changeRequest.flag }}
+              className="font-mono text-xs hover:underline"
+            >
+              {changeRequest.flag}
+            </Link>
+          ) : null,
+          changeRequest.segment ? (
+            <Link
+              to="/projects/$project/segments/$segment/definition"
+              params={{ project, segment: changeRequest.segment }}
+              className="font-mono text-xs hover:underline"
+            >
+              {changeRequest.segment}
+            </Link>
+          ) : null,
+          changeRequest.experiment ? (
+            <Link
+              to="/projects/$project/experiments/$experiment"
+              params={{ project, experiment: changeRequest.experiment }}
+              className="font-mono text-xs hover:underline"
+            >
+              {changeRequest.experiment}
+            </Link>
+          ) : null,
+          environmentKey ? (
+            <>
+              <Link
+                to="/projects/$project/environments/$environment"
+                params={{ project, environment: environmentKey }}
+                className="hover:underline"
+              >
+                {environmentShown}
+              </Link>
+              {environmentProtected(environmentKey) ? (
+                <LockIcon aria-label={i18n._(msg`Protected`)} className="size-3.5" />
+              ) : null}
+            </>
+          ) : null,
+          author.kind === "token" ? (
+            <Trans>Proposed by {authorName} (project token)</Trans>
+          ) : (
+            <Trans>Proposed by {authorName}</Trans>
+          ),
+        ]}
         actions={<ChangeRequestActions project={project} changeRequest={changeRequest} />}
       />
 
       {baseMoved ? (
-        <p
+        <Banner
+          tone="warning"
           role="status"
-          className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm"
+          title={<Trans>What this change request was based on changed after it was written</Trans>}
         >
-          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
           {state === "draft" ? (
-            <Trans>
-              What this change request was based on changed after it was written. Rebase it onto the
-              current version before opening it.
-            </Trans>
+            <Trans>Rebase it onto the current version before opening it.</Trans>
           ) : (
-            <Trans>
-              What this change request was based on changed after it was written; it can no longer
-              be approved or applied. Copy it to propose it again.
-            </Trans>
+            <Trans>It can no longer be approved or applied. Copy it to propose it again.</Trans>
           )}
-        </p>
+        </Banner>
       ) : null}
       {state === "superseded" ? (
-        <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+        <Banner role="status" title={<Trans>Superseded</Trans>}>
           <Trans>
-            Superseded: what this change request was based on changed, so it can no longer be
-            applied. Copy it to propose it again on the current configuration.
+            What this change request was based on changed, so it can no longer be applied. Copy it
+            to propose it again on the current configuration.
           </Trans>
-        </p>
+        </Banner>
       ) : null}
-
-      <Card aria-labelledby="summary">
-        <CardHeader title={<Trans>Summary</Trans>} titleId="summary" />
-        <CardContent>
-          <KeyValue layout="columns">
-            {changeRequest.flag ? (
-              <KeyValueItem term={<Trans>Flag</Trans>}>
-                <Link
-                  to="/projects/$project/flags/$flag"
-                  params={{ project, flag: changeRequest.flag }}
-                  className="font-mono text-xs hover:underline"
-                >
-                  {changeRequest.flag}
-                </Link>
-              </KeyValueItem>
-            ) : null}
-            {changeRequest.segment ? (
-              <KeyValueItem term={<Trans>Segment</Trans>}>
-                <Link
-                  to="/projects/$project/segments/$segment/definition"
-                  params={{ project, segment: changeRequest.segment }}
-                  className="font-mono text-xs hover:underline"
-                >
-                  {changeRequest.segment}
-                </Link>
-              </KeyValueItem>
-            ) : null}
-            {changeRequest.experiment ? (
-              <KeyValueItem term={<Trans>Experiment</Trans>}>
-                <Link
-                  to="/projects/$project/experiments/$experiment"
-                  params={{ project, experiment: changeRequest.experiment }}
-                  className="font-mono text-xs hover:underline"
-                >
-                  {changeRequest.experiment}
-                </Link>
-              </KeyValueItem>
-            ) : null}
-            {changeRequest.environment ? (
-              <KeyValueItem term={<Trans>Environment</Trans>}>
-                <Link
-                  to="/projects/$project/environments/$environment"
-                  params={{ project, environment: changeRequest.environment }}
-                  className="hover:underline"
-                >
-                  {environmentName(changeRequest.environment)}
-                </Link>
-                {environmentProtected(changeRequest.environment) ? (
-                  <>
-                    {" "}
-                    <ProtectedMark />
-                  </>
-                ) : null}
-              </KeyValueItem>
-            ) : null}
-            <KeyValueItem term={<Trans>Based on</Trans>}>
-              <Trans>Version {baseVersion}</Trans>
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Author</Trans>}>
-              {author.kind === "token" ? <Trans>{authorName} (project token)</Trans> : authorName}
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Created</Trans>}>
-              <Moment at={changeRequest.created_at} />
-            </KeyValueItem>
-            {changeRequest.description ? (
-              <KeyValueItem term={<Trans>Description</Trans>} className="col-span-full">
-                <span className="whitespace-pre-wrap">{changeRequest.description}</span>
-              </KeyValueItem>
-            ) : null}
-          </KeyValue>
-        </CardContent>
-      </Card>
-
-      {showSchedule ? (
-        <Card aria-labelledby="schedule">
-          <CardHeader title={<Trans>Schedule</Trans>} titleId="schedule" />
-          <CardContent>
-            <KeyValue layout="columns">
-              {/* Only a change request that can still apply has a time ahead of it. */}
-              {changeRequest.apply_at !== null && waiting ? (
-                <KeyValueItem term={<Trans>Applies at</Trans>}>
-                  <Moment at={changeRequest.apply_at} />
-                  {state === "open" || state === "draft" ? (
-                    <>
-                      {" · "}
-                      <Trans>once approved</Trans>
-                    </>
-                  ) : null}
-                </KeyValueItem>
-              ) : null}
-              {applied_at !== null ? (
-                <KeyValueItem term={<Trans>Applied</Trans>}>
-                  <Moment at={applied_at} />
-                  {applied_by ? (
-                    <>
-                      {" · "}
-                      {applied_by.kind === "system" ? t`at its scheduled time` : applied_by.name}
-                    </>
-                  ) : null}
-                </KeyValueItem>
-              ) : null}
-            </KeyValue>
-            {changeRequest.schedule_failure !== null ? (
-              <ScheduleFailureNotice failure={changeRequest.schedule_failure} state={state} />
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {approval || rejection ? (
-        <Card aria-labelledby="decisions">
-          <CardHeader title={<Trans>Decision</Trans>} titleId="decisions" />
-          <CardContent>
-            {approval ? <Decision decision={approval} approved /> : null}
-            {rejection ? <Decision decision={rejection} approved={false} /> : null}
-          </CardContent>
-        </Card>
+      {changeRequest.schedule_failure !== null ? (
+        <ScheduleFailureNotice failure={changeRequest.schedule_failure} state={state} />
       ) : null}
 
       <Card aria-labelledby="changes">
-        <CardHeader title={<Trans>Changes</Trans>} titleId="changes" />
+        <CardHeader
+          title={<Trans>Changes</Trans>}
+          titleId="changes"
+          description={
+            changeRequest.kind === "experiment" ? (
+              <Trans>What applying it does to the experiment and to the rules serving it.</Trans>
+            ) : changeRequest.kind === "definition" ? (
+              <Trans>
+                What applying it changes in the definition, which every environment shares.
+              </Trans>
+            ) : (
+              <Trans>
+                What applying it changes in the configuration of {environmentShown}. Nothing else
+                moves.
+              </Trans>
+            )
+          }
+        />
         <CardContent>
           {changeRequest.kind === "experiment" ? (
             <ChangeRequestDiff
@@ -312,24 +254,57 @@ function ChangeRequestPage({
           )}
         </CardContent>
       </Card>
-    </Page>
-  );
-}
 
-function Decision({ decision, approved }: { decision: ChangeRequestDecision; approved: boolean }) {
-  const name = decision.member.name;
-  return (
-    <div className="flex flex-col gap-1 rounded-md border p-3 text-sm">
-      <p>
-        {approved ? <Trans>Approved by {name}</Trans> : <Trans>Rejected by {name}</Trans>}
-        {" · "}
-        <Moment at={decision.at} />
-      </p>
-      {decision.comment ? (
-        <blockquote className="border-l-2 pl-3 whitespace-pre-wrap text-muted-foreground">
-          {decision.comment}
-        </blockquote>
-      ) : null}
-    </div>
+      <Card aria-labelledby="summary">
+        <CardHeader title={<Trans>Summary</Trans>} titleId="summary" />
+        <CardContent>
+          <KeyValue>
+            {changeRequest.description ? (
+              <KeyValueItem term={<Trans>Description</Trans>}>
+                <span className="whitespace-pre-wrap">{changeRequest.description}</span>
+              </KeyValueItem>
+            ) : null}
+            <KeyValueItem term={<Trans>Based on</Trans>}>
+              <Trans>Version {baseVersion}</Trans>
+            </KeyValueItem>
+            {waiting ? (
+              <KeyValueItem term={<Trans>Applies at</Trans>}>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    {changeRequest.apply_at !== null ? (
+                      <Moment at={changeRequest.apply_at} />
+                    ) : (
+                      <Trans>By hand</Trans>
+                    )}
+                    {state === "open" || state === "draft" ? (
+                      <>
+                        {" · "}
+                        <Trans>once approved</Trans>
+                      </>
+                    ) : null}
+                  </span>
+                  <ChangeApplyAt project={project} changeRequest={changeRequest} />
+                </span>
+              </KeyValueItem>
+            ) : null}
+            {state === "open" ? (
+              <KeyValueItem term={<Trans>Can decide</Trans>}>
+                <Trans>
+                  Any member who may approve change requests in this project. The author cannot
+                  decide their own.
+                </Trans>
+              </KeyValueItem>
+            ) : null}
+          </KeyValue>
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby="timeline">
+        <CardHeader title={<Trans>Timeline</Trans>} titleId="timeline" />
+        <CardContent>
+          <ChangeRequestTimeline changeRequest={changeRequest} />
+        </CardContent>
+      </Card>
+    </Page>
   );
 }
