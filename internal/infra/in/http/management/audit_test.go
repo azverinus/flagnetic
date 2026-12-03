@@ -106,10 +106,54 @@ func TestAuditFiltersSelectExactlyTheMatchingEntries(t *testing.T) {
 		"wildcards match themselves":               {management.ListProjectAuditEntriesParams{Q: ptr("plan%tier")}, nil},
 		"filters together": {management.ListProjectAuditEntriesParams{Actor: &management.AuditActor{l.adminID}, EntityKind: &management.AuditEntityKind{"project"}},
 			[]string{"project.created"}},
+		"either of two members": {management.ListProjectAuditEntriesParams{Actor: &management.AuditActor{{1}, l.adminID}},
+			[]string{"environment.updated", "environment.created", "project.created"}},
+		"either of two actor kinds": {management.ListProjectAuditEntriesParams{ActorKind: &management.AuditActorKind{"cli", actorKind}},
+			[]string{"attribute.created", "unit_type.created", "environment.updated", "environment.created", "project.created"}},
+		"either of two actions": {management.ListProjectAuditEntriesParams{Action: &management.AuditAction{"environment.updated", "unit_type.created"}},
+			[]string{"unit_type.created", "environment.updated"}},
+		"either of two entity kinds": {management.ListProjectAuditEntriesParams{EntityKind: &management.AuditEntityKind{"environment", "attribute"}},
+			[]string{"attribute.created", "environment.updated", "environment.created"}},
+		"either of two environments": {management.ListProjectAuditEntriesParams{Environment: &management.AuditEnvironment{{1}, qa}},
+			[]string{"environment.updated", "environment.created"}},
+		"either of two actions by a member": {management.ListProjectAuditEntriesParams{
+			Action: &management.AuditAction{"attribute.created", "project.created"}, Actor: &management.AuditActor{l.adminID},
+		}, []string{"project.created"}},
+		"an empty action filters nothing": {management.ListProjectAuditEntriesParams{Action: &management.AuditAction{""}},
+			[]string{"attribute.created", "unit_type.created", "environment.updated", "environment.created", "project.created"}},
 	} {
 		got := actions(t, name, do(l.admin.ListProjectAuditEntriesWithResponse(t.Context(), "mobile", &tc.params)))
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s: actions = %v, want %v", name, got, tc.want)
+		}
+	}
+
+	// A page at a time, several values of a filter narrow every page.
+	var paged []string
+	params := management.ListProjectAuditEntriesParams{
+		Action: &management.AuditAction{"project.created", "attribute.created", "environment.created"}, Limit: ptr(1),
+	}
+	for range 10 {
+		res := do(l.admin.ListProjectAuditEntriesWithResponse(t.Context(), "mobile", &params))
+		paged = append(paged, actions(t, "a page", res)...)
+		if params.Cursor = res.JSON200.NextCursor; params.Cursor == nil {
+			break
+		}
+	}
+	if want := []string{"attribute.created", "environment.created", "project.created"}; !slices.Equal(paged, want) {
+		t.Errorf("paged by three actions = %v, want %v", paged, want)
+	}
+
+	for name, tc := range map[string]struct {
+		params management.ListProjectAuditEntriesParams
+		detail string
+	}{
+		"51 actions":      {management.ListProjectAuditEntriesParams{Action: ptr(management.AuditAction(slices.Repeat([]string{"project.created"}, 51)))}, "action takes at most 50 values"},
+		"51 environments": {management.ListProjectAuditEntriesParams{Environment: ptr(management.AuditEnvironment(slices.Repeat([]openapi_types.UUID{qa}, 51)))}, "environment takes at most 50 values"},
+	} {
+		res := do(l.admin.ListProjectAuditEntriesWithResponse(t.Context(), "mobile", &tc.params))
+		if pr := assertProblem(t, name, res.StatusCode(), res.Body, http.StatusBadRequest, "invalid_request"); valueOr(pr.Detail) != tc.detail {
+			t.Errorf("%s: detail = %q, want %q", name, valueOr(pr.Detail), tc.detail)
 		}
 	}
 }
