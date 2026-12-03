@@ -191,7 +191,7 @@ export function WebhookList({ scope }: { scope: WebhookScope }) {
       <Dialog
         open={creating}
         onOpenChange={setCreating}
-        title={t`New webhook`}
+        title={instance ? t`New instance webhook` : t`New webhook`}
         description={<Trans>The signing secret is shown once, after you create it.</Trans>}
         size="lg"
       >

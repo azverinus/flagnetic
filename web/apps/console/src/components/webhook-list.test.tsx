@@ -193,4 +193,16 @@ describe("the instance's webhooks", () => {
     expect(await screen.findByRole("heading", { name: "Instance webhooks" })).toBeInTheDocument();
     expect(await screen.findByRole("row", { name: /Release bot/ })).toBeInTheDocument();
   });
+
+  it("are created in a dialog that says the subscription is the instance's", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      "GET /webhooks": { status: 200, body: { items: [webhook] } },
+    });
+    await renderWithRouter(() => <WebhookList scope="instance" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New webhook" }));
+    expect(await screen.findByRole("dialog", { name: "New instance webhook" })).toBeVisible();
+  });
 });

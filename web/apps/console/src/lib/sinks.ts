@@ -136,7 +136,6 @@ export function gapsQuery(project: string, sink: string) {
   });
 }
 
-/** The tabs of a sink's page beside its settings, which are the plain address. */
 /** The tabs of a sink's page, each its own address under the sink's. */
 export type SinkTab = "settings" | "dead-letters" | "replay" | "gaps";
 

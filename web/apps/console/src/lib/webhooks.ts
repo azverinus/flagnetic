@@ -324,15 +324,21 @@ export function deliveriesQuery(scope: WebhookScope, webhook: string, filters: D
     // it reaches back to is worked out on every read, so the log moves on
     // with the clock instead of starting a new cache entry each time.
     queryKey: [...keys.deliveries(scope, webhook), { status, types, queued, from, to }] as const,
-    queryFn: ({ pageParam }) => {
-      const query = deliveryQueryOf(filters);
-      return webhookApi(scope).deliveries(
+    // An older page reaches back from the instant its first page did: worked
+    // out again when it is fetched, a preset's window would have moved on,
+    // and the deliveries queued at its old start would be left out.
+    queryFn: async ({ pageParam }) => {
+      const now = pageParam?.now ?? Date.now();
+      const query = deliveryQueryOf(filters, new Date(now));
+      const page = await webhookApi(scope).deliveries(
         webhook,
-        pageParam ? { ...query, cursor: pageParam } : query,
+        pageParam ? { ...query, cursor: pageParam.cursor } : query,
       );
+      return { ...page, now };
     },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    initialPageParam: undefined as { cursor: string; now: number } | undefined,
+    getNextPageParam: (page) =>
+      page.next_cursor ? { cursor: page.next_cursor, now: page.now } : undefined,
     refetchInterval: (state) =>
       state.state.data?.pages.some((page) => page.items.some((d) => d.status === "pending"))
         ? pendingRefresh

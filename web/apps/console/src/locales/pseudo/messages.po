@@ -5533,6 +5533,10 @@ msgstr ""
 msgid "New flag"
 msgstr ""
 
+#: src/components/webhook-list.tsx
+msgid "New instance webhook"
+msgstr ""
+
 #: src/components/password-form.tsx
 #: src/components/password-reset-completion.tsx
 msgid "New password"

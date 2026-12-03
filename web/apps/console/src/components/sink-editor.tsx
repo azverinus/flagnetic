@@ -432,7 +432,7 @@ function FormSection({ title, children }: { title: ReactNode; children: ReactNod
   const heading = useId();
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-5">
-      <h3 id={heading} className="text-sm font-semibold">
+      <h3 id={heading} className="text-sm font-medium">
         {title}
       </h3>
       {children}

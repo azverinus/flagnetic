@@ -270,7 +270,7 @@ test.describe("webhooks", () => {
     await expect(page.getByRole("heading", { name: "Instance webhooks", level: 1 })).toBeVisible();
 
     await page.getByRole("button", { name: "New webhook" }).click();
-    const dialog = page.getByRole("dialog", { name: "New webhook" });
+    const dialog = page.getByRole("dialog", { name: "New instance webhook" });
     await expect(
       dialog.getByText(/one event for every audit entry that names no project/),
     ).toBeVisible();

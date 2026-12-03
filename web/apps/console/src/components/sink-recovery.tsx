@@ -75,7 +75,7 @@ export function SinkAlerts({
       {sink.health === "stopped" ? (
         <Banner
           tone="error"
-          role="alert"
+          role="status"
           title={t`Stopped by the platform`}
           action={
             <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
@@ -102,7 +102,7 @@ export function SinkAlerts({
       {sink.at_risk ? (
         <Banner
           tone="error"
-          role="alert"
+          role="status"
           title={t`At risk of losing events`}
           // The banner of lost events below offers the gaps when there are some.
           action={
@@ -126,7 +126,7 @@ export function SinkAlerts({
       {sink.gaps > 0 ? (
         <Banner
           tone="error"
-          role="alert"
+          role="status"
           title={t`Events were lost`}
           action={
             <Button variant="outline" size="sm" asChild>

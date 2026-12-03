@@ -138,7 +138,7 @@ test.describe("sink recovery", () => {
       await banner(page).getByRole("link", { name: "Open Warehouse hook" }).click();
       await expect(page).toHaveURL(/\/sinks\/[0-9a-f-]{36}\/settings$/);
 
-      const stopped = page.getByRole("alert").filter({ hasText: "Stopped by the platform" });
+      const stopped = page.getByRole("status").filter({ hasText: "Stopped by the platform" });
       await expect(stopped).toContainText("Exposures stream");
       await expect(stopped).toContainText("422");
       await expectNoSeriousViolations(page, "a stopped sink");

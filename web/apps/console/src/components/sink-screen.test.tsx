@@ -375,7 +375,9 @@ describe("a sink's detail", () => {
     expect(gaps).toHaveTextContent("Gaps1");
     expect(gaps).toHaveAttribute("href", `${base(sink.id)}/gaps`);
     expect(within(tabs).getByRole("link", { name: "Replay" })).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent("Events were lost");
+    expect(
+      screen.getAllByRole("status").some((notice) => notice.textContent?.includes("Events were lost")),
+    ).toBe(true);
   });
 
   it("says in its header what it exports, from where, and when it last delivered", async () => {

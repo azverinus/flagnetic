@@ -18,6 +18,7 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { WebhookDeliverySheet } from "@/components/webhook-delivery-sheet";
 import { DeliveryStatusBadge } from "@/components/webhook-status";
 import {
+  auditEntryType,
   deliveriesKey,
   deliveriesQuery,
   deliveryStatus,
@@ -56,7 +57,10 @@ export function WebhookDeliveries({
   const queryClient = useQueryClient();
   const { delivery: open, ...filters } = search;
   const log = useInfiniteQuery(deliveriesQuery(scope, webhook, filters));
-  const catalogue = useQuery(webhookEventTypesQuery);
+  const instance = scope === "instance";
+  // An instance subscription is sent audit entries and pings only, so the
+  // project catalogue would offer types it can never have been sent.
+  const catalogue = useQuery({ ...webhookEventTypesQuery, enabled: !instance });
   const deliveries = useMemo(() => log.data?.pages.flatMap((page) => page.items) ?? [], [log.data]);
   const { mutate: redeliver } = useMutation({
     mutationFn: (delivery: WebhookDelivery) => webhookApi(scope).redeliver(webhook, delivery.id),
@@ -126,7 +130,9 @@ export function WebhookDeliveries({
     });
   }, [i18n, onSearch, redeliver, search, t]);
 
-  const types = new Set((catalogue.data ?? []).map((info) => info.type));
+  const types = new Set(
+    instance ? [auditEntryType] : (catalogue.data ?? []).map((info) => info.type),
+  );
   for (const type of filters.event_type ?? []) types.add(type);
   types.add("ping");
   const filtered = isDeliveryFiltered(filters);
