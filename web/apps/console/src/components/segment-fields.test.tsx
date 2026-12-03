@@ -7,7 +7,7 @@ import { newAttributeCondition } from "@/lib/conditions";
 import type { SegmentDraft } from "@/lib/segments";
 import { activateForTests, renderWithProviders } from "@/test/render";
 
-import { SegmentFields } from "./segment-fields";
+import { SegmentConditionsFields } from "./segment-fields";
 
 beforeAll(() => activateForTests("en"));
 
@@ -27,13 +27,18 @@ function Form({ onSubmit }: { onSubmit: () => void }) {
         onSubmit();
       }}
     >
-      <SegmentFields draft={draft} onChange={setDraft} attributes={attributes} errors={new Map()} />
+      <SegmentConditionsFields
+        draft={draft}
+        onChange={setDraft}
+        attributes={attributes}
+        errors={new Map()}
+      />
       <button type="submit">Create segment</button>
     </form>
   );
 }
 
-describe("a segment's fields in a form", () => {
+describe("a segment's conditions in a form", () => {
   it("adds each value of a list with Enter without submitting the form", async () => {
     const submitted = vi.fn();
     renderWithProviders(<Form onSubmit={submitted} />);
@@ -53,5 +58,15 @@ describe("a segment's fields in a form", () => {
     await userEvent.type(value, "{Enter}");
     expect(screen.getByRole("button", { name: "Remove DE" })).toBeInTheDocument();
     expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it("reads the conditions as one sentence that follows the edit", async () => {
+    renderWithProviders(<Form onSubmit={vi.fn()} />);
+    const sentence = screen.getByText("A context is in the segment if").parentElement!;
+    expect(sentence).toHaveTextContent("A context is in the segment if country is one of");
+    await userEvent.type(screen.getByRole("textbox", { name: "Value (condition 1)" }), "DE{Enter}");
+    expect(sentence).toHaveTextContent("country is one of DE");
+    await userEvent.click(screen.getByRole("button", { name: "Remove condition 1" }));
+    expect(screen.getByText("Every context is in the segment: it has no condition.")).toBeVisible();
   });
 });

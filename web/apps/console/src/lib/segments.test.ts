@@ -1,4 +1,4 @@
-import type { SegmentListItem } from "@flagnetic/api";
+import type { AuditEntry, Environment, SegmentListItem } from "@flagnetic/api";
 import { i18n } from "@lingui/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -7,11 +7,16 @@ import { activateForTests } from "@/test/render";
 import { newAttributeCondition } from "./conditions";
 import {
   filterSegments,
+  newSegmentOf,
   placeSegmentRefusal,
-  segmentCreateOf,
+  proposesChange,
+  protectedUsers,
+  segmentCloneOf,
   segmentDraft,
   segmentIssues,
   segmentPatchOf,
+  segmentSides,
+  usedByFlags,
   validateSegmentsSearch,
 } from "./segments";
 
@@ -49,12 +54,25 @@ const segments = [
 
 describe("the segments list's filters", () => {
   it("reads the address, dropping what it cannot read", () => {
-    expect(validateSegmentsSearch({ q: "  eu ", private: "true" })).toEqual({
+    expect(validateSegmentsSearch({ q: "  eu ", private: "private" })).toEqual({
       q: "eu",
-      private: true,
+      private: ["private"],
     });
-    expect(validateSegmentsSearch({ private: false })).toEqual({ private: false });
+    expect(validateSegmentsSearch({ private: ["not_private", "private", "maybe"] })).toEqual({
+      private: ["not_private", "private"],
+    });
     expect(validateSegmentsSearch({ q: " ", private: "maybe" })).toEqual({});
+  });
+
+  it("reads an address written before the facet, true for private and false for the others", () => {
+    expect(validateSegmentsSearch({ private: true })).toEqual({ private: ["private"] });
+    expect(validateSegmentsSearch({ private: "false" })).toEqual({ private: ["not_private"] });
+  });
+
+  it("reads whether the create dialog is open", () => {
+    expect(validateSegmentsSearch({ create: true })).toEqual({ create: true });
+    expect(validateSegmentsSearch({ create: "true" })).toEqual({ create: true });
+    expect(validateSegmentsSearch({ create: "no" })).toEqual({});
   });
 
   it("matches the text in the key or the name, whatever its case", () => {
@@ -62,12 +80,15 @@ describe("the segments list's filters", () => {
     expect(filterSegments(segments, { q: "eu_" }).map((s) => s.key)).toEqual(["eu_countries"]);
   });
 
-  it("keeps private segments only, or the others only", () => {
-    expect(filterSegments(segments, { private: true }).map((s) => s.key)).toEqual(["eu_countries"]);
-    expect(filterSegments(segments, { private: false }).map((s) => s.key)).toEqual([
+  it("keeps private segments only, the others only, or both", () => {
+    expect(filterSegments(segments, { private: ["private"] }).map((s) => s.key)).toEqual([
+      "eu_countries",
+    ]);
+    expect(filterSegments(segments, { private: ["not_private"] }).map((s) => s.key)).toEqual([
       "beta_testers",
       "employees",
     ]);
+    expect(filterSegments(segments, { private: ["private", "not_private"] })).toHaveLength(3);
   });
 });
 
@@ -131,19 +152,121 @@ describe("a segment's draft", () => {
     ]);
     expect(placed.rest.map((violation) => violation.pointer)).toEqual(["/conditions"]);
   });
+});
 
-  it("creates a segment with its key and what the draft holds, a blank description left out", () => {
-    const draft = {
-      name: "Employees",
-      description: "  ",
-      private: false,
-      conditions: [{ ...newAttributeCondition("user", "string"), text: "qa-1" }],
-    };
-    expect(segmentCreateOf(" employees ", draft, types)).toEqual({
-      key: "employees",
-      name: "Employees",
-      private: false,
-      conditions: [{ kind: "attribute", attribute: "user", op: "eq", value: "qa-1" }],
+describe("creating a segment", () => {
+  it("sends the key and fields trimmed, a blank description left out", () => {
+    expect(
+      newSegmentOf({ key: " employees ", name: " Employees ", description: "  ", private: false }),
+    ).toEqual({ key: "employees", name: "Employees", private: false, conditions: [] });
+  });
+
+  it("carries the conditions of the segment it copies", () => {
+    expect(
+      newSegmentOf(
+        { key: "eu_copy", name: "EU", description: "Where it applies.", private: true },
+        [inEurope],
+      ),
+    ).toEqual({
+      key: "eu_copy",
+      name: "EU",
+      description: "Where it applies.",
+      private: true,
+      conditions: [inEurope],
     });
+  });
+
+  it("fills a copy from the segment, its key and name marked as a copy", () => {
+    const source = listed("eu_countries", "EU countries", {
+      description: "Where the EU rules apply.",
+      private: true,
+      conditions: [inEurope],
+    });
+    expect(segmentCloneOf(i18n, source)).toEqual({
+      fields: {
+        key: "eu_countries_copy",
+        name: "EU countries (copy)",
+        description: "Where the EU rules apply.",
+        private: true,
+      },
+      conditions: [inEurope],
+    });
+  });
+
+  it("keeps a copy's key and name within what the server takes", () => {
+    const long = listed(`k${"x".repeat(63)}`, "N".repeat(200));
+    const copy = segmentCloneOf(i18n, long);
+    expect(copy.fields.key).toHaveLength(64);
+    expect(copy.fields.key.endsWith("_copy")).toBe(true);
+    expect([...copy.fields.name]).toHaveLength(200);
+  });
+});
+
+describe("where a segment is used", () => {
+  const environment = (key: string, isProtected: boolean) =>
+    ({ key, name: key.toUpperCase(), protected: isProtected }) as Environment;
+  const environments = [
+    environment("development", false),
+    environment("staging", true),
+    environment("production", true),
+  ];
+
+  it("counts each flag once, whatever its environments", () => {
+    expect(
+      usedByFlags([
+        { kind: "flag", key: "checkout", environment: "development" },
+        { kind: "flag", key: "checkout", environment: "production" },
+        { kind: "flag", key: "search", environment: "development" },
+      ]),
+    ).toBe(2);
+  });
+
+  it("names the protected environments whose rules use it, in environment order", () => {
+    expect(
+      protectedUsers(
+        [
+          { kind: "flag", key: "checkout", environment: "production" },
+          { kind: "flag", key: "search", environment: "development" },
+          { kind: "flag", key: "search", environment: "staging" },
+          { kind: "flag", key: "checkout", environment: "staging" },
+        ],
+        environments,
+      ).map((env) => env.key),
+    ).toEqual(["staging", "production"]);
+    expect(
+      protectedUsers([{ kind: "flag", key: "a", environment: "development" }], environments),
+    ).toEqual([]);
+  });
+
+  it("takes a use in every environment as a use in each protected one", () => {
+    expect(
+      protectedUsers([{ kind: "flag", key: "a", environment: null }], environments).map(
+        (env) => env.key,
+      ),
+    ).toEqual(["staging", "production"]);
+  });
+
+  it("proposes a change to the conditions or the private switch, and saves the rest", () => {
+    expect(proposesChange({ name: "Other" })).toBe(false);
+    expect(proposesChange({ private: false })).toBe(true);
+    expect(proposesChange({ description: "x", conditions: [] })).toBe(true);
+  });
+});
+
+describe("a segment's history", () => {
+  const entry = (before: unknown, after: unknown) => ({ before, after }) as AuditEntry;
+  const saved = listed("beta", "Beta");
+
+  it("reads the segment on each side of an entry", () => {
+    expect(segmentSides(entry(saved, { ...saved, name: "Other" }))).toEqual({
+      before: saved,
+      after: { ...saved, name: "Other" },
+    });
+    expect(segmentSides(entry(null, saved))).toEqual({ before: undefined, after: saved });
+  });
+
+  it("reads nothing from a side that is no segment", () => {
+    expect(segmentSides(entry({ name: "x" }, saved))).toEqual({ before: undefined, after: saved });
+    expect(segmentSides(entry("text", 3))).toEqual({ before: undefined, after: undefined });
   });
 });

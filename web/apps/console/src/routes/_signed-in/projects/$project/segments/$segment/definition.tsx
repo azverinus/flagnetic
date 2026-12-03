@@ -1,44 +1,48 @@
 import {
   type AuditEntry,
-  deleteSegment,
   type Segment,
   type SegmentPatch,
   updateSegment,
   type Violation,
 } from "@flagnetic/api";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Page } from "@/components/ui/page";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { CircleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
-import { flushSync } from "react-dom";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { Can } from "@/components/can";
-import { useNewerVersionNotice } from "@/lib/change-stream";
-import { useNewerArrival } from "@/lib/use-form-conflict";
 import { ConflictBanner } from "@/components/conflict-banner";
 import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
 import { QueryError } from "@/components/query-error";
-import { SegmentFields } from "@/components/segment-fields";
+import { SegmentConditionsFields, SegmentDetailsFields } from "@/components/segment-fields";
 import { SegmentDiff } from "@/components/structural-diff-view";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PageHeader, PageTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
 import { useCan, useMissingPermissionReason } from "@/lib/access";
+import { useNewerVersionNotice } from "@/lib/change-stream";
 import type { AttributeOption, AttributeTypes } from "@/lib/conditions";
 import { ApiError, unwrap } from "@/lib/errors";
 import { entryOfVersion } from "@/lib/flag-detail";
 import { ifMatch } from "@/lib/http";
 import { problemMessage } from "@/lib/problem-messages";
-import { entityEntriesQuery, segmentQuery, segmentsQuery, segmentUsagesQuery } from "@/lib/queries";
+import {
+  auditQueryKey,
+  entityEntriesQuery,
+  environmentsQuery,
+  segmentQuery,
+  segmentsQuery,
+  segmentUsagesQuery,
+} from "@/lib/queries";
 import {
   placeSegmentRefusal,
+  proposesChange,
+  protectedUsers,
   type SegmentDraft,
   segmentDraft,
   segmentFieldIssues,
@@ -48,69 +52,43 @@ import {
 } from "@/lib/segments";
 import { diffSegments } from "@/lib/structural-diff";
 import { useConditionAttributes } from "@/lib/use-condition-attributes";
+import { useNewerArrival } from "@/lib/use-form-conflict";
 
-export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment")({
-  staticData: { crumb: { param: "segment" } },
-  component: SegmentDetail,
+export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment/definition")({
+  staticData: { crumb: msg`Definition` },
+  component: SegmentDefinition,
 });
 
-function SegmentDetail() {
+/**
+ * The segment's definition: its details and its conditions, edited as
+ * one draft. The segment's page has read the segment before this tab
+ * shows; the attributes a condition can name are read here.
+ */
+function SegmentDefinition() {
   const { project, segment: key } = Route.useParams();
   const segment = useQuery(segmentQuery(project, key));
   const declarations = useConditionAttributes(project);
 
-  if (segment.isError && segment.error instanceof ApiError && segment.error.status === 404) {
-    return <SegmentNotFound project={project} />;
-  }
-  // A refetch that failed keeps the data it held, and with it the editor.
-  const failed =
-    segment.isError && segment.data === undefined
-      ? { error: segment.error, retry: () => void segment.refetch() }
-      : declarations.state === "failed"
-        ? declarations
-        : undefined;
-  if (failed) {
-    return (
-      <Page>
-        <QueryError error={failed.error} onRetry={failed.retry} />
-      </Page>
-    );
+  if (declarations.state === "failed") {
+    return <QueryError error={declarations.error} onRetry={declarations.retry} />;
   }
   if (segment.data === undefined || declarations.state !== "ready") {
     return (
-      <Page aria-busy>
-        <Skeleton className="h-9 w-64" />
-        <Skeleton className="h-24 w-full" />
-      </Page>
+      <div className="flex flex-col gap-4" aria-busy>
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
     );
   }
-  // Another segment's page starts afresh: its draft and dialogs are its own.
+  // Another segment's definition starts afresh: its draft and dialogs are its own.
   return (
-    <SegmentPage
+    <SegmentEditor
       key={`${project}/${key}`}
       project={project}
       segment={segment.data}
       attributes={declarations.options}
       types={declarations.types}
     />
-  );
-}
-
-function SegmentNotFound({ project }: { project: string }) {
-  return (
-    <Page measure="form">
-      <PageTitle>
-        <Trans>Segment not found</Trans>
-      </PageTitle>
-      <p className="text-sm text-muted-foreground">
-        <Trans>The project has no segment with this key. It may have been deleted.</Trans>
-      </p>
-      <Button className="self-start" asChild variant="outline">
-        <Link to="/projects/$project/segments" params={{ project }}>
-          <Trans>Go to the segments</Trans>
-        </Link>
-      </Button>
-    </Page>
   );
 }
 
@@ -141,9 +119,12 @@ type Proposing = { proposal: Proposal; metadata: SegmentPatch; at: number };
  * One segment as a draft: its fields and conditions, saved together
  * under the version the draft was filled from. A save while flags' rules
  * use the segment names them first; a save that meets a newer version
- * shows who saved it and what they changed.
+ * shows who saved it and what they changed. While a protected
+ * environment's rules use the segment, a change to its conditions or to
+ * whether it is private is proposed for review, and the page says so up
+ * front.
  */
-function SegmentPage({
+function SegmentEditor({
   project,
   segment,
   attributes,
@@ -156,13 +137,11 @@ function SegmentPage({
 }) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const usagesHeading = useId();
   const canEdit = useCan("segment.edit");
   const missing = useMissingPermissionReason("segment.edit");
   const usages = useQuery(segmentUsagesQuery(project, segment.key));
+  const environments = useQuery(environmentsQuery(project));
   const detailKey = segmentQuery(project, segment.key).queryKey;
-  const key = segment.key;
 
   // The segment the draft was filled from, which a save compares it
   // with to send only what the member changed, and the version the save
@@ -175,12 +154,19 @@ function SegmentPage({
   const [refusal, setRefusal] = useState<Refusal>();
   const [conflict, setConflict] = useState<Conflict>();
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleted, setDeleted] = useState(false);
   const [proposing, setProposing] = useState<Proposing>();
 
   const patch = segmentPatchOf(base, draft, types);
-  const dirty = canEdit && !deleted && Object.keys(patch).length > 0;
+  const dirty = canEdit && Object.keys(patch).length > 0;
+  // The protected environments whose rules use the segment, once both
+  // reads are in: while there is one, what every environment's ruleset
+  // carries is proposed rather than saved, and the page says so first.
+  const guarded =
+    usages.data && environments.data ? protectedUsers(usages.data, environments.data) : [];
+  const proposes = guarded.length > 0 && proposesChange(patch);
+  const protectedNames = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(
+    guarded.map((environment) => environment.name),
+  );
   const issues = new Map([
     ...segmentFieldIssues(i18n, draft),
     ...segmentIssues(i18n, base, draft, types),
@@ -206,6 +192,24 @@ function SegmentPage({
     });
   };
 
+  // The conditions and the private switch as a change request, and the
+  // rest of the edit, which needs no review and is saved first.
+  const propose = (sent: SegmentDraft, at: number) => {
+    const { conditions, private: hidden, ...metadata } = segmentPatchOf(base, sent, types);
+    setProposing({
+      proposal: {
+        kind: "definition",
+        segment: segment.key,
+        proposed: {
+          conditions: conditions ?? base.conditions,
+          private: hidden ?? base.private,
+        },
+      },
+      metadata,
+      at,
+    });
+  };
+
   const save = useMutation({
     mutationFn: ({ sent, at }: { sent: SegmentDraft; at: number }) =>
       unwrap(
@@ -219,26 +223,16 @@ function SegmentPage({
     onSuccess: (saved) => {
       queryClient.setQueryData(detailKey, saved);
       void queryClient.invalidateQueries({ queryKey: segmentsQuery(project).queryKey });
+      // The header names who changed it last and the history lists it.
+      void queryClient.invalidateQueries({ queryKey: auditQueryKey });
       restart(saved);
       toast.success(t`The segment is saved.`);
     },
     onError: async (error, { sent, at }) => {
       if (!(error instanceof ApiError)) return;
       if (error.code === "change_request_required") {
-        const { conditions, private: hidden, ...metadata } = segmentPatchOf(base, sent, types);
         setRefusal({ at: new Map(), rest: [problemMessage(i18n, error)] });
-        setProposing({
-          proposal: {
-            kind: "definition",
-            segment: segment.key,
-            proposed: {
-              conditions: conditions ?? base.conditions,
-              private: hidden ?? base.private,
-            },
-          },
-          metadata,
-          at,
-        });
+        propose(sent, at);
         return;
       }
       if (error.code === "version_mismatch") {
@@ -316,6 +310,12 @@ function SegmentPage({
     setChecked(true);
     setRefusal(undefined);
     if (issues.size > 0) return;
+    // A protected environment uses the segment: the change is proposed,
+    // and the proposal is itself the step that names what it changes.
+    if (proposes) {
+      propose(draft, version);
+      return;
+    }
     // Rules naming the segment follow every change to it, so their flags
     // are named before it is saved: read afresh, since a rule may have
     // started naming it since the page opened, and asked about whenever
@@ -325,33 +325,6 @@ function SegmentPage({
     if (fresh.data === undefined || fresh.data.length > 0) setConfirming(true);
     else send(version);
   };
-
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(
-        deleteSegment({
-          path: { project, segment: segment.key },
-          headers: ifMatch(segment.version),
-        }),
-      ),
-    meta: { toast: false },
-    onSuccess: async () => {
-      // The draft goes with the segment, so leaving does not ask about it.
-      flushSync(() => setDeleted(true));
-      toast.success(t`The segment ${key} is deleted.`);
-      void queryClient.invalidateQueries({ queryKey: segmentsQuery(project).queryKey });
-      await navigate({ to: "/projects/$project/segments", params: { project } });
-      queryClient.removeQueries({ queryKey: detailKey });
-    },
-    onError: (error) => {
-      // The dialog explains the refusal; what refused it is read again,
-      // so confirming once more is based on it.
-      if (error instanceof ApiError && error.code === "version_mismatch") {
-        void queryClient.invalidateQueries({ queryKey: detailKey });
-      }
-      if (error instanceof ApiError && error.code === "in_use") void usages.refetch();
-    },
-  });
 
   const usageList = (
     <ul className="flex flex-col gap-1 text-sm">
@@ -376,29 +349,17 @@ function SegmentPage({
   );
 
   return (
-    <Page measure="form">
-      <PageHeader
-        title={segment.name}
-        description={<code className="font-mono text-sm">{segment.key}</code>}
-        actions={
-          <Can permission="segment.delete" whenMissing="disable">
-            <Button
-              variant="destructive"
-              onClick={() => {
-                remove.reset();
-                setDeleting(true);
-              }}
-            >
-              <Trans>Delete</Trans>
-            </Button>
-          </Can>
-        }
-      />
-      {canEdit ? null : (
-        <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-          {missing}
-        </p>
-      )}
+    <div className="flex flex-col gap-4">
+      {canEdit ? null : <Banner role="status" title={missing} />}
+      {guarded.length > 0 ? (
+        <Banner title={<Trans>A segment is the same in every environment</Trans>}>
+          <Trans>
+            Rules in {protectedNames} use it, and they are protected: changes to its conditions and
+            to whether it is private are proposed as a change request. Its name and description are
+            saved at once.
+          </Trans>
+        </Banner>
+      ) : null}
       {conflict ? (
         <ConflictBanner
           subject="form"
@@ -423,37 +384,44 @@ function SegmentPage({
           }
         />
       ) : null}
-      <Card aria-labelledby={usagesHeading}>
-        <CardHeader titleId={usagesHeading} title={<Trans>Used by</Trans>} />
-        <CardContent className="pt-3">
-          {usages.isError ? (
-            <QueryError error={usages.error} onRetry={() => void usages.refetch()} />
-          ) : usages.data === undefined ? (
-            <Skeleton className="h-5 w-48" />
-          ) : usages.data.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <Trans>No flag's rules use this segment.</Trans>
-            </p>
-          ) : (
-            usageList
-          )}
+      <Card>
+        <CardHeader title={<Trans>Details</Trans>} />
+        <CardContent className="flex flex-col gap-4">
+          <SegmentDetailsFields
+            segmentKey={segment.key}
+            draft={draft}
+            onChange={setDraft}
+            errors={errors}
+            disabled={!canEdit}
+          />
         </CardContent>
       </Card>
-      <SettingsSection title={<Trans>Definition</Trans>}>
-        <SegmentFields
-          draft={draft}
-          onChange={(next) => {
-            // A refusal points at conditions by their places, which adding
-            // or removing one moves; it is dropped rather than shown on a
-            // condition it was not about.
-            if (next.conditions.length !== draft.conditions.length) setRefusal(undefined);
-            setDraft(next);
-          }}
-          attributes={attributes}
-          errors={errors}
-          disabled={!canEdit}
+      <Card>
+        <CardHeader
+          title={<Trans>Conditions</Trans>}
+          description={
+            <Trans>
+              All must hold. A segment compares declared attributes only; one without conditions
+              holds every context.
+            </Trans>
+          }
         />
-      </SettingsSection>
+        <CardContent>
+          <SegmentConditionsFields
+            draft={draft}
+            onChange={(next) => {
+              // A refusal points at conditions by their places, which adding
+              // or removing one moves; it is dropped rather than shown on a
+              // condition it was not about.
+              if (next.conditions.length !== draft.conditions.length) setRefusal(undefined);
+              setDraft(next);
+            }}
+            attributes={attributes}
+            errors={errors}
+            disabled={!canEdit}
+          />
+        </CardContent>
+      </Card>
       {checked && issues.size > 0 ? (
         <p role="alert" className="flex items-start gap-2 text-sm">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -474,6 +442,7 @@ function SegmentPage({
         dirty={dirty}
         onDiscard={() => restart(base)}
         onSave={() => void submit()}
+        saveLabel={proposes ? <Trans>Propose changes</Trans> : undefined}
         pending={save.isPending}
       />
       <ConfirmDialog
@@ -540,23 +509,6 @@ function SegmentPage({
           </Trans>
         </p>
       </ProposeDialog>
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t`Delete ${key}`}
-        confirmLabel={<Trans>Delete segment</Trans>}
-        destructive
-        pending={remove.isPending}
-        refusal={remove.error}
-        onConfirm={() => remove.mutate()}
-      >
-        <p>
-          <Trans>
-            The segment is deleted. This cannot be taken back; its audit entries stay. Refused while
-            a rule of any flag, archived ones included, names it.
-          </Trans>
-        </p>
-      </ConfirmDialog>
-    </Page>
+    </div>
   );
 }

@@ -1,37 +1,38 @@
 import type { SegmentListItem } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
-import { Page } from "@/components/ui/page";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PlusIcon, UsersRoundIcon } from "lucide-react";
+import { LockIcon, PlusIcon, UsersRoundIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { Can } from "@/components/can";
+import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
-import { SearchField } from "@/components/search-field";
+import { SegmentCreateDialog } from "@/components/segment-create-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
+import { FacetFilter, useSearchFacet, useSearchFacetsReset } from "@/components/ui/facet-filter";
+import { ListFooter } from "@/components/ui/list-footer";
+import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { Toolbar } from "@/components/ui/toolbar";
 import { formatNumber } from "@/i18n/format";
 import { segmentsQuery } from "@/lib/queries";
-import { filterSegments, type SegmentsSearch, validateSegmentsSearch } from "@/lib/segments";
+import { filterSegments, validateSegmentsSearch } from "@/lib/segments";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/")({
   validateSearch: validateSegmentsSearch,
   component: Segments,
 });
 
-/** The private filter's values; Radix keeps the empty string for itself. */
-const privateChoices = { any: "any", only: "private", none: "not_private" } as const;
-
 /**
  * A project's segments with how many flags' rules name each, filtered by
- * what the address holds; creating one is offered to those who may.
+ * what the address holds; creating one opens a dialog over the list, for
+ * those who may.
  */
 function Segments() {
   const { t } = useLingui();
@@ -39,16 +40,21 @@ function Segments() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const segments = useQuery(segmentsQuery(project));
-  const filter = (patch: Partial<SegmentsSearch>) =>
-    void navigate({ search: { ...search, ...patch }, replace: true });
+  const privateFacet = useSearchFacet("private", { resets: [] });
+  const reset = useSearchFacetsReset(["private"], { resets: [] });
+
+  // The dialog is a search parameter, so a link opens it and Back closes it.
+  const setCreating = (create: boolean) =>
+    void navigate({
+      search: (prev) => ({ ...prev, create: create ? true : undefined }),
+      replace: !create,
+    });
 
   const newSegment = (
     <Can permission="segment.edit" whenMissing="disable">
-      <Button asChild>
-        <Link to="/projects/$project/segments/-/new" params={{ project }}>
-          <PlusIcon aria-hidden />
-          <Trans>New segment</Trans>
-        </Link>
+      <Button onClick={() => setCreating(true)}>
+        <PlusIcon aria-hidden />
+        <Trans>New segment</Trans>
       </Button>
     </Can>
   );
@@ -71,25 +77,62 @@ function Segments() {
     );
   } else {
     const shown = filterSegments(segments.data ?? [], search);
-    body =
-      segments.data && shown.length === 0 ? (
-        <Card list>
-          <EmptyState
-            icon={<UsersRoundIcon />}
-            title={<Trans>No segment matches these filters.</Trans>}
-            action={
-              <Button
-                variant="outline"
-                onClick={() => void navigate({ search: {}, replace: true })}
-              >
-                <Trans>Clear filters</Trans>
-              </Button>
-            }
+    body = (
+      <>
+        <Toolbar
+          search={{
+            value: search.q ?? "",
+            placeholder: t`Key or name`,
+            onChange: (q) =>
+              void navigate({
+                search: (prev) => ({ ...prev, q: q.trim() || undefined }),
+                replace: true,
+              }),
+          }}
+          facets={
+            <FacetFilter
+              label={t`Private`}
+              options={[
+                { value: "private", label: t`Private` },
+                { value: "not_private", label: t`Not private` },
+              ]}
+              {...privateFacet}
+            />
+          }
+          {...reset}
+        />
+        {segments.data && shown.length === 0 ? (
+          <Card list>
+            <EmptyState
+              icon={<UsersRoundIcon />}
+              title={<Trans>No segment matches these filters.</Trans>}
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void navigate({
+                      search: (prev) => ({ ...prev, q: undefined, private: undefined }),
+                      replace: true,
+                    })
+                  }
+                >
+                  <Trans>Clear filters</Trans>
+                </Button>
+              }
+            />
+          </Card>
+        ) : (
+          <SegmentsTable project={project} segments={shown} loading={segments.isPending} />
+        )}
+        {segments.data ? (
+          <ListFooter
+            label={t`Pages of segments`}
+            count={shown.length}
+            items={(n) => t`${plural(n, { one: "# segment", other: "# segments" })}`}
           />
-        </Card>
-      ) : (
-        <SegmentsTable project={project} segments={shown} loading={segments.isPending} />
-      );
+        ) : null}
+      </>
+    );
   }
 
   return (
@@ -98,43 +141,12 @@ function Segments() {
         title={t`Segments`}
         actions={(segments.data?.length ?? 0) > 0 ? newSegment : undefined}
       />
-      <div
-        role="search"
-        aria-label={t`Filter the segments`}
-        className="flex flex-wrap items-end gap-4"
-      >
-        <SearchField
-          value={search.q ?? ""}
-          placeholder={t`Key or name`}
-          onChange={(q) => filter({ q: q.trim() || undefined })}
-        />
-        <Field label={<Trans>Private</Trans>} className="w-48">
-          <Select
-            value={
-              search.private === undefined
-                ? privateChoices.any
-                : search.private
-                  ? privateChoices.only
-                  : privateChoices.none
-            }
-            onValueChange={(value) =>
-              filter({
-                private:
-                  value === privateChoices.only
-                    ? true
-                    : value === privateChoices.none
-                      ? false
-                      : undefined,
-              })
-            }
-          >
-            <SelectItem value={privateChoices.any}>{t`Any`}</SelectItem>
-            <SelectItem value={privateChoices.only}>{t`Private only`}</SelectItem>
-            <SelectItem value={privateChoices.none}>{t`Not private`}</SelectItem>
-          </Select>
-        </Field>
-      </div>
       {body}
+      <SegmentCreateDialog
+        project={project}
+        open={search.create === true}
+        onOpenChange={setCreating}
+      />
     </Page>
   );
 }
@@ -157,7 +169,7 @@ function SegmentsTable({
         cell: ({ row }) => (
           <span className="flex flex-col">
             <Link
-              to="/projects/$project/segments/$segment"
+              to="/projects/$project/segments/$segment/definition"
               params={{ project, segment: row.original.key }}
               className="font-medium underline-offset-4 hover:underline"
             >
@@ -173,9 +185,14 @@ function SegmentsTable({
         cell: ({ row }) =>
           row.original.private ? (
             <Badge variant="muted">
+              <LockIcon aria-hidden className="size-3" />
               <Trans>Private</Trans>
             </Badge>
-          ) : null,
+          ) : (
+            <span className="text-muted-foreground">
+              <Trans>No</Trans>
+            </span>
+          ),
       },
       {
         id: "conditions",
@@ -186,6 +203,15 @@ function SegmentsTable({
         id: "usage",
         header: t`Used by flags`,
         cell: ({ row }) => formatNumber(i18n, row.original.usage_count),
+      },
+      {
+        id: "updated",
+        header: t`Updated`,
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground">
+            <Moment value={row.original.updated_at} relative />
+          </span>
+        ),
       },
     ],
     [i18n, project, t],
