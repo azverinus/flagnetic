@@ -4653,8 +4653,8 @@ msgstr "It works only while an SMTP server is configured under Mail in the insta
 
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
-msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it."
-msgstr "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it."
+msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
+msgstr "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
 
 #: src/lib/stale-flags.ts
 msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."

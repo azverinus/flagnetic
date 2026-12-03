@@ -777,7 +777,7 @@ export function segmentHistoryQuery(
       unwrap(
         listProjectAuditEntries({
           path: { project },
-          query: { entity_kind: "segment", entity_id: segmentId, ...(cursor ? { cursor } : {}) },
+          query: { entity_kind: ["segment"], entity_id: segmentId, ...(cursor ? { cursor } : {}) },
         }),
       ),
     placeholderData: keepPreviousData,

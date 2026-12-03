@@ -65,7 +65,7 @@ export function SegmentDetailsFields({
           hint={
             <Trans>
               Its conditions never leave the server: only server-side evaluation uses it, and a
-              client SDK key never receives it.
+              client SDK key never receives it
             </Trans>
           }
           checked={draft.private}

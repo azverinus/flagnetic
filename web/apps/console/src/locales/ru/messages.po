@@ -4653,8 +4653,8 @@ msgstr "Это работает, только пока SMTP-сервер нас�
 
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
-msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it."
-msgstr "Его условия не покидают сервер: его использует только вычисление на сервере, а клиентский SDK-ключ никогда его не получает."
+msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
+msgstr "Его условия не покидают сервер: его использует только вычисление на сервере, а клиентский SDK-ключ никогда его не получает"
 
 #: src/lib/stale-flags.ts
 msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."

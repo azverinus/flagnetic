@@ -4653,7 +4653,7 @@ msgstr ""
 
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
-msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it."
+msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
 msgstr ""
 
 #: src/lib/stale-flags.ts
