@@ -182,16 +182,15 @@ export function TokenList({
 }
 
 /**
- * The columns of a list of API tokens with revoking each live one, and the
- * dialog that confirms it. A token that expires while the page is open
- * shows so as it does.
+ * Revoking a list's live tokens: the time the list reads each token's
+ * state at, which moves on as a token expires while the page is open,
+ * asking to revoke one, and the dialog that confirms it.
  */
-export function useRevocableTokens<Token extends ApiToken>(
+export function useTokenRevocation<Token extends ApiToken>(
   tokens: Token[] | undefined,
   revokeToken: (token: Token) => Promise<unknown>,
   list: QueryKey,
-  kindColumns?: readonly TableColumn<Token>[],
-): { columns: TableColumn<Token>[]; revokeDialog: ReactNode } {
+): { now: Date; ask: (token: Token) => void; revokeDialog: ReactNode } {
   const { t } = useLingui();
   const now = useNowPassing(
     (tokens ?? []).filter((token) => !token.revoked_at).map((token) => token.expires_at),
@@ -201,16 +200,6 @@ export function useRevocableTokens<Token extends ApiToken>(
     setRevoking(undefined);
     toast.success(t`The token is revoked.`);
   });
-  const tokenColumns = useTokenColumns(now, kindColumns);
-  const columns = useMemo<TableColumn<Token>[]>(() => {
-    return withRowActions(tokenColumns, true, (token) => {
-      if (token.revoked_at) return null;
-      const { name } = token;
-      return (
-        <RowAction label={t`Revoke ${name}`} icon={Trash2Icon} onClick={() => setRevoking(token)} />
-      );
-    });
-  }, [t, tokenColumns]);
 
   const revokingName = revoking?.name ?? "";
   const revokeDialog = (
@@ -234,5 +223,29 @@ export function useRevocableTokens<Token extends ApiToken>(
       </p>
     </ConfirmDialog>
   );
+  return { now, ask: setRevoking, revokeDialog };
+}
+
+/**
+ * The columns of a list of API tokens with revoking each live one, and the
+ * dialog that confirms it. A token that expires while the page is open
+ * shows so as it does.
+ */
+export function useRevocableTokens<Token extends ApiToken>(
+  tokens: Token[] | undefined,
+  revokeToken: (token: Token) => Promise<unknown>,
+  list: QueryKey,
+  kindColumns?: readonly TableColumn<Token>[],
+): { columns: TableColumn<Token>[]; revokeDialog: ReactNode } {
+  const { t } = useLingui();
+  const { now, ask, revokeDialog } = useTokenRevocation(tokens, revokeToken, list);
+  const tokenColumns = useTokenColumns(now, kindColumns);
+  const columns = useMemo<TableColumn<Token>[]>(() => {
+    return withRowActions(tokenColumns, true, (token) => {
+      if (token.revoked_at) return null;
+      const { name } = token;
+      return <RowAction label={t`Revoke ${name}`} icon={Trash2Icon} onClick={() => ask(token)} />;
+    });
+  }, [ask, t, tokenColumns]);
   return { columns, revokeDialog };
 }

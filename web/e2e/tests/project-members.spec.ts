@@ -62,7 +62,8 @@ test.describe("project members and their grants", () => {
     await expect(row).toContainText("Manual, granted by Ada Lovelace on");
 
     // A second role from the member's row: the member is chosen already.
-    await row.getByRole("button", { name: "Grant a role to Linus Torvalds" }).click();
+    await row.getByRole("button", { name: "Actions for Linus Torvalds" }).click();
+    await page.getByRole("menuitem", { name: "Grant a role to Linus Torvalds" }).click();
     const more = page.getByRole("dialog", { name: "Grant a role to Linus Torvalds" });
     await expect(more.getByRole("combobox", { name: "Member" })).toContainText("Linus Torvalds");
     await choose(page, more, "Role", "Maintainer");
@@ -73,7 +74,8 @@ test.describe("project members and their grants", () => {
     await expectNoSeriousViolations(page, "a member holding two roles");
 
     // The same role twice is refused in the dialog, in the member's words.
-    await row.getByRole("button", { name: "Grant a role to Linus Torvalds" }).click();
+    await row.getByRole("button", { name: "Actions for Linus Torvalds" }).click();
+    await page.getByRole("menuitem", { name: "Grant a role to Linus Torvalds" }).click();
     await choose(page, more, "Role", "Developer");
     await more.getByRole("button", { name: "Grant role" }).click();
     await expect(more.getByRole("alert")).toContainText(
@@ -124,7 +126,8 @@ test.describe("project members and their grants", () => {
 
     const row = memberRow(page, "Ken Thompson");
     await expect(row).toContainText("Deactivated");
-    await row.getByRole("button", { name: "Grant a role to Ken Thompson" }).click();
+    await row.getByRole("button", { name: "Actions for Ken Thompson" }).click();
+    await page.getByRole("menuitem", { name: "Grant a role to Ken Thompson" }).click();
     const dialog = page.getByRole("dialog", { name: "Grant a role to Ken Thompson" });
     await choose(page, dialog, "Role", "Developer");
     await dialog.getByRole("button", { name: "Grant role" }).click();

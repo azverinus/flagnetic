@@ -523,6 +523,7 @@ msgstr "{webhookCount, plural, one {# вебхук отключён платфо
 msgid "{what} in {environment}"
 msgstr "{what} в окружении {environment}"
 
+#: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
 msgid "{when} from {ip}"
 msgstr "{when} с {ip}"
@@ -1022,6 +1023,7 @@ msgid "Actions for {name}"
 msgstr "Действия: {name}"
 
 #: src/components/experiment-alerts.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/members.ts
@@ -1582,7 +1584,7 @@ msgstr "Атрибут объявлен"
 msgid "Attribute deleted"
 msgstr "Атрибут удалён"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Attribute lists"
 msgstr "Списки атрибутов"
 
@@ -1594,7 +1596,8 @@ msgstr "Атрибут изменён"
 #: src/components/import-project.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/tester-panel.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Attributes"
 msgstr "Атрибуты"
 
@@ -2038,13 +2041,13 @@ msgstr "Выберите момент в будущем."
 msgid "Choose a time."
 msgstr "Выберите время."
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 msgid "Choose a type"
 msgstr "Выберите тип"
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 msgid "Choose a type."
 msgstr "Выберите тип."
 
@@ -2463,7 +2466,7 @@ msgstr "Создавать активного участника при перв
 msgid "Create an active member on a first sign-in with a verified email from the domains above"
 msgstr "Создавать активного участника при первом входе с подтверждённой почтой с этих доменов"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 msgid "Create attribute"
 msgstr "Создать атрибут"
 
@@ -2553,8 +2556,12 @@ msgid "Created"
 msgstr "Создан"
 
 #: src/components/project-token-list.tsx
-msgid "Created by"
-msgstr "Создатель"
+msgid "Created by {maker} on {when}"
+msgstr "Создатель: {maker}, {when}"
+
+#: src/components/project-token-list.tsx
+msgid "Created on {when}"
+msgstr "Создан {when}"
 
 #: src/components/import-project.tsx
 msgid "Creates or updates what the document names and leaves everything else alone"
@@ -2639,6 +2646,10 @@ msgid "Decision note"
 msgstr "Заметка к решению"
 
 #: src/components/discovered-attributes.tsx
+msgid "Declare"
+msgstr "Объявить"
+
+#: src/components/discovered-attributes.tsx
 msgid "Declare {key}"
 msgstr "Объявить {key}"
 
@@ -2650,7 +2661,8 @@ msgstr "Объявить атрибут"
 msgid "Declare the kinds of unit its flags are served to."
 msgstr "Объявите виды юнитов, которым отдаются его флаги."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Declared"
 msgstr "Объявленные"
 
@@ -2677,14 +2689,16 @@ msgstr "Деградация"
 #: src/components/experiment-transitions.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete"
 msgstr "Удалить"
 
 #: src/components/delete-project.tsx
 #: src/components/experiment-transitions.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
@@ -2701,7 +2715,7 @@ msgstr "Удалить {key}"
 msgid "Delete {name}"
 msgstr "Удалить {name}"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "Delete attribute"
 msgstr "Удалить атрибут"
 
@@ -2792,6 +2806,7 @@ msgstr "ID доставки"
 msgid "Delivery sets this setting itself."
 msgstr "Эту настройку доставка задаёт сама."
 
+#: src/components/attribute-form.tsx
 #: src/components/change-request-actions.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/propose-dialog.tsx
@@ -2799,7 +2814,7 @@ msgstr "Эту настройку доставка задаёт сама."
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
@@ -2909,7 +2924,8 @@ msgstr "Сбросить недоставленный пакет: {eventKind}"
 msgid "Discard this dead letter"
 msgstr "Сбросить недоставленный пакет"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/discovered.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Discovered"
 msgstr "Обнаруженные"
 
@@ -2917,6 +2933,7 @@ msgstr "Обнаруженные"
 msgid "Discovered attributes"
 msgstr "Обнаруженные атрибуты"
 
+#: src/components/discovered-attributes.tsx
 #: src/components/sink-recovery.tsx
 msgid "Dismiss"
 msgstr "Скрыть"
@@ -3042,10 +3059,12 @@ msgstr "Доля каждого варианта среди юнитов, поп
 
 #: src/components/change-request-actions.tsx
 #: src/components/member-actions.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Edit"
 msgstr "Изменить"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Edit {key}"
 msgstr "Изменить {key}"
@@ -3824,6 +3843,7 @@ msgstr "Эксперимент изменён"
 msgid "Experiments"
 msgstr "Эксперименты"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/sdk-keys.ts
@@ -3835,6 +3855,7 @@ msgstr "Истёк"
 msgid "Expired on {until}"
 msgstr "Истекла {until}"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-create-form.tsx
@@ -4000,7 +4021,7 @@ msgstr "Исправьте отмеченное выше, прежде чем п
 msgid "Fix what is marked above before saving."
 msgstr "Перед сохранением исправьте отмеченное выше."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Fixed once declared"
 msgstr "Не меняется после объявления"
@@ -4166,6 +4187,7 @@ msgid "Gaps ({gaps})"
 msgstr "Пропуски ({gaps})"
 
 #: src/components/area-screens.ts
+#: src/routes/_signed-in/projects/$project/settings.tsx
 msgid "General"
 msgstr "Общие"
 
@@ -4520,6 +4542,10 @@ msgstr "Пригласить"
 msgid "Invite {name} again"
 msgstr "Пригласить участника {name} повторно"
 
+#: src/components/project-invitations.tsx
+msgid "Invite <0>{name}</0> again"
+msgstr "Пригласить <0>участника {name}</0> повторно"
+
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Invite a member"
 msgstr "Пригласить участника"
@@ -4733,6 +4759,7 @@ msgstr "Оставить старый ключ рабочим на"
 msgid "Kept in this browser, and used on the sign-in page too."
 msgstr "Хранится в этом браузере и применяется и на странице входа."
 
+#: src/components/attribute-form.tsx
 #: src/components/create-from-document.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/experiment-fields.tsx
@@ -4746,7 +4773,7 @@ msgstr "Хранится в этом браузере и применяется 
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -4870,6 +4897,7 @@ msgstr "Последний успех"
 msgid "Last updated"
 msgstr "Последнее изменение"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-list.tsx
@@ -5030,7 +5058,7 @@ msgstr "Вход заблокирован после неудачных попы
 msgid "Look up"
 msgstr "Найти"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Lowercase letters, digits, - and _; it never changes"
@@ -5323,12 +5351,14 @@ msgstr "Переносите конфигурацию проекта одним 
 msgid "Moved {from} to {path}"
 msgstr "Перемещено из {from} в {path}"
 
+#: src/components/attribute-form.tsx
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/create-from-document.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-definition-sheet.tsx
+#: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/sdk-keys.tsx
@@ -5345,7 +5375,7 @@ msgstr "Перемещено из {from} в {path}"
 #: src/lib/sinks.ts
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/admin/projects.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5410,6 +5440,7 @@ msgstr "Слишком глубокая вложенность."
 
 #: src/components/identity-list.tsx
 #: src/components/moment.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
@@ -5426,7 +5457,8 @@ msgstr "Для этого флага в окружении {name} ещё не и
 msgid "New API token"
 msgstr "Новый API-токен"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "New attribute"
 msgstr "Новый атрибут"
 
@@ -5644,6 +5676,10 @@ msgstr "Участника с таким ID нет. Возможно, ссылк
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "No member matches the search and the status filter."
 msgstr "Нет участников, подходящих под поиск и фильтр по статусу."
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "No member matches."
+msgstr "Ни один участник не подходит."
 
 #: src/lib/sso-errors.ts
 msgid "No member of this instance matches that account. Ask an instance admin to invite you."
@@ -6999,6 +7035,7 @@ msgstr "Откатить к версии {version}"
 msgid "Reverts the configuration to version {revertTo}."
 msgstr "Откатывает конфигурацию к версии {revertTo}."
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 msgid "Revoke"
 msgstr "Отозвать"
@@ -7007,6 +7044,7 @@ msgstr "Отозвать"
 msgid "Revoke {hint}"
 msgstr "Отозвать {hint}"
 
+#: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
 msgid "Revoke {name}"
 msgstr "Отозвать {name}"
@@ -7064,6 +7102,7 @@ msgstr "Отозвать сессию на устройстве {revokingDevice}
 msgid "Revoke token"
 msgstr "Отозвать токен"
 
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/lib/sdk-keys.ts
@@ -7072,6 +7111,7 @@ msgstr "Отозван"
 
 #: src/components/project-token-list.tsx
 #: src/components/role-field.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Role"
 msgstr "Роль"
 
@@ -7234,6 +7274,7 @@ msgstr "Проверка SRM"
 msgid "Sample-ratio mismatch"
 msgstr "SRM (доли выборки расходятся с весами)"
 
+#: src/components/attribute-form.tsx
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-settings-form.tsx
 #: src/components/change-request-actions.tsx
@@ -7245,7 +7286,6 @@ msgstr "SRM (доли выборки расходятся с весами)"
 #: src/components/sink-editor.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
 #: src/components/webhook-editor.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
@@ -7328,6 +7368,7 @@ msgid "SCIM tokens"
 msgstr "токены SCIM"
 
 #: src/components/auth-provider-form.tsx
+#: src/components/project-token-list.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
 #: src/lib/auth-providers.ts
@@ -7372,6 +7413,10 @@ msgstr "Поиск"
 #: src/components/ui/facet-filter.tsx
 msgid "Search {label}"
 msgstr "Поиск: {label}"
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Search by name or email"
+msgstr "Поиск по имени или почте"
 
 #: src/components/project-switcher.tsx
 msgid "Search projects"
@@ -7594,7 +7639,6 @@ msgstr "Значение настройки"
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
-#: src/routes/_signed-in/projects/$project/settings.tsx
 msgid "Settings"
 msgstr "Настройки"
 
@@ -7860,7 +7904,7 @@ msgstr "Причины устаревания"
 msgid "Stale for: {name}"
 msgstr "Причина устаревания: {name}"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "Standard"
 msgstr "Стандартный"
 
@@ -7936,6 +7980,7 @@ msgstr "STARTTLS, обычно порт 587"
 
 #: src/components/change-requests-panel.tsx
 #: src/components/flags-panel.tsx
+#: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -7963,6 +8008,7 @@ msgstr "Состояние: {state}"
 #: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Status"
 msgstr "Статус"
 
@@ -8244,7 +8290,7 @@ msgstr "API-токены участника {name}"
 msgid "The attribute {dismissedKey} leaves this list. It comes back if SDKs send it with a type not seen before."
 msgstr "Атрибут {dismissedKey} исчезнет из этого списка. Он вернётся, если SDK передадут его с типом, которого раньше не было."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The attribute {key} is no longer declared, and its key can be declared again."
 msgstr "Атрибут {key} больше не объявлен, и его ключ можно объявить снова."
 
@@ -8720,6 +8766,10 @@ msgstr "Приглашение отправлено на {email}. Ссылка �
 msgid "The kill switch and import skip it."
 msgstr "Kill switch и импорт этого не требуют."
 
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
+msgid "The kinds of unit the project's flags are served to and its experiments split."
+msgstr "Виды юнитов, которым отдаются флаги проекта и между которыми делят трафик его эксперименты."
+
 #: src/components/mail-settings.tsx
 msgid "The mail settings are saved."
 msgstr "Настройки почты сохранены."
@@ -9153,7 +9203,7 @@ msgstr "SMTP-сервер, через который инстанс отправ
 msgid "The SMTP server's host name or address"
 msgstr "Имя хоста или адрес SMTP-сервера"
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr "Стандартные атрибуты есть в каждом проекте: их можно переименовать, но не удалить."
 
@@ -9233,6 +9283,10 @@ msgstr "Охват {key} увеличен."
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "The type of every value the flag serves; it never changes"
 msgstr "Тип всех значений, которые отдаёт флаг; никогда не меняется"
+
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
+msgid "The typed values a context carries, which rules and segments compare."
+msgstr "Типизированные значения из контекста, которые сравнивают правила и сегменты."
 
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "The unit type {key} is no longer declared, and its key can be declared again."
@@ -9476,7 +9530,7 @@ msgstr "В этом проекте уже есть флаг с таким клю
 msgid "This project already has a segment with that key."
 msgstr "В этом проекте уже есть сегмент с таким ключом."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "This project already has a unit type or an attribute with that key."
 msgstr "В этом проекте уже есть тип юнита или атрибут с таким ключом."
@@ -9489,7 +9543,7 @@ msgstr "В этом проекте уже есть окружение с так�
 msgid "This project already has an experiment with that key."
 msgstr "В проекте уже есть эксперимент с таким ключом."
 
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "This project has no attribute yet."
 msgstr "В этом проекте пока нет атрибутов."
 
@@ -9699,12 +9753,13 @@ msgstr "Превращает параметры шаблона Firebase Remote C
 msgid "Two identifiers were declared to be the same unit."
 msgstr "Два ID объявлены одним и тем же юнитом."
 
+#: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/flag-panel.tsx
 #: src/components/flags-panel.tsx
-#: src/routes/_signed-in/projects/$project/attributes.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Type"
@@ -9922,8 +9977,10 @@ msgid "Use unsaved draft"
 msgstr "Использовать несохранённый черновик"
 
 #: src/components/firebase-wizard.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+#: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Used by"
 msgstr "Где используется"
 
@@ -9934,14 +9991,6 @@ msgstr "{flags, plural, one {Используется в # флаге} few {Ис
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Used by flags"
 msgstr "Используется во флагах"
-
-#: src/routes/_signed-in/projects/$project/attributes.tsx
-msgid "Used by flags and segments"
-msgstr "Используется во флагах и сегментах"
-
-#: src/routes/_signed-in/projects/$project/unit-types.tsx
-msgid "Used by flags, segments and experiments"
-msgstr "Используется во флагах, сегментах и экспериментах"
 
 #: src/components/auth-provider-detail.tsx
 msgid "User info endpoint"
@@ -10257,6 +10306,10 @@ msgstr "Пока эксперимент в черновике, SDK не полу
 #: src/components/mail-settings.tsx
 msgid "Who every mail comes from: one address, optionally with a name, such as Flagnetic <flags@example.com>"
 msgstr "От кого приходит каждое письмо: один адрес, при необходимости с именем, например Flagnetic <flags@example.com>"
+
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Who holds a role in this project."
+msgstr "У кого есть роль в этом проекте."
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."

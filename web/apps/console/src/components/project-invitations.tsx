@@ -6,13 +6,13 @@ import {
 } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MailPlusIcon } from "lucide-react";
 import { useContext, useMemo, useState } from "react";
 
 import { InviteForm } from "@/components/invite-form";
 import { QueryError } from "@/components/query-error";
-import { RowAction, withRowActions } from "@/components/row-dialogs";
+import { withRowActions } from "@/components/row-dialogs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
@@ -177,11 +177,13 @@ export function InvitedMembers({ project, names, namesPending, onReissued }: Inv
       if (!grantable.has(row.role)) return null;
       const name = memberName(row);
       return (
-        <RowAction
-          label={t`Invite ${name} again`}
-          icon={MailPlusIcon}
-          onClick={() => setReissuing(row)}
-        />
+        <Button variant="ghost" size="sm" onClick={() => setReissuing(row)}>
+          {/* The name is read out but not shown: the row already shows it,
+              and the visible words stay part of the button's name. */}
+          <Trans>
+            Invite <span className="sr-only">{name}</span> again
+          </Trans>
+        </Button>
       );
     });
   }, [grantable, i18n, names, now, t]);

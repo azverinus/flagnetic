@@ -117,16 +117,18 @@ test.describe("group mappings and where grants come from", () => {
     await page.goto(`/projects/${project}/members`);
     const row = memberRow(page, dexUsers.vera.name);
 
-    const remove = row.getByRole("button", { name: `Remove Developer from ${dexUsers.vera.name}` });
-    await expect(remove).toHaveAttribute("aria-disabled", "true");
-    await expect(remove).toHaveAccessibleDescription(
-      `The group mappings of ${dexGroupsSlug} made this grant, so only they remove it. An instance admin changes them on the provider's page.`,
+    // The directory's grant has no remove button; its badge says why.
+    await expect(
+      row.getByRole("button", { name: `Remove Developer from ${dexUsers.vera.name}` }),
+    ).toHaveCount(0);
+    await expect(row.getByText(/^Developer/)).toHaveAccessibleDescription(
+      new RegExp(
+        `The group mappings of ${dexGroupsSlug} made this grant, so only they remove it\\. An instance admin changes them on the provider's page\\.`,
+      ),
     );
-    // It does nothing when activated.
-    await remove.click({ force: true });
-    await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await row.getByRole("button", { name: `Grant a role to ${dexUsers.vera.name}` }).click();
+    await row.getByRole("button", { name: `Actions for ${dexUsers.vera.name}` }).click();
+    await page.getByRole("menuitem", { name: `Grant a role to ${dexUsers.vera.name}` }).click();
     const dialog = page.getByRole("dialog", { name: `Grant a role to ${dexUsers.vera.name}` });
     await choose(page, dialog, "Role", "Viewer");
     await dialog.getByRole("button", { name: "Grant role" }).click();
@@ -192,11 +194,9 @@ test.describe("group mappings and where grants come from", () => {
       const row = memberRow(page, dexUsers.vera.name);
       await expect(row).toContainText(`SSO: ${dexGroupsSlug}`);
       await expect(row).toContainText(`Выдана по сопоставлениям групп провайдера ${dexGroupsSlug}`);
-      await expect(
-        row.getByRole("button", {
-          name: `Отозвать роль «Разработчик» у участника ${dexUsers.vera.name}`,
-        }),
-      ).toHaveAttribute("aria-disabled", "true");
+      await expect(row.getByText(/^Разработчик/)).toHaveAccessibleDescription(
+        new RegExp(`Выдана по сопоставлениям групп провайдера ${dexGroupsSlug}`),
+      );
       await expectNoSeriousViolations(page, "the grants with their source in Russian");
     });
   });

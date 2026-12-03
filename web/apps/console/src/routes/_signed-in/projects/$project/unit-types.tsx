@@ -13,7 +13,7 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { BoxesIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { BoxesIcon, PlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -21,7 +21,13 @@ import { z } from "zod";
 import { Can } from "@/components/can";
 import { NamedConflictBanner } from "@/components/conflict-banner";
 import { QueryError } from "@/components/query-error";
-import { DeleteRowDialog, RowAction, RowDialog, withRowActions } from "@/components/row-dialogs";
+import {
+  DeleteRowDialog,
+  RowDialog,
+  RowMenu,
+  RowMenuItem,
+  withRowActions,
+} from "@/components/row-dialogs";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogForm } from "@/components/ui/dialog-form";
@@ -71,7 +77,11 @@ function UnitTypes() {
         header: t`Key`,
         cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
       },
-      { id: "name", header: t`Name`, cell: ({ row }) => row.original.name },
+      {
+        id: "name",
+        header: t`Name`,
+        cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
+      },
       {
         id: "description",
         header: t`Description`,
@@ -81,17 +91,21 @@ function UnitTypes() {
       },
       {
         id: "usage",
-        header: t`Used by flags, segments and experiments`,
+        header: t`Used by`,
         cell: ({ row }) => formatNumber(i18n, row.original.usage_count),
       },
     ];
     return withRowActions(columns, canManage, (row) => {
       const { key } = row;
       return (
-        <>
-          <RowAction label={t`Edit ${key}`} icon={PencilIcon} onClick={() => setEditing(row)} />
-          <RowAction label={t`Delete ${key}`} icon={Trash2Icon} onClick={() => setDeleting(row)} />
-        </>
+        <RowMenu name={key}>
+          <RowMenuItem label={t`Edit ${key}`} onSelect={() => setEditing(row)}>
+            <Trans>Edit</Trans>
+          </RowMenuItem>
+          <RowMenuItem label={t`Delete ${key}`} destructive onSelect={() => setDeleting(row)}>
+            <Trans>Delete</Trans>
+          </RowMenuItem>
+        </RowMenu>
       );
     });
   }, [canManage, i18n, t]);
@@ -108,6 +122,11 @@ function UnitTypes() {
     <Page>
       <PageHeader
         title={t`Unit types`}
+        description={
+          <Trans>
+            The kinds of unit the project's flags are served to and its experiments split.
+          </Trans>
+        }
         actions={(unitTypes.data?.length ?? 0) > 0 ? newUnitType : undefined}
       />
       {unitTypes.isError ? (

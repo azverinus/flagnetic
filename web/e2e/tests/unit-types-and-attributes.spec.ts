@@ -45,7 +45,8 @@ test.describe("unit types", () => {
     await expect(row).toContainText("Therapist");
     await expect(row).toContainText("Someone who gives therapy.");
 
-    await row.getByRole("button", { name: "Edit therapist" }).click();
+    await row.getByRole("button", { name: "Actions for therapist" }).click();
+    await page.getByRole("menuitem", { name: "Edit therapist" }).click();
     const edit = page.getByRole("dialog", { name: "Edit therapist" });
     // The key is immutable, so it is shown disabled rather than editable.
     await expect(edit.getByLabel("Key")).toBeDisabled();
@@ -57,7 +58,8 @@ test.describe("unit types", () => {
     // Still the same row: the key never changed.
     await expect(row.getByRole("cell", { name: "therapist", exact: true })).toBeVisible();
 
-    await row.getByRole("button", { name: "Delete therapist" }).click();
+    await row.getByRole("button", { name: "Actions for therapist" }).click();
+    await page.getByRole("menuitem", { name: "Delete therapist" }).click();
     const remove = page.getByRole("dialog", { name: "Delete therapist" });
     await remove.getByRole("button", { name: "Delete unit type" }).click();
     await expect(remove).toBeHidden();
@@ -118,13 +120,15 @@ test.describe("attributes", () => {
 
     const plan = rowFor(page, "plan");
     await expect(plan).toContainText("Number");
-    await plan.getByRole("button", { name: "Edit plan" }).click();
+    await plan.getByRole("button", { name: "Actions for plan" }).click();
+    await page.getByRole("menuitem", { name: "Edit plan" }).click();
     const edit = page.getByRole("dialog", { name: "Edit plan" });
     await expect(edit.getByLabel("Type")).toBeDisabled();
     await expect(edit.getByLabel("Type")).toHaveText("Number");
     await page.keyboard.press("Escape");
 
-    await plan.getByRole("button", { name: "Delete plan" }).click();
+    await plan.getByRole("button", { name: "Actions for plan" }).click();
+    await page.getByRole("menuitem", { name: "Delete plan" }).click();
     await page
       .getByRole("dialog", { name: "Delete plan" })
       .getByRole("button", { name: "Delete attribute" })
@@ -152,10 +156,11 @@ test.describe("attributes", () => {
 
     const platform = rowFor(page, "platform");
     await expect(platform).toContainText("Standard");
-    await expect(platform.getByRole("button", { name: "Delete platform" })).toHaveCount(0);
+    await platform.getByRole("button", { name: "Actions for platform" }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete platform" })).toHaveCount(0);
 
     // Its name and description still edit; its type does not.
-    await platform.getByRole("button", { name: "Edit platform" }).click();
+    await page.getByRole("menuitem", { name: "Edit platform" }).click();
     const edit = page.getByRole("dialog", { name: "Edit platform" });
     await expect(edit.getByLabel("Type")).toBeDisabled();
     await expect(edit.getByLabel("Type")).toHaveText("String");
@@ -216,7 +221,8 @@ test.describe("what names a declaration", () => {
     await expect(rowFor(page, "tier").getByRole("cell", { name: "0", exact: true })).toBeVisible();
     await expectNoSeriousViolations(page, "the attributes with their usage counts");
 
-    await used.getByRole("button", { name: "Delete plan" }).click();
+    await used.getByRole("button", { name: "Actions for plan" }).click();
+    await page.getByRole("menuitem", { name: "Delete plan" }).click();
     const remove = page.getByRole("dialog", { name: "Delete plan" });
     await remove.getByRole("button", { name: "Delete attribute" }).click();
     const refusal = remove.getByRole("alert");
@@ -251,7 +257,8 @@ test.describe("what names a declaration", () => {
     const account = rowFor(page, "account");
     await expect(account.getByRole("cell", { name: "1", exact: true })).toBeVisible();
     await expectNoSeriousViolations(page, "the unit types with their usage counts");
-    await account.getByRole("button", { name: "Delete account" }).click();
+    await account.getByRole("button", { name: "Actions for account" }).click();
+    await page.getByRole("menuitem", { name: "Delete account" }).click();
     const remove = page.getByRole("dialog", { name: "Delete account" });
     await remove.getByRole("button", { name: "Delete unit type" }).click();
     await expect(remove.getByRole("alert")).toHaveText(
@@ -268,8 +275,7 @@ test.describe("what a role may do with declarations", () => {
       "aria-disabled",
       "true",
     );
-    await expect(page.getByRole("button", { name: /^Edit/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Actions" })).toHaveCount(0);
 
     await page.goto(`/projects/${seededProject.key}/attributes`);
@@ -279,7 +285,7 @@ test.describe("what a role may do with declarations", () => {
     await expect(create).toHaveAccessibleDescription(
       "Needs the permission to manage unit types and attributes, held by Owner and Maintainer.",
     );
-    await expect(page.getByRole("button", { name: /^Edit/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Actions" })).toHaveCount(0);
   });
 });
@@ -317,13 +323,14 @@ test.describe("accessibility", () => {
     const projectKey = await seedProject("decl-focus");
     await openUnitTypes(page, projectKey);
 
-    const remove = rowFor(page, "user").getByRole("button", { name: "Delete user" });
-    await remove.click();
+    const menu = rowFor(page, "user").getByRole("button", { name: "Actions for user" });
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Delete user" }).click();
     await expect(page.getByRole("dialog", { name: "Delete user" })).toBeVisible();
 
     await page.keyboard.press("Escape");
 
     await expect(page.getByRole("dialog", { name: "Delete user" })).toHaveCount(0);
-    await expect(remove).toBeFocused();
+    await expect(menu).toBeFocused();
   });
 });

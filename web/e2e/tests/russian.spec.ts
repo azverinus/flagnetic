@@ -290,7 +290,7 @@ test.describe("the console in Russian", () => {
 
     await signIn(page, anna, russian);
     await page.goto(`/projects/${project}/attributes`);
-    await page.getByRole("tab", { name: "Обнаруженные", exact: true }).click();
+    await page.getByRole("link", { name: /^Обнаруженные/ }).click();
     const level = page.getByRole("row", { name: /^level/ });
     await expect(async () => {
       await page.reload();
@@ -698,8 +698,9 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "the audit log with its download in Russian");
 
     await page.goto(`/projects/${doomed}/settings`);
-    await expect(page.getByRole("heading", { name: "Удалить этот проект" })).toBeVisible();
-    await page.getByRole("button", { name: "Удалить проект" }).click();
+    const zone = page.getByRole("region", { name: "Опасная зона" });
+    await expect(zone).toContainText("Удалить этот проект");
+    await zone.getByRole("button", { name: "Удалить проект" }).click();
     const dialog = page.getByRole("dialog", { name: `Удалить ${doomed}` });
     await expect(dialog.getByRole("button", { name: "Скачать CSV" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Удалить проект" })).toBeDisabled();

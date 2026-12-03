@@ -1,234 +1,56 @@
 import {
   type Attribute,
-  type AttributeListItem,
   createAttribute,
-  deleteAttribute,
   getAttribute,
   updateAttribute,
   zAttributeType,
 } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
-import { Page } from "@/components/ui/page";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, TagsIcon, Trash2Icon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
+import { createContext, useContext } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Can } from "@/components/can";
 import { NamedConflictBanner } from "@/components/conflict-banner";
-import { DiscoveredAttributes } from "@/components/discovered-attributes";
-import { QueryError } from "@/components/query-error";
-import { DeleteRowDialog, RowAction, RowDialog, withRowActions } from "@/components/row-dialogs";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { DialogForm } from "@/components/ui/dialog-form";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
 import { Select, SelectItem } from "@/components/ui/select";
-import { Table, type TableColumn } from "@/components/ui/table";
-import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { formatNumber } from "@/i18n/format";
-import { useCan } from "@/lib/access";
-import type { Permission } from "@/lib/access-names";
+import { useNewerVersionNotice } from "@/lib/change-stream";
 import { typeName } from "@/lib/attribute-types";
 import { ApiError, unwrap } from "@/lib/errors";
 import { changedFields, descriptionSchema, keySchema, nameSchema } from "@/lib/forms";
 import { ifMatch } from "@/lib/http";
 import { useListMutation } from "@/lib/mutations";
 import { attributesQuery } from "@/lib/queries";
-import { useNewerVersionNotice } from "@/lib/change-stream";
 import { useFormConflict } from "@/lib/use-form-conflict";
-import { projectSettingsArea } from "@/components/area-screens";
 
-export const Route = createFileRoute("/_signed-in/projects/$project/attributes")({
-  staticData: {
-    crumb: msg`Attributes`,
-    area: projectSettingsArea,
-  },
-  component: Attributes,
-});
+/**
+ * Opens the dialog declaring a new attribute, which the attributes screen
+ * holds over both its tabs, for a tab's empty state.
+ */
+export const NewAttributeContext = createContext<() => void>(() => undefined);
 
-const permission: Permission = "declaration.manage";
-
-/** What targeting can read about a unit, each with a type fixed once declared. */
-function Attributes() {
-  const { i18n, t } = useLingui();
-  const { project } = Route.useParams();
-  const attributes = useQuery(attributesQuery(project));
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<Attribute>();
-  const [deleting, setDeleting] = useState<Attribute>();
-
-  const canManage = useCan(permission);
-
-  const columns = useMemo(() => {
-    const columns: TableColumn<AttributeListItem>[] = [
-      {
-        id: "key",
-        header: t`Key`,
-        cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
-      },
-      {
-        id: "name",
-        header: t`Name`,
-        cell: ({ row }) => (
-          <span className="flex flex-wrap items-center gap-2">
-            {row.original.name}
-            {row.original.standard ? (
-              <Badge variant="muted">
-                <Trans>Standard</Trans>
-              </Badge>
-            ) : null}
-          </span>
-        ),
-      },
-      { id: "type", header: t`Type`, cell: ({ row }) => typeName(i18n, row.original.type) },
-      {
-        id: "description",
-        header: t`Description`,
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.description}</span>
-        ),
-      },
-      {
-        id: "usage",
-        header: t`Used by flags and segments`,
-        cell: ({ row }) => formatNumber(i18n, row.original.usage_count),
-      },
-    ];
-    return withRowActions(columns, canManage, (row) => {
-      const { key } = row;
-      return (
-        <>
-          <RowAction label={t`Edit ${key}`} icon={PencilIcon} onClick={() => setEditing(row)} />
-          {row.standard ? null : (
-            <RowAction
-              label={t`Delete ${key}`}
-              icon={Trash2Icon}
-              onClick={() => setDeleting(row)}
-            />
-          )}
-        </>
-      );
-    });
-  }, [canManage, i18n, t]);
-  const newAttribute = (
-    <Can permission={permission} whenMissing="disable">
-      <Button onClick={() => setCreating(true)}>
+/** The button declaring a new attribute, where the screen offers it. */
+export function NewAttributeButton() {
+  const create = useContext(NewAttributeContext);
+  return (
+    <Can permission="declaration.manage" whenMissing="disable">
+      <Button onClick={create}>
         <PlusIcon aria-hidden />
         <Trans>New attribute</Trans>
       </Button>
     </Can>
   );
-
-  const declared = (
-    <>
-      {attributes.isError ? (
-        <QueryError error={attributes.error} onRetry={() => void attributes.refetch()} />
-      ) : attributes.data?.length === 0 ? (
-        <Card list>
-          <EmptyState
-            icon={<TagsIcon />}
-            title={<Trans>This project has no attribute yet.</Trans>}
-            action={newAttribute}
-          />
-        </Card>
-      ) : (
-        <Card list>
-          <Table
-            caption={t`Attributes`}
-            hideCaption
-            columns={columns}
-            data={attributes.data ?? []}
-            loading={attributes.isPending}
-            getRowId={(attribute) => attribute.id}
-          />
-        </Card>
-      )}
-    </>
-  );
-
-  return (
-    <Page>
-      <PageHeader
-        title={t`Attributes`}
-        description={
-          <Trans>
-            The standard attributes are in every project; they can be renamed but not deleted.
-          </Trans>
-        }
-        actions={(attributes.data?.length ?? 0) > 0 ? newAttribute : undefined}
-      />
-      <Tabs
-        label={t`Attribute lists`}
-        tabs={[
-          {
-            value: "declared",
-            label: <Trans>Declared</Trans>,
-            content: declared,
-          },
-          {
-            value: "discovered",
-            label: <Trans>Discovered</Trans>,
-            content: <DiscoveredAttributes project={project} />,
-          },
-        ]}
-      />
-
-      <Dialog open={creating} onOpenChange={setCreating} title={t`New attribute`}>
-        <AttributeForm project={project} onDone={() => setCreating(false)} />
-      </Dialog>
-      <RowDialog
-        row={editing}
-        onClose={() => setEditing(undefined)}
-        title={({ key }) => t`Edit ${key}`}
-      >
-        {(attribute) => (
-          <AttributeForm
-            project={project}
-            attribute={attribute}
-            onDone={() => setEditing(undefined)}
-          />
-        )}
-      </RowDialog>
-      <DeleteRowDialog
-        rowKey={deleting?.key}
-        onDone={() => setDeleting(undefined)}
-        title={(key) => t`Delete ${key}`}
-        confirmLabel={<Trans>Delete attribute</Trans>}
-        remove={(key) =>
-          unwrap(
-            deleteAttribute({
-              path: { project, attribute: key },
-              headers: deleting && ifMatch(deleting.version),
-            }),
-          )
-        }
-        list={attributesQuery(project).queryKey}
-      >
-        {(key) => (
-          <p>
-            <Trans>
-              The attribute {key} is no longer declared, and its key can be declared again.
-            </Trans>
-          </p>
-        )}
-      </DeleteRowDialog>
-    </Page>
-  );
 }
 
 /** Declares an attribute, or edits one when given it; its key and type stay as declared. */
-function AttributeForm({
+export function AttributeForm({
   project,
   attribute,
   onDone,

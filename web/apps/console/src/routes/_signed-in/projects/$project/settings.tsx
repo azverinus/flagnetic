@@ -13,10 +13,10 @@ import { PermissionGate } from "@/components/can";
 import { NamedConflictBanner } from "@/components/conflict-banner";
 import { DeleteProject } from "@/components/delete-project";
 import { Field } from "@/components/ui/field";
-import { FormPage } from "@/components/ui/form-page";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { FormActions, FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { SettingsSection } from "@/components/ui/settings-section";
 import { Textarea } from "@/components/ui/textarea";
 import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
 import { unwrap } from "@/lib/errors";
@@ -29,7 +29,7 @@ import { projectSettingsArea } from "@/components/area-screens";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/settings")({
   staticData: {
-    crumb: msg`Settings`,
+    crumb: msg`General`,
     area: projectSettingsArea,
   },
   component: Settings,
@@ -39,7 +39,7 @@ function Settings() {
   const { t } = useLingui();
   const { project } = Route.useParams();
   return (
-    <PermissionGate permission="project.update" title={t`Settings`}>
+    <PermissionGate permission="project.update" title={t`General`}>
       {/* Another project's settings start a form of their own: the values
           and the version they were read at belong to one project. */}
       <SettingsForm key={project} />
@@ -110,7 +110,7 @@ function SettingsForm() {
 
   return (
     <Page measure="form">
-      <PageHeader title={t`Settings`} />
+      <PageHeader title={t`General`} />
       {conflict ? (
         <NamedConflictBanner
           base={base}
@@ -124,37 +124,41 @@ function SettingsForm() {
           onKeep={() => void send(conflicts.keep(conflict.current))()}
         />
       ) : null}
-      <FormPage
-        onSubmit={send(conflicts.version)}
-        submitLabel={<Trans>Save</Trans>}
-        pending={save.isPending}
-        refusal={conflicts.refusal(save.error)}
-      >
-        <SettingsSection title={<Trans>Project</Trans>}>
-          <Field
-            label={<Trans>Key</Trans>}
-            hint={<Trans>Fixed once the project is created, since SDKs and scripts use it</Trans>}
-          >
-            <Input value={project.key} disabled readOnly />
-          </Field>
-          <Field
-            label={<Trans>Name</Trans>}
-            error={errors.name?.message}
-            refusal={save.error}
-            pointer="/name"
-          >
-            <Input autoComplete="off" {...form.register("name")} />
-          </Field>
-          <Field
-            label={<Trans>Description</Trans>}
-            error={errors.description?.message}
-            refusal={save.error}
-            pointer="/description"
-          >
-            <Textarea rows={4} {...form.register("description")} />
-          </Field>
-        </SettingsSection>
-      </FormPage>
+      <Card aria-labelledby="project-card">
+        <CardHeader titleId="project-card" title={<Trans>Project</Trans>} />
+        <CardContent>
+          <form noValidate onSubmit={send(conflicts.version)} className="flex flex-col gap-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                label={<Trans>Name</Trans>}
+                error={errors.name?.message}
+                refusal={save.error}
+                pointer="/name"
+              >
+                <Input autoComplete="off" {...form.register("name")} />
+              </Field>
+              <Field
+                label={<Trans>Key</Trans>}
+                hint={
+                  <Trans>Fixed once the project is created, since SDKs and scripts use it</Trans>
+                }
+              >
+                <Input value={project.key} disabled readOnly className="font-mono" />
+              </Field>
+            </div>
+            <Field
+              label={<Trans>Description</Trans>}
+              error={errors.description?.message}
+              refusal={save.error}
+              pointer="/description"
+            >
+              <Textarea rows={3} {...form.register("description")} />
+            </Field>
+            <FormRefusal refusal={conflicts.refusal(save.error)} />
+            <FormActions submitLabel={<Trans>Save</Trans>} pending={save.isPending} />
+          </form>
+        </CardContent>
+      </Card>
       <DeleteProject project={project} />
       <UnsavedChangesBar dirty={isDirty} onDiscard={() => form.reset()} pending={save.isPending} />
     </Page>

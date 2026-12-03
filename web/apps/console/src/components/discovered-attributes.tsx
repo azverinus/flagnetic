@@ -7,12 +7,12 @@ import {
 import { Card } from "@/components/ui/card";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, EyeOffIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
-import { RowAction, RowDialog, withRowActions } from "@/components/row-dialogs";
+import { RowDialog, withRowActions } from "@/components/row-dialogs";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -78,17 +78,23 @@ export function DiscoveredAttributes({ project }: DiscoveredAttributesProps) {
       return (
         <>
           {declarableTypes(row.observed_types).length > 0 ? (
-            <RowAction
-              label={t`Declare ${key}`}
-              icon={CheckIcon}
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t`Declare ${key}`}
               onClick={() => setDeclaring(row)}
-            />
+            >
+              <Trans>Declare</Trans>
+            </Button>
           ) : null}
-          <RowAction
-            label={t`Dismiss ${key}`}
-            icon={EyeOffIcon}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t`Dismiss ${key}`}
             onClick={() => setDismissing(row)}
-          />
+          >
+            <Trans>Dismiss</Trans>
+          </Button>
         </>
       );
     });

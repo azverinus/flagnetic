@@ -1,25 +1,34 @@
-import { deleteGrant, type Grant, type MemberInvitation, type ProjectMember } from "@flagnetic/api";
+import {
+  deleteGrant,
+  type Grant,
+  type MemberInvitation,
+  type ProjectMember,
+  zRoleName,
+} from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { createFileRoute } from "@tanstack/react-router";
-import { MailIcon, PlusIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { MailIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import { useContext, useMemo, useState } from "react";
 
-import { Can, DisabledAction } from "@/components/can";
+import { Can } from "@/components/can";
 import { GrantForm } from "@/components/grant-form";
 import { InvitationLinkDialog } from "@/components/invitation-link-dialog";
+import { MemberAvatar } from "@/components/member-avatar";
 import { InvitedMembers, ProjectInviteDialog } from "@/components/project-invitations";
 import { QueryError } from "@/components/query-error";
-import { RowAction, RowDialog, withRowActions } from "@/components/row-dialogs";
-import { Badge } from "@/components/ui/badge";
+import { RowDialog, RowMenu, RowMenuItem, withRowActions } from "@/components/row-dialogs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FacetFilter, useSearchFacet, useSearchFacetsReset } from "@/components/ui/facet-filter";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { Toolbar } from "@/components/ui/toolbar";
+import { Tooltip } from "@/components/ui/tooltip";
 import { AccessContext, useCan } from "@/lib/access";
 import { type Permission, roleName } from "@/lib/access-names";
 import { unwrap } from "@/lib/errors";
@@ -27,10 +36,21 @@ import { memberName, memberStatusName } from "@/lib/members";
 import { useListMutation } from "@/lib/mutations";
 import { grantOrigin, grantSourceLabel, ssoGrantRemovalReason } from "@/lib/project-members";
 import { projectsQuery } from "@/lib/queries";
+import { valuesOf } from "@/lib/search-params";
 import { useKnownMembers } from "@/lib/use-known-members";
 import { projectSettingsArea } from "@/components/area-screens";
 
+/** The members shown: those whose name or email holds `q`, holding any of the roles in `role`. */
+export type MembersSearch = { q?: string; role?: string[] };
+
 export const Route = createFileRoute("/_signed-in/projects/$project/members")({
+  validateSearch: (search: Record<string, unknown>): MembersSearch => {
+    const out: MembersSearch = {};
+    if (typeof search.q === "string" && search.q.trim() !== "") out.q = search.q;
+    const role = valuesOf(search.role).filter((name) => zRoleName.safeParse(name).success);
+    if (role.length > 0) out.role = role;
+    return out;
+  },
   staticData: {
     crumb: msg`Members`,
     area: projectSettingsArea,
@@ -71,21 +91,39 @@ function Members() {
     answer: MemberInvitation;
     kind: "invited" | "reissued";
   }>();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const roleFacet = useSearchFacet("role", { resets: [] });
+  const { filtered, onReset } = useSearchFacetsReset(["role"], { resets: [] });
+  const shown = useMemo(
+    () => (members.data ? matching(members.data, search) : undefined),
+    [members.data, search],
+  );
 
   const columns = useMemo(() => {
     const columns: TableColumn<ProjectMember>[] = [
       {
         id: "member",
         header: t`Member`,
-        cell: ({ row }) => (
-          <span className="flex flex-col">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{memberName(row.original)}</span>
-              {row.original.status === "active" ? null : (
-                <Badge variant="muted">{memberStatusName(i18n, row.original.status)}</Badge>
-              )}
+        cell: ({ row }) => {
+          const name = memberName(row.original);
+          return (
+            <span className="flex items-center gap-3">
+              <MemberAvatar name={name} email={row.original.email} />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{name}</span>
+                <span className="truncate text-xs text-muted-foreground">{row.original.email}</span>
+              </span>
             </span>
-            <span className="text-xs text-muted-foreground">{row.original.email}</span>
+          );
+        },
+      },
+      {
+        id: "status",
+        header: t`Status`,
+        cell: ({ row }) => (
+          <span className={row.original.status === "active" ? undefined : "text-muted-foreground"}>
+            {memberStatusName(i18n, row.original.status)}
           </span>
         ),
       },
@@ -93,40 +131,19 @@ function Members() {
         id: "grants",
         header: t`Grants`,
         cell: ({ row }) => (
-          <ul className="flex flex-col gap-2">
-            {row.original.grants.map((grant) => {
-              const role = roleName(i18n, grant.role);
-              const holder = memberName(row.original);
-              return (
-                <li key={grant.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-24 font-medium">{role}</span>
-                  <Badge variant={grant.source === "sso" ? "default" : "muted"}>
-                    {grantSourceLabel(i18n, grant)}
-                  </Badge>
-                  <span className="text-muted-foreground">{grantOrigin(i18n, names, grant)}</span>
-                  {canManage ? (
-                    grant.source === "sso" ? (
-                      // The directory owns it: the server refuses 409 sso_sourced.
-                      <DisabledAction reason={ssoGrantRemovalReason(i18n, grant.provider ?? "")}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t`Remove ${role} from ${holder}`}
-                        >
-                          <Trash2Icon aria-hidden />
-                        </Button>
-                      </DisabledAction>
-                    ) : (
-                      <RowAction
-                        label={t`Remove ${role} from ${holder}`}
-                        icon={Trash2Icon}
-                        onClick={() => setRemoving({ grant, member: row.original })}
-                      />
-                    )
-                  ) : null}
-                </li>
-              );
-            })}
+          <ul className="flex flex-wrap items-center gap-2">
+            {row.original.grants.map((grant) => (
+              <li key={grant.id}>
+                <GrantBadge
+                  grant={grant}
+                  holder={memberName(row.original)}
+                  origin={grantOrigin(i18n, names, grant)}
+                  onRemove={
+                    canManage ? () => setRemoving({ grant, member: row.original }) : undefined
+                  }
+                />
+              </li>
+            ))}
           </ul>
         ),
       },
@@ -134,11 +151,11 @@ function Members() {
     return withRowActions(columns, canManage, (row) => {
       const name = memberName(row);
       return (
-        <RowAction
-          label={t`Grant a role to ${name}`}
-          icon={UserPlusIcon}
-          onClick={() => setGrantingTo(row)}
-        />
+        <RowMenu name={name}>
+          <RowMenuItem label={t`Grant a role to ${name}`} onSelect={() => setGrantingTo(row)}>
+            <Trans>Grant a role</Trans>
+          </RowMenuItem>
+        </RowMenu>
       );
     });
   }, [canManage, i18n, names, t]);
@@ -174,6 +191,7 @@ function Members() {
     <Page>
       <PageHeader
         title={t`Members`}
+        description={<Trans>Who holds a role in this project.</Trans>}
         actions={(members.data?.length ?? 0) > 0 ? grantRole : undefined}
       />
       {failure ? (
@@ -193,17 +211,43 @@ function Members() {
           />
         </Card>
       ) : (
-        <Card list>
-          <Table
-            caption={t`Members of the project`}
-            hideCaption
-            columns={columns}
-            data={members.data ?? []}
-            // Who made each grant is named once every member it may be is read.
-            loading={members.isPending || known.names === undefined}
-            getRowId={(member) => member.member}
+        <>
+          <Toolbar
+            search={{
+              value: search.q ?? "",
+              onChange: (q) =>
+                void navigate({
+                  search: (prev) => ({ ...prev, q: q.trim() === "" ? undefined : q }),
+                  replace: true,
+                }),
+              placeholder: t`Search by name or email`,
+            }}
+            facets={
+              <FacetFilter
+                label={t`Role`}
+                options={roles.map((role) => ({
+                  value: role.name,
+                  label: roleName(i18n, role.name),
+                }))}
+                {...roleFacet}
+              />
+            }
+            filtered={filtered}
+            onReset={onReset}
           />
-        </Card>
+          <Card list>
+            <Table
+              caption={t`Members of the project`}
+              hideCaption
+              columns={columns}
+              data={shown ?? []}
+              empty={<Trans>No member matches.</Trans>}
+              // Who made each grant is named once every member it may be is read.
+              loading={members.isPending || known.names === undefined}
+              getRowId={(member) => member.member}
+            />
+          </Card>
+        </>
       )}
 
       {canManage ? (
@@ -248,6 +292,81 @@ function Members() {
         onDone={() => setRemoving(undefined)}
       />
     </Page>
+  );
+}
+
+/**
+ * The members a search shows: whose name or email holds its text, in any
+ * case, and who hold any of its roles. The project's members are read in
+ * one list, so they are found here rather than asked of the server.
+ */
+function matching(members: readonly ProjectMember[], search: MembersSearch): ProjectMember[] {
+  const text = search.q?.trim().toLocaleLowerCase() ?? "";
+  const roles = new Set(search.role ?? []);
+  return members.filter(
+    (member) =>
+      (text === "" ||
+        member.display_name.toLocaleLowerCase().includes(text) ||
+        member.email.toLocaleLowerCase().includes(text)) &&
+      (roles.size === 0 || member.grants.some((grant) => roles.has(grant.role))),
+  );
+}
+
+/**
+ * One grant as a badge: its role and, for a grant an auth provider's
+ * group mapping made, which provider. Where it comes from, who made it and
+ * when are its tooltip, read out as its description. A grant made by hand
+ * is removed from its badge; one the directory made is removed there,
+ * which its tooltip says instead.
+ */
+function GrantBadge({
+  grant,
+  holder,
+  origin,
+  onRemove,
+}: {
+  grant: Grant;
+  holder: string;
+  origin: string;
+  /** Removing the grant, for a caller who may; none for a caller who may not. */
+  onRemove: (() => void) | undefined;
+}) {
+  const { i18n, t } = useLingui();
+  const role = roleName(i18n, grant.role);
+  const sso = grant.source === "sso";
+  const about = sso ? (
+    <>
+      <span className="block">{origin}</span>
+      <span className="block">{ssoGrantRemovalReason(i18n, grant.provider ?? "")}</span>
+    </>
+  ) : (
+    origin
+  );
+  return (
+    <span className="inline-flex h-6 items-center gap-1 rounded-sm border px-1.5 text-xs">
+      <Tooltip content={about}>
+        {/* Focusable, so the keyboard reaches what its tooltip says. */}
+        <span
+          tabIndex={0}
+          className="rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {role}
+          {sso ? (
+            <span className="text-muted-foreground"> · {grantSourceLabel(i18n, grant)}</span>
+          ) : null}
+        </span>
+      </Tooltip>
+      {onRemove && !sso ? (
+        <button
+          type="button"
+          aria-label={t`Remove ${role} from ${holder}`}
+          onClick={onRemove}
+          className="-mr-0.5 grid size-4 place-items-center rounded-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <XIcon aria-hidden className="size-3" />
+        </button>
+      ) : null}
+    </span>
   );
 }
 
