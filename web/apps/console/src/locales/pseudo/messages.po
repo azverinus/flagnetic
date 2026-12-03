@@ -3799,6 +3799,10 @@ msgstr ""
 msgid "Faults in the document"
 msgstr ""
 
+#: src/components/signed-out-layout.tsx
+msgid "Feature flags and experiments on your own server. One binary, and PostgreSQL is the only dependency."
+msgstr ""
+
 #: src/components/saml-provider-form.tsx
 msgid "Fetch from a URL"
 msgstr ""

@@ -3799,6 +3799,10 @@ msgstr "Вариант для остальных изменён: был <0>{befo
 msgid "Faults in the document"
 msgstr "Ошибки в документе"
 
+#: src/components/signed-out-layout.tsx
+msgid "Feature flags and experiments on your own server. One binary, and PostgreSQL is the only dependency."
+msgstr "Флаги функций и эксперименты на вашем собственном сервере. Один исполняемый файл, и единственная зависимость — PostgreSQL."
+
 #: src/components/saml-provider-form.tsx
 msgid "Fetch from a URL"
 msgstr "Загружать по URL"

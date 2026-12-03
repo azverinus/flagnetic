@@ -127,10 +127,14 @@ describe("the sign-in form", () => {
         "href",
         "/sso/acme/start?return_to=%2Fprojects%2Fcheckout%3Ftab%3Da",
       );
+      expect(acme.querySelector("svg")).toHaveAttribute("data-kind", "oidc");
       expect(screen.getByRole("link", { name: "Sign in with Globex" })).toHaveAttribute(
         "href",
         expect.stringMatching(/^\/sso\/globex\/start/),
       );
+      expect(
+        screen.getByRole("link", { name: "Sign in with Globex" }).querySelector("svg"),
+      ).toHaveAttribute("data-kind", "saml");
     });
 
     it("asks for the email first, and for the password only once it is known to need one", async () => {

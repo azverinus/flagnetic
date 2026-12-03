@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -288,11 +289,12 @@ export function SignInForm({
               const name = provider.display_name;
               return (
                 <li key={provider.slug}>
-                  <Button variant="outline" className="w-full" asChild>
-                    <a href={signInStartPath(provider.slug, returnTo)}>
-                      <Trans>Sign in with {name}</Trans>
-                    </a>
-                  </Button>
+                  <ProviderButton
+                    kind={provider.kind}
+                    href={signInStartPath(provider.slug, returnTo)}
+                  >
+                    <Trans>Sign in with {name}</Trans>
+                  </ProviderButton>
                 </li>
               );
             })}

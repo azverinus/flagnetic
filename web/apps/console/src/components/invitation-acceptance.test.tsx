@@ -167,6 +167,9 @@ describe("accepting an invitation", () => {
       "href",
       "/sso/globex/start",
     );
+    expect(
+      within(list).getByRole("link", { name: "Sign in with Globex" }).querySelector("svg"),
+    ).toHaveAttribute("data-kind", "saml");
   });
 
   it("offers the provider alone, with no password form, when a password is not allowed", async () => {
