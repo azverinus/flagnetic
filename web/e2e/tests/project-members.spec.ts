@@ -79,7 +79,13 @@ test.describe("project members and their grants", () => {
     await expect(more.getByRole("alert")).toContainText(
       "The member already holds this role in the project.",
     );
+    // The role picked is unsaved input, so leaving asks before dropping it.
     await more.getByRole("button", { name: "Cancel" }).click();
+    await page
+      .getByRole("dialog", { name: "Discard changes?" })
+      .getByRole("button", { name: "Discard" })
+      .click();
+    await expect(more).toBeHidden();
 
     await row.getByRole("button", { name: "Remove Developer from Linus Torvalds" }).click();
     const removal = page.getByRole("dialog", { name: "Remove Developer from Linus Torvalds" });

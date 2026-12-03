@@ -207,6 +207,7 @@ function DeclareForm({
 
   return (
     <DialogForm
+      dirty={chosen !== (types.length === 1 ? types[0] : undefined)}
       onSubmit={(event) => {
         event.preventDefault();
         if (chosen === undefined) {

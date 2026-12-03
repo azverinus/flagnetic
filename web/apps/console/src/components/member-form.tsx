@@ -88,6 +88,7 @@ export function MemberForm({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit(onSubmit)}
       onCancel={onCancel}
       submitLabel={submitLabel}

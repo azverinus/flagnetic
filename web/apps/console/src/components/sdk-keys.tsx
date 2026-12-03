@@ -372,6 +372,7 @@ function CreateKey({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) => create.mutate(values))}
       onCancel={onDone}
       submitLabel={<Trans>Create key</Trans>}
@@ -472,6 +473,7 @@ function EditKey({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) => edit.mutate(values))}
       onCancel={onDone}
       submitLabel={<Trans>Save</Trans>}
@@ -535,6 +537,7 @@ function RotateKey({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit(({ overlap }) => rotate.mutate(overlap))}
       onCancel={onDone}
       submitLabel={<Trans>Rotate key</Trans>}

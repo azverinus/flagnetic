@@ -353,6 +353,7 @@ function EditForm({
   };
   return (
     <DialogForm
+      dirty={title !== changeRequest.title || description !== changeRequest.description}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Save</Trans>}
@@ -413,6 +414,7 @@ function DecisionForm({
   };
   return (
     <DialogForm
+      dirty={comment.trim() !== ""}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={decision === "approve" ? <Trans>Approve</Trans> : <Trans>Reject</Trans>}

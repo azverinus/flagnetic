@@ -265,6 +265,7 @@ export function WebhookEditor({ scope, webhook, layout, onCancel, onSaved }: Web
   const refusal = refusedField ? undefined : conflicts.refusal(save.error);
   return layout === "dialog" ? (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={submit}
       onCancel={onCancel ?? (() => undefined)}
       submitLabel={webhook ? <Trans>Save</Trans> : <Trans>Create webhook</Trans>}

@@ -187,6 +187,7 @@ function CreateEnvironment({ project, onDone }: { project: string; onDone: () =>
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={form.handleSubmit((values) => create.mutate(values))}
       onCancel={onDone}
       submitLabel={<Trans>Create environment</Trans>}
@@ -267,6 +268,7 @@ function RenameEnvironment({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={send(conflicts.version)}
       onCancel={onDone}
       submitLabel={<Trans>Save</Trans>}

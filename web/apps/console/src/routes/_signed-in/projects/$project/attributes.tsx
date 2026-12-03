@@ -304,6 +304,7 @@ function AttributeForm({
 
   return (
     <DialogForm
+      dirty={form.formState.isDirty}
       onSubmit={send(conflicts.version)}
       onCancel={onDone}
       submitLabel={editing ? <Trans>Save</Trans> : <Trans>Create attribute</Trans>}

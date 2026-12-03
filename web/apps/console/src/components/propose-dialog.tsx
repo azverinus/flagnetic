@@ -192,6 +192,7 @@ function ProposeForm({
   };
   return (
     <DialogForm
+      dirty={title.trim() !== "" || description.trim() !== "" || applyAt !== ""}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Propose</Trans>}
