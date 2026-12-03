@@ -137,12 +137,38 @@ export function gapsQuery(project: string, sink: string) {
 }
 
 /** The tabs of a sink's page beside its settings, which are the plain address. */
-export type SinkSearch = { tab?: "dead-letters" | "replay" | "gaps" };
+/** The tabs of a sink's page, each its own address under the sink's. */
+export type SinkTab = "settings" | "dead-letters" | "replay" | "gaps";
 
-/** Reads a sink screen's search parameters, dropping anything it cannot use. */
-export function validateSinkSearch(search: Record<string, unknown>): SinkSearch {
+/**
+ * The tab an address of the time a sink's tabs were the search parameter
+ * `tab` asked for, so a link kept from then still opens it.
+ */
+export function sinkTabOf(search: Record<string, unknown>): SinkTab {
   const tab = search.tab;
-  return tab === "dead-letters" || tab === "replay" || tab === "gaps" ? { tab } : {};
+  return tab === "dead-letters" || tab === "replay" || tab === "gaps" ? tab : "settings";
+}
+
+/** Words joined as a list of the member's language, such as "a, b and c". */
+function listOf(i18n: I18n, words: readonly string[]): string {
+  return new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(words);
+}
+
+/** The event kinds a sink exports, in words: those it names, or every kind. */
+export function exportedKinds(i18n: I18n, sink: Sink): string {
+  return sink.event_kinds.length === 0
+    ? i18n._(msg`Every event kind`)
+    : listOf(
+        i18n,
+        sink.event_kinds.map((kind) => eventKindName(i18n, kind)),
+      );
+}
+
+/** The environments a sink exports the events of, by key: those it names, or every one. */
+export function exportedEnvironments(i18n: I18n, sink: Sink): string {
+  return sink.environments.length === 0
+    ? i18n._(msg`Every environment`)
+    : listOf(i18n, sink.environments);
 }
 
 /** Whether a sink is stopped, at risk of losing events or has a gap nobody dismissed. */

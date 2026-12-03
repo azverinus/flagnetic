@@ -6,13 +6,14 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { KeyRoundIcon, PlayIcon, PowerOffIcon, SendIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
+import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
 import { EnableSinkDialog, SampleSinkDialog } from "@/components/sink-actions";
 import { SinkEditor } from "@/components/sink-editor";
-import { DeadLettersTab, GapsTab, ReplayTab, SinkAlerts } from "@/components/sink-recovery";
+import { SinkAlerts } from "@/components/sink-recovery";
 import { SinkSecretDialog } from "@/components/sink-secret-dialog";
 import { SinkStreams } from "@/components/sink-streams";
 import { SinkAtRisk, SinkHealthBadge } from "@/components/sink-status";
@@ -21,58 +22,39 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { PageHeader, PageTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs } from "@/components/ui/tabs";
+import { TabLinks } from "@/components/ui/tabs";
 import { formatLag } from "@/i18n/format";
 import { ApiError } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
-import { kindName, sinkApi, sinkKey, sinkQuery, sinksKey } from "@/lib/sinks";
+import {
+  exportedEnvironments,
+  exportedKinds,
+  failureText,
+  kindName,
+  lastDelivery,
+  latestFailure,
+  sinkApi,
+  sinkKey,
+  sinkQuery,
+  sinksKey,
+} from "@/lib/sinks";
 
-/** The page that creates a sink; a webhook sink's secret is shown once before its page opens. */
-export function NewSinkScreen({ project }: { project: string }) {
-  const { t } = useLingui();
-  const navigate = useNavigate();
-  const [created, setCreated] = useState<{ id: string; secret: string }>();
-  const open = (sink: string) =>
-    void navigate({ to: "/projects/$project/sinks/$sink", params: { project, sink } });
-  return (
-    <Page measure="form">
-      <PageHeader
-        title={t`New sink`}
-        description={
-          <Trans>
-            A new sink is disabled and delivers nothing until it is enabled. Saving is never held
-            back by its target.
-          </Trans>
-        }
-      />
-      <Card>
-        <CardContent>
-          <SinkEditor
-            project={project}
-            onSaved={(saved) => {
-              if ("secret" in saved && saved.secret) {
-                setCreated({ id: saved.id, secret: saved.secret });
-              } else {
-                open(saved.id);
-              }
-            }}
-          />
-        </CardContent>
-      </Card>
-      <SinkSecretDialog
-        secret={created?.secret}
-        rotated={false}
-        onClose={() => {
-          if (created) open(created.id);
-          setCreated(undefined);
-        }}
-      />
-    </Page>
-  );
-}
-
-/** One sink: its settings, with rotating a webhook sink's secret and deleting it. */
-export function SinkScreen({ project, sink: id }: { project: string; sink: string }) {
+/**
+ * One sink as a page: its header, with enabling, disabling, sending a
+ * sample, rotating a webhook sink's secret and deleting it, what it needs
+ * from the maintainer, then the tabs Settings, Dead letters, Replay and
+ * Gaps, each its own address under the sink's. The open tab is the
+ * route's `children`.
+ */
+export function SinkLayout({
+  project,
+  sink: id,
+  children,
+}: {
+  project: string;
+  sink: string;
+  children: ReactNode;
+}) {
   const sink = useQuery(sinkQuery(project, id));
   // A failed read of a sink already held keeps it on screen, with the
   // edits in its form; only one that is gone, or never read, replaces it.
@@ -97,7 +79,11 @@ export function SinkScreen({ project, sink: id }: { project: string; sink: strin
       </Page>
     );
   }
-  return <SinkPage project={project} sink={sink.data} />;
+  return (
+    <SinkFrame key={sink.data.id} project={project} sink={sink.data}>
+      {children}
+    </SinkFrame>
+  );
 }
 
 function SinkNotFound({ project }: { project: string }) {
@@ -121,7 +107,24 @@ function SinkNotFound({ project }: { project: string }) {
   );
 }
 
-function SinkPage({ project, sink }: { project: string; sink: Sink }) {
+/** Puts a sink a write answered in place of the one read, and has the list read again. */
+export function useRememberSink(project: string) {
+  const queryClient = useQueryClient();
+  return (saved: Sink) => {
+    queryClient.setQueryData(sinkQuery(project, saved.id).queryKey, saved);
+    void queryClient.invalidateQueries({ queryKey: sinksKey(project), exact: true });
+  };
+}
+
+function SinkFrame({
+  project,
+  sink,
+  children,
+}: {
+  project: string;
+  sink: Sink;
+  children: ReactNode;
+}) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -133,11 +136,7 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
   const [sampling, setSampling] = useState(false);
   const [secret, setSecret] = useState<string>();
 
-  /** Puts the sink a write answered in place of the one read. */
-  const remember = (saved: Sink) => {
-    queryClient.setQueryData(sinkQuery(project, sink.id).queryKey, saved);
-    void queryClient.invalidateQueries({ queryKey: sinksKey(project), exact: true });
-  };
+  const remember = useRememberSink(project);
   const rotate = useListMutation(
     () => api.rotateSecret(sink.id),
     sinkKey(project, sink.id),
@@ -169,14 +168,33 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
     },
   });
   const name = sink.name;
-  const { dead_letters: deadLetters, gaps } = sink;
+  const delivered = lastDelivery(sink);
+  const params = { project, sink: sink.id };
   return (
     <Page>
       <PageHeader
         title={sink.name}
-        description={<span>{kindName(i18n, sink.kind)}</span>}
+        badge={<SinkHealthBadge sink={sink} />}
+        meta={[
+          kindName(i18n, sink.kind),
+          exportedKinds(i18n, sink),
+          exportedEnvironments(i18n, sink),
+          delivered ? (
+            <span key="delivered">
+              <Trans>
+                Last delivery <Moment value={delivered} relative />
+              </Trans>
+            </span>
+          ) : (
+            t`Nothing delivered yet`
+          ),
+        ]}
         actions={
           <>
+            <Button variant="outline" onClick={() => setSampling(true)}>
+              <SendIcon aria-hidden />
+              <Trans>Send sample</Trans>
+            </Button>
             {sink.enabled ? (
               <Button variant="outline" onClick={() => setDisabling(true)}>
                 <PowerOffIcon aria-hidden />
@@ -188,10 +206,6 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
                 <Trans>Enable</Trans>
               </Button>
             )}
-            <Button variant="outline" onClick={() => setSampling(true)}>
-              <SendIcon aria-hidden />
-              <Trans>Send sample</Trans>
-            </Button>
           </>
         }
         more={
@@ -212,92 +226,27 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
           </>
         }
       />
-      <Card>
-        <CardContent>
-          <KeyValue layout="columns">
-            <KeyValueItem term={<Trans>Health</Trans>}>
-              <SinkHealthBadge sink={sink} />
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Enabled</Trans>}>
-              {sink.enabled ? t`Yes` : t`No`}
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Lag</Trans>}>
-              {sink.lag_seconds === null ? (
-                <span className="text-muted-foreground">—</span>
-              ) : (
-                formatLag(i18n, sink.lag_seconds)
-              )}
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>At risk</Trans>}>
-              <SinkAtRisk sink={sink} />
-            </KeyValueItem>
-          </KeyValue>
-        </CardContent>
-      </Card>
       <SinkAlerts project={project} sink={sink} onResumed={remember} />
-      <Tabs
+      <TabLinks
         label={t`Sink`}
-        tabs={[
+        links={[
+          { to: "/projects/$project/sinks/$sink/settings", params, label: t`Settings` },
           {
-            value: "settings",
-            label: <Trans>Settings</Trans>,
-            content: (
-              <div className="flex flex-col gap-5">
-                {sink.warnings.length > 0 ? (
-                  <Card>
-                    <CardHeader title={<Trans>What the last check found</Trans>} />
-                    <CardContent className="pt-3">
-                      <ul className="list-disc pl-5 text-sm text-muted-foreground">
-                        {sink.warnings.map((warning) => (
-                          <li key={warning}>{warning}</li>
-                        ))}
-                      </ul>
-                    </CardContent>
-                  </Card>
-                ) : null}
-                <SinkStreams sink={sink} />
-                <div className="measure-form">
-                  <Card>
-                    <CardContent>
-                      {/* A newer version reaches the form through its own conflict check. */}
-                      <SinkEditor
-                        key={sink.id}
-                        project={project}
-                        sink={sink}
-                        onSaved={(saved) => {
-                          remember(saved);
-                          const { name: savedName } = saved;
-                          toast.success(t`${savedName} is saved.`);
-                        }}
-                      />
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
-            ),
+            to: "/projects/$project/sinks/$sink/dead-letters",
+            params,
+            label: t`Dead letters`,
+            count: sink.dead_letters > 0 ? sink.dead_letters : undefined,
           },
+          { to: "/projects/$project/sinks/$sink/replay", params, label: t`Replay` },
           {
-            value: "dead-letters",
-            label:
-              sink.dead_letters > 0 ? (
-                <Trans>Dead letters ({deadLetters})</Trans>
-              ) : (
-                <Trans>Dead letters</Trans>
-              ),
-            content: <DeadLettersTab project={project} sink={sink} />,
-          },
-          {
-            value: "replay",
-            label: <Trans>Replay</Trans>,
-            content: <ReplayTab project={project} sink={sink} onReplayed={remember} />,
-          },
-          {
-            value: "gaps",
-            label: sink.gaps > 0 ? <Trans>Gaps ({gaps})</Trans> : <Trans>Gaps</Trans>,
-            content: <GapsTab project={project} sink={sink} />,
+            to: "/projects/$project/sinks/$sink/gaps",
+            params,
+            label: t`Gaps`,
+            count: sink.gaps > 0 ? sink.gaps : undefined,
           },
         ]}
       />
+      {children}
       <EnableSinkDialog
         project={project}
         sink={sink}
@@ -376,5 +325,83 @@ function SinkPage({ project, sink }: { project: string; sink: Sink }) {
         </p>
       </ConfirmDialog>
     </Page>
+  );
+}
+
+/**
+ * The Settings tab of a sink: how it is doing, with each stream's last
+ * delivery and failure, then its connection and what it exports. The
+ * layout above has read the sink already; the tab reads it from there.
+ */
+export function SinkSettings({ project, sink: id }: { project: string; sink: string }) {
+  const { t } = useLingui();
+  const remember = useRememberSink(project);
+  const sink = useQuery(sinkQuery(project, id)).data;
+  if (sink === undefined) return null;
+  return (
+    <div className="flex flex-col gap-5">
+      <SinkHealth sink={sink} />
+      {/* A newer version reaches the form through its own conflict check. */}
+      <SinkEditor
+        key={sink.id}
+        project={project}
+        sink={sink}
+        onSaved={(saved) => {
+          remember(saved as Sink);
+          const { name: savedName } = saved;
+          toast.success(t`${savedName} is saved.`);
+        }}
+      />
+    </div>
+  );
+}
+
+/** A sink's health, whether it is enabled, its lag and risk, its streams and the last check's findings. */
+function SinkHealth({ sink }: { sink: Sink }) {
+  const { i18n, t } = useLingui();
+  const failure = latestFailure(sink);
+  const lastFailure = failure ? failureText(i18n, failure.failure) : "";
+  return (
+    <Card>
+      <CardHeader title={<Trans>Health</Trans>} />
+      <CardContent className="flex flex-col gap-5 pt-3">
+        <KeyValue layout="columns">
+          <KeyValueItem term={<Trans>Health</Trans>}>
+            <span className="flex flex-wrap items-center gap-2">
+              <SinkHealthBadge sink={sink} />
+              {failure && sink.health !== "healthy" ? (
+                <span className="text-muted-foreground">{lastFailure}</span>
+              ) : null}
+            </span>
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Enabled</Trans>}>
+            {sink.enabled ? t`Yes` : t`No`}
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>Lag</Trans>}>
+            {sink.lag_seconds === null ? (
+              <span className="text-muted-foreground">—</span>
+            ) : (
+              formatLag(i18n, sink.lag_seconds)
+            )}
+          </KeyValueItem>
+          <KeyValueItem term={<Trans>At risk</Trans>}>
+            <SinkAtRisk sink={sink} />
+          </KeyValueItem>
+        </KeyValue>
+        {sink.warnings.length > 0 ? (
+          <section className="flex flex-col gap-1">
+            <h3 className="text-sm font-medium">
+              <Trans>What the last check found</Trans>
+            </h3>
+            <ul className="list-disc pl-5 text-sm text-muted-foreground">
+              {sink.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <SinkStreams sink={sink} />
+      </CardContent>
+    </Card>
   );
 }

@@ -21,7 +21,9 @@ import { SinkTestOutcome } from "@/components/sink-test";
 import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Field } from "@/components/ui/field";
-import { FormPage } from "@/components/ui/form-page";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { DialogForm } from "@/components/ui/dialog-form";
+import { FormActions, FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { SwitchField } from "@/components/ui/switch-field";
@@ -61,6 +63,8 @@ export type SinkEditorProps = {
   initialKind?: SinkKind;
   /** The sink as it is now; a new webhook sink comes with its secret, shown this once. */
   onSaved: (saved: Sink | SinkWithSecret) => void;
+  /** Closing the create dialog the form of a new sink is in. */
+  onCancel?: () => void;
 };
 
 /** The parts of a request body the editor shows an error under. */
@@ -90,9 +94,10 @@ function explainedByFields(error: unknown): boolean {
  * when it is enabled, so saving is never held back by the target: what
  * the server refuses in the configuration is explained under its field.
  * Secrets are write-only and left empty, an empty one keeping the stored
- * secret.
+ * secret. A new sink's form is the content of its create dialog; a saved
+ * one's is two cards, its connection and what it exports.
  */
-export function SinkEditor({ project, sink, initialKind, onSaved }: SinkEditorProps) {
+export function SinkEditor({ project, sink, initialKind, onSaved, onCancel }: SinkEditorProps) {
   const { i18n } = useLingui();
   const queryClient = useQueryClient();
   const environments = useQuery(environmentsQuery(project));
@@ -186,209 +191,252 @@ export function SinkEditor({ project, sink, initialKind, onSaved }: SinkEditorPr
   const testRefusal = explainedByFields(test.error) ? undefined : test.error;
   const { errors } = form.formState;
 
-  return (
-    <>
-      <FormPage
-        onSubmit={send(conflicts.version)}
-        submitLabel={editing ? <Trans>Save</Trans> : <Trans>Create sink</Trans>}
-        pending={save.isPending}
-        refusal={hereRefusal}
-      >
-        {base && conflict ? (
-          <ConflictBanner
-            subject="form"
-            entry={conflict.entry}
-            diff={
-              <ul className="list-disc pl-5">
-                {changedFieldNames(i18n, base, conflict.current).map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
-            }
-            actions={
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={save.isPending}
-                  onClick={() => {
-                    const { current } = conflict;
-                    form.reset(formOf(current));
-                    conflicts.restart(current);
-                    save.reset();
-                    void queryClient.invalidateQueries({ queryKey: sinksKey(project) });
-                  }}
-                >
-                  <Trans>Reload and lose my edits</Trans>
-                </Button>
-                <Button
-                  type="button"
-                  disabled={save.isPending}
-                  onClick={() => void send(conflicts.keep(conflict.current))()}
-                >
-                  <Trans>Keep my edits</Trans>
-                </Button>
-              </>
-            }
-          />
-        ) : null}
-
-        <Field
-          label={<Trans>Name</Trans>}
-          hint={<Trans>What the sink delivers to, to tell the sinks apart</Trans>}
-          error={errors.name?.message}
-          refusal={fieldRefusal}
-          pointer="/name"
-        >
-          <Input autoComplete="off" autoFocus={!editing} {...form.register("name")} />
-        </Field>
-
-        {editing ? (
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">
-              <Trans>Kind</Trans>
-            </span>
-            <p className="text-sm">{kindName(i18n, kind)}</p>
-            <p className="text-sm text-muted-foreground">
-              <Trans>A sink's kind is fixed when it is created.</Trans>
-            </p>
-          </div>
-        ) : (
-          <Controller
-            control={form.control}
-            name="kind"
-            render={({ field }) => <KindPicker value={field.value} onChange={field.onChange} />}
-          />
-        )}
-
-        {kind === "clickhouse" ? (
-          <ClickHouseFields form={form} refusal={fieldRefusal} editing={editing} />
-        ) : kind === "object_storage" ? (
-          <ObjectStorageFields form={form} refusal={fieldRefusal} editing={editing} />
-        ) : (
-          <WebhookFields form={form} refusal={fieldRefusal} />
-        )}
-
-        <Controller
-          control={form.control}
-          name="event_kinds"
-          render={({ field }) => (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-medium">
-                <Trans>Event kinds</Trans>
-              </legend>
-              <p className="text-sm text-muted-foreground">
-                <Trans>Export only the kinds you tick; tick none for every kind.</Trans>
-              </p>
-              {sinkEventKinds.map((eventKind) => (
-                <label key={eventKind} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={field.value.includes(eventKind)}
-                    onChange={(event) =>
-                      field.onChange(
-                        event.target.checked
-                          ? [...field.value, eventKind]
-                          : field.value.filter((chosen) => chosen !== eventKind),
-                      )
-                    }
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span className="flex flex-col">
-                    <span>{eventKindName(i18n, eventKind)}</span>
-                    <span className="text-muted-foreground">
-                      {eventKindDescription(i18n, eventKind)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              <PointerErrors error={fieldRefusal} prefix="/event_kinds" />
-            </fieldset>
-          )}
-        />
-
-        <Controller
-          control={form.control}
-          name="environments"
-          render={({ field }) => (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-medium">
-                <Trans>Environments</Trans>
-              </legend>
-              <p className="text-sm text-muted-foreground">
-                <Trans>
-                  Export only the events of the environments you tick; tick none for every
-                  environment.
-                </Trans>
-              </p>
-              {(environments.data ?? []).map((environment) => (
-                <label key={environment.key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={field.value.includes(environment.key)}
-                    onChange={(event) =>
-                      field.onChange(
-                        event.target.checked
-                          ? [...field.value, environment.key]
-                          : field.value.filter((key) => key !== environment.key),
-                      )
-                    }
-                    className="size-4 accent-primary"
-                  />
-                  <EnvironmentName environment={environment} />
-                </label>
-              ))}
-              <PointerErrors error={fieldRefusal} prefix="/environments" />
-            </fieldset>
-          )}
-        />
-
-        <BatchingFields form={form} kind={kind} refusal={fieldRefusal} />
-
-        <section className="flex flex-col gap-2" aria-labelledby={testHeading}>
-          <h2 id={testHeading} className="text-sm font-medium">
-            <Trans>Test connection</Trans>
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {editing ? (
-              <Trans>
-                Calls the target with what the form holds now. A secret left empty is the stored
-                one. Nothing is saved, and saving is never held back by the test.
-              </Trans>
-            ) : (
-              <Trans>
-                Calls the target with what the form holds. Nothing is saved or created, and saving
-                is never held back by the test.
-              </Trans>
-            )}
-          </p>
-          <div>
+  const conflictBanner =
+    base && conflict ? (
+      <ConflictBanner
+        subject="form"
+        entry={conflict.entry}
+        diff={
+          <ul className="list-disc pl-5">
+            {changedFieldNames(i18n, base, conflict.current).map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        }
+        actions={
+          <>
             <Button
               type="button"
               variant="outline"
-              disabled={test.isPending}
-              onClick={() => void runTest()}
+              disabled={save.isPending}
+              onClick={() => {
+                const { current } = conflict;
+                form.reset(formOf(current));
+                conflicts.restart(current);
+                save.reset();
+                void queryClient.invalidateQueries({ queryKey: sinksKey(project) });
+              }}
             >
-              <PlugZapIcon aria-hidden />
-              <Trans>Test connection</Trans>
+              <Trans>Reload and lose my edits</Trans>
             </Button>
-          </div>
-          {test.data ? <SinkTestOutcome result={test.data} /> : null}
-          {testRefusal instanceof ApiError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {problemMessage(i18n, testRefusal)}
+            <Button
+              type="button"
+              disabled={save.isPending}
+              onClick={() => void send(conflicts.keep(conflict.current))()}
+            >
+              <Trans>Keep my edits</Trans>
+            </Button>
+          </>
+        }
+      />
+    ) : null;
+
+  const nameField = (
+    <Field
+      label={<Trans>Name</Trans>}
+      hint={<Trans>What the sink delivers to, to tell the sinks apart</Trans>}
+      error={errors.name?.message}
+      refusal={fieldRefusal}
+      pointer="/name"
+    >
+      <Input autoComplete="off" autoFocus={!editing} {...form.register("name")} />
+    </Field>
+  );
+
+  const kindFields =
+    kind === "clickhouse" ? (
+      <ClickHouseFields form={form} refusal={fieldRefusal} editing={editing} />
+    ) : kind === "object_storage" ? (
+      <ObjectStorageFields form={form} refusal={fieldRefusal} editing={editing} />
+    ) : (
+      <WebhookFields form={form} refusal={fieldRefusal} />
+    );
+
+  const exportFields = (
+    <>
+      <Controller
+        control={form.control}
+        name="event_kinds"
+        render={({ field }) => (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium">
+              <Trans>Event kinds</Trans>
+            </legend>
+            <p className="text-sm text-muted-foreground">
+              <Trans>Export only the kinds you tick; tick none for every kind.</Trans>
             </p>
-          ) : null}
-        </section>
-      </FormPage>
-      {editing ? (
-        <UnsavedChangesBar
-          dirty={form.formState.isDirty}
-          onDiscard={() => form.reset(base ? formOf(base) : undefined)}
-          pending={save.isPending}
-        />
-      ) : null}
+            {sinkEventKinds.map((eventKind) => (
+              <label key={eventKind} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={field.value.includes(eventKind)}
+                  onChange={(event) =>
+                    field.onChange(
+                      event.target.checked
+                        ? [...field.value, eventKind]
+                        : field.value.filter((chosen) => chosen !== eventKind),
+                    )
+                  }
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <span className="flex flex-col">
+                  <span>{eventKindName(i18n, eventKind)}</span>
+                  <span className="text-muted-foreground">
+                    {eventKindDescription(i18n, eventKind)}
+                  </span>
+                </span>
+              </label>
+            ))}
+            <PointerErrors error={fieldRefusal} prefix="/event_kinds" />
+          </fieldset>
+        )}
+      />
+
+      <Controller
+        control={form.control}
+        name="environments"
+        render={({ field }) => (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium">
+              <Trans>Environments</Trans>
+            </legend>
+            <p className="text-sm text-muted-foreground">
+              <Trans>
+                Export only the events of the environments you tick; tick none for every
+                environment.
+              </Trans>
+            </p>
+            {(environments.data ?? []).map((environment) => (
+              <label key={environment.key} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={field.value.includes(environment.key)}
+                  onChange={(event) =>
+                    field.onChange(
+                      event.target.checked
+                        ? [...field.value, environment.key]
+                        : field.value.filter((key) => key !== environment.key),
+                    )
+                  }
+                  className="size-4 accent-primary"
+                />
+                <EnvironmentName environment={environment} />
+              </label>
+            ))}
+            <PointerErrors error={fieldRefusal} prefix="/environments" />
+          </fieldset>
+        )}
+      />
+
+      <BatchingFields form={form} kind={kind} refusal={fieldRefusal} />
     </>
+  );
+
+  const testSection = (
+    <section className="flex flex-col gap-2" aria-labelledby={testHeading}>
+      <h3 id={testHeading} className="text-sm font-medium">
+        <Trans>Test connection</Trans>
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        {editing ? (
+          <Trans>
+            Calls the target with what the form holds now. A secret left empty is the stored one.
+            Nothing is saved, and saving is never held back by the test.
+          </Trans>
+        ) : (
+          <Trans>
+            Calls the target with what the form holds. Nothing is saved or created, and saving is
+            never held back by the test.
+          </Trans>
+        )}
+      </p>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={test.isPending}
+          onClick={() => void runTest()}
+        >
+          <PlugZapIcon aria-hidden />
+          <Trans>Test connection</Trans>
+        </Button>
+      </div>
+      {test.data ? <SinkTestOutcome result={test.data} /> : null}
+      {testRefusal instanceof ApiError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {problemMessage(i18n, testRefusal)}
+        </p>
+      ) : null}
+    </section>
+  );
+
+  if (!editing) {
+    return (
+      <DialogForm
+        dirty={form.formState.isDirty}
+        onSubmit={send(conflicts.version)}
+        onCancel={onCancel ?? (() => undefined)}
+        submitLabel={<Trans>Create sink</Trans>}
+        pending={save.isPending}
+        refusal={hereRefusal}
+      >
+        <Controller
+          control={form.control}
+          name="kind"
+          render={({ field }) => <KindPicker value={field.value} onChange={field.onChange} />}
+        />
+        {nameField}
+        <FormSection title={<Trans>Connection</Trans>}>{kindFields}</FormSection>
+        <FormSection title={<Trans>What to export</Trans>}>{exportFields}</FormSection>
+        {testSection}
+      </DialogForm>
+    );
+  }
+
+  const kindLabel = kindName(i18n, kind);
+  return (
+    <>
+      <form noValidate onSubmit={send(conflicts.version)} className="flex flex-col gap-5">
+        {conflictBanner}
+        <Card>
+          <CardHeader
+            title={<Trans>Connection</Trans>}
+            description={<Trans>{kindLabel}. A sink's kind is fixed when it is created.</Trans>}
+          />
+          <CardContent className="flex flex-col gap-5 pt-3">
+            {nameField}
+            {kindFields}
+            {testSection}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader title={<Trans>What to export</Trans>} />
+          <CardContent className="flex flex-col gap-5 pt-3">
+            {exportFields}
+            <FormRefusal refusal={hereRefusal} />
+            <FormActions submitLabel={<Trans>Save</Trans>} pending={save.isPending} />
+          </CardContent>
+        </Card>
+      </form>
+      <UnsavedChangesBar
+        dirty={form.formState.isDirty}
+        onDiscard={() => form.reset(base ? formOf(base) : undefined)}
+        pending={save.isPending}
+      />
+    </>
+  );
+}
+
+/** A titled group of a dialog's fields, such as a sink's connection. */
+function FormSection({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const heading = useId();
+  return (
+    <section aria-labelledby={heading} className="flex flex-col gap-5">
+      <h3 id={heading} className="text-sm font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 
