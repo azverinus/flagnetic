@@ -41,9 +41,7 @@ function Attributes() {
         <PageHeader
           title={t`Attributes`}
           description={
-            <Trans>
-              The standard attributes are in every project; they can be renamed but not deleted.
-            </Trans>
+            <Trans>The typed values a context carries, which rules and segments compare.</Trans>
           }
           // An empty list offers it in its empty state instead.
           actions={(attributes.data?.length ?? 0) > 0 ? <NewAttributeButton /> : undefined}

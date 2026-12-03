@@ -177,13 +177,12 @@ export function InvitedMembers({ project, names, namesPending, onReissued }: Inv
       if (!grantable.has(row.role)) return null;
       const name = memberName(row);
       return (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t`Invite ${name} again`}
-          onClick={() => setReissuing(row)}
-        >
-          <Trans>Invite again</Trans>
+        <Button variant="ghost" size="sm" onClick={() => setReissuing(row)}>
+          {/* The name is read out but not shown: the row already shows it,
+              and the visible words stay part of the button's name. */}
+          <Trans>
+            Invite <span className="sr-only">{name}</span> again
+          </Trans>
         </Button>
       );
     });

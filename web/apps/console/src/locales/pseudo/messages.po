@@ -4485,6 +4485,10 @@ msgstr ""
 msgid "Invite {name} again"
 msgstr ""
 
+#: src/components/project-invitations.tsx
+msgid "Invite <0>{name}</0> again"
+msgstr ""
+
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Invite a member"
 msgstr ""
@@ -9114,7 +9118,7 @@ msgstr ""
 msgid "The SMTP server's host name or address"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/attributes/route.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr ""
 
@@ -9193,6 +9197,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "The type of every value the flag serves; it never changes"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
+msgid "The typed values a context carries, which rules and segments compare."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/unit-types.tsx

@@ -4485,6 +4485,10 @@ msgstr "Пригласить"
 msgid "Invite {name} again"
 msgstr "Пригласить участника {name} повторно"
 
+#: src/components/project-invitations.tsx
+msgid "Invite <0>{name}</0> again"
+msgstr "Пригласить <0>участника {name}</0> повторно"
+
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Invite a member"
 msgstr "Пригласить участника"
@@ -9114,7 +9118,7 @@ msgstr "SMTP-сервер, через который инстанс отправ
 msgid "The SMTP server's host name or address"
 msgstr "Имя хоста или адрес SMTP-сервера"
 
-#: src/routes/_signed-in/projects/$project/attributes/route.tsx
+#: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr "Стандартные атрибуты есть в каждом проекте: их можно переименовать, но не удалить."
 
@@ -9194,6 +9198,10 @@ msgstr "Охват {key} увеличен."
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "The type of every value the flag serves; it never changes"
 msgstr "Тип всех значений, которые отдаёт флаг; никогда не меняется"
+
+#: src/routes/_signed-in/projects/$project/attributes/route.tsx
+msgid "The typed values a context carries, which rules and segments compare."
+msgstr "Типизированные значения из контекста, которые сравнивают правила и сегменты."
 
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "The unit type {key} is no longer declared, and its key can be declared again."

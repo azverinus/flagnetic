@@ -118,6 +118,11 @@ function Declared() {
           />
         </Card>
       )}
+      <p className="text-xs text-muted-foreground">
+        <Trans>
+          The standard attributes are in every project; they can be renamed but not deleted.
+        </Trans>
+      </p>
 
       <RowDialog
         row={editing}
