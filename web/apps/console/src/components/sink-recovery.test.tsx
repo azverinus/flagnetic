@@ -242,7 +242,7 @@ describe("what a sink needs from the maintainer", () => {
     ));
     const user = userEvent.setup();
 
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByRole("status");
     expect(alert).toHaveTextContent("Stopped by the platform");
     expect(alert).toHaveTextContent("Exposures stream");
     expect(alert).toHaveTextContent("status 422");
@@ -259,13 +259,14 @@ describe("what a sink needs from the maintainer", () => {
         onResumed={() => {}}
       />
     ));
-    const alerts = await screen.findAllByRole("alert");
+    const alerts = await screen.findAllByRole("status");
     expect(alerts).toHaveLength(2);
     expect(alerts[0]).toHaveTextContent("At risk of losing events");
     expect(alerts[1]).toHaveTextContent("Events were lost");
+    // Both banners lead to the gaps, so the link is offered once.
     expect(screen.getByRole("link", { name: "See the gaps" })).toHaveAttribute(
       "href",
-      expect.stringContaining("tab=gaps"),
+      `/projects/checkout/sinks/${webhookSink.id}/gaps`,
     );
   });
 
@@ -273,6 +274,6 @@ describe("what a sink needs from the maintainer", () => {
     await renderWithRouter(() => (
       <SinkAlerts project="checkout" sink={webhookSink} onResumed={() => {}} />
     ));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

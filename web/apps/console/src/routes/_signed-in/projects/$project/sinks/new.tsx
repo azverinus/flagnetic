@@ -1,14 +1,13 @@
-import { msg } from "@lingui/core/macro";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { NewSinkScreen } from "@/components/sink-screen";
-
+/** The address that once held the page creating a sink opens the list with its create dialog. */
 export const Route = createFileRoute("/_signed-in/projects/$project/sinks/new")({
-  staticData: { crumb: msg`New sink` },
-  component: NewSink,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/projects/$project/sinks",
+      params,
+      search: { create: true },
+      replace: true,
+    });
+  },
 });
-
-function NewSink() {
-  const { project } = Route.useParams();
-  return <NewSinkScreen project={project} />;
-}

@@ -145,8 +145,8 @@ const signedIn: Route[] = [
   { name: "instance webhooks", route: "/admin/webhooks", path: () => "/admin/webhooks" },
   ...["settings", "deliveries"].map((tab) => ({
     name: `instance webhook: ${tab}`,
-    route: "/admin/webhooks/$webhook",
-    path: (s: Seeded) => `/admin/webhooks/${s.instanceWebhook}?tab=${tab}`,
+    route: `/admin/webhooks/$webhook/${tab}`,
+    path: (s: Seeded) => `/admin/webhooks/${s.instanceWebhook}/${tab}`,
   })),
   {
     name: "instance audit entry",
@@ -172,7 +172,6 @@ const signedIn: Route[] = [
     "settings",
     "webhooks",
     "sinks",
-    "sinks/new",
     "audit",
     "event-volume",
     "import-export",
@@ -219,14 +218,19 @@ const signedIn: Route[] = [
   })),
   ...["settings", "deliveries"].map((tab) => ({
     name: `project webhook: ${tab}`,
-    route: "/projects/$project/webhooks/$webhook",
-    path: (s: Seeded) => `/projects/${s.project}/webhooks/${s.webhook}?tab=${tab}`,
+    route: `/projects/$project/webhooks/$webhook/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/webhooks/${s.webhook}/${tab}`,
   })),
   {
-    name: "project sink",
-    route: "/projects/$project/sinks/$sink",
-    path: (s) => `/projects/${s.project}/sinks/${s.sink}`,
+    name: "project sinks: new sink",
+    route: "/projects/$project/sinks",
+    path: (s) => `/projects/${s.project}/sinks?create=true`,
   },
+  ...["settings", "dead-letters", "replay", "gaps"].map((tab) => ({
+    name: `project sink: ${tab}`,
+    route: `/projects/$project/sinks/$sink/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/sinks/${s.sink}/${tab}`,
+  })),
   {
     name: "project audit entry",
     route: "/projects/$project/audit/$entry",
@@ -239,8 +243,10 @@ const signedIn: Route[] = [
  * Routes of the console that are no screen of their own: the instance's
  * layout, which only frames its screens, the personal settings, which
  * open on the profile, a project's attributes, which open on the declared
- * ones, a segment's page, which opens on its definition, and a member's
- * page, which opens on their sessions.
+ * ones, a segment's page, which opens on its definition, a member's page,
+ * which opens on their sessions, a webhook's and a sink's pages, which open
+ * on their settings, and the address of a new sink, which opens the sinks
+ * with the create dialog.
  */
 const notScreens = [
   "/admin",
@@ -248,6 +254,10 @@ const notScreens = [
   "/projects/$project/attributes",
   "/projects/$project/segments/$segment",
   "/admin/members/$member",
+  "/admin/webhooks/$webhook",
+  "/projects/$project/webhooks/$webhook",
+  "/projects/$project/sinks/$sink",
+  "/projects/$project/sinks/new",
 ];
 
 /**

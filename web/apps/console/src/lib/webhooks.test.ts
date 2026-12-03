@@ -12,7 +12,7 @@ import {
   isDeliveryFiltered,
   isPlatformDisabled,
   patchOf,
-  validateWebhookSearch,
+  validateDeliverySearch,
   webhookUrlIssue,
 } from "./webhooks";
 
@@ -116,29 +116,56 @@ describe("a refusal's field", () => {
 describe("the delivery log's address", () => {
   it("keeps what the screen can use and drops the rest", () => {
     expect(
-      validateWebhookSearch({
-        tab: "deliveries",
-        status: "failed",
+      validateDeliverySearch({
+        status: ["failed", "bogus", "pending"],
         event_type: " ping ",
-        from: "2026-10-01",
-        to: "yesterday",
+        queued: "7d",
         delivery: "",
         other: 1,
       }),
-    ).toEqual({ tab: "deliveries", status: "failed", event_type: "ping", from: "2026-10-01" });
-    expect(validateWebhookSearch({ tab: "nonsense", status: "bogus" })).toEqual({});
+    ).toEqual({ status: ["failed", "pending"], event_type: ["ping"], queued: "7d" });
+    expect(validateDeliverySearch({ status: "bogus", queued: "1y" })).toEqual({});
+  });
+
+  it("reads days in the address as custom dates, an old address's too", () => {
+    expect(validateDeliverySearch({ from: "2026-10-01", to: "yesterday" })).toEqual({
+      queued: "custom",
+      from: "2026-10-01",
+    });
+    expect(validateDeliverySearch({ queued: "custom" })).toEqual({ queued: "custom" });
+    // A preset wins over days left behind in the address.
+    expect(validateDeliverySearch({ queued: "24h", from: "2026-10-01" })).toEqual({
+      queued: "24h",
+    });
   });
 
   it("asks the API for whole days in the member's time zone", () => {
-    const query = deliveryQueryOf({ status: "failed", from: "2026-10-01", to: "2026-10-02" });
-    expect(query.status).toBe("failed");
+    const query = deliveryQueryOf({
+      status: ["failed"],
+      queued: "custom",
+      from: "2026-10-01",
+      to: "2026-10-02",
+    });
+    expect(query.status).toEqual(["failed"]);
     expect(query.from).toBe(new Date(2026, 9, 1, 0, 0, 0, 0).toISOString());
     expect(query.to).toBe(new Date(2026, 9, 2, 23, 59, 59, 999).toISOString());
   });
 
+  it("asks the API for what was queued since a preset's start", () => {
+    const now = new Date("2026-12-03T12:00:00Z");
+    expect(deliveryQueryOf({ queued: "24h" }, now)).toEqual({ from: "2026-12-02T12:00:00.000Z" });
+    expect(deliveryQueryOf({ queued: "7d" }, now).from).toBe("2026-11-26T12:00:00.000Z");
+    expect(deliveryQueryOf({ queued: "30d" }, now).from).toBe("2026-11-03T12:00:00.000Z");
+    expect(deliveryQueryOf({ event_type: ["ping", "flag.created"] })).toEqual({
+      event_type: ["ping", "flag.created"],
+    });
+  });
+
   it("counts any filter, and nothing else, as filtering", () => {
     expect(isDeliveryFiltered({})).toBe(false);
-    expect(isDeliveryFiltered({ event_type: "ping" })).toBe(true);
+    expect(isDeliveryFiltered({ event_type: ["ping"] })).toBe(true);
+    expect(isDeliveryFiltered({ queued: "24h" })).toBe(true);
+    expect(isDeliveryFiltered({ status: [] })).toBe(false);
   });
 });
 

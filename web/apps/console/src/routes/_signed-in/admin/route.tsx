@@ -4,7 +4,6 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { instanceArea } from "@/components/area-screens";
 import { RefusedScreen } from "@/components/can";
-import { WebhookDisabledBanner } from "@/components/webhook-disabled-banner";
 import { meQuery } from "@/lib/queries";
 
 /**
@@ -28,10 +27,5 @@ function Instance() {
       />
     );
   }
-  return (
-    <>
-      <WebhookDisabledBanner scope="instance" />
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }

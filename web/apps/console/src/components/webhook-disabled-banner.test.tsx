@@ -3,11 +3,10 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { AccessProvider } from "@/components/access-provider";
 import { fakeServer } from "@/test/fake-server";
 import { renderWithRouter } from "@/test/render";
 
-import { ProjectWebhookBanner } from "./webhook-disabled-banner";
+import { WebhookDisabledBanner } from "./webhook-disabled-banner";
 
 const base: Webhook = {
   id: "0192a000-0000-7000-8000-000000000001",
@@ -38,17 +37,8 @@ const memberDisabled: Webhook = {
   enabled: false,
 };
 
-const roles = {
-  items: [
-    { name: "maintainer", permissions: ["project.read", "webhook.manage"] },
-    { name: "viewer", permissions: ["project.read"] },
-  ],
-};
-
-function serve(permissions: string[], items: () => Webhook[]) {
+function serve(items: () => Webhook[]) {
   return fakeServer({
-    "GET /roles": { status: 200, body: roles },
-    "GET /projects/checkout/me": { status: 200, body: { grants: [], permissions } },
     "GET /projects/checkout/webhooks": () => ({ status: 200, body: { items: items() } }),
     [`POST /projects/checkout/webhooks/${base.id}/enable`]: () => {
       current = [{ ...base, version: 2 }, memberDisabled];
@@ -60,20 +50,17 @@ function serve(permissions: string[], items: () => Webhook[]) {
 let current: Webhook[] = [];
 
 async function renderBanner() {
-  return renderWithRouter(() => (
-    <AccessProvider project="checkout">
-      <ProjectWebhookBanner project="checkout" />
-    </AccessProvider>
-  ));
+  return renderWithRouter(() => <WebhookDisabledBanner scope={{ project: "checkout" }} />);
 }
 
 describe("the disabled webhooks banner", () => {
-  it("names a subscription the platform disabled, to those who manage webhooks", async () => {
+  it("names a subscription the platform disabled", async () => {
     current = [platformDisabled, memberDisabled];
-    serve(["project.read", "webhook.manage"], () => current);
+    serve(() => current);
     await renderBanner();
 
     const banner = await screen.findByRole("status");
+    expect(banner).toHaveTextContent("1 webhook needs your attention");
     expect(banner).toHaveTextContent("The platform disabled 1 webhook");
     expect(screen.getByRole("link", { name: "Release bot" })).toBeInTheDocument();
     // A subscription a member disabled is not the platform's news.
@@ -82,7 +69,7 @@ describe("the disabled webhooks banner", () => {
 
   it("goes once the subscription is enabled again", async () => {
     current = [platformDisabled];
-    serve(["project.read", "webhook.manage"], () => current);
+    serve(() => current);
     await renderBanner();
     const user = userEvent.setup();
 
@@ -92,19 +79,8 @@ describe("the disabled webhooks banner", () => {
 
   it("says nothing when nothing was disabled by the platform", async () => {
     current = [base, memberDisabled];
-    serve(["project.read", "webhook.manage"], () => current);
+    serve(() => current);
     await renderBanner();
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-  });
-
-  it("is not shown, nor the list read, to someone who cannot manage webhooks", async () => {
-    current = [platformDisabled];
-    const server = serve(["project.read"], () => current);
-    await renderBanner();
-    await waitFor(() =>
-      expect(server.requests.some((request) => request.url.endsWith("/me"))).toBe(true),
-    );
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(server.requests.some((request) => request.url.endsWith("/webhooks"))).toBe(false);
   });
 });

@@ -3,29 +3,26 @@ import type { ReactNode } from "react";
 
 import type { WebhookScope } from "@/lib/webhooks";
 
-/** The link to one subscription's screen, in the project's settings or the instance area. */
+/** The link to one subscription's page, in the project's settings or the instance area. */
 export function WebhookLink({
   scope,
   webhook,
-  search,
   className,
   children,
 }: {
   scope: WebhookScope;
   webhook: string;
-  search?: { tab: "deliveries" };
   className?: string;
   children: ReactNode;
 }) {
   return scope === "instance" ? (
-    <Link to="/admin/webhooks/$webhook" params={{ webhook }} search={search} className={className}>
+    <Link to="/admin/webhooks/$webhook" params={{ webhook }} className={className}>
       {children}
     </Link>
   ) : (
     <Link
       to="/projects/$project/webhooks/$webhook"
       params={{ project: scope.project, webhook }}
-      search={search}
       className={className}
     >
       {children}
@@ -33,7 +30,7 @@ export function WebhookLink({
   );
 }
 
-/** Opens one subscription's screen, or the list they are all in. */
+/** Opens one subscription's page or its delivery log, or the list they are all in. */
 export function useWebhookNavigation(scope: WebhookScope) {
   const navigate = useNavigate();
   return {
@@ -42,6 +39,13 @@ export function useWebhookNavigation(scope: WebhookScope) {
         ? navigate({ to: "/admin/webhooks/$webhook", params: { webhook } })
         : navigate({
             to: "/projects/$project/webhooks/$webhook",
+            params: { project: scope.project, webhook },
+          })),
+    deliveries: (webhook: string) =>
+      void (scope === "instance"
+        ? navigate({ to: "/admin/webhooks/$webhook/deliveries", params: { webhook } })
+        : navigate({
+            to: "/projects/$project/webhooks/$webhook/deliveries",
             params: { project: scope.project, webhook },
           })),
     list: () =>

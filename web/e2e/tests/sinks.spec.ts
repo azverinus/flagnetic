@@ -57,7 +57,8 @@ test.describe("sinks", () => {
 
     // ClickHouse: the form refuses what is missing, then saves without testing the target.
     await page.getByRole("button", { name: "New sink" }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks/new$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks\\?create=true$`));
+    await expect(page.getByRole("dialog", { name: "New sink" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /ClickHouse/ })).toBeChecked();
     await expect(page.getByLabel("Batch size", { exact: true })).toHaveAttribute(
       "placeholder",
@@ -75,7 +76,7 @@ test.describe("sinks", () => {
     await page.getByLabel("Password", { exact: true }).fill("warehouse-password");
     await page.getByRole("checkbox", { name: /Exposures/ }).check();
     await page.getByRole("button", { name: "Create sink" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks/[0-9a-f-]{36}$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks/[0-9a-f-]{36}/settings$`));
     await expect(page.getByRole("heading", { name: "Warehouse", level: 1 })).toBeVisible();
 
     // The credential is never shown and is kept when something else is edited.
@@ -109,7 +110,7 @@ test.describe("sinks", () => {
     );
 
     // Object storage: its own fields and defaults, Parquet taking no compression.
-    await page.goto(`/projects/${project}/sinks/new`);
+    await page.goto(`/projects/${project}/sinks?create=true`);
     await page.getByRole("radio", { name: /Object storage/ }).check();
     await expect(page.getByLabel("Batch size", { exact: true })).toHaveAttribute(
       "placeholder",
@@ -134,8 +135,10 @@ test.describe("sinks", () => {
       "***",
     );
 
-    // A refusal of the server is explained under its field.
+    // A refusal of the server is explained under its field. The address of the
+    // create page of old opens the same dialog.
     await page.goto(`/projects/${project}/sinks/new`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks\\?create=true$`));
     await page.getByRole("radio", { name: /^Webhook/ }).check();
     await page.getByLabel("Name", { exact: true }).fill("Pipeline");
     await page
@@ -156,7 +159,7 @@ test.describe("sinks", () => {
     await page.getByLabel("Header value", { exact: true }).fill("Bearer pipeline-token");
     await page.getByRole("button", { name: "Create sink" }).click();
     const first = await takeSecret(page);
-    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks/[0-9a-f-]{36}$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/sinks/[0-9a-f-]{36}/settings$`));
     await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Header name", { exact: true })).toHaveValue("Authorization");
 
@@ -181,7 +184,8 @@ test.describe("sinks", () => {
     await useTheme(page, "light");
     await page.reload();
 
-    await page.getByRole("button", { name: "Delete Lake" }).click();
+    await sinkRow(page, "Lake").getByRole("button", { name: "Actions for Lake" }).click();
+    await page.getByRole("menuitem", { name: "Delete Lake" }).click();
     const deletion = page.getByRole("dialog", { name: "Delete Lake" });
     await deletion.getByRole("button", { name: "Delete sink" }).click();
     await expect(sinkRow(page, "Lake")).toHaveCount(0);
@@ -199,7 +203,7 @@ test.describe("sinks", () => {
       await signIn(page);
 
       // A target that does not answer is reported by class, and saving is not held back.
-      await page.goto(`/projects/${project}/sinks/new`);
+      await page.goto(`/projects/${project}/sinks?create=true`);
       await page.getByRole("radio", { name: /^Webhook/ }).check();
       await page.getByLabel("Name", { exact: true }).fill("Pipeline");
       const url = page.getByRole("textbox", { name: "URL", exact: true });
@@ -284,7 +288,7 @@ test.describe("sinks", () => {
   }) => {
     const project = await seedProject("sinks-refused");
     await signIn(page);
-    await page.goto(`/projects/${project}/sinks/new`);
+    await page.goto(`/projects/${project}/sinks?create=true`);
     await page.getByRole("radio", { name: /^Webhook/ }).check();
     await page.getByLabel("Name", { exact: true }).fill("Gone");
     await page.getByRole("textbox", { name: "URL", exact: true }).fill("http://127.0.0.1:9/gone");

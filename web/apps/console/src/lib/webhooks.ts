@@ -36,7 +36,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { unwrap } from "./errors";
 import { ifMatch } from "./http";
-import { withListFilters } from "./list-filters";
+import { valuesOf } from "./search-params";
 
 /**
  * Where a webhook subscription lives: in one project, or at the instance,
@@ -122,8 +122,8 @@ export function webhookApi(scope: WebhookScope) {
     deliveries: (webhook: string, query: DeliveryQuery) =>
       unwrap(
         project
-          ? listWebhookDeliveries({ path: { project, webhook }, query: deliveryRequestOf(query) })
-          : listInstanceWebhookDeliveries({ path: { webhook }, query: deliveryRequestOf(query) }),
+          ? listWebhookDeliveries({ path: { project, webhook }, query })
+          : listInstanceWebhookDeliveries({ path: { webhook }, query }),
       ),
     delivery: (webhook: string, delivery: string) =>
       unwrap(
@@ -163,18 +163,35 @@ export const webhookEventTypesQuery = queryOptions({
   staleTime: Infinity,
 });
 
-/** What the delivery log is narrowed to, as the address carries it. */
+/** How far back the delivery log reaches by when a delivery was queued: a preset, or days. */
+export type QueuedRange = "24h" | "7d" | "30d" | "custom";
+
+export const queuedRanges: readonly QueuedRange[] = ["24h", "7d", "30d", "custom"];
+
+/** How long each preset reaches back, in milliseconds. */
+const presetSpan: Record<Exclude<QueuedRange, "custom">, number> = {
+  "24h": 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+};
+
+/**
+ * What the delivery log is narrowed to, as the address carries it: any
+ * of several statuses and event types, and when the deliveries were
+ * queued, either a preset reaching back from now or whole days.
+ */
 export type DeliveryFilters = {
-  status?: WebhookDeliveryStatus;
-  event_type?: string;
-  /** A whole day (YYYY-MM-DD) in the member's time zone. */
+  status?: WebhookDeliveryStatus[];
+  event_type?: string[];
+  queued?: QueuedRange;
+  /** With `queued` "custom": a whole day (YYYY-MM-DD) in the member's time zone. */
   from?: string;
   to?: string;
 };
 
 type DeliveryQuery = {
-  status?: WebhookDeliveryStatus;
-  event_type?: string;
+  status?: WebhookDeliveryStatus[];
+  event_type?: string[];
   from?: string;
   to?: string;
   cursor?: string;
@@ -183,28 +200,57 @@ type DeliveryQuery = {
 
 const day = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-/** One subscription's screen as search parameters: the open tab, a delivery and the log's filters. */
-export type WebhookSearch = DeliveryFilters & {
-  tab?: "deliveries";
+/** The delivery log's search parameters: its filters and the delivery open beside it. */
+export type DeliverySearch = DeliveryFilters & {
   /** The delivery whose attempts are open beside the log. */
   delivery?: string;
 };
 
-/** Reads a subscription screen's search parameters, dropping anything it cannot use. */
-export function validateWebhookSearch(search: Record<string, unknown>): WebhookSearch {
-  const out: WebhookSearch = {};
-  if (search.tab === "deliveries") out.tab = "deliveries";
-  const status = zWebhookDeliveryStatus.safeParse(search.status);
-  if (status.success) out.status = status.data;
-  for (const name of ["event_type", "delivery"] as const) {
-    const value = search[name];
-    if (typeof value === "string" && value.trim() !== "") out[name] = value.trim();
+/**
+ * Reads the delivery log's search parameters, dropping anything it cannot
+ * use. Days without a preset are custom dates, so an address written when
+ * the log took only days still narrows it to them.
+ */
+export function validateDeliverySearch(search: Record<string, unknown>): DeliverySearch {
+  const out: DeliverySearch = {};
+  const status = valuesOf(search.status).flatMap((value) => {
+    const parsed = zWebhookDeliveryStatus.safeParse(value);
+    return parsed.success ? [parsed.data] : [];
+  });
+  if (status.length > 0) out.status = status;
+  const types = valuesOf(search.event_type)
+    .map((value) => value.trim())
+    .filter((value) => value !== "");
+  if (types.length > 0) out.event_type = types;
+  if (typeof search.delivery === "string" && search.delivery.trim() !== "") {
+    out.delivery = search.delivery.trim();
   }
+  const queued = queuedRanges.find((range) => range === search.queued);
+  const days: Pick<DeliveryFilters, "from" | "to"> = {};
   for (const name of ["from", "to"] as const) {
     const value = search[name];
-    if (typeof value === "string" && day.test(value)) out[name] = value;
+    if (typeof value === "string" && day.test(value)) days[name] = value;
+  }
+  if (queued !== undefined && queued !== "custom") {
+    out.queued = queued;
+  } else if (queued === "custom" || days.from !== undefined || days.to !== undefined) {
+    out.queued = "custom";
+    Object.assign(out, days);
   }
   return out;
+}
+
+/**
+ * Where the bare address of a subscription sends an address written when
+ * its delivery log was the search parameter `tab=deliveries`: to the log,
+ * with the rest of the search, its filters, kept.
+ */
+export function webhookTabRedirect(search: Record<string, unknown>): {
+  deliveries: boolean;
+  rest: Record<string, unknown>;
+} {
+  const { tab, ...rest } = search;
+  return { deliveries: tab === "deliveries", rest };
 }
 
 /** The first instant of a day in the member's time zone, or its last. */
@@ -218,27 +264,47 @@ function instantOf(value: string, end: boolean): string {
 }
 
 /**
- * A page's query as the listing operations take it: the status and the
- * event type are lists there. Converted only here, so the delivery log's
- * cache key keeps the single values the screen filters by.
+ * What the listing operations are asked for a filter: a preset reaches
+ * back from `now`, so it is worked out when the log is read rather than
+ * when it was chosen.
  */
-function deliveryRequestOf(query: DeliveryQuery) {
-  return withListFilters(query, ["status", "event_type"]);
-}
-
-/** What the listing operations are asked for a filter. */
-export function deliveryQueryOf(filters: DeliveryFilters): DeliveryQuery {
-  const { from, to, ...rest } = filters;
-  return {
-    ...rest,
-    ...(from ? { from: instantOf(from, false) } : {}),
-    ...(to ? { to: instantOf(to, true) } : {}),
-  };
+export function deliveryQueryOf(filters: DeliveryFilters, now = new Date()): DeliveryQuery {
+  const { queued, from, to, status, event_type: types } = filters;
+  const query: DeliveryQuery = {};
+  if (status && status.length > 0) query.status = status;
+  if (types && types.length > 0) query.event_type = types;
+  if (queued === "custom") {
+    if (from) query.from = instantOf(from, false);
+    if (to) query.to = instantOf(to, true);
+  } else if (queued !== undefined) {
+    query.from = new Date(now.getTime() - presetSpan[queued]).toISOString();
+  }
+  return query;
 }
 
 /** Whether any filter of the delivery log is set. */
 export function isDeliveryFiltered(filters: DeliveryFilters): boolean {
-  return Object.values(filters).some((value) => value !== undefined);
+  return (
+    (filters.status?.length ?? 0) > 0 ||
+    (filters.event_type?.length ?? 0) > 0 ||
+    filters.queued !== undefined
+  );
+}
+
+/** The name of a choice of the Queued picker. */
+export function queuedRangeName(i18n: I18n, range: QueuedRange | undefined): string {
+  switch (range) {
+    case undefined:
+      return i18n._(msg`Any time`);
+    case "24h":
+      return i18n._(msg`Last 24 hours`);
+    case "7d":
+      return i18n._(msg`Last 7 days`);
+    case "30d":
+      return i18n._(msg`Last 30 days`);
+    case "custom":
+      return i18n._(msg`Custom dates`);
+  }
 }
 
 /** How soon the log asks again while a delivery is pending, and otherwise. */
@@ -252,13 +318,27 @@ const idleRefresh = 5_000;
  * shows without a reload.
  */
 export function deliveriesQuery(scope: WebhookScope, webhook: string, filters: DeliveryFilters) {
-  const query = deliveryQueryOf(filters);
+  const { status, event_type: types, queued, from, to } = filters;
   return infiniteQueryOptions({
-    queryKey: [...keys.deliveries(scope, webhook), query] as const,
-    queryFn: ({ pageParam }) =>
-      webhookApi(scope).deliveries(webhook, pageParam ? { ...query, cursor: pageParam } : query),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    // The key holds the filters as chosen, a preset by its name: the instant
+    // it reaches back to is worked out on every read, so the log moves on
+    // with the clock instead of starting a new cache entry each time.
+    queryKey: [...keys.deliveries(scope, webhook), { status, types, queued, from, to }] as const,
+    // An older page reaches back from the instant its first page did: worked
+    // out again when it is fetched, a preset's window would have moved on,
+    // and the deliveries queued at its old start would be left out.
+    queryFn: async ({ pageParam }) => {
+      const now = pageParam?.now ?? Date.now();
+      const query = deliveryQueryOf(filters, new Date(now));
+      const page = await webhookApi(scope).deliveries(
+        webhook,
+        pageParam ? { ...query, cursor: pageParam.cursor } : query,
+      );
+      return { ...page, now };
+    },
+    initialPageParam: undefined as { cursor: string; now: number } | undefined,
+    getNextPageParam: (page) =>
+      page.next_cursor ? { cursor: page.next_cursor, now: page.now } : undefined,
     refetchInterval: (state) =>
       state.state.data?.pages.some((page) => page.items.some((d) => d.status === "pending"))
         ? pendingRefresh

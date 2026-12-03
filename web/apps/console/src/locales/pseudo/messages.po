@@ -28,11 +28,6 @@ msgstr ""
 
 #. placeholder {0}: attention.length
 #: src/components/sink-banner.tsx
-msgid "{0, plural, one {# sink needs your attention.} other {# sinks need your attention.}}"
-msgstr ""
-
-#. placeholder {0}: attention.length
-#: src/components/sink-banner.tsx
 msgid "{0, plural, one {# sink needs your attention} other {# sinks need your attention}}"
 msgstr ""
 
@@ -167,6 +162,10 @@ msgstr ""
 msgid "{exposures, plural, one {# exposure} other {# exposures}}"
 msgstr ""
 
+#: src/components/webhook-detail.tsx
+msgid "{failures, plural, one {# failure in a row} other {# failures in a row}}"
+msgstr ""
+
 #: src/components/flags-panel.tsx
 msgid "{first} and {second}"
 msgstr ""
@@ -242,6 +241,10 @@ msgstr ""
 
 #: src/components/experiment-alerts.tsx
 msgid "{kind} in {environment}"
+msgstr ""
+
+#: src/components/sink-editor.tsx
+msgid "{kindLabel}. A sink's kind is fixed when it is created."
 msgstr ""
 
 #: src/components/grant-form.tsx
@@ -346,6 +349,8 @@ msgstr ""
 
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
+#: src/components/webhook-detail.tsx
+#: src/components/webhook-list.tsx
 msgid "{name} is disabled."
 msgstr ""
 
@@ -728,7 +733,7 @@ msgstr ""
 msgid "A new secret signs from now on. The one it replaces keeps signing beside it for a day, so the receiver can switch to the new secret without refusing an event."
 msgstr ""
 
-#: src/components/sink-screen.tsx
+#: src/components/sink-list.tsx
 msgid "A new sink is disabled and delivers nothing until it is enabled. Saving is never held back by its target."
 msgstr ""
 
@@ -892,10 +897,6 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "A sink's kind cannot be changed. Create a new sink of the other kind."
-msgstr ""
-
-#: src/components/sink-editor.tsx
-msgid "A sink's kind is fixed when it is created."
 msgstr ""
 
 #: src/components/saml-provider-form.tsx
@@ -1315,10 +1316,6 @@ msgstr ""
 msgid "Any environments"
 msgstr ""
 
-#: src/components/webhook-deliveries.tsx
-msgid "Any event type"
-msgstr ""
-
 #: src/components/change-requests-panel.tsx
 #: src/components/experiments-panel.tsx
 msgid "Any flag"
@@ -1347,8 +1344,11 @@ msgid "Any state"
 msgstr ""
 
 #: src/components/experiments-panel.tsx
-#: src/components/webhook-deliveries.tsx
 msgid "Any status"
+msgstr ""
+
+#: src/lib/webhooks.ts
+msgid "Any time"
 msgstr ""
 
 #: src/components/flags-panel.tsx
@@ -2229,10 +2229,6 @@ msgstr ""
 msgid "Clear filters"
 msgstr ""
 
-#: src/components/webhook-deliveries.tsx
-msgid "Clear the filters"
-msgstr ""
-
 #: src/components/experiment-alerts.tsx
 msgid "Cleared"
 msgstr ""
@@ -2410,6 +2406,7 @@ msgstr ""
 msgid "Conflicts"
 msgstr ""
 
+#: src/components/sink-editor.tsx
 #: src/lib/sinks.ts
 msgid "Connection"
 msgstr ""
@@ -2600,6 +2597,10 @@ msgstr ""
 msgid "Current password"
 msgstr ""
 
+#: src/lib/webhooks.ts
+msgid "Custom dates"
+msgstr ""
+
 #: src/components/audit-log.tsx
 msgid "Custom range…"
 msgstr ""
@@ -2658,11 +2659,8 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
+#: src/routes/_signed-in/projects/$project/sinks/$sink/dead-letters.tsx
 msgid "Dead letters"
-msgstr ""
-
-#: src/components/sink-screen.tsx
-msgid "Dead letters ({deadLetters})"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -2717,8 +2715,10 @@ msgstr ""
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
+#: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
+#: src/components/webhook-list.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
@@ -2821,6 +2821,8 @@ msgstr ""
 
 #: src/components/webhook-deliveries.tsx
 #: src/components/webhook-detail.tsx
+#: src/routes/_signed-in/admin/webhooks/$webhook/deliveries.tsx
+#: src/routes/_signed-in/projects/$project/webhooks/$webhook/deliveries.tsx
 msgid "Deliveries"
 msgstr ""
 
@@ -2907,11 +2909,14 @@ msgstr ""
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
+#: src/components/webhook-detail.tsx
+#: src/components/webhook-list.tsx
 msgid "Disable"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
+#: src/components/webhook-list.tsx
 msgid "Disable {name}"
 msgstr ""
 
@@ -2927,6 +2932,10 @@ msgstr ""
 
 #: src/components/webhook-status.tsx
 msgid "Disabled after persistent failure"
+msgstr ""
+
+#: src/components/webhook-detail.tsx
+msgid "Disabled by the platform"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -3185,6 +3194,7 @@ msgstr ""
 #: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
+#: src/components/webhook-list.tsx
 msgid "Enable"
 msgstr ""
 
@@ -3664,6 +3674,10 @@ msgstr ""
 msgid "Events per day"
 msgstr ""
 
+#: src/components/webhook-list.tsx
+msgid "Events posted to a URL of yours, signed with the subscription's secret."
+msgstr ""
+
 #: src/components/event-volume.tsx
 msgid "Events retention dropped before a rollup had read them: they are missing from the counts above and from everything read from them, such as evaluations and exposures. A rollup reads every project's events, so a gap counts the events of every project of the instance."
 msgstr ""
@@ -3724,6 +3738,7 @@ msgstr ""
 msgid "Every earlier link for {name} stops working. The new one is shown once."
 msgstr ""
 
+#: src/lib/sinks.ts
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Every environment"
@@ -3740,6 +3755,10 @@ msgstr ""
 
 #: src/lib/webhooks.ts
 msgid "Every event and every audit entry"
+msgstr ""
+
+#: src/lib/sinks.ts
+msgid "Every event kind"
 msgstr ""
 
 #: src/components/flag-evaluations.tsx
@@ -3941,6 +3960,10 @@ msgstr ""
 msgid "Exposures per variation"
 msgstr ""
 
+#: src/components/sink-list.tsx
+msgid "Exposures, aliases and evaluation summaries delivered to a store of yours."
+msgstr ""
+
 #: src/components/scim-groups.tsx
 msgid "External ID"
 msgstr ""
@@ -3958,7 +3981,6 @@ msgstr ""
 msgid "Failing"
 msgstr ""
 
-#: src/components/webhook-detail.tsx
 #: src/components/webhook-list.tsx
 msgid "Failures in a row"
 msgstr ""
@@ -4216,11 +4238,8 @@ msgstr ""
 #: src/components/event-volume.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
+#: src/routes/_signed-in/projects/$project/sinks/$sink/gaps.tsx
 msgid "Gaps"
-msgstr ""
-
-#: src/components/sink-screen.tsx
-msgid "Gaps ({gaps})"
 msgstr ""
 
 #: src/components/area-screens.ts
@@ -4878,6 +4897,18 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
+#: src/lib/webhooks.ts
+msgid "Last 24 hours"
+msgstr ""
+
+#: src/lib/webhooks.ts
+msgid "Last 30 days"
+msgstr ""
+
+#: src/lib/webhooks.ts
+msgid "Last 7 days"
+msgstr ""
+
 #: src/components/schedule-failure-notice.tsx
 msgid "Last attempt"
 msgstr ""
@@ -4889,6 +4920,10 @@ msgstr ""
 #: src/components/sink-list.tsx
 #: src/components/sink-streams.tsx
 msgid "Last delivery"
+msgstr ""
+
+#: src/components/sink-screen.tsx
+msgid "Last delivery <0/>"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
@@ -4931,9 +4966,12 @@ msgstr ""
 msgid "Last sign-in <0/>"
 msgstr ""
 
-#: src/components/webhook-detail.tsx
 #: src/components/webhook-list.tsx
 msgid "Last success"
+msgstr ""
+
+#: src/components/webhook-detail.tsx
+msgid "Last success <0/>"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5533,6 +5571,10 @@ msgstr ""
 msgid "New flag"
 msgstr ""
 
+#: src/components/webhook-list.tsx
+msgid "New instance webhook"
+msgstr ""
+
 #: src/components/password-form.tsx
 #: src/components/password-reset-completion.tsx
 msgid "New password"
@@ -5565,8 +5607,6 @@ msgid "New segment"
 msgstr ""
 
 #: src/components/sink-list.tsx
-#: src/components/sink-screen.tsx
-#: src/routes/_signed-in/projects/$project/sinks/new.tsx
 msgid "New sink"
 msgstr ""
 
@@ -5765,6 +5805,10 @@ msgstr ""
 msgid "No prerequisites."
 msgstr ""
 
+#: src/components/webhook-detail.tsx
+msgid "No previous secret"
+msgstr ""
+
 #: src/components/invite-form.tsx
 msgid "No project"
 msgstr ""
@@ -5853,6 +5897,10 @@ msgstr ""
 msgid "No SMTP server is configured. Save the settings first."
 msgstr ""
 
+#: src/components/webhook-detail.tsx
+msgid "No success yet"
+msgstr ""
+
 #: src/components/discovered-attributes.tsx
 msgid "No undeclared attribute has been seen."
 msgstr ""
@@ -5896,7 +5944,6 @@ msgstr ""
 #: src/components/flag-panel.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
-#: src/components/webhook-detail.tsx
 msgid "None"
 msgstr ""
 
@@ -5963,6 +6010,10 @@ msgstr ""
 
 #: src/components/change-request-diff.tsx
 msgid "Nothing changes."
+msgstr ""
+
+#: src/components/sink-screen.tsx
+msgid "Nothing delivered yet"
 msgstr ""
 
 #: src/components/audit-log.tsx
@@ -6146,6 +6197,10 @@ msgstr ""
 
 #: src/lib/change-requests.ts
 msgid "Open"
+msgstr ""
+
+#: src/components/sink-banner.tsx
+msgid "Open {name}"
 msgstr ""
 
 #: src/components/change-request-actions.tsx
@@ -6551,7 +6606,7 @@ msgid "Previous"
 msgstr ""
 
 #: src/components/webhook-detail.tsx
-msgid "Previous secret"
+msgid "Previous secret signs until <0/>"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -6729,6 +6784,10 @@ msgstr ""
 
 #: src/components/daily-chart.tsx
 msgid "Range"
+msgstr ""
+
+#: src/components/webhook-list.tsx
+msgid "Re-enable"
 msgstr ""
 
 #: src/components/webhook-list.tsx
@@ -7012,6 +7071,7 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
+#: src/routes/_signed-in/projects/$project/sinks/$sink/replay.tsx
 msgid "Replay"
 msgstr ""
 
@@ -7626,10 +7686,6 @@ msgstr ""
 msgid "sent"
 msgstr ""
 
-#: src/components/webhook-detail.tsx
-msgid "Sent"
-msgstr ""
-
 #: src/components/sink-editor.tsx
 msgid "Sent with every call, before the platform's own; names starting X-Flagnetic- are refused"
 msgstr ""
@@ -7733,6 +7789,9 @@ msgstr ""
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
+#: src/routes/_signed-in/admin/webhooks/$webhook/settings.tsx
+#: src/routes/_signed-in/projects/$project/sinks/$sink/settings.tsx
+#: src/routes/_signed-in/projects/$project/webhooks/$webhook/settings.tsx
 msgid "Settings"
 msgstr ""
 
@@ -7870,12 +7929,8 @@ msgstr ""
 msgid "Signing in…"
 msgstr ""
 
-#: src/components/webhook-detail.tsx
-msgid "Signs until <0/>"
-msgstr ""
-
 #: src/components/sink-screen.tsx
-#: src/routes/_signed-in/projects/$project/sinks/$sink.tsx
+#: src/routes/_signed-in/projects/$project/sinks/$sink/route.tsx
 msgid "Sink"
 msgstr ""
 
@@ -8104,6 +8159,7 @@ msgstr ""
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
 #: src/components/webhook-delivery-sheet.tsx
+#: src/components/webhook-list.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/members.tsx
@@ -8189,6 +8245,10 @@ msgstr ""
 #: src/lib/attribute-types.ts
 #: src/lib/flags.ts
 msgid "String"
+msgstr ""
+
+#: src/components/webhook-detail.tsx
+msgid "Subscription"
 msgstr ""
 
 #: src/lib/webhooks.ts
@@ -9264,6 +9324,10 @@ msgstr ""
 msgid "The share of units included in the experiment; the others get what the flag's other rules serve"
 msgstr ""
 
+#: src/components/webhook-list.tsx
+msgid "The signing secret is shown once, after you create it."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The sink is not ready to be enabled: {failure}."
 msgstr ""
@@ -10049,7 +10113,6 @@ msgstr ""
 
 #: src/components/sink-editor.tsx
 #: src/components/webhook-editor.tsx
-#: src/components/webhook-list.tsx
 #: src/lib/webhooks.ts
 msgid "URL"
 msgstr ""
@@ -10239,8 +10302,8 @@ msgstr ""
 
 #: src/components/webhook-detail.tsx
 #: src/lib/sinks.ts
-#: src/routes/_signed-in/admin/webhooks/$webhook.tsx
-#: src/routes/_signed-in/projects/$project/webhooks/$webhook.tsx
+#: src/routes/_signed-in/admin/webhooks/$webhook/route.tsx
+#: src/routes/_signed-in/projects/$project/webhooks/$webhook/route.tsx
 msgid "Webhook"
 msgstr ""
 
@@ -10302,6 +10365,10 @@ msgstr ""
 msgid "What applying makes of <0>{fileName}</0> in {environment}. Nothing is written until you apply."
 msgstr ""
 
+#: src/components/webhook-detail.tsx
+msgid "What is sent, where to and from which environments."
+msgstr ""
+
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "What it would change"
@@ -10351,6 +10418,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "What this change request was based on changed after it was written. Rebase it onto the current version before opening it."
+msgstr ""
+
+#: src/components/sink-editor.tsx
+msgid "What to export"
 msgstr ""
 
 #: src/components/sdk-keys.tsx
