@@ -175,6 +175,7 @@ const signedIn: Route[] = [
     "audit",
     "event-volume",
     "import-export",
+    "import-export/firebase",
   ].map((screen) => ({
     name: `project ${screen}`,
     route: `/projects/$project/${screen}`,

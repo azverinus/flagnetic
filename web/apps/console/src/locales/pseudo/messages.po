@@ -1669,6 +1669,10 @@ msgstr ""
 msgid "Batching"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
+msgid "Becomes"
+msgstr ""
+
 #: src/components/audit-entry-sheet.tsx
 msgid "Before"
 msgstr ""
@@ -1726,6 +1730,10 @@ msgstr ""
 
 #: src/components/saml-provider-detail.tsx
 msgid "Certificates"
+msgstr ""
+
+#: src/components/firebase-wizard.tsx
+msgid "Change"
 msgstr ""
 
 #: src/lib/personal-tokens.ts
@@ -1839,6 +1847,11 @@ msgstr ""
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "Check again"
+msgstr ""
+
+#: src/components/firebase-wizard.tsx
+#: src/components/import-project.tsx
+msgid "Check again to see what the import would change now."
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -2256,6 +2269,10 @@ msgstr ""
 msgid "Compression"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
+msgid "Condition"
+msgstr ""
+
 #: src/components/change-request-diff.tsx
 #: src/components/condition-row.tsx
 msgid "Condition {position}"
@@ -2488,6 +2505,10 @@ msgstr ""
 
 #: src/components/project-token-list.tsx
 msgid "Created by"
+msgstr ""
+
+#: src/components/import-project.tsx
+msgid "Creates or updates what the document names and leaves everything else alone"
 msgstr ""
 
 #: src/components/create-from-document.tsx
@@ -2747,6 +2768,10 @@ msgstr ""
 msgid "Description changed."
 msgstr ""
 
+#: src/components/import-project.tsx
+msgid "Detail"
+msgstr ""
+
 #: src/components/experiment-panel.tsx
 #: src/components/flag-panel.tsx
 msgid "Details"
@@ -2924,7 +2949,7 @@ msgstr ""
 msgid "Download the audit log first if you want to keep it: it is kept on the instance, but only an instance admin can read it there."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Downloads the flags, segments, experiments, environments, unit types and attributes of the project, with the rule ids and salts that keep every unit in its bucket."
 msgstr ""
 
@@ -3758,7 +3783,7 @@ msgstr ""
 msgid "Export"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgctxt "section title"
 msgid "Export"
 msgstr ""
@@ -3930,6 +3955,7 @@ msgstr ""
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-panel.tsx
 #: src/components/experiments-panel.tsx
+#: src/components/firebase-wizard.tsx
 #: src/components/flag-panel.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
@@ -4291,7 +4317,7 @@ msgstr ""
 msgid "If this email belongs to a member who can reset their password, a link to reset it is on its way. It works for an hour."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Import"
 msgstr ""
 
@@ -4301,7 +4327,8 @@ msgid "import a project document into the project"
 msgstr ""
 
 #: src/components/area-screens.ts
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
+#: src/routes/_signed-in/projects/$project/import-export/route.tsx
 msgid "Import and export"
 msgstr ""
 
@@ -4313,7 +4340,8 @@ msgstr ""
 msgid "Import another template"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/firebase.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Import from Firebase"
 msgstr ""
 
@@ -4391,6 +4419,7 @@ msgid "Instance"
 msgstr ""
 
 #: src/components/group-mappings.tsx
+#: src/components/personal-header.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Instance admin"
@@ -4632,8 +4661,8 @@ msgstr ""
 msgid "Keep the old key working for"
 msgstr ""
 
-#: src/components/theme-choice.tsx
-msgid "Kept in this browser, and used on the sign-in page too. System follows your device's setting."
+#: src/routes/_signed-in/settings/profile.tsx
+msgid "Kept in this browser, and used on the sign-in page too."
 msgstr ""
 
 #: src/components/create-from-document.tsx
@@ -4688,6 +4717,7 @@ msgstr ""
 
 #: src/components/auth-provider-list.tsx
 #: src/components/change-requests-panel.tsx
+#: src/components/import-project.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-list.tsx
@@ -4969,6 +4999,10 @@ msgstr ""
 msgid "Make instance admin"
 msgstr ""
 
+#: src/components/import-project.tsx
+msgid "Makes the configuration equal to the document, deleting what it does not name. Something still in use is not deleted"
+msgstr ""
+
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "manage environments"
@@ -5149,11 +5183,7 @@ msgstr ""
 msgid "Merge"
 msgstr ""
 
-#: src/components/import-project.tsx
-msgid "Merge creates or updates what the document names and leaves everything else alone"
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Merges a project document into this project, or replaces the project's configuration with it. You see everything it would create, update and delete before you apply it."
 msgstr ""
 
@@ -5190,14 +5220,6 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: src/components/import-project.tsx
-msgid "Mode: Merge"
-msgstr ""
-
-#: src/components/import-project.tsx
-msgid "Mode: Replace"
-msgstr ""
-
 #: src/components/experiment-transitions.tsx
 #: src/components/ui/page-header.tsx
 msgid "More actions"
@@ -5224,7 +5246,7 @@ msgstr ""
 msgid "Move rule {position} up"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Move the project's configuration as one project document, in JSON or YAML. Members, tokens, SDK keys, webhooks, change requests and the audit log are never in it."
 msgstr ""
 
@@ -5711,6 +5733,7 @@ msgid "none"
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/components/firebase-wizard.tsx
 #: src/components/flag-panel.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
@@ -6223,6 +6246,7 @@ msgstr ""
 msgid "Persistent: the same at every sign-in"
 msgstr ""
 
+#: src/components/personal-header.tsx
 #: src/components/personal-menu.tsx
 #: src/routes/_signed-in/settings/route.tsx
 msgid "Personal settings"
@@ -6767,10 +6791,6 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-#: src/components/import-project.tsx
-msgid "Replace makes the configuration equal to the document, deleting what it does not name"
-msgstr ""
-
 #: src/components/compare-environments.tsx
 msgid "Replace the overrides of {to} with those of {source}"
 msgstr ""
@@ -7071,6 +7091,10 @@ msgstr ""
 #: src/components/rule-editor.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Rules"
+msgstr ""
+
+#: src/components/firebase-wizard.tsx
+msgid "Rules in {environment}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment.tsx
@@ -7700,10 +7724,6 @@ msgstr ""
 msgid "Someone who is not a member of the instance joins it through the invitation, and accepting it grants them the role. A member of the instance is granted a role instead."
 msgstr ""
 
-#: src/components/import-project.tsx
-msgid "Something that is still in use is not deleted."
-msgstr ""
-
 #: src/lib/problem-messages.ts
 msgid "Something went wrong on the server."
 msgstr ""
@@ -7776,6 +7796,10 @@ msgstr ""
 
 #: src/components/sink-actions.tsx
 msgid "Start from"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
+msgid "Start the import"
 msgstr ""
 
 #: src/lib/experiment-transitions.ts
@@ -7991,6 +8015,10 @@ msgctxt "theme"
 msgid "System"
 msgstr ""
 
+#: src/components/theme-choice.tsx
+msgid "System follows your device's setting."
+msgstr ""
+
 #: src/components/sink-editor.tsx
 msgid "Table prefix"
 msgstr ""
@@ -8033,10 +8061,6 @@ msgstr ""
 
 #: src/components/scim-tokens.tsx
 msgid "Tell the identity provider"
-msgstr ""
-
-#: src/components/firebase-wizard.tsx
-msgid "Template: <0>{fileName}</0>, into <1>{environment}</1>"
 msgstr ""
 
 #: src/components/structural-diff-view.tsx
@@ -8494,6 +8518,10 @@ msgstr ""
 msgid "The flags are on here, serving what the template says; every other environment gets them off, serving the default"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
+msgid "The flags the import makes"
+msgstr ""
+
 #: src/lib/flag-detail.ts
 msgid "The flags would require each other in a cycle: {path}."
 msgstr ""
@@ -8742,7 +8770,7 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
-msgid "The project changed after this check, so nothing was imported. Check again to see what the import would change now."
+msgid "The project changed after this check, so nothing was imported."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -9237,7 +9265,7 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
-msgid "This import writes to protected environments directly, without a change request: {touchedNames}."
+msgid "This import writes to protected environments directly"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -9557,7 +9585,11 @@ msgstr ""
 msgid "Turn it off only for a provider that does not send the claim and checks addresses itself."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/import-export.tsx
+#: src/routes/_signed-in/projects/$project/import-export/firebase.tsx
+msgid "Turns the parameters of a Firebase Remote Config template into flags, and its conditions into rules, in one environment."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Turns the parameters of a Firebase Remote Config template into flags, and its conditions into rules, in one environment. You see the flags, rules and warnings before you apply it."
 msgstr ""
 
@@ -9598,6 +9630,10 @@ msgstr ""
 
 #: src/components/discovered-attributes.tsx
 msgid "Types seen"
+msgstr ""
+
+#: src/components/import-project.tsx
+msgid "Unchanged"
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -9769,12 +9805,9 @@ msgstr ""
 msgid "Use unsaved draft"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment.tsx
 msgid "Used by"
-msgstr ""
-
-#: src/components/firebase-wizard.tsx
-msgid "Used by {usedBy}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
@@ -9989,6 +10022,14 @@ msgstr ""
 msgid "What {name} holds"
 msgstr ""
 
+#: src/components/firebase-wizard.tsx
+msgid "What applying makes of <0>{fileName}</0> in {environment}. Nothing is written until you apply."
+msgstr ""
+
+#: src/components/import-project.tsx
+msgid "What it would change"
+msgstr ""
+
 #: src/components/webhook-editor.tsx
 msgid "What receives the events, to tell the subscriptions apart"
 msgstr ""
@@ -10003,6 +10044,14 @@ msgstr ""
 
 #: src/components/compare-environments.tsx
 msgid "What the flag serves in two environments, judged by what SDKs receive: rule descriptions and override notes do not count."
+msgstr ""
+
+#: src/components/import-project.tsx
+msgid "What the import changed"
+msgstr ""
+
+#: src/components/import-project.tsx
+msgid "What the import would change"
 msgstr ""
 
 #: src/components/sink-screen.tsx
@@ -10056,6 +10105,10 @@ msgstr ""
 
 #: src/components/sink-editor.tsx
 msgid "Where the events are delivered, fixed once the sink is created"
+msgstr ""
+
+#: src/components/firebase-wizard.tsx
+msgid "Where the flags are on"
 msgstr ""
 
 #: src/components/saml-provider-form.tsx
@@ -10113,6 +10166,11 @@ msgstr ""
 
 #: src/components/mail-settings.tsx
 msgid "With none, nothing is encrypted, and a username and password are sent only to a server on this machine."
+msgstr ""
+
+#: src/components/firebase-wizard.tsx
+#: src/components/import-project.tsx
+msgid "Without a change request: {touchedNames}"
 msgstr ""
 
 #: src/components/project-invitations.tsx
