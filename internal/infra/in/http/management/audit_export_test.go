@@ -94,6 +94,25 @@ func TestADownloadAppliesTheFiltersOfTheList(t *testing.T) {
 	if len(lines) != 2 || !strings.Contains(lines[0], `"environment.updated"`) || !strings.Contains(lines[1], `"environment.created"`) {
 		t.Errorf("export = %s, want the two entries of the qa environment", res.Body)
 	}
+
+	res = do(l.admin.ExportProjectAuditEntriesWithResponse(t.Context(), "mobile", &management.ExportProjectAuditEntriesParams{
+		Action: &management.AuditAction{"project.created", "environment.updated"},
+	}))
+	lines = strings.Split(strings.TrimSpace(string(res.Body)), "\n")
+	if res.StatusCode() != http.StatusOK || len(lines) != 2 || !strings.Contains(lines[0], `"environment.updated"`) || !strings.Contains(lines[1], `"project.created"`) {
+		t.Errorf("export of two actions = %d %s, want their two entries", res.StatusCode(), res.Body)
+	}
+	instance := do(l.admin.ExportAuditEntriesWithResponse(t.Context(), &management.ExportAuditEntriesParams{
+		Project: &[]openapi_types.UUID{l.web.Id, l.mobile.Id}, EntityKind: &management.AuditEntityKind{"project"},
+	}))
+	lines = strings.Split(strings.TrimSpace(string(instance.Body)), "\n")
+	if instance.StatusCode() != http.StatusOK || len(lines) != 2 {
+		t.Errorf("instance export of two projects = %d %s, want their two project entries", instance.StatusCode(), instance.Body)
+	}
+	tooMany := do(l.admin.ExportProjectAuditEntriesWithResponse(t.Context(), "mobile", &management.ExportProjectAuditEntriesParams{
+		EntityKind: ptr(management.AuditEntityKind(slices.Repeat([]string{"project"}, 51))),
+	}))
+	assertProblem(t, "an export of 51 entity kinds", tooMany.StatusCode(), tooMany.Body, http.StatusBadRequest, "invalid_request")
 }
 
 func TestTheProjectAuditLogDownloadsAsCSV(t *testing.T) {

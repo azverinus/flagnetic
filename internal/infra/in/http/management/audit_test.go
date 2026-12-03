@@ -323,6 +323,14 @@ func TestInstanceAuditLogSpansEveryProjectAndTheEntriesWithNone(t *testing.T) {
 	if web.JSON200 == nil || len(web.JSON200.Items) != 1 || web.JSON200.Items[0].Action != "project.created" {
 		t.Errorf("web's entries = %s", web.Body)
 	}
+	both := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{l.web.Id, l.mobile.Id}}))
+	if both.JSON200 == nil || len(both.JSON200.Items) != 6 || slices.ContainsFunc(both.JSON200.Items, func(e management.AuditEntry) bool {
+		return e.ProjectId == nil || (*e.ProjectId != l.web.Id && *e.ProjectId != l.mobile.Id)
+	}) {
+		t.Errorf("web's and mobile's entries = %s, want their six", both.Body)
+	}
+	tooMany := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: ptr(slices.Repeat([]openapi_types.UUID{l.web.Id}, 51))}))
+	assertProblem(t, "51 projects", tooMany.StatusCode(), tooMany.Body, http.StatusBadRequest, "invalid_request")
 	// A project that no longer exists, or never did, simply has no entries
 	// left to list.
 	unknown := openapi_types.UUID(id.New[struct{}](id.NewSource(l.clock)).Bytes())
