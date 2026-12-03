@@ -209,7 +209,7 @@ Every event is sent as one envelope, which every delivery of the event carries u
 
 A delivery is kept in the log for 30 days after it was made, then pruned; a pending one is kept whatever its age, since it waits to be sent.
 
-`GET …/webhooks/{webhook}/deliveries` lists a subscription's deliveries, newest first, filtered by `status` (`pending`, `succeeded`, `failed`, `exhausted`, `dropped`), `event_type` and the time they were made (`from` and `to`, both included), a page of `limit` at a time with `cursor` set to the previous page's `next_cursor`. `GET …/webhooks/{webhook}/deliveries/{delivery}` reads one with every attempt made. Both need `webhook.manage`.
+`GET …/webhooks/{webhook}/deliveries` lists a subscription's deliveries, newest first, filtered by `status` (`pending`, `succeeded`, `failed`, `exhausted`, `dropped`) and `event_type`, each taking up to 50 values by repeating the parameter and listing the deliveries matching any of them, and by the time they were made (`from` and `to`, both included), a page of `limit` at a time with `cursor` set to the previous page's `next_cursor`. `GET …/webhooks/{webhook}/deliveries/{delivery}` reads one with every attempt made. Both need `webhook.manage`.
 
 ## Sending
 
