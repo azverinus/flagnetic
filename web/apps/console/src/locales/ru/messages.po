@@ -9033,7 +9033,7 @@ msgstr "SMTP-сервер удалён."
 
 #: src/components/mail-settings.tsx
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
-msgstr "SMTP-сервер, через который инстанс отправляет почту: приглашения, сброс пароля и уведомления об отключённых вебхуках."
+msgstr "SMTP-сервер, через который инстанс отправляет почту: приглашения, письма для сброса пароля и уведомления об отключённых вебхуках."
 
 #: src/components/mail-settings.tsx
 msgid "The SMTP server's host name or address"
