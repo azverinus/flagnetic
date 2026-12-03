@@ -410,7 +410,9 @@ export function ImportChangeTable({ result, caption }: { result: ImportResult; c
         id: "kind",
         header: t`Kind`,
         cell: ({ row }) => (
-          <span className="font-medium whitespace-nowrap">{i18n._(kindNames[row.original.kind])}</span>
+          <span className="font-medium whitespace-nowrap">
+            {i18n._(kindNames[row.original.kind])}
+          </span>
         ),
       },
       {

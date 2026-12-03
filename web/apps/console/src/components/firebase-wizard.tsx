@@ -820,7 +820,13 @@ function isNothing(result: FirebaseImportResult): boolean {
 type ProposedFlag = FirebaseImportResult["flags"][number];
 
 /** The flags of the template as the project would store them, with each one's rules in the environment. */
-function FlagsTable({ result, environment }: { result: FirebaseImportResult; environment: string }) {
+function FlagsTable({
+  result,
+  environment,
+}: {
+  result: FirebaseImportResult;
+  environment: string;
+}) {
   const { i18n, t } = useLingui();
   const created = useMemo(() => new Set(result.changes.flags.created), [result]);
   const columns = useMemo<TableColumn<ProposedFlag>[]>(

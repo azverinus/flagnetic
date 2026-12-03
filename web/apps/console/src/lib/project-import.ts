@@ -184,7 +184,9 @@ const changeKinds: ChangeKind[] = [
 ];
 
 /** Every kind a project document holds, in the order the page lists them, with what the import does to it. */
-export function kindChanges(result: ImportResult): { kind: ChangeKind; changes: ImportKindChanges }[] {
+export function kindChanges(
+  result: ImportResult,
+): { kind: ChangeKind; changes: ImportKindChanges }[] {
   return changeKinds.map((kind) => ({ kind, changes: result.changes[kind] }));
 }
 

@@ -107,7 +107,9 @@ describe("importing a project document", () => {
 
     const table = await screen.findByRole("table", { name: "What the import would change" });
     const cells = (name: RegExp) =>
-      within(within(table).getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent);
+      within(within(table).getByRole("row", { name }))
+        .getAllByRole("cell")
+        .map((c) => c.textContent);
     const flags = within(table).getByRole("row", { name: /^Flags/ });
     expect(cells(/^Flags/).slice(0, 4)).toEqual(["Flags", "1", "1", "0"]);
     expect(within(flags).getByText("new_flag")).toBeInTheDocument();
@@ -115,7 +117,9 @@ describe("importing a project document", () => {
     const patch = within(flags).getByRole("list", { name: "Changes to checkout_redesign" });
     expect(patch).toHaveTextContent("Set /configurations/production/on to true");
     expect(cells(/^Segments/).slice(0, 4)).toEqual(["Segments", "0", "0", "1"]);
-    expect(within(within(table).getByRole("row", { name: /^Segments/ })).getByText("beta")).toBeVisible();
+    expect(
+      within(within(table).getByRole("row", { name: /^Segments/ })).getByText("beta"),
+    ).toBeVisible();
     expect(cells(/^Experiments/)).toEqual(["Experiments", "0", "0", "0", "Unchanged"]);
   });
 
