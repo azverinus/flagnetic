@@ -1,14 +1,21 @@
 import { Trans } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import type { RowData } from "@tanstack/react-table";
-import type { LucideIcon } from "lucide-react";
+import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DisabledAction } from "@/components/can";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { TableColumn } from "@/components/ui/table";
+import { cn } from "@/lib/cn";
 import { useListMutation } from "@/lib/mutations";
 
 /**
@@ -62,6 +69,55 @@ export function RowAction({ label, icon: Icon, onClick, refused }: RowActionProp
     button
   ) : (
     <DisabledAction reason={refused}>{button}</DisabledAction>
+  );
+}
+
+export type RowMenuProps = {
+  /** The button's accessible name, naming the row, such as "Actions for staging". */
+  label: string;
+  /** The row's actions, each a `RowMenuItem`. */
+  children: ReactNode;
+};
+
+/**
+ * A row's actions behind one "⋯" button at the row's end, in the column
+ * `withRowActions` adds, so a list shows its rows rather than a column of
+ * icons. Each item keeps the name the action would have as a button of
+ * its own, such as "Delete staging", so it is found the same way.
+ */
+export function RowMenu({ label, children }: RowMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={label}>
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export type RowMenuItemProps = {
+  /** The item's accessible name, naming the row, such as "Edit staging". */
+  label: string;
+  /** Whether the action destroys something, which colours it as such. */
+  destructive?: boolean;
+  onSelect: () => void;
+  /** The word shown, such as "Edit"; the row is named by the menu's button. */
+  children: ReactNode;
+};
+
+/** One action in a row's menu. */
+export function RowMenuItem({ label, destructive = false, onSelect, children }: RowMenuItemProps) {
+  return (
+    <DropdownMenuItem
+      aria-label={label}
+      onSelect={onSelect}
+      className={cn(destructive && "text-destructive focus:text-destructive")}
+    >
+      {children}
+    </DropdownMenuItem>
   );
 }
 
