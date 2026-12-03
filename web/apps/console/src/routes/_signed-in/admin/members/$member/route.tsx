@@ -59,9 +59,7 @@ function MemberLayout() {
     );
   }
   // Another member's page starts afresh: its dialogs are its own.
-  return (
-    <MemberFrame key={member.data.id} member={member.data} self={me.member?.id === id} />
-  );
+  return <MemberFrame key={member.data.id} member={member.data} self={me.member?.id === id} />;
 }
 
 /**

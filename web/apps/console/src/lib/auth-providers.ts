@@ -123,7 +123,7 @@ export function formOf(provider?: AuthProvider): OidcProviderForm {
     link_by_email: provider?.link_by_email ?? false,
     auto_provision: provider?.auto_provision ?? false,
     require_verified_email: provider?.require_verified_email ?? true,
-    enabled: provider?.enabled ?? true,
+    enabled: provider?.enabled ?? false,
   };
 }
 
