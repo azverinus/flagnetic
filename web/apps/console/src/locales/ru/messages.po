@@ -67,6 +67,10 @@ msgstr "{browser} на {os}"
 msgid "{bucket} of {total}"
 msgstr "{bucket} из {total}"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+msgid "{conditions, plural, one {# condition} other {# conditions}}"
+msgstr "{conditions, plural, one {# условие} few {# условия} many {# условий} other {# условия}}"
+
 #: src/components/experiment-exposures.tsx
 msgid "{conflictUnits, plural, one {# unit was exposed to a variation other than its first,} other {# units were exposed to a variation other than their first,}} {conflictTotal, plural, one {in # exposure.} other {in # exposures.}} The latest conflicts:"
 msgstr "{conflictUnits, plural, one {# юнит получил показ другого варианта, не первого,} few {# юнита получили показ другого варианта, не первого,} many {# юнитов получили показ другого варианта, не первого,} other {# юнита получили показ другого варианта, не первого,}} {conflictTotal, plural, one {в # показе.} few {в # показах.} many {в # показах.} other {в # показа.}} Последние конфликты:"
@@ -259,9 +263,25 @@ msgstr "{link}, ожидаемое окончание {end}"
 msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr "{live, plural, one {Отозвать # сессию} few {Отозвать # сессии} many {Отозвать # сессий} other {Отозвать # сессии}}"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+msgid "{n, plural, one {# change} other {# changes}}"
+msgstr "{n, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
+
+#: src/routes/_signed-in/projects/$project/segments/index.tsx
+msgid "{n, plural, one {# segment} other {# segments}}"
+msgstr "{n, plural, one {# сегмент} few {# сегмента} many {# сегментов} other {# сегмента}}"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
+msgstr "{n, plural, one {# использование} few {# использования} many {# использований} other {# использования}} в {flags, plural, one {# флаге} few {# флагах} many {# флагах} other {# флага}}"
+
 #: src/components/grant-form.tsx
 msgid "{name} ({email})"
 msgstr "{name} ({email})"
+
+#: src/lib/segments.ts
+msgid "{name} (copy)"
+msgstr "{name} (копия)"
 
 #: src/components/scim-tokens.tsx
 msgid "{name} (disabled)"
@@ -588,6 +608,14 @@ msgstr "Изменение того, что получают SDK из защищ
 msgid "A configuration has at most {maxRulesText} rules."
 msgstr "В конфигурации — не более {maxRulesText} правил."
 
+#: src/components/segment-sentence.tsx
+msgid "A context is in the segment if"
+msgstr "Контекст входит в сегмент, если"
+
+#: src/components/segment-create-dialog.tsx
+msgid "A copy of {source}, its conditions included; edit them on its page."
+msgstr "Копия {source} вместе с условиями; правьте их на странице сегмента."
+
 #: src/components/webhook-editor.tsx
 msgid "A copy of every audit entry of the project, so each change is sent twice when it is chosen with the types above."
 msgstr "Копия каждой записи журнала аудита проекта: если выбрать её вместе с типами выше, каждое изменение придёт дважды."
@@ -643,9 +671,9 @@ msgstr "Участник, забывший пароль, запрашивает 
 msgid "A member without a grant here"
 msgstr "Участник без роли в этом проекте"
 
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
-msgid "A named set of attribute conditions that rules of every flag can target by name."
-msgstr "Именованный набор условий по атрибутам, на который правила любого флага ссылаются по имени."
+#: src/components/segment-create-dialog.tsx
+msgid "A named set of conditions that the rules of every flag can target by name. Conditions are added on its page."
+msgstr "Именованный набор условий, на который правила любого флага ссылаются по имени. Условия добавляются на странице сегмента."
 
 #: src/components/change-request-actions.tsx
 msgid "A new draft of yours proposes the same configuration, based on the configuration as it is now. This change request stays as it is."
@@ -777,6 +805,10 @@ msgstr "В правиле — не более {max} условий."
 msgid "A rule has at most {maxConditionsText} conditions."
 msgstr "В правиле — не более {maxConditionsText} условий."
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "A rule of any flag can name it in a segment condition."
+msgstr "Правило любого флага может назвать его в условии на сегмент."
+
 #: src/lib/problem-messages.ts
 msgid "A rule that serves an experiment would change. Change it from the experiment instead."
 msgstr "Изменилось бы правило, которое раздаёт эксперимент. Измените его из самого эксперимента."
@@ -814,12 +846,12 @@ msgid "A secret is stored and never shown again; leave it empty to keep it"
 msgstr "Секрет сохранён и больше не показывается; оставьте поле пустым, чтобы сохранить его"
 
 #: src/components/segment-fields.tsx
-msgid "A segment compares declared attributes only; one without conditions holds every context."
-msgstr "Сегмент сравнивает только объявленные атрибуты; сегмент без условий включает любой контекст."
-
-#: src/components/segment-fields.tsx
 msgid "A segment has at most {maxConditionsText} conditions."
 msgstr "В сегменте не больше {maxConditionsText} условий."
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
+msgid "A segment is the same in every environment"
+msgstr "Сегмент одинаков во всех окружениях"
 
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "A segment names a group of contexts once, for the rules of every flag."
@@ -1152,6 +1184,10 @@ msgstr "Все"
 msgid "All flags"
 msgstr "Все флаги"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
+msgid "All must hold. A segment compares declared attributes only; one without conditions holds every context."
+msgstr "Должны выполняться все. Сегмент сравнивает только объявленные атрибуты; сегмент без условий включает любой контекст."
+
 #: src/components/project-switcher.tsx
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "All projects"
@@ -1178,7 +1214,7 @@ msgstr "домен с обязательным входом"
 msgid "An environment holding {key} is protected, so it cannot be changed directly. Propose the same change for review instead."
 msgstr "Окружение, в котором есть {key}, защищено, поэтому изменить его напрямую нельзя. Предложите то же изменение на проверку."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "An environment is protected, so the conditions and whether the segment is private are proposed for review; they apply to every environment once approved. Its name and description, when edited, are saved at once."
 msgstr "Одно из окружений защищено, поэтому условия и приватность сегмента предлагаются на проверку; после одобрения они действуют во всех окружениях. Изменённые название и описание сохраняются сразу."
 
@@ -1230,6 +1266,10 @@ msgstr "Override отдаёт юниту его вариант."
 msgid "An override serves this unit ID; rules are not consulted."
 msgstr "Для этого ID юнита действует override; правила не проверяются."
 
+#: src/components/segment-sentence.tsx
+msgid "and"
+msgstr "и"
+
 #: src/components/invite-form.tsx
 #: src/components/member-form.tsx
 msgid "Another member already has this email address."
@@ -1248,7 +1288,6 @@ msgid "Another variation has this key."
 msgstr "Этот ключ уже есть у другого варианта."
 
 #: src/components/audit-filters.tsx
-#: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Any"
 msgstr "Любое"
 
@@ -2204,12 +2243,17 @@ msgid "Client secret"
 msgstr "Секрет клиента"
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Clone"
 msgstr "Клонировать"
 
 #: src/components/experiment-transitions.tsx
 msgid "Clone {key}"
 msgstr "Клонировать {key}"
+
+#: src/components/segment-create-dialog.tsx
+msgid "Clone {source}"
+msgstr "Клонировать {source}"
 
 #: src/components/experiment-transitions.tsx
 msgid "Clone experiment"
@@ -2302,12 +2346,13 @@ msgid "Condition mapping"
 msgstr "Сопоставление условий"
 
 #: src/components/firebase-wizard.tsx
+#: src/components/segment-fields.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Conditions"
 msgstr "Условия"
 
 #: src/components/rule-editor.tsx
-#: src/components/segment-fields.tsx
 msgid "Conditions (all must hold)"
 msgstr "Условия (должны выполняться все)"
 
@@ -2467,7 +2512,7 @@ msgstr "Создайте его, чтобы показы, алиасы и сво
 msgid "Create project"
 msgstr "Создать проект"
 
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
+#: src/components/segment-create-dialog.tsx
 msgid "Create segment"
 msgstr "Создать сегмент"
 
@@ -2631,7 +2676,8 @@ msgstr "После объявления {key} его можно использо
 
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Definition"
 msgstr "Определение"
 
@@ -2645,7 +2691,7 @@ msgstr "Деградация"
 #: src/components/webhook-detail.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete"
 msgstr "Удалить"
@@ -2655,7 +2701,7 @@ msgstr "Удалить"
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete {key}"
 msgstr "Удалить {key}"
@@ -2699,7 +2745,7 @@ msgstr "Удалить проект"
 msgid "Delete provider"
 msgstr "Удалить провайдера"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Delete segment"
 msgstr "Удалить сегмент"
 
@@ -2764,6 +2810,7 @@ msgstr "Эту настройку доставка задаёт сама."
 #: src/components/change-request-actions.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/propose-dialog.tsx
+#: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
@@ -2793,6 +2840,7 @@ msgstr "Подробности"
 
 #: src/components/experiment-panel.tsx
 #: src/components/flag-panel.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Details"
 msgstr "Сведения"
 
@@ -3433,6 +3481,8 @@ msgstr "Entity ID"
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Environment"
 msgstr "Окружение"
 
@@ -3611,6 +3661,10 @@ msgstr "любой контекст"
 msgid "Every context"
 msgstr "Любой контекст"
 
+#: src/components/segment-sentence.tsx
+msgid "Every context is in the segment: it has no condition."
+msgstr "Любой контекст входит в сегмент: у него нет условий."
+
 #: src/components/flag-on-off.tsx
 msgid "Every context receives the off variation."
 msgstr "Каждый контекст получает вариант при выключении."
@@ -3634,6 +3688,11 @@ msgstr "Прежние ссылки для участника {name} больш�
 #: src/components/member-actions.tsx
 msgid "Every earlier link for {name} stops working. The new one is shown once."
 msgstr "Прежние ссылки для участника {name} перестанут работать. Новая ссылка будет показана один раз."
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "Every environment"
+msgstr "Все окружения"
 
 #: src/lib/stale-flags.ts
 msgid "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
@@ -3907,10 +3966,6 @@ msgstr "Фильтр доставок"
 msgid "Filter the experiments"
 msgstr "Фильтр экспериментов"
 
-#: src/routes/_signed-in/projects/$project/segments/index.tsx
-msgid "Filter the segments"
-msgstr "Фильтр сегментов"
-
 #: src/components/audit-filters.tsx
 #: src/components/audit-log.tsx
 #: src/components/change-requests-panel.tsx
@@ -3962,7 +4017,7 @@ msgstr "Исправьте отмеченное выше, прежде чем п
 
 #: src/components/configuration-editor.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Fix what is marked above before saving."
 msgstr "Перед сохранением исправьте отмеченное выше."
 
@@ -3988,6 +4043,7 @@ msgstr "Не меняется после создания проекта: по �
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Flag"
 msgstr "Флаг"
@@ -4168,7 +4224,7 @@ msgstr "К флагам"
 msgid "Go to the members"
 msgstr "К участникам"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Go to the segments"
 msgstr "К сегментам"
 
@@ -4282,12 +4338,18 @@ msgstr "Исправен"
 
 #: src/components/flag-panel.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "History"
 msgstr "История"
 
 #: src/components/flag-history.tsx
 msgid "History of the flag"
 msgstr "История флага"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+msgid "History of the segment"
+msgstr "История сегмента"
 
 #: src/components/experiment-panel.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
@@ -4306,7 +4368,8 @@ msgstr "Имя флага в коде, например checkout.newFlow: бук
 msgid "How often SDKs and remote evaluation served each variation."
 msgstr "Как часто SDK и вычисление на сервере отдавали каждый вариант."
 
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
+#: src/components/segment-create-dialog.tsx
+#: src/components/segment-fields.tsx
 msgid "How rules name the segment; it never changes"
 msgstr "Имя сегмента в правилах; никогда не меняется"
 
@@ -4387,7 +4450,7 @@ msgstr "Импортировано в окружение «{name}»."
 msgid "Imported."
 msgstr "Импортировано."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "in {environment}"
 msgstr "в {environment}"
 
@@ -4647,9 +4710,10 @@ msgstr "Позже он стал неактуален, поэтому не пр�
 msgid "It works only while an SMTP server is configured under Mail in the instance navigation. An instance admin can issue a password reset link from a member's page either way."
 msgstr "Это работает, только пока SMTP-сервер настроен в разделе «Почта» навигации инстанса. Администратор инстанса может выпустить ссылку для сброса пароля на странице участника в любом случае."
 
+#: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
-msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it."
-msgstr "Его условия не покидают сервер: его использует только вычисление на сервере, а клиентский SDK-ключ никогда его не получает."
+msgid "Its conditions never leave the server: only server-side evaluation uses it, and a client SDK key never receives it"
+msgstr "Его условия не покидают сервер: его использует только вычисление на сервере, а клиентский SDK-ключ никогда его не получает"
 
 #: src/lib/stale-flags.ts
 msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
@@ -4683,7 +4747,7 @@ msgstr "Продолжить редактирование"
 #: src/components/flag-definition-sheet.tsx
 #: src/components/sink-editor.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Keep my edits"
 msgstr "Оставить мои правки"
 
@@ -4705,13 +4769,14 @@ msgstr "Хранится в этом браузере и применяется 
 #: src/components/flag-panel.tsx
 #: src/components/projects-table.tsx
 #: src/components/sdk-inventory.tsx
+#: src/components/segment-create-dialog.tsx
+#: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Key"
@@ -5297,6 +5362,7 @@ msgstr "Перемещено из {from} в {path}"
 #: src/components/projects-table.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/sdk-keys.tsx
+#: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-list.tsx
@@ -5440,7 +5506,7 @@ msgstr "Новый токен SCIM"
 msgid "New SDK key"
 msgstr "Новый SDK-ключ"
 
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
+#: src/components/segment-create-dialog.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "New segment"
 msgstr "Новый сегмент"
@@ -5494,6 +5560,7 @@ msgstr "Следующее правило"
 #: src/components/sink-screen.tsx
 #: src/components/sink-status.tsx
 #: src/routes/_signed-in/admin/members/$member.tsx
+#: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "No"
 msgstr "Нет"
 
@@ -5589,7 +5656,7 @@ msgstr "Устаревших флагов нет."
 msgid "No flag matches these filters."
 msgstr "Нет флагов, подходящих под эти фильтры."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "No flag's rules use this segment."
 msgstr "Правила флагов не используют этот сегмент."
 
@@ -5861,6 +5928,10 @@ msgstr "В этом проекте пока ничего не менялось."
 #: src/components/flag-history.tsx
 msgid "Nothing has changed on this flag yet."
 msgstr "Этот флаг ещё не менялся."
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
+msgid "Nothing has changed on this segment yet."
+msgstr "Этот сегмент ещё не менялся."
 
 #: src/components/ui/table.tsx
 msgid "Nothing here yet."
@@ -6172,13 +6243,22 @@ msgstr "Страницы экспериментов"
 msgid "Pages of flags"
 msgstr "Страницы флагов"
 
+#: src/routes/_signed-in/projects/$project/segments/index.tsx
+msgid "Pages of segments"
+msgstr "Страницы сегментов"
+
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Pages of stale flags"
 msgstr "Страницы устаревших флагов"
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "Pages of the history"
 msgstr "Страницы истории"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "Pages of usages"
+msgstr "Страницы использований"
 
 #: src/components/firebase-wizard.tsx
 msgid "Parameters"
@@ -6379,14 +6459,12 @@ msgid "Previous secret"
 msgstr "Прежний секрет"
 
 #: src/components/change-request-diff.tsx
+#: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Private"
 msgstr "Приватный"
-
-#: src/routes/_signed-in/projects/$project/segments/index.tsx
-msgid "Private only"
-msgstr "Только приватные"
 
 #: src/components/condition-row.tsx
 msgid "Private: evaluated on the server only."
@@ -6456,6 +6534,10 @@ msgstr "Проекты"
 #: src/components/propose-dialog.tsx
 msgid "Propose"
 msgstr "Предложить"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
+msgid "Propose changes"
+msgstr "Предложить изменения"
 
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
@@ -6702,7 +6784,7 @@ msgstr "Отклонено: {name}"
 #: src/components/flag-definition-sheet.tsx
 #: src/components/sink-editor.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Reload and lose my edits"
 msgstr "Перезагрузить, потеряв мои правки"
 
@@ -7145,7 +7227,11 @@ msgstr "Правила"
 msgid "Rules in {environment}"
 msgstr "Правила в {environment}"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
+msgid "Rules in {protectedNames} use it, and they are protected: changes to its conditions and to whether it is private are proposed as a change request. Its name and description are saved at once."
+msgstr "Его используют правила в {protectedNames}, а эти окружения защищены: изменения условий и приватности предлагаются запросом на изменение. Имя и описание сохраняются сразу."
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Rules of these flags use the segment and evaluate by what it holds once saved:"
 msgstr "Правила этих флагов используют сегмент и после сохранения вычисляются по его новому содержимому:"
 
@@ -7206,7 +7292,7 @@ msgstr "SRM (доли выборки расходятся с весами)"
 msgid "Save"
 msgstr "Сохранить"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Save anyway"
 msgstr "Всё равно сохранить"
 
@@ -7226,7 +7312,7 @@ msgstr "Сохранить заметку"
 msgid "Save or discard your edits before changing the experiment's status."
 msgstr "Сохраните или отмените правки, прежде чем менять статус эксперимента."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Save with usages?"
 msgstr "Сохранить сегмент, который используется?"
 
@@ -7351,7 +7437,7 @@ msgstr "Открыть пропуски"
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Segment"
 msgstr "Сегмент"
@@ -7368,7 +7454,7 @@ msgstr "Сегмент создан"
 msgid "Segment deleted"
 msgstr "Сегмент удалён"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Segment not found"
 msgstr "Сегмент не найден"
 
@@ -7764,7 +7850,7 @@ msgstr "Кто-то другой изменил это, пока вы редак
 msgid "Someone saved a change after you opened this."
 msgstr "Кто-то сохранил изменение уже после того, как вы это открыли."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Someone saved the segment meanwhile; reload the page to see their change."
 msgstr "Кто-то уже сохранил сегмент; перезагрузите страницу, чтобы увидеть это изменение."
 
@@ -8870,7 +8956,7 @@ msgstr "В проекте нет эксперимента с таким ключ
 msgid "The project has no flag with this key. It may have been deleted."
 msgstr "В проекте нет флага с таким ключом. Возможно, его удалили."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "The project has no segment with this key. It may have been deleted."
 msgstr "В проекте нет сегмента с таким ключом. Возможно, он удалён."
 
@@ -9032,15 +9118,15 @@ msgstr "Прежний секрет ещё сутки подписывает в�
 msgid "the segment {key}"
 msgstr "сегмент {key}"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "The segment {key} is deleted."
 msgstr "Сегмент {key} удалён."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "The segment is deleted. This cannot be taken back; its audit entries stay. Refused while a rule of any flag, archived ones included, names it."
 msgstr "Сегмент будет удалён. Это нельзя отменить; записи журнала аудита остаются. Удаление отклоняется, пока на сегмент ссылается правило любого флага, включая архивные."
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "The segment is saved."
 msgstr "Сегмент сохранён."
 
@@ -9440,7 +9526,7 @@ msgstr "Эта ссылка для сброса пароля больше не �
 msgid "This project already has a flag with that key."
 msgstr "В этом проекте уже есть флаг с таким ключом."
 
-#: src/routes/_signed-in/projects/$project/segments/[-].new.tsx
+#: src/components/segment-create-dialog.tsx
 msgid "This project already has a segment with that key."
 msgstr "В этом проекте уже есть сегмент с таким ключом."
 
@@ -9843,8 +9929,17 @@ msgstr "Не указан: выбирает провайдер идентифи�
 #: src/components/import-project.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Updated"
 msgstr "Изменён"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+msgid "Updated <0/>"
+msgstr "Изменён <0/>"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+msgid "Updated <0/> by {actor}"
+msgstr "Изменён <0/>, {actor}"
 
 #: src/components/firebase-wizard.tsx
 msgid "Upload"
@@ -9883,10 +9978,15 @@ msgstr "Использовать несохранённый черновик"
 
 #: src/components/firebase-wizard.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Used by"
 msgstr "Где используется"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
+msgid "Used by {flags, plural, one {# flag} other {# flags}}"
+msgstr "{flags, plural, one {Используется в # флаге} few {Используется в # флагах} many {Используется в # флагах} other {Используется в # флага}}"
 
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Used by flags"
@@ -10187,7 +10287,11 @@ msgstr "Где флаги включены"
 msgid "Where the identity provider publishes its metadata"
 msgstr "Где провайдер идентификации публикует свои метаданные"
 
-#: src/routes/_signed-in/projects/$project/segments/$segment.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "Where the segment is used"
+msgstr "Где используется сегмент"
+
+#: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Which flags use the segment could not be read; the rules of any that do evaluate by what it holds once saved."
 msgstr "Не удалось узнать, какие флаги используют сегмент; правила тех, что используют, после сохранения вычисляются по его новому содержимому."
 

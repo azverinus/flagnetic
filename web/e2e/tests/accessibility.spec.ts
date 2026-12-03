@@ -212,11 +212,11 @@ const signedIn: Route[] = [
     route: "/projects/$project/change-requests/$changeRequest",
     path: (s) => `/projects/${s.project}/change-requests/${s.changeRequest}`,
   },
-  {
-    name: "project segment",
-    route: "/projects/$project/segments/$segment",
-    path: (s) => `/projects/${s.project}/segments/${sweepSegment}`,
-  },
+  ...["definition", "used-by", "history"].map((tab) => ({
+    name: `project segment: ${tab}`,
+    route: `/projects/$project/segments/$segment/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/segments/${sweepSegment}/${tab}`,
+  })),
   ...["settings", "deliveries"].map((tab) => ({
     name: `project webhook: ${tab}`,
     route: "/projects/$project/webhooks/$webhook",
@@ -238,10 +238,15 @@ const signedIn: Route[] = [
 /**
  * Routes of the console that are no screen of their own: the instance's
  * layout, which only frames its screens, the personal settings, which
- * open on the profile, and a project's attributes, which open on the
- * declared ones.
+ * open on the profile, a project's attributes, which open on the declared
+ * ones, and a segment's page, which opens on its definition.
  */
-const notScreens = ["/admin", "/settings", "/projects/$project/attributes"];
+const notScreens = [
+  "/admin",
+  "/settings",
+  "/projects/$project/attributes",
+  "/projects/$project/segments/$segment",
+];
 
 /**
  * Every address the console's router can navigate to, read from its

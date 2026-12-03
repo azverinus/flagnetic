@@ -194,7 +194,7 @@ function ChangeRequestPage({
             {changeRequest.segment ? (
               <KeyValueItem term={<Trans>Segment</Trans>}>
                 <Link
-                  to="/projects/$project/segments/$segment"
+                  to="/projects/$project/segments/$segment/definition"
                   params={{ project, segment: changeRequest.segment }}
                   className="font-mono text-xs hover:underline"
                 >

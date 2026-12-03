@@ -90,6 +90,7 @@ const shell = {
   "GET /projects/checkout/unit-types": { status: 200, body: { items: [] } },
   "GET /projects/checkout/segments": { status: 200, body: { items: [] } },
   "GET /projects/checkout/segments/vip/usages": absent,
+  "GET /projects/checkout/audit": absent,
   "GET /projects/checkout/environments": absent,
   "GET /projects/checkout/members": absent,
   "GET /projects/checkout/flags/checkout-flow": absent,

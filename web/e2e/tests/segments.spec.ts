@@ -13,6 +13,21 @@ async function openSegments(page: Page, project: string, who: Credentials = admi
   await expect(page.getByRole("heading", { level: 1, name: "Segments" })).toBeVisible();
 }
 
+/** Opens the create dialog from the list, filled with a key and a name. */
+async function startSegment(page: Page, key: string, name: string) {
+  await page.getByRole("button", { name: "New segment" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New segment" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Key").fill(key);
+  return dialog;
+}
+
+/** Chooses an action of the segment page's "More actions" menu. */
+async function more(page: Page, action: string) {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: action }).click();
+}
+
 /** The list's row of one segment, by its key. */
 const rowFor = (page: Page, key: string) =>
   page.getByRole("row").filter({ has: page.getByText(key, { exact: true }) });
@@ -47,17 +62,19 @@ async function seedSegment(project: string, key: string, name: string) {
 }
 
 test.describe("segments", () => {
-  test("builds a private segment from a country list and a semantic version, refusing a shorthand version", async ({
+  test("creates a private segment in a dialog, then builds it from a country list and a semantic version, refusing a shorthand version", async ({
     page,
   }) => {
     const project = await seedProject("seg-build");
     await openSegments(page, project);
-    await page.getByRole("link", { name: "New segment" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "New segment" })).toBeVisible();
-
-    await page.getByLabel("Key").fill("eu_countries");
-    await page.getByLabel("Name").fill("EU countries");
-    await page.getByRole("switch", { name: "Private" }).click();
+    const dialog = await startSegment(page, "eu_countries", "EU countries");
+    await dialog.getByRole("switch", { name: "Private" }).click();
+    await dialog.getByRole("button", { name: "Create segment" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "EU countries" })).toBeVisible();
+    await expect(page).toHaveURL(/\/segments\/eu_countries\/definition$/);
+    await expect(
+      page.getByText("Every context is in the segment: it has no condition."),
+    ).toBeVisible();
 
     await page.getByRole("button", { name: "Add condition" }).click();
     await choose(page, "Attribute (condition 1)", "Country");
@@ -77,14 +94,16 @@ test.describe("segments", () => {
     await choose(page, "Attribute (condition 2)", "App version");
     await choose(page, "Operator (condition 2)", "is at least");
     await page.getByLabel("Value (condition 2)").fill("2.0");
-    await page.getByRole("button", { name: "Create segment" }).click();
+    const save = page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", {
+      name: "Save",
+    });
+    await save.click();
     await expect(page.getByText("Enter a full semantic version, such as 1.41.0.")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "New segment" })).toBeVisible();
 
     await page.getByLabel("Value (condition 2)").fill("2.0.0");
-    await page.getByRole("button", { name: "Create segment" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "EU countries" })).toBeVisible();
-    await expect(page.getByRole("main").getByText("eu_countries", { exact: true })).toBeVisible();
+    await expect(page.getByText("A context is in the segment if")).toBeVisible();
+    await save.click();
+    await expect(page.getByText("The segment is saved.")).toBeVisible();
 
     await page
       .getByRole("navigation", { name: "Project" })
@@ -104,20 +123,65 @@ test.describe("segments", () => {
     ]);
   });
 
+  test("filters the list by the Private facet, kept in the address", async ({ page }) => {
+    const project = await seedProject("seg-facet");
+    await seedSegment(project, "beta", "Beta testers");
+    must(
+      "creating vip",
+      await createSegment({
+        client: managementClient(),
+        path: { project },
+        body: { key: "vip", name: "VIP", private: true },
+      }),
+    );
+    await openSegments(page, project);
+    await page.getByRole("button", { name: "Private" }).click();
+    await page
+      .getByRole("group", { name: "Private" })
+      .getByRole("checkbox", { name: "Private", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/private=private/);
+    await expect(rowFor(page, "vip")).toBeVisible();
+    await expect(rowFor(page, "beta")).toHaveCount(0);
+    await expect(page.getByText("1 segment", { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(rowFor(page, "vip")).toBeVisible();
+    await expect(rowFor(page, "beta")).toHaveCount(0);
+  });
+
+  test("clones a segment with its conditions through the create dialog", async ({ page }) => {
+    const project = await seedProject("seg-clone");
+    await seedSegment(project, "beta", "Beta testers");
+    await signIn(page);
+    await page.goto(`/projects/${project}/segments/beta`);
+    await expect(page.getByRole("heading", { level: 1, name: "Beta testers" })).toBeVisible();
+    await more(page, "Clone");
+    const dialog = page.getByRole("dialog", { name: "Clone beta" });
+    await expect(dialog.getByLabel("Key")).toHaveValue("beta_copy");
+    await dialog.getByRole("button", { name: "Create segment" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Beta testers (copy)" }),
+    ).toBeVisible();
+    const copy = must(
+      "reading beta_copy",
+      await getSegment({ client: managementClient(), path: { project, segment: "beta_copy" } }),
+    );
+    expect(copy.conditions).toEqual([
+      { kind: "attribute", attribute: "country", op: "eq", value: "NL" },
+    ]);
+  });
+
   test("shows the usage count and the flags using it before saving, and refuses its deletion", async ({
     page,
   }) => {
     const project = await seedProject("seg-usage");
     await openSegments(page, project);
-    await page.getByRole("link", { name: "New segment" }).first().click();
-    await page.getByLabel("Key").fill("employees");
-    await page.getByLabel("Name").fill("Employees");
-    await page.getByRole("button", { name: "Add condition" }).click();
-    await choose(page, "Attribute (condition 1)", "User (unit ID)");
-    await choose(page, "Operator (condition 1)", "equals");
-    await page.getByLabel("Value (condition 1)").fill("qa-1");
-    await page.getByRole("button", { name: "Create segment" }).click();
+    const dialog = await startSegment(page, "employees", "Employees");
+    await dialog.getByRole("button", { name: "Create segment" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
+    await page.getByRole("link", { name: "Used by", exact: true }).click();
     await expect(page.getByText("No flag's rules use this segment.")).toBeVisible();
 
     await page
@@ -132,10 +196,15 @@ test.describe("segments", () => {
 
     await rowFor(page, "employees").getByRole("link", { name: "Employees" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
-    const usedBy = page.getByRole("region", { name: "Used by" });
-    await expect(usedBy.getByRole("link", { name: "gated-checkout" })).toBeVisible();
-    await expect(usedBy.getByText("in development")).toBeVisible();
+    await expect(page.getByText("Used by 1 flag")).toBeVisible();
+    await page.getByRole("link", { name: "Used by", exact: true }).click();
+    await expect(page.getByRole("link", { name: "gated-checkout" })).toHaveAttribute(
+      "href",
+      `/projects/${project}/flags/gated-checkout?environment=development`,
+    );
+    await expect(page.getByText("1 use in 1 flag")).toBeVisible();
 
+    await page.getByRole("link", { name: "Definition", exact: true }).click();
     await page.getByLabel("Description").fill("Internal accounts only.");
     await page
       .getByRole("region", { name: "Unsaved changes" })
@@ -149,10 +218,10 @@ test.describe("segments", () => {
     await expect(page.getByText("The segment is saved.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeHidden();
 
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Delete employees" });
-    await dialog.getByRole("button", { name: "Delete segment" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText(
+    await more(page, "Delete");
+    const deleting = page.getByRole("dialog", { name: "Delete employees" });
+    await deleting.getByRole("button", { name: "Delete segment" }).click();
+    await expect(deleting.getByRole("alert")).toHaveText(
       "It is still in use by the flag gated-checkout in development.",
     );
   });
@@ -162,7 +231,7 @@ test.describe("segments", () => {
     await seedSegment(project, "beta", "Beta testers");
     await openSegments(page, project);
     await rowFor(page, "beta").getByRole("link", { name: "Beta testers" }).click();
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await more(page, "Delete");
     await page
       .getByRole("dialog", { name: "Delete beta" })
       .getByRole("button", { name: "Delete segment" })
@@ -216,7 +285,7 @@ test.describe("segments", () => {
     const key = `viewer_segment_${Date.now().toString(36)}`;
     await seedSegment(seededProject.key, key, "Viewer segment");
     await openSegments(page, seededProject.key, viewer);
-    await expect(page.getByRole("link", { name: "New segment" }).first()).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "New segment" }).first()).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -225,7 +294,8 @@ test.describe("segments", () => {
     await expect(page.getByLabel("Name")).toBeDisabled();
     await expect(page.getByRole("combobox", { name: "Attribute (condition 1)" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Add condition" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveAttribute(
+    await page.getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -238,12 +308,15 @@ test.describe("segments", () => {
       await useTheme(page, theme);
       await openSegments(page, project);
       await expectNoSeriousViolations(page, `segments list (${theme})`);
-      await page.getByRole("link", { name: "New segment" }).first().click();
-      await expect(page.getByRole("heading", { level: 1, name: "New segment" })).toBeVisible();
+      await page.getByRole("button", { name: "New segment" }).first().click();
+      await expect(page.getByRole("dialog", { name: "New segment" })).toBeVisible();
       await expectNoSeriousViolations(page, `new segment (${theme})`);
-      await page.goto(`/projects/${project}/segments/beta`);
-      await expect(page.getByRole("heading", { level: 1, name: "Beta testers" })).toBeVisible();
-      await expectNoSeriousViolations(page, `segment editor (${theme})`);
+      for (const tab of ["definition", "used-by", "history"]) {
+        await page.goto(`/projects/${project}/segments/beta/${tab}`);
+        await expect(page.getByRole("heading", { level: 1, name: "Beta testers" })).toBeVisible();
+        await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+        await expectNoSeriousViolations(page, `segment ${tab} (${theme})`);
+      }
     });
   }
 });
