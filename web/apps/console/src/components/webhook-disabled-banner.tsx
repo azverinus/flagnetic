@@ -5,9 +5,7 @@ import { toast } from "sonner";
 
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Page } from "@/components/ui/page";
 import { WebhookLink } from "@/components/webhook-link";
-import { useCan } from "@/lib/access";
 import {
   isPlatformDisabled,
   type WebhookScope,
@@ -38,19 +36,10 @@ export function WebhookAttentionMarker({ project }: { project: string }) {
 }
 
 /**
- * The banner above a project's screens for those who manage its webhooks,
- * naming each subscription the platform disabled for failing. Others see
- * nothing, and read nothing: the list is not theirs to ask for.
- */
-export function ProjectWebhookBanner({ project }: { project: string }) {
-  const can = useCan("webhook.manage");
-  return can ? <WebhookDisabledBanner scope={{ project }} /> : null;
-}
-
-/**
- * The subscriptions of a scope the platform disabled, each with a way to
- * enable it again, until none is. A subscription a member disabled is no
- * news to them, so it is not listed.
+ * The banner over a scope's list of webhooks naming each subscription the
+ * platform disabled for failing, each with a way to enable it again, until
+ * none is. A subscription a member disabled is no news to them, so it is
+ * not listed.
  */
 export function WebhookDisabledBanner({ scope }: { scope: WebhookScope }) {
   const { t } = useLingui();
@@ -66,41 +55,45 @@ export function WebhookDisabledBanner({ scope }: { scope: WebhookScope }) {
   const disabled = (webhooks.data ?? []).filter(isPlatformDisabled);
   if (disabled.length === 0) return null;
   return (
-    <Page band>
-      <Banner
-        tone="error"
-        role="status"
-        title={t`${plural(disabled.length, {
+    <Banner
+      tone="error"
+      role="status"
+      title={t`${plural(disabled.length, {
+        one: "# webhook needs your attention",
+        other: "# webhooks need your attention",
+      })}`}
+    >
+      <p>
+        {t`${plural(disabled.length, {
           one: "The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.",
           other:
             "The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.",
         })}`}
-      >
-        <ul className="flex flex-col gap-2">
-          {disabled.map((webhook) => {
-            const { name } = webhook;
-            return (
-              <li key={webhook.id} className="flex flex-wrap items-center gap-3">
-                <WebhookLink
-                  scope={scope}
-                  webhook={webhook.id}
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
-                >
-                  {name}
-                </WebhookLink>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={enable.isPending}
-                  onClick={() => enable.mutate(webhook.id)}
-                >
-                  <Trans>Enable {name}</Trans>
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </Banner>
-    </Page>
+      </p>
+      <ul className="flex flex-col gap-2">
+        {disabled.map((webhook) => {
+          const { name } = webhook;
+          return (
+            <li key={webhook.id} className="flex flex-wrap items-center gap-3">
+              <WebhookLink
+                scope={scope}
+                webhook={webhook.id}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                {name}
+              </WebhookLink>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={enable.isPending}
+                onClick={() => enable.mutate(webhook.id)}
+              >
+                <Trans>Enable {name}</Trans>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Banner>
   );
 }

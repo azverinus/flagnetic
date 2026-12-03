@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fakeServer } from "@/test/fake-server";
 import { renderWithProviders } from "@/test/render";
-import type { WebhookSearch } from "@/lib/webhooks";
+import type { DeliverySearch, WebhookScope } from "@/lib/webhooks";
 
 import { WebhookDeliveries } from "./webhook-deliveries";
 
@@ -51,15 +51,10 @@ const retrying: WebhookDelivery = {
 
 const catalogue = { items: [{ type: "flag.kill_switch", description: "The kill switch." }] };
 
-function renderLog(search: WebhookSearch = { tab: "deliveries" }) {
+function renderLog(search: DeliverySearch = {}, scope: WebhookScope = { project: "checkout" }) {
   const onSearch = vi.fn();
   renderWithProviders(
-    <WebhookDeliveries
-      scope={{ project: "checkout" }}
-      webhook={webhook}
-      search={search}
-      onSearch={onSearch}
-    />,
+    <WebhookDeliveries scope={scope} webhook={webhook} search={search} onSearch={onSearch} />,
   );
   return onSearch;
 }
@@ -85,12 +80,16 @@ describe("a webhook's delivery log", () => {
       "GET /webhook-event-types": { status: 200, body: catalogue },
       [`GET ${log}`]: { status: 200, body: { items: [], next_cursor: null } },
     });
-    renderLog({ tab: "deliveries", status: "failed", event_type: "ping" });
+    renderLog({ status: ["failed", "exhausted"], event_type: ["ping"], queued: "24h" });
 
     expect(await screen.findByText("No delivery matches the filters.")).toBeInTheDocument();
     const asked = new URL(server.requests.find((r) => r.url.includes("/deliveries"))!.url);
-    expect(asked.searchParams.get("status")).toBe("failed");
-    expect(asked.searchParams.get("event_type")).toBe("ping");
+    expect(asked.searchParams.getAll("status")).toEqual(["failed", "exhausted"]);
+    expect(asked.searchParams.getAll("event_type")).toEqual(["ping"]);
+    const from = Date.parse(asked.searchParams.get("from")!);
+    expect(Date.now() - from).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(Date.now() - from).toBeLessThan(25 * 60 * 60 * 1000);
+    expect(asked.searchParams.has("to")).toBe(false);
   });
 
   it("puts a chosen filter in the address", async () => {
@@ -101,9 +100,52 @@ describe("a webhook's delivery log", () => {
     const onSearch = renderLog();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Status" }));
-    await user.click(await screen.findByRole("option", { name: "Failed" }));
-    expect(onSearch).toHaveBeenCalledWith({ tab: "deliveries", status: "failed" });
+    await user.click(await screen.findByRole("button", { name: "Status" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Failed" }));
+    expect(onSearch).toHaveBeenCalledWith({ status: ["failed"] });
+  });
+
+  it("adds a value to a facet already set, and drops a facet emptied", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const onSearch = renderLog({ event_type: ["ping"], status: ["failed"] });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: /^Event type/ }));
+    await user.click(await screen.findByRole("checkbox", { name: "flag.kill_switch" }));
+    expect(onSearch).toHaveBeenLastCalledWith({
+      status: ["failed"],
+      event_type: ["flag.kill_switch", "ping"],
+    });
+    await user.click(screen.getByRole("checkbox", { name: "ping" }));
+    expect(onSearch).toHaveBeenLastCalledWith({ status: ["failed"] });
+  });
+
+  it("narrows the log to when deliveries were queued, by a preset or by days", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const onSearch = renderLog({ queued: "custom", from: "2026-10-01" });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("From")).toHaveValue("2026-10-01");
+    await user.click(screen.getByRole("button", { name: /^Queued/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Last 7 days" }));
+    // A preset drops the days of custom dates.
+    expect(onSearch).toHaveBeenLastCalledWith({ queued: "7d", from: undefined, to: undefined });
+  });
+
+  it("resets every filter at once", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const onSearch = renderLog({ status: ["failed"], queued: "30d" });
+    await userEvent.click(await screen.findByRole("button", { name: "Reset" }));
+    expect(onSearch).toHaveBeenLastCalledWith({});
   });
 
   it("opens every attempt of a delivery beside the log", async () => {
@@ -112,7 +154,7 @@ describe("a webhook's delivery log", () => {
       [`GET ${log}`]: { status: 200, body: { items: [retrying], next_cursor: null } },
       [`GET ${log}/${retrying.id}`]: { status: 200, body: retrying },
     });
-    renderLog({ tab: "deliveries", delivery: retrying.id });
+    renderLog({ delivery: retrying.id });
 
     const sheet = await screen.findByRole("dialog", { name: "ping" });
     expect(sheet).toHaveTextContent(retrying.event_id);
@@ -127,7 +169,7 @@ describe("a webhook's delivery log", () => {
       [`GET ${log}`]: { status: 200, body: { items: [], next_cursor: null } },
       [`GET ${log}/${succeeded.id}`]: { status: 200, body: succeeded },
     });
-    renderLog({ tab: "deliveries", delivery: succeeded.id });
+    renderLog({ delivery: succeeded.id });
 
     const sheet = await screen.findByRole("dialog", { name: "flag.kill_switch" });
     expect(within(sheet).getByText("received")).toBeInTheDocument();
@@ -173,5 +215,52 @@ describe("a webhook's delivery log", () => {
       true,
     );
     expect(screen.queryByRole("button", { name: "Load older deliveries" })).toBeNull();
+  });
+
+  it("asks for an older page from the instant its first page reached back from", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-10-26T12:00:00Z"));
+      const server = fakeServer({
+        "GET /webhook-event-types": { status: 200, body: catalogue },
+        [`GET ${log}`]: (request) =>
+          new URL(request.url).searchParams.get("cursor")
+            ? { status: 200, body: { items: [succeeded], next_cursor: null } }
+            : { status: 200, body: { items: [retrying], next_cursor: "c2" } },
+      });
+      renderLog({ queued: "24h" });
+      const user = userEvent.setup();
+
+      const older = await screen.findByRole("button", { name: "Load older deliveries" });
+      vi.setSystemTime(new Date("2026-10-26T12:10:00Z"));
+      await user.click(older);
+      await screen.findByRole("row", { name: /flag\.kill_switch/ });
+      const asked = server.requests
+        .map((r) => new URL(r.url))
+        .filter((url) => url.pathname.endsWith("/deliveries"));
+      const first = asked.find((url) => !url.searchParams.has("cursor"))!;
+      const next = asked.find((url) => url.searchParams.get("cursor") === "c2")!;
+      expect(first.searchParams.get("from")).toBe("2026-10-25T12:00:00.000Z");
+      expect(next.searchParams.get("from")).toBe(first.searchParams.get("from"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers an instance subscription only the event types it is sent", async () => {
+    const server = fakeServer({
+      [`GET /webhooks/${webhook}/deliveries`]: {
+        status: 200,
+        body: { items: [], next_cursor: null },
+      },
+    });
+    renderLog({}, "instance");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: /^Event type/ }));
+    expect(await screen.findByRole("checkbox", { name: "audit.entry" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "ping" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "flag.kill_switch" })).toBeNull();
+    expect(server.requests.some((r) => r.url.includes("/webhook-event-types"))).toBe(false);
   });
 });

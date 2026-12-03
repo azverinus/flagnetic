@@ -2,12 +2,12 @@ import type { Sink, SinkDeadLetter, SinkEventKind, SinkGap, SinkReplay } from "@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
+import { Banner } from "@/components/ui/banner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -43,21 +43,6 @@ function useRefreshSink(project: string, sink: string) {
     ]);
 }
 
-function Alert({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm"
-    >
-      <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="font-medium">{title}</p>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 /**
  * What a sink needs from the maintainer: why it stopped, with the way to
  * resume it, whether retention is about to drop events it has not
@@ -81,13 +66,23 @@ export function SinkAlerts({
       toast.success(t`${name} is resumed.`);
     },
   });
+  const params = { project, sink: sink.id };
   const failure = latestFailure(sink);
   const stream = failure ? eventKindName(i18n, failure.eventKind) : "";
   const lastFailure = failure ? failureText(i18n, failure.failure) : "";
   return (
     <>
       {sink.health === "stopped" ? (
-        <Alert title={t`Stopped by the platform`}>
+        <Banner
+          tone="error"
+          role="status"
+          title={t`Stopped by the platform`}
+          action={
+            <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
+              <Trans>Resume</Trans>
+            </Button>
+          }
+        >
           <p>
             <Trans>
               Its target kept rejecting batches, so the sink delivers nothing until it is resumed.
@@ -102,40 +97,52 @@ export function SinkAlerts({
               </Trans>
             </p>
           ) : null}
-          <div>
-            <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
-              <Trans>Resume</Trans>
-            </Button>
-          </div>
-        </Alert>
+        </Banner>
       ) : null}
       {sink.at_risk ? (
-        <Alert title={t`At risk of losing events`}>
+        <Banner
+          tone="error"
+          role="status"
+          title={t`At risk of losing events`}
+          // The banner of lost events below offers the gaps when there are some.
+          action={
+            sink.gaps > 0 ? undefined : (
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/projects/$project/sinks/$sink/gaps" params={params}>
+                  <Trans>See the gaps</Trans>
+                </Link>
+              </Button>
+            )
+          }
+        >
           <p>
             <Trans>
               Retention is about to drop events this sink has not delivered. Get it delivering again
               before they are gone, or replay them from a time still within retention.
             </Trans>
           </p>
-        </Alert>
+        </Banner>
       ) : null}
       {sink.gaps > 0 ? (
-        <Alert title={t`Events were lost`}>
+        <Banner
+          tone="error"
+          role="status"
+          title={t`Events were lost`}
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/projects/$project/sinks/$sink/gaps" params={params}>
+                <Trans>See the gaps</Trans>
+              </Link>
+            </Button>
+          }
+        >
           <p>
             <Trans>
               Retention dropped events before this sink delivered them. Dismiss each gap once you
               have seen it.
-            </Trans>{" "}
-            <Link
-              to="/projects/$project/sinks/$sink"
-              params={{ project, sink: sink.id }}
-              search={{ tab: "gaps" }}
-              className="font-medium underline underline-offset-4"
-            >
-              <Trans>See the gaps</Trans>
-            </Link>
+            </Trans>
           </p>
-        </Alert>
+        </Banner>
       ) : null}
     </>
   );

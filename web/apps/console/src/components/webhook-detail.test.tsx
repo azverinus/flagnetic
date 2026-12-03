@@ -1,13 +1,13 @@
 import type { Webhook } from "@flagnetic/api";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { webhookQuery } from "@/lib/webhooks";
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithRouter } from "@/test/render";
 
-import { WebhookScreen } from "./webhook-detail";
+import { WebhookLayout, WebhookSettings } from "./webhook-detail";
 
 const id = "0192a000-0000-7000-8000-000000000001";
 const webhook: Webhook = {
@@ -34,20 +34,61 @@ const common = {
   "GET /projects/checkout/audit": { status: 200, body: { items: [], next_cursor: null } },
 };
 
-function renderScreen(onSearch = vi.fn()) {
+/** The page with its Settings tab open, as its route renders them. */
+function renderScreen() {
   return renderWithRouter(() => (
-    <WebhookScreen scope={{ project: "checkout" }} webhook={id} search={{}} onSearch={onSearch} />
-  )).then((rendered) => ({ ...rendered, onSearch }));
+    <WebhookLayout scope={{ project: "checkout" }} webhook={id}>
+      <WebhookSettings scope={{ project: "checkout" }} webhook={id} />
+    </WebhookLayout>
+  ));
 }
 
 describe("a webhook's screen", () => {
-  it("shows the subscription and its settings", async () => {
-    fakeServer({ ...common, [`GET ${base}`]: { status: 200, body: webhook } });
+  it("shows the subscription, what it last did and its settings, with a tab for each part", async () => {
+    fakeServer({
+      ...common,
+      [`GET ${base}`]: {
+        status: 200,
+        body: { ...webhook, consecutive_failures: 3, last_success_at: "2026-10-25T11:00:00Z" },
+      },
+    });
     await renderScreen();
 
     expect(await screen.findByRole("heading", { name: "Release bot", level: 1 })).toBeVisible();
+    expect(screen.getByText("3 failures in a row")).toBeVisible();
+    expect(screen.getByText("No previous secret")).toBeVisible();
+    expect(screen.getByText(/^Last success/)).toBeVisible();
     expect(screen.getByLabelText("URL")).toHaveValue(webhook.url);
-    expect(screen.getByRole("tab", { name: "Settings", selected: true })).toBeVisible();
+    const tabs = screen.getByRole("navigation", { name: "Webhook" });
+    expect(within(tabs).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      `${base}/settings`,
+    );
+    expect(within(tabs).getByRole("link", { name: "Deliveries" })).toHaveAttribute(
+      "href",
+      `${base}/deliveries`,
+    );
+  });
+
+  it("disables an enabled subscription from its menu, on the version it read", async () => {
+    let current: Webhook = webhook;
+    const server = fakeServer({
+      ...common,
+      [`GET ${base}`]: () => ({ status: 200, body: current }),
+      [`PATCH ${base}`]: () => {
+        current = { ...webhook, enabled: false, version: 2 };
+        return { status: 200, body: current };
+      },
+    });
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Disable" }));
+    expect(await screen.findByRole("button", { name: "Enable" })).toBeEnabled();
+    const patch = server.requests.find((request) => request.method === "PATCH")!;
+    expect(await patch.json()).toEqual({ enabled: false });
+    expect(patch.headers.get("If-Match")).toBe('"1"');
   });
 
   it("says the subscription is missing when the server has none", async () => {
@@ -73,11 +114,11 @@ describe("a webhook's screen", () => {
         },
       },
     });
-    const { onSearch } = await renderScreen();
+    const { router } = await renderScreen();
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Send test" }));
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith({ tab: "deliveries" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/deliveries`));
     expect(server.requests.some((r) => r.url.endsWith("/test"))).toBe(true);
   });
 
@@ -120,8 +161,7 @@ describe("a webhook's screen", () => {
     const { queryClient } = await renderScreen();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Rotate secret" }));
+    await user.click(await screen.findByRole("button", { name: "Rotate secret" }));
     const confirm = await screen.findByRole("dialog", { name: "Rotate the secret of Release bot" });
     await user.click(within(confirm).getByRole("button", { name: "Rotate secret" }));
 
@@ -154,8 +194,7 @@ describe("a webhook's screen", () => {
   });
 
   async function rotate(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(await screen.findByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Rotate secret" }));
+    await user.click(await screen.findByRole("button", { name: "Rotate secret" }));
     const confirm = await screen.findByRole("dialog", { name: "Rotate the secret of Release bot" });
     await user.click(within(confirm).getByRole("button", { name: "Rotate secret" }));
     const reveal = await screen.findByRole("dialog", { name: "The webhook's signing secret" });
@@ -266,6 +305,7 @@ describe("a webhook's screen", () => {
 
     expect(await screen.findByRole("button", { name: "Enable" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Send test" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Disabled by the platform");
     expect(screen.getByRole("status")).toHaveTextContent("The platform disabled this webhook");
   });
 });

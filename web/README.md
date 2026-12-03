@@ -15,12 +15,12 @@ Every signed-in screen has the same frame:
 | The choice                                                                          | Goes to                                                                                               |
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                                       |
-| Which part of one page (personal settings)                                          | Page-level tabs in the address (`TabLinks`)                                                           |
+| Which part of one page (personal settings; a webhook's Settings and Deliveries)     | Page-level tabs in the address (`TabLinks`)                                                           |
 | Which object-wide dimension (a flag's or experiment's environment)                  | Context panel, rows with the state lamp (`PanelEnvironment`)                                          |
 | Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's toolbar row (a "Views" group on a panel not yet removed)           |
 | Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet (`PanelFacet` and its kin on a panel not yet removed) |
 | Search and sort                                                                     | Always the list's `Toolbar`                                                                           |
-| Two to four views of one card's content (a webhook's Settings and Deliveries)       | Tabs inside the page                                                                                  |
+| Two to four views of one card's content (an environment's SDK keys and SDKs)        | Tabs inside the page                                                                                  |
 
 Facets apply at once and write the same search parameter as before. A list's saved slices are _views_; the word never names an exposure.
 
