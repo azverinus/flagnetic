@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
-import { activateForTests, renderRoute } from "@/test/render";
+import { meQuery } from "@/lib/queries";
+import { activateForTests, renderRoute, signedInClient } from "@/test/render";
 
 // The first render of a route loads the whole route tree, which on a loaded
 // runner takes longer than a test is allowed; loading it here keeps that cost
@@ -237,6 +238,74 @@ describe("an audit entry", () => {
     const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
     expect(await within(sheet).findByText("Unit type declared")).toBeVisible();
     expect(within(sheet).queryByRole("link", { name: /^Open the/ })).toBeNull();
+  });
+});
+
+describe("the instance's audit log", () => {
+  /** An instance admin's session. */
+  function adminClient() {
+    const client = signedInClient();
+    const me = client.getQueryData(meQuery.queryKey)!;
+    client.setQueryData(meQuery.queryKey, {
+      ...me,
+      member: { ...me.member!, instance_admin: true },
+    });
+    return client;
+  }
+
+  const vera = {
+    id: "0192a000-0000-7000-8000-000000000a00",
+    email: "vera@example.com",
+    display_name: "Vera",
+    status: "active",
+    instance_admin: false,
+  };
+  const deactivated = entry({
+    project_id: null,
+    environment_id: null,
+    action: "member.deactivated",
+    entity: { kind: "member", id: vera.id, key: vera.email },
+  });
+  const instance = {
+    "GET /projects": { status: 200, body: { items: [project] } },
+    "GET /webhooks": { status: 200, body: { items: [] } },
+    "GET /members": { status: 200, body: { items: [vera] } },
+    "GET /audit": { status: 200, body: { items: [deactivated], next_cursor: null } },
+    [`GET /members/${vera.id}`]: { status: 200, body: vera },
+  } as const;
+
+  it("filters by projects, several at once", async () => {
+    const server = fakeServer(instance);
+    const { router } = await renderRoute("/admin/audit", adminClient());
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Project" }));
+    await user.click(
+      within(screen.getByRole("group", { name: "Project" })).getByRole("checkbox", {
+        name: "Checkout",
+      }),
+    );
+    await waitFor(() => expect(router.state.location.searchStr).toBe(`?project=${project.id}`));
+    await waitFor(() =>
+      expect(
+        server.requests
+          .map((request) => new URL(request.url))
+          .filter((url) => url.pathname === "/api/v1/audit")
+          .at(-1)
+          ?.searchParams.getAll("project"),
+      ).toEqual([project.id]),
+    );
+  });
+
+  it("opens the member an entry is about", async () => {
+    fakeServer(instance);
+    await renderRoute(`/admin/audit/${deactivated.id}`, adminClient());
+
+    const sheet = await screen.findByRole("dialog", { name: "Audit entry" });
+    expect(await within(sheet).findByRole("link", { name: "Open the member" })).toHaveAttribute(
+      "href",
+      `/admin/members/${vera.id}`,
+    );
   });
 });
 
