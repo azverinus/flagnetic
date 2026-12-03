@@ -411,7 +411,7 @@ function KindPicker({ value, onChange }: { value: SinkKind; onChange: (kind: Sin
   return (
     <ChoiceCards
       label={<Trans>Kind</Trans>}
-      hint={<Trans>Where the events are delivered. It cannot be changed afterwards.</Trans>}
+      hint={<Trans>Where the events are delivered, fixed once the sink is created</Trans>}
       value={value}
       onChange={(next) => {
         const kind = sinkKinds.find((candidate) => candidate === next);
