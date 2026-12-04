@@ -29,7 +29,7 @@ async function openNewFlag(page: Page, projectKey: string) {
 /** The console has opened the page of the flag it just created. */
 async function expectFlagPage(page: Page, projectKey: string, key: string, name: string) {
   await expect(page).toHaveURL(
-    new RegExp(`/projects/${projectKey}/flags/${key.replace(".", "\\.")}$`),
+    new RegExp(`/projects/${projectKey}/flags/${key.replace(".", "\\.")}/targeting(\\?|$)`),
   );
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 }
@@ -464,7 +464,7 @@ test.describe("the flags list", () => {
 
     // A flag opens in the environment the list shows.
     await rowFor(page, "beta").getByRole("link").click();
-    await expect(page).toHaveURL(new RegExp(`/flags/beta\\?environment=production$`));
+    await expect(page).toHaveURL(new RegExp(`/flags/beta/targeting\\?environment=production$`));
   });
 
   test("starts the panel folded away under 1280 px, keeping the chips and a Filters button", async ({

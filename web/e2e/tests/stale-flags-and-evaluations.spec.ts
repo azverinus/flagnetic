@@ -9,13 +9,7 @@ import {
   signIn,
   unprotectProduction,
 } from "../support/console";
-import {
-  environmentLink,
-  openFlag,
-  seedFlag,
-  stringFlag,
-  writeConfiguration,
-} from "../support/flags";
+import { flagTab, openFlag, seedFlag, stringFlag, writeConfiguration } from "../support/flags";
 import { admin } from "../support/instance";
 import { postEvaluationSummary, sdkRequest, seedSdkKey } from "../support/sdk";
 
@@ -128,7 +122,9 @@ test.describe("stale flags", () => {
     await rowFor(page, "everyone_on")
       .getByRole("link", { name: /everyone_on/ })
       .click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${project}/flags/everyone_on$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${project}/flags/everyone_on/targeting(\\?|$)`),
+    );
     await expect(page.getByRole("heading", { level: 1, name: "everyone_on" })).toBeVisible();
   });
 
@@ -162,40 +158,56 @@ test.describe("evaluations and event volume", () => {
     await sdkRequest(server, "/evaluate", { body: { context: { units: { user: "u-1" } } } });
 
     await openFlag(page, project, flag, { environment: "staging" });
-    const evaluations = page.getByRole("region", { name: "Evaluations" });
+    await flagTab(page, "Evaluations").click();
+    // The tab opens on the environment shown last.
+    const environment = page.getByRole("group", { name: "Environment" });
+    await expect(environment.getByRole("button", { name: /^Staging/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const reported = page.getByRole("region", { name: "Reported by SDKs · Staging" });
+    const remote = page.getByRole("region", { name: "Remote evaluations · Staging" });
     // The rollup counts what was committed about every 10 seconds; the
-    // section shows its counts once it has.
+    // tab shows its counts once it has.
     await expect(async () => {
       await page.reload();
       await expect(
-        evaluations.getByRole("img", { name: /^Reported by SDKs: 7 over 30 days/ }),
+        reported.getByRole("img", { name: /^Reported by SDKs: 7 over 30 days/ }),
       ).toBeVisible({ timeout: 5_000 });
       await expect(
-        evaluations.getByRole("img", { name: /^Remote evaluations: 1 over 30 days/ }),
+        remote.getByRole("img", { name: /^Remote evaluations: 1 over 30 days/ }),
       ).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 90_000 });
-    await expect(evaluations.getByText(/^Last evaluated by an SDK:/)).not.toContainText("Never");
-
-    await evaluations.getByText("Show as table").click();
-    const table = evaluations.getByRole("table", { name: "Evaluations per day" });
-    await expect(table.getByRole("row", { name: /Reported by SDKs/ })).toContainText("7");
-    await expect(table.getByRole("row", { name: /Remote evaluations/ })).toContainText("1");
+    await expect(reported.getByText(/Last evaluated by an SDK:/)).not.toContainText("Never");
 
     // Another range is kept in the address and asked for again.
     await page.getByRole("button", { name: /^Range:/ }).click();
     await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
     await expect(page).toHaveURL(/days=7/);
     await expect(
-      evaluations.getByRole("img", { name: /^Reported by SDKs: 7 over 7 days/ }),
+      reported.getByRole("img", { name: /^Reported by SDKs: 7 over 7 days/ }),
     ).toBeVisible();
     await expectNoSeriousViolations(page, "a flag's evaluations");
 
+    // The table view is kept in the address too.
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table" }).click();
+    await expect(page).toHaveURL(/view=table/);
+    const counts = page.getByRole("region", { name: "Evaluations · Staging", exact: true });
+    const table = counts.getByRole("table", { name: "Evaluations per day" });
+    await expect(table.getByRole("row", { name: /Reported by SDKs/ })).toContainText("7");
+    await expect(table.getByRole("row", { name: /Remote evaluations/ })).toContainText("1");
+    await expectNoSeriousViolations(page, "a flag's evaluations as a table");
+
     // Development has none.
-    await environmentLink(page, "Development").click();
-    const none = page.getByRole("region", { name: "Evaluations" });
+    await environment.getByRole("button", { name: /^Development/ }).click();
+    await expect(page).toHaveURL(/environment=development/);
+    const none = page.getByRole("region", { name: "Evaluations · Development", exact: true });
     await expect(none.getByText(/^Last evaluated by an SDK:/)).toContainText("Never");
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Chart" }).click();
     await expect(
-      none.getByText("No SDK reported evaluating the flag here in these days."),
+      page
+        .getByRole("region", { name: "Reported by SDKs · Development" })
+        .getByText("No SDK reported evaluating the flag here in these days."),
     ).toBeVisible();
 
     // The summary is one event the project received; remote evaluations are none.

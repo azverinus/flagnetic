@@ -4,6 +4,8 @@ import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { seedProject, unprotectProduction } from "../support/console";
 import {
   choose,
+  chooseFromMore,
+  flagTab,
   openFlag,
   readConfiguration,
   seedFlag,
@@ -37,7 +39,7 @@ async function compareStagingWithProduction(
   production = "Production (protected)",
 ) {
   await openFlag(page, project, flagKey, { environment: "staging" });
-  await page.getByRole("button", { name: "Compare environments" }).click();
+  await chooseFromMore(page, "Compare environments");
   await expect(sheet(page).getByRole("combobox", { name: "Compare" })).toHaveText("Staging");
   await choose(page, "With", production);
 }
@@ -97,6 +99,62 @@ test.describe("comparing environments", () => {
     production = await readConfiguration(project, flagKey, "production");
     expect(production.on).toBe(false);
     expect(production.overrides.map((override) => override.unit_id)).toEqual(["qa-1"]);
+  });
+});
+
+const copyDialog = (page: Page) => page.getByRole("dialog", { name: "Copy configuration" });
+
+test.describe("copying a configuration", () => {
+  test("copies one environment's configuration into another chosen in the dialog", async ({
+    page,
+  }) => {
+    const project = await seedProject("copy-from");
+    await seed(project);
+    const staging = await readConfiguration(project, flagKey, "staging");
+    await openFlag(page, project, flagKey, { environment: "staging" });
+
+    await chooseFromMore(page, "Copy configuration from…");
+    // The dialog starts by copying into the environment shown.
+    await expect(copyDialog(page).getByRole("combobox", { name: "Into" })).toHaveText("Staging");
+    await choose(page, "Into", "Development");
+    await choose(page, "From", "Staging");
+    await expect(copyDialog(page)).toContainText("Development stays off.");
+    await copyDialog(page).getByRole("button", { name: "Copy configuration" }).click();
+    await expect(copyDialog(page)).toBeHidden();
+    await expect(
+      page.getByText("The configuration of Staging is copied into Development."),
+    ).toBeVisible();
+
+    const development = await readConfiguration(project, flagKey, "development");
+    expect(development.on).toBe(false);
+    expect(development.overrides).toEqual([]);
+    expect(development.rules[0]?.id).toBe(staging.rules[0]?.id);
+  });
+
+  test("refuses to copy into a protected environment", async ({ page }) => {
+    const project = await seedProject("copy-protected");
+    await seed(project);
+    await openFlag(page, project, flagKey, { environment: "staging" });
+
+    await flagTab(page, "Environments").click();
+    const environments = page.getByRole("table", { name: "The flag in every environment" });
+    const production = environments.getByRole("row").filter({ hasText: "Production" });
+    const copy = production.getByRole("button", { name: "Copy from…" });
+    await expect(copy).toHaveAttribute("aria-disabled", "true");
+    await expect(copy).toHaveAccessibleDescription(/Production is protected/);
+
+    await environments
+      .getByRole("row")
+      .filter({ hasText: "Development" })
+      .getByRole("button", { name: "Copy from…" })
+      .click();
+    await expect(copyDialog(page).getByRole("combobox", { name: "Into" })).toHaveText(
+      "Development",
+    );
+    await choose(page, "Into", "Production (protected)");
+    await expect(copyDialog(page)).toContainText(
+      "Production is protected, so a copy is not written into it",
+    );
   });
 });
 

@@ -10,7 +10,7 @@ import {
   signIn,
   unprotectProduction,
 } from "../support/console";
-import { seedFlag, stringFlag, writeConfiguration } from "../support/flags";
+import { chooseEnvironment, seedFlag, stringFlag, writeConfiguration } from "../support/flags";
 import { overlappingControls, sidewaysOverflow } from "../support/layout";
 
 /**
@@ -69,9 +69,8 @@ test.describe("the on-call path at 390 px", () => {
 
     await page.getByRole("link", { name: "payments_v2" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: /payments_v2/ })).toBeVisible();
-    // The context panel is a sheet here, so the environment is chosen beside the title.
-    await page.getByRole("combobox", { name: "Environment" }).click();
-    await page.getByRole("option", { name: /Production/ }).click();
+    // The environment is chosen above the targeting, as on a wide screen.
+    await chooseEnvironment(page, "Production");
     await expect(page.getByRole("button", { name: "Kill switch" })).toBeVisible();
     await expectFitsAPhone(page, "the flag");
 

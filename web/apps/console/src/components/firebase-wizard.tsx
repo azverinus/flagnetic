@@ -982,7 +982,7 @@ function Summary({
           .map((flag) => (
             <li key={flag.key} className="flex items-center gap-2">
               <Link
-                to="/projects/$project/flags/$flag"
+                to="/projects/$project/flags/$flag/targeting"
                 params={{ project, flag: flag.key }}
                 search={{ environment }}
                 className="font-mono underline underline-offset-4"

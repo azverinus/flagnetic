@@ -18,12 +18,19 @@ export type EnvironmentServing = { environment: string; on: boolean };
 /**
  * An environment's name and, when it is protected, a lock read out as
  * "Protected", since a member choosing where to look or write should know
- * where changes are reviewed.
+ * where changes are reviewed. It truncates to the room it is given; in a
+ * table cell, which grows with its content instead, it wraps.
  */
-export function EnvironmentName({ environment }: { environment: PickedEnvironment }) {
+export function EnvironmentName({
+  environment,
+  wrap = false,
+}: {
+  environment: PickedEnvironment;
+  wrap?: boolean;
+}) {
   return (
     <>
-      <span className="truncate">{environment.name}</span>
+      <span className={wrap ? "min-w-0 break-words" : "truncate"}>{environment.name}</span>
       {environment.protected ? (
         <>
           {" "}

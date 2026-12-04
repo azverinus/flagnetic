@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Link, useMatches } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 import { useProjectInAddress } from "@/lib/use-project-in-address";
 
@@ -13,8 +14,14 @@ export const projectNameCrumb: unique symbol = Symbol();
 /**
  * The crumb of a route of one entity named in code by its key, such as a
  * flag: the breadcrumb calls it by the path parameter holding that key.
+ * With a `switcher`, the crumb is that control instead of a plain name or
+ * link: given the key, it names the entity and opens the others of its
+ * kind, to move to one of them.
  */
-export type ParamCrumb = { param: string };
+export type ParamCrumb = {
+  param: string;
+  switcher?: ComponentType<{ value: string; current: boolean }>;
+};
 
 /**
  * Where the member is, from the crumb each matched route declares in its
@@ -31,7 +38,9 @@ export function Breadcrumb() {
     // it is a name for the group, not a route of its own.
     const area = match === areaMatch ? match.staticData.area : undefined;
     const areaCrumbs =
-      area === undefined ? [] : [{ id: `${match.id}#area`, to: null, label: i18n._(area) }];
+      area === undefined
+        ? []
+        : [{ id: `${match.id}#area`, to: null, label: i18n._(area), switcher: undefined }];
     if (crumb === undefined) return areaCrumbs;
     const label =
       crumb === projectNameCrumb
@@ -39,7 +48,8 @@ export function Breadcrumb() {
         : "param" in crumb
           ? String((match.params as Record<string, unknown>)[crumb.param] ?? "")
           : i18n._(crumb);
-    return [...areaCrumbs, { id: match.id, to: match.pathname, label }];
+    const switcher = typeof crumb === "object" && "param" in crumb ? crumb.switcher : undefined;
+    return [...areaCrumbs, { id: match.id, to: match.pathname, label, switcher }];
   });
   if (crumbs.length === 0) return null;
   return (
@@ -52,7 +62,9 @@ export function Breadcrumb() {
               {index > 0 ? (
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               ) : null}
-              {last ? (
+              {crumb.switcher ? (
+                <crumb.switcher value={crumb.label} current={last} />
+              ) : last ? (
                 <span aria-current="page" className="truncate font-medium" title={crumb.label}>
                   {crumb.label}
                 </span>

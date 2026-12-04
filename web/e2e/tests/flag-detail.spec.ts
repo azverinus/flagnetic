@@ -5,9 +5,10 @@ import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { managementClient, must, seedProject, unprotectProduction } from "../support/console";
 import {
   choose,
+  chooseEnvironment,
   chooseFromMore,
-  environmentLink,
-  flagPanel,
+  environmentPicker,
+  flagTab,
   openFlag,
   readConfiguration,
   readFlag,
@@ -17,10 +18,16 @@ import {
 } from "../support/flags";
 import { seededProject, viewer } from "../support/instance";
 
-const sheet = (page: Page) => page.getByRole("dialog", { name: "Edit definition" });
+const definition = (page: Page) => page.getByRole("region", { name: "Definition" });
+
+/** Opens the flag's settings, where its definition is edited for every environment. */
+async function openSettings(page: Page) {
+  await flagTab(page, "Settings").click();
+  await expect(definition(page)).toBeVisible();
+}
 
 test.describe("the flag's definition", () => {
-  test("edits the name, a variation and the tags from the definition sheet", async ({ page }) => {
+  test("edits the name, a variation and the tags from the flag's settings", async ({ page }) => {
     const project = await seedProject("flag-definition");
     // A variation's value is what production serves, which protection guards.
     await unprotectProduction(project);
@@ -28,15 +35,21 @@ test.describe("the flag's definition", () => {
     await openFlag(page, project, "checkout_variant");
     await expect(page.getByRole("heading", { name: "Checkout variant", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit definition" }).click();
-    await sheet(page).getByLabel("Name", { exact: true }).first().fill("Checkout experiment");
-    const second = sheet(page).getByRole("group", { name: "Variation 2" });
+    // The header's Edit opens the settings, where the definition is.
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${project}/flags/checkout_variant/settings$`),
+    );
+    await expect(flagTab(page, "Settings")).toHaveAttribute("aria-current", "page");
+    await definition(page).getByLabel("Name", { exact: true }).first().fill("Checkout experiment");
+    const second = definition(page).getByRole("group", { name: "Variation 2" });
     await second.getByLabel("Value").fill("treatment-b");
-    await sheet(page).getByLabel("Tags", { exact: true }).fill("checkout");
-    await sheet(page).getByLabel("Tags", { exact: true }).press("Enter");
-    await sheet(page).getByRole("button", { name: "Save definition" }).click();
+    await definition(page).getByLabel("Tags", { exact: true }).fill("checkout");
+    await definition(page).getByLabel("Tags", { exact: true }).press("Enter");
+    await definition(page).getByRole("button", { name: "Save definition" }).click();
 
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.getByText("The definition is saved.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Checkout experiment", level: 1 }),
     ).toBeVisible();
@@ -52,8 +65,8 @@ test.describe("the flag's definition", () => {
     const project = await seedProject("flag-definition-conflict");
     await seedFlag(project, stringFlag("checkout_variant", { name: "Checkout variant" }));
     await openFlag(page, project, "checkout_variant");
-    await page.getByRole("button", { name: "Edit definition" }).click();
-    await sheet(page)
+    await openSettings(page);
+    await definition(page)
       .getByLabel("Description", { exact: true })
       .first()
       .fill("Which checkout a visitor sees.");
@@ -68,9 +81,9 @@ test.describe("the flag's definition", () => {
         headers: { "If-Match": `"${before.version}"` },
       }),
     );
-    await sheet(page).getByRole("button", { name: "Save definition" }).click();
+    await definition(page).getByRole("button", { name: "Save definition" }).click();
 
-    const banner = sheet(page).getByRole("alert");
+    const banner = definition(page).getByRole("alert");
     // The suite's seeding token made the change, so the entry names it.
     await expect(banner).toContainText("bootstrap saved a change on");
     await expect(banner).toContainText(
@@ -78,7 +91,8 @@ test.describe("the flag's definition", () => {
     );
     await banner.getByRole("button", { name: "Keep my edits" }).click();
 
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.getByText("The definition is saved.")).toBeVisible();
+    await expect(banner).toHaveCount(0);
     const flag = await readFlag(project, "checkout_variant");
     expect(flag.name).toBe("Renamed meanwhile");
     expect(flag.description).toBe("Which checkout a visitor sees.");
@@ -88,8 +102,8 @@ test.describe("the flag's definition", () => {
     const project = await seedProject("flag-definition-reload");
     await seedFlag(project, stringFlag("checkout_variant", { name: "Checkout variant" }));
     await openFlag(page, project, "checkout_variant");
-    await page.getByRole("button", { name: "Edit definition" }).click();
-    await sheet(page).getByLabel("Name", { exact: true }).first().fill("Mine");
+    await openSettings(page);
+    await definition(page).getByLabel("Name", { exact: true }).first().fill("Mine");
 
     const before = await readFlag(project, "checkout_variant");
     must(
@@ -101,11 +115,13 @@ test.describe("the flag's definition", () => {
         headers: { "If-Match": `"${before.version}"` },
       }),
     );
-    await sheet(page).getByRole("button", { name: "Save definition" }).click();
-    await sheet(page).getByRole("button", { name: "Reload and lose my edits" }).click();
+    await definition(page).getByRole("button", { name: "Save definition" }).click();
+    await definition(page).getByRole("button", { name: "Reload and lose my edits" }).click();
 
-    await expect(sheet(page).getByRole("alert")).toHaveCount(0);
-    await expect(sheet(page).getByLabel("Name", { exact: true }).first()).toHaveValue("Theirs");
+    await expect(definition(page).getByRole("alert")).toHaveCount(0);
+    await expect(definition(page).getByLabel("Name", { exact: true }).first()).toHaveValue(
+      "Theirs",
+    );
     expect((await readFlag(project, "checkout_variant")).name).toBe("Theirs");
   });
 });
@@ -159,6 +175,28 @@ test.describe("archiving and deleting", () => {
     );
     expect((await readFlag(project, "payments_v2")).archived_at).toBeNull();
   });
+
+  test("archives and deletes a flag from the danger zone of its settings", async ({ page }) => {
+    const project = await seedProject("flag-danger-zone");
+    await seedFlag(project, stringFlag("checkout_variant"));
+    await openFlag(page, project, "checkout_variant");
+    await openSettings(page);
+
+    const zone = page.getByRole("region", { name: "Danger zone" });
+    const remove = zone.getByRole("button", { name: "Delete flag" });
+    await expect(remove).toHaveAttribute("aria-disabled", "true");
+    await expect(remove).toHaveAccessibleDescription(/Archive the flag before deleting it./);
+
+    await zone.getByRole("button", { name: "Archive flag" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Archive flag" }).click();
+    await expect(page.getByText("Archived", { exact: true })).toBeVisible();
+    await expect(zone.getByRole("button", { name: "Restore flag" })).toBeVisible();
+
+    await remove.click();
+    await page.getByLabel("Type checkout_variant to confirm").fill("checkout_variant");
+    await page.getByRole("dialog").getByRole("button", { name: "Delete flag" }).click();
+    await expect(page.getByText("The flag checkout_variant is deleted.")).toBeVisible();
+  });
 });
 
 test.describe("a member who may only read", () => {
@@ -167,9 +205,6 @@ test.describe("a member who may only read", () => {
     await seedFlag(seededProject.key, stringFlag(key));
     await openFlag(page, seededProject.key, key, { who: viewer });
 
-    const edit = page.getByRole("button", { name: "Edit definition" });
-    await expect(edit).toHaveAttribute("aria-disabled", "true");
-    await expect(edit).toHaveAccessibleDescription(/Needs the permission to edit flags/);
     await page.getByRole("button", { name: "More actions" }).click();
     const archive = page.getByRole("menuitem", { name: "Archive", exact: true });
     await expect(archive).toHaveAttribute("aria-disabled", "true");
@@ -180,6 +215,20 @@ test.describe("a member who may only read", () => {
     await expect(page.getByRole("combobox", { name: "Fallthrough variation" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
+
+    await openSettings(page);
+    await expect(definition(page).getByRole("status")).toContainText(
+      "Needs the permission to edit flags",
+    );
+    await expect(definition(page).getByLabel("Name", { exact: true }).first()).toBeDisabled();
+    await expect(definition(page).getByRole("button", { name: "Save definition" })).toBeDisabled();
+    const archiveFlag = page
+      .getByRole("region", { name: "Danger zone" })
+      .getByRole("button", { name: "Archive flag" });
+    await expect(archiveFlag).toHaveAttribute("aria-disabled", "true");
+    await expect(archiveFlag).toHaveAccessibleDescription(
+      /Needs the permission to archive and delete flags/,
+    );
   });
 });
 
@@ -237,11 +286,12 @@ test.describe("the configuration draft", () => {
     await openFlag(page, project, "checkout_variant");
 
     await choose(page, "Fallthrough variation", "treatment");
-    await environmentLink(page, "Staging").click();
+    await chooseEnvironment(page, "Staging");
     const leave = page.getByRole("dialog", { name: "Leave without saving?" });
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "Discard changes" }).click();
-    await expect(environmentLink(page, "Staging")).toHaveAttribute("aria-current", "page");
+    await expect(environmentPicker(page)).toContainText("Staging");
+    await expect(page).toHaveURL(/environment=staging/);
     await expect(bar(page)).toHaveCount(0);
   });
 
@@ -344,20 +394,62 @@ test.describe("the configuration draft", () => {
   });
 });
 
-test.describe("environments", () => {
+test.describe("tabs and environments", () => {
   test("opens an environment from the address and keeps it in the address", async ({ page }) => {
     const project = await seedProject("flag-tabs");
     await seedFlag(project, stringFlag("checkout_variant"));
     await openFlag(page, project, "checkout_variant", { environment: "production" });
 
-    await expect(environmentLink(page, "Production")).toHaveAttribute("aria-current", "page");
-    await environmentLink(page, "Staging").click();
-    await expect(page).toHaveURL(/environment=staging/);
-    await flagPanel(page).getByRole("link", { name: "History" }).click();
-    await expect(page).toHaveURL(/tab=history/);
+    // The flag's own address opens its targeting, in the environment it names.
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${project}/flags/checkout_variant/targeting\\?environment=production$`),
+    );
+    await expect(flagTab(page, "Targeting")).toHaveAttribute("aria-current", "page");
+    await expect(environmentPicker(page)).toContainText("Production");
+    await chooseEnvironment(page, "Staging");
+    await expect(page).toHaveURL(/targeting\?environment=staging$/);
+    await expect(environmentPicker(page)).toContainText("Staging");
+
+    await flagTab(page, "History").click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/history$/);
     await expect(page.getByRole("table", { name: "History of the flag" })).toBeVisible();
-    await environmentLink(page, "Development").click();
-    await expect(page).not.toHaveURL(/environment=|tab=/);
+    // The targeting opens again on the environment shown last.
+    await flagTab(page, "Targeting").click();
+    await expect(environmentPicker(page)).toContainText("Staging");
+  });
+
+  test("opens each tab at its own address", async ({ page }) => {
+    const project = await seedProject("flag-tab-addresses");
+    await seedFlag(project, stringFlag("checkout_variant"));
+    await openFlag(page, project, "checkout_variant");
+
+    await flagTab(page, "Environments").click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/environments$/);
+    await expect(page.getByRole("table", { name: "The flag in every environment" })).toBeVisible();
+    await page.getByRole("link", { name: "Open Staging" }).click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/targeting\?environment=staging$/);
+
+    await flagTab(page, "Evaluations").click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/evaluations/);
+    await expect(page.getByRole("group", { name: "Environment" })).toBeVisible();
+
+    await flagTab(page, "Settings").click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/settings$/);
+    await expect(definition(page)).toBeVisible();
+  });
+
+  test("opens an address from before the tabs had their own on the tab it meant", async ({
+    page,
+  }) => {
+    const project = await seedProject("flag-old-addresses");
+    await seedFlag(project, stringFlag("checkout_variant"));
+    await openFlag(page, project, "checkout_variant");
+
+    await page.goto(`/projects/${project}/flags/checkout_variant?tab=history`);
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${project}/flags/checkout_variant/history$`),
+    );
+    await expect(page.getByRole("table", { name: "History of the flag" })).toBeVisible();
   });
 
   test("tells a missing flag from an error", async ({ page }) => {
@@ -369,19 +461,19 @@ test.describe("environments", () => {
 
 test.describe("accessibility", () => {
   for (const theme of ["light", "dark"] as const) {
-    test(`the flag page and its definition sheet have no serious violation in the ${theme} theme`, async ({
+    test(`the flag page and its settings have no serious violation in the ${theme} theme`, async ({
       page,
     }) => {
       await useTheme(page, theme);
       const project = await seedProject(`flag-axe-${theme}`);
       await seedFlag(project, stringFlag("checkout_variant", { tags: ["checkout"] }));
       await openFlag(page, project, "checkout_variant");
-      await expect(environmentLink(page, "Development")).toBeVisible();
+      await expect(environmentPicker(page)).toContainText("Development");
       await expectNoSeriousViolations(page, `flag page (${theme})`);
 
-      await page.getByRole("button", { name: "Edit definition" }).click();
+      await openSettings(page);
       await choose(page, "Lifetime", "Permanent");
-      await expectNoSeriousViolations(page, `definition sheet (${theme})`);
+      await expectNoSeriousViolations(page, `flag settings (${theme})`);
     });
   }
 });

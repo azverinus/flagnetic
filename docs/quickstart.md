@@ -160,7 +160,7 @@ curl -s -X PUT http://localhost:8080/api/v1/projects/quickstart/flags/new_checko
   -d '{"on": true, "off_variation": "false", "fallthrough": "true"}'
 ```
 
-Within a couple of seconds the program prints `new_checkout: true`, with no restart and no polling of yours: the SDK holds a [ruleset stream](sdks/stream.md) open and fetches the new ruleset when a replica announces it. In the console, the same change is made on the flag's `development` tab. Send the same request with `"on": false` and `If-Match: 2` to switch it off again.
+Within a couple of seconds the program prints `new_checkout: true`, with no restart and no polling of yours: the SDK holds a [ruleset stream](sdks/stream.md) open and fetches the new ruleset when a replica announces it. In the console, the same change is made on the flag's **Targeting** tab with `development` chosen. Send the same request with `"on": false` and `If-Match: 2` to switch it off again.
 
 ## Where to go next
 

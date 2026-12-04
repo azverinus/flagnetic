@@ -303,6 +303,7 @@ msgstr ""
 msgid "{n, plural, one {# change request} other {# change requests}}"
 msgstr ""
 
+#: src/components/flag-history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "{n, plural, one {# change} other {# changes}}"
 msgstr ""
@@ -410,6 +411,7 @@ msgid "{name} is not signed in anywhere."
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "{name} is protected, so a copy is not written into it: it would change what its SDKs receive without a review."
 msgstr ""
 
@@ -547,6 +549,18 @@ msgstr ""
 
 #: src/components/project-overview.tsx
 msgid "{temporary} temporary · {stale} stale"
+msgstr ""
+
+#: src/components/copy-configuration-dialog.tsx
+msgid "{to} is protected, so a copy is not written into it: it would change what its SDKs receive without a review."
+msgstr ""
+
+#: src/components/copy-configuration-dialog.tsx
+msgid "{to} takes the rules of {from} with their identifiers and salts, its prerequisites and its off and fallthrough variations. {to} stays off."
+msgstr ""
+
+#: src/components/copy-configuration-dialog.tsx
+msgid "{to} takes the rules of {from} with their identifiers and salts, its prerequisites and its off and fallthrough variations. {to} stays on."
 msgstr ""
 
 #: src/components/compare-environments.tsx
@@ -1065,6 +1079,7 @@ msgstr ""
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
 #: src/components/expandable-history.tsx
+#: src/components/flag-history.tsx
 msgid "Action"
 msgstr ""
 
@@ -1076,6 +1091,7 @@ msgstr ""
 #: src/components/overrides-section.tsx
 #: src/components/row-dialogs.tsx
 #: src/components/sink-recovery.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Actions"
 msgstr ""
 
@@ -1103,6 +1119,7 @@ msgstr ""
 #: src/components/audit-entry-sheet.tsx
 #: src/components/audit-log.tsx
 #: src/components/expandable-history.tsx
+#: src/components/flag-history.tsx
 msgid "Actor"
 msgstr ""
 
@@ -1287,7 +1304,7 @@ msgstr ""
 msgid "An environment is protected, so the conditions and whether the segment is private are proposed for review; they apply to every environment once approved. Its name and description, when edited, are saved at once."
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "An environment is protected, so the variations and automatic exposure are proposed for review; they apply to every environment once approved. The other fields edited here are saved at once."
 msgstr ""
 
@@ -1457,7 +1474,7 @@ msgstr ""
 msgid "Applies at"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "Applies to the flag in every environment."
 msgstr ""
 
@@ -1498,12 +1515,12 @@ msgid "Approved by {name}"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "Archive"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "Archive {key}"
 msgstr ""
 
@@ -1516,19 +1533,28 @@ msgstr ""
 msgid "Archive experiment"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Archive flag"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "Archive the flag before deleting it."
 msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Archive the flag first; only an archived flag can be deleted."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "Archive this flag"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/flags-panel.tsx
 #: src/lib/experiments.ts
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Archived"
 msgstr ""
 
@@ -1727,7 +1753,7 @@ msgid "Authorization endpoint"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "Automatic exposure"
 msgstr ""
 
@@ -1986,6 +2012,7 @@ msgid "Changing it signs out every other device you are signed in on; this one s
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
 msgid "Chart"
 msgstr ""
 
@@ -2188,10 +2215,6 @@ msgstr ""
 msgid "Choose an auth provider."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
-msgid "Choose an environment"
-msgstr ""
-
 #: src/components/rule-editor.tsx
 msgid "Choose an experiment"
 msgstr ""
@@ -2274,6 +2297,7 @@ msgid "Choose true or false."
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/components/copy-configuration-dialog.tsx
 msgid "Choose two different environments."
 msgstr ""
 
@@ -2403,7 +2427,7 @@ msgid "Compare 2 to 50 variations."
 msgstr ""
 
 #: src/components/compare-environments.tsx
-#: src/components/flag-panel.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Compare environments"
 msgstr ""
 
@@ -2518,6 +2542,7 @@ msgstr ""
 msgid "Copied {from} to {path}"
 msgstr ""
 
+#: src/components/copy-key.tsx
 #: src/components/copyable-value.tsx
 #: src/components/experiment-assignment.tsx
 #: src/components/ui/reveal-secret.tsx
@@ -2543,7 +2568,20 @@ msgid "Copy {source} into {to}"
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/components/copy-configuration-dialog.tsx
 msgid "Copy configuration"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
+msgid "Copy configuration from…"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
+msgid "Copy from…"
+msgstr ""
+
+#: src/components/copy-key.tsx
+msgid "Copy key"
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
@@ -2782,6 +2820,7 @@ msgstr ""
 msgid "Declaring {key} makes it usable in rules. Its type is fixed once declared."
 msgstr ""
 
+#: src/components/flag-definition-card.tsx
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
@@ -2796,12 +2835,12 @@ msgstr ""
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
+#: src/components/flag-lifecycle.tsx
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 #: src/components/webhook-list.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete"
@@ -2809,9 +2848,9 @@ msgstr ""
 
 #: src/components/delete-project.tsx
 #: src/components/experiment-transitions.tsx
+#: src/components/flag-lifecycle.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete {key}"
@@ -2843,7 +2882,8 @@ msgstr ""
 msgid "Delete experiment"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Delete flag"
 msgstr ""
 
@@ -2873,6 +2913,10 @@ msgstr ""
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "delete the project"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "Delete this flag"
 msgstr ""
 
 #: src/components/delete-project.tsx
@@ -2921,7 +2965,7 @@ msgstr ""
 
 #: src/components/attribute-form.tsx
 #: src/components/change-request-actions.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/propose-dialog.tsx
 #: src/components/segment-create-dialog.tsx
@@ -2952,7 +2996,6 @@ msgid "Detail"
 msgstr ""
 
 #: src/components/experiment-panel.tsx
-#: src/components/flag-panel.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Details"
 msgstr ""
@@ -3189,6 +3232,7 @@ msgstr ""
 #: src/components/change-request-actions.tsx
 #: src/components/member-actions.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Edit"
 msgstr ""
@@ -3209,11 +3253,6 @@ msgstr ""
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "edit and run experiments"
-msgstr ""
-
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
-msgid "Edit definition"
 msgstr ""
 
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
@@ -3611,7 +3650,7 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Environment"
@@ -3642,7 +3681,6 @@ msgid "Environment updated"
 msgstr ""
 
 #: src/components/area-screens.ts
-#: src/components/flag-panel.tsx
 #: src/components/import-project.tsx
 #: src/components/project-overview.tsx
 #: src/components/projects-table.tsx
@@ -3652,11 +3690,11 @@ msgstr ""
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/environments/route.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Environments"
 msgstr ""
 
 #: src/components/experiment-panel.tsx
-#: src/components/flag-panel.tsx
 msgid "Environments and details"
 msgstr ""
 
@@ -3702,7 +3740,12 @@ msgid "Evaluation summaries"
 msgstr ""
 
 #: src/components/flag-evaluations.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Evaluations"
+msgstr ""
+
+#: src/components/flag-evaluations.tsx
+msgid "Evaluations <0/>"
 msgstr ""
 
 #: src/components/flag-evaluations.tsx
@@ -3821,6 +3864,7 @@ msgstr ""
 msgid "Every earlier link for {name} stops working. The new one is shown once."
 msgstr ""
 
+#: src/components/flag-history.tsx
 #: src/lib/sinks.ts
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
@@ -3915,7 +3959,7 @@ msgstr ""
 msgid "Expected end changed from {before} to {after}."
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Expected removal"
 msgstr ""
@@ -3937,6 +3981,7 @@ msgstr ""
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Experiment"
 msgstr ""
 
@@ -4143,6 +4188,10 @@ msgstr ""
 msgid "Find environment"
 msgstr ""
 
+#: src/components/flag-switcher.tsx
+msgid "Find flag"
+msgstr ""
+
 #: src/lib/stale-flags.ts
 msgid "Finished rollout"
 msgstr ""
@@ -4184,12 +4233,12 @@ msgstr ""
 #: src/components/experiment-panel.tsx
 #: src/components/experiments-panel.tsx
 #: src/components/firebase-wizard.tsx
-#: src/components/flag-panel.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
@@ -4202,6 +4251,10 @@ msgstr ""
 
 #: src/components/prerequisites-section.tsx
 msgid "Flag (prerequisite {position})"
+msgstr ""
+
+#: src/components/flag-switcher.tsx
+msgid "Flag {value}: switch flag"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -4232,7 +4285,7 @@ msgstr ""
 msgid "Flag key"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Flag not found"
 msgstr ""
 
@@ -4246,6 +4299,7 @@ msgstr ""
 
 #: src/components/area-screens.ts
 #: src/components/firebase-wizard.tsx
+#: src/components/flag-switcher.tsx
 #: src/components/import-project.tsx
 #: src/components/project-overview.tsx
 #: src/components/projects-table.tsx
@@ -4316,6 +4370,11 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#: src/components/copy-configuration-dialog.tsx
+msgctxt "the environment a configuration is copied from"
+msgid "From"
+msgstr ""
+
 #: src/components/sink-actions.tsx
 msgid "From a time: also the events received since then, still within retention."
 msgstr ""
@@ -4374,7 +4433,7 @@ msgstr ""
 msgid "Go to the experiments"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Go to the flags"
 msgstr ""
 
@@ -4494,8 +4553,7 @@ msgstr ""
 msgid "Healthy"
 msgstr ""
 
-#: src/components/flag-panel.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "History"
@@ -4682,6 +4740,11 @@ msgstr ""
 
 #: src/components/webhook-list.tsx
 msgid "Instance webhooks"
+msgstr ""
+
+#: src/components/copy-configuration-dialog.tsx
+msgctxt "the environment a configuration is copied into"
+msgid "Into"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -4915,7 +4978,7 @@ msgid "Keep editing"
 msgstr ""
 
 #: src/components/conflict-banner.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
@@ -4936,8 +4999,7 @@ msgstr ""
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-panel.tsx
 #: src/components/experiment-transitions.tsx
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/projects-table.tsx
 #: src/components/sdk-inventory.tsx
@@ -5033,6 +5095,7 @@ msgstr ""
 msgid "Last delivery <0/>"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Last evaluated"
 msgstr ""
@@ -5120,7 +5183,7 @@ msgstr ""
 msgid "Leave without saving?"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Left empty, 90 days from today"
 msgstr ""
@@ -5149,8 +5212,7 @@ msgstr ""
 msgid "Letters, digits, ., - and _, at most 64."
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Lifetime"
@@ -5559,7 +5621,7 @@ msgstr ""
 #: src/components/create-from-document.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
@@ -5741,7 +5803,6 @@ msgstr ""
 msgid "Newest entries"
 msgstr ""
 
-#: src/components/flag-history.tsx
 #: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -5784,6 +5845,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "No certificate rotation is pending: start one first."
+msgstr ""
+
+#: src/components/flag-history.tsx
+msgid "No change matches these filters."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -5864,6 +5929,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "No flag matches these filters."
+msgstr ""
+
+#: src/components/flag-switcher.tsx
+msgid "No flag matches."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
@@ -6067,9 +6136,9 @@ msgstr ""
 
 #: src/components/compare-environments.tsx
 #: src/components/firebase-wizard.tsx
-#: src/components/flag-panel.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "None"
 msgstr ""
 
@@ -6307,6 +6376,10 @@ msgstr ""
 msgid "Only an active key can be rotated. This one was rotated or revoked."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "Only an archived flag can be deleted. Its configuration in every environment goes with it; its audit entries stay."
+msgstr ""
+
 #: src/routes/_signed-in/admin/route.tsx
 msgid "Only an instance admin can open it."
 msgstr ""
@@ -6323,7 +6396,13 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
+msgctxt "verb on a button"
+msgid "Open"
+msgstr ""
+
 #: src/components/sink-banner.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Open {name}"
 msgstr ""
 
@@ -6333,6 +6412,10 @@ msgstr ""
 
 #: src/components/webhook-deliveries.tsx
 msgid "Open the {type} delivery"
+msgstr ""
+
+#: src/components/flag-history.tsx
+msgid "Open the audit entry"
 msgstr ""
 
 #: src/components/audit-entity-link.tsx
@@ -6463,8 +6546,7 @@ msgstr ""
 #. The name of a built-in role.
 #: src/components/experiment-fields.tsx
 #: src/components/experiments-panel.tsx
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/flags-panel.tsx
 #: src/lib/access-names.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
@@ -6631,9 +6713,9 @@ msgstr ""
 msgid "permanent"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Permanent"
 msgstr ""
@@ -6704,7 +6786,7 @@ msgid "Prerequisites"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Press Enter after each tag"
 msgstr ""
@@ -6721,7 +6803,6 @@ msgstr ""
 msgid "Preview the import"
 msgstr ""
 
-#: src/components/flag-history.tsx
 #: src/components/ui/list-footer.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -7066,7 +7147,7 @@ msgid "Rejected by {name}"
 msgstr ""
 
 #: src/components/conflict-banner.tsx
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
@@ -7202,6 +7283,10 @@ msgstr ""
 msgid "Replace the overrides of {to} with those of {source}"
 msgstr ""
 
+#: src/components/copy-configuration-dialog.tsx
+msgid "Replace the overrides of the target with those of the source"
+msgstr ""
+
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
 #: src/routes/_signed-in/projects/$project/sinks/$sink/replay.tsx
@@ -7260,16 +7345,21 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "Restore"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "Restore {key}"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Restore flag"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "Restore this flag"
 msgstr ""
 
 #: src/components/structural-diff-view.tsx
@@ -7315,6 +7405,10 @@ msgstr ""
 
 #: src/components/flag-history.tsx
 msgid "Revert to version {version}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
+msgid "Revert…"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -7412,6 +7506,7 @@ msgstr ""
 #: src/components/rule-editor.tsx
 #: src/components/tester-panel.tsx
 #: src/components/ui/state-cell.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rollout"
 msgstr ""
 
@@ -7506,6 +7601,7 @@ msgstr ""
 
 #: src/components/rule-editor.tsx
 #: src/components/ui/state-cell.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rules"
 msgstr ""
 
@@ -7586,7 +7682,7 @@ msgstr ""
 msgid "Save anyway"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "Save definition"
 msgstr ""
 
@@ -7679,11 +7775,12 @@ msgstr ""
 msgid "SDKs"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "SDKs receive the flag again, configured in every environment as it was left."
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "SDKs record an exposure after every evaluation whose result carries an experiment"
 msgstr ""
 
@@ -7699,7 +7796,11 @@ msgstr ""
 msgid "SDKs seen, 24 h"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
+msgid "SDKs stop receiving it in every environment and code falls back to its default. It can be restored later."
+msgstr ""
+
+#: src/components/flag-lifecycle.tsx
 msgid "SDKs stop receiving the flag in every environment and code falls back to its default. It can be restored later; refused while another flag requires it."
 msgstr ""
 
@@ -7876,7 +7977,7 @@ msgid "serves the winner, its conditions kept"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
 msgid "Serving"
 msgstr ""
 
@@ -7935,6 +8036,7 @@ msgstr ""
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 #: src/routes/_signed-in/admin/webhooks/$webhook/settings.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/sinks/$sink/settings.tsx
 #: src/routes/_signed-in/projects/$project/webhooks/$webhook/settings.tsx
 msgid "Settings"
@@ -7962,10 +8064,6 @@ msgstr ""
 
 #: src/components/experiments-panel.tsx
 msgid "Show"
-msgstr ""
-
-#: src/components/flag-evaluations.tsx
-msgid "Show as table"
 msgstr ""
 
 #: src/components/flags-panel.tsx
@@ -8281,6 +8379,7 @@ msgstr ""
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "State"
 msgstr ""
 
@@ -8459,6 +8558,7 @@ msgid "System follows your device's setting."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
 msgid "Table"
 msgstr ""
 
@@ -8486,8 +8586,7 @@ msgstr ""
 
 #: src/components/experiment-fields.tsx
 #: src/components/firebase-wizard.tsx
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -8499,6 +8598,7 @@ msgid "Taking you to {leaving} to sign in…"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Targeting"
 msgstr ""
 
@@ -8510,15 +8610,15 @@ msgstr ""
 msgid "temporary"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Temporary"
 msgstr ""
 
-#: src/components/flag-panel.tsx
-msgid "Temporary, to be removed by {expected}"
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
+msgid "Temporary until {expected}"
 msgstr ""
 
 #: src/components/sink-actions.tsx
@@ -8533,7 +8633,7 @@ msgstr ""
 msgid "Test connection"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Tester"
 msgstr ""
 
@@ -8607,6 +8707,10 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 msgid "The browser could not read the file."
+msgstr ""
+
+#: src/components/copy-key.tsx
+msgid "The browser refused the clipboard. Select the key and copy it by hand."
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
@@ -8691,8 +8795,16 @@ msgstr ""
 msgid "The configuration in {name}, now at version {now}, becomes again what version {version} was: on or off, its variations, overrides, prerequisites and rules, with the rules' identifiers and salts, so rollouts keep their units."
 msgstr ""
 
+#: src/components/copy-configuration-dialog.tsx
+msgid "The configuration of {from} is copied into {to}."
+msgstr ""
+
 #: src/components/compare-environments.tsx
 msgid "The configuration of {source} is copied into {to}."
+msgstr ""
+
+#: src/components/copy-configuration-dialog.tsx
+msgid "The configuration of one environment is written into another at once. Overrides stay as they are unless you replace them."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -8727,7 +8839,7 @@ msgstr ""
 msgid "The decision note is saved."
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 msgid "The definition is saved."
 msgstr ""
 
@@ -8792,11 +8904,11 @@ msgstr ""
 msgid "The environment already has 10 active keys of this kind. Revoke one, or wait for a rotated one to end, first."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
 msgid "The environment is protected, so overrides are not added or removed here: each would change what its SDKs receive without a review."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
 msgid "The environment is protected: changes to its configuration are proposed as change requests and go live once approved and applied."
 msgstr ""
 
@@ -8897,8 +9009,8 @@ msgstr ""
 msgid "the flag {key}"
 msgstr ""
 
+#: src/components/flag-lifecycle.tsx
 #: src/lib/experiment-transitions.ts
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 msgid "The flag {key} is archived."
 msgstr ""
 
@@ -8906,15 +9018,15 @@ msgstr ""
 msgid "The flag {key} is created."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "The flag {key} is deleted."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "The flag {key} is restored."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "The flag and its configuration in every environment are deleted. This cannot be taken back; its audit entries stay."
 msgstr ""
 
@@ -8935,13 +9047,19 @@ msgstr ""
 msgid "The flag has no such variation."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
+msgid "The flag in every environment"
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The flag is archived; choose one that is not."
 msgstr ""
 
 #: src/components/flag-history.tsx
 #: src/lib/problem-messages.ts
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
 msgid "The flag is archived. Restore it to change its configurations."
 msgstr ""
 
@@ -8953,7 +9071,7 @@ msgstr ""
 msgid "The flag is off here: the off variation is served."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/components/flag-lifecycle.tsx
 msgid "The flag is on in {names}, which is protected, so archiving or restoring it would change what its SDKs receive. Switch it off there first."
 msgstr ""
 
@@ -8963,6 +9081,10 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 msgid "The flags are on here, serving what the template says; every other environment gets them off, serving the default"
+msgstr ""
+
+#: src/components/flag-switcher.tsx
+msgid "The flags could not be read."
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -9085,7 +9207,7 @@ msgstr ""
 msgid "The member accountable for the experiment"
 msgstr ""
 
-#: src/components/flag-definition-sheet.tsx
+#: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "The member accountable for the flag"
 msgstr ""
@@ -9255,7 +9377,7 @@ msgstr ""
 msgid "The project has no experiment with this key. It may have been deleted."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/flags/$flag.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "The project has no flag with this key. It may have been deleted."
 msgstr ""
 
@@ -10071,8 +10193,7 @@ msgstr ""
 #: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/firebase-wizard.tsx
-#: src/components/flag-definition-sheet.tsx
-#: src/components/flag-panel.tsx
+#: src/components/flag-definition-card.tsx
 #: src/components/flags-panel.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
@@ -10403,6 +10524,7 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
+#: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
 msgid "View"
 msgstr ""
 

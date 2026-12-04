@@ -1,6 +1,5 @@
 import type { Flag, FlagEvaluationDay } from "@flagnetic/api";
 import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { rangeOf } from "@/lib/daily-counts";
@@ -20,7 +19,11 @@ const flag = {
 
 beforeEach(() => activateForTests("en"));
 
-function renderEvaluations(items: FlagEvaluationDay[], environment = "production") {
+function renderEvaluations(
+  items: FlagEvaluationDay[],
+  environment = "production",
+  view: "chart" | "table" = "chart",
+) {
   const server = fakeServer({
     [`GET /projects/checkout/flags/checkout_cta/environments/${environment}/evaluations`]: {
       status: 200,
@@ -32,8 +35,9 @@ function renderEvaluations(items: FlagEvaluationDay[], environment = "production
       project="checkout"
       flag={flag}
       environment={environment}
+      environmentName={environment === "production" ? "Production" : "Development"}
       days={7}
-      onDays={() => {}}
+      view={view}
     />,
   );
   return server;
@@ -50,15 +54,15 @@ describe("a flag's evaluations in an environment", () => {
     expect(asked.get("from")).toBe(rangeOf(new Date(), 7).from);
   });
 
-  it("says when an SDK last evaluated it there", async () => {
+  it("says when an SDK last evaluated it there, on the card of what SDKs reported", async () => {
     renderEvaluations([]);
-    const section = await screen.findByRole("region", { name: "Evaluations" });
+    const section = await screen.findByRole("region", { name: "Reported by SDKs · Production" });
     expect(within(section).getByText(/Last evaluated by an SDK/)).toHaveTextContent("2026");
   });
 
   it("says never when no SDK evaluated it there", async () => {
     renderEvaluations([], "development");
-    const section = await screen.findByRole("region", { name: "Evaluations" });
+    const section = await screen.findByRole("region", { name: "Reported by SDKs · Development" });
     expect(within(section).getByText("Never")).toBeVisible();
   });
 
@@ -85,11 +89,14 @@ describe("a flag's evaluations in an environment", () => {
   });
 
   it("lists every count by source, variation and reason as a table", async () => {
-    renderEvaluations([
-      { day: today, source: "sdk", variation: null, reason: "error", evaluations: 2 },
-    ]);
-    await userEvent.click(await screen.findByText("Show as table"));
-    const row = screen.getByRole("row", { name: /error/ });
+    renderEvaluations(
+      [{ day: today, source: "sdk", variation: null, reason: "error", evaluations: 2 }],
+      "production",
+      "table",
+    );
+    const section = await screen.findByRole("region", { name: "Evaluations · Production" });
+    expect(within(section).getByText(/Last evaluated by an SDK/)).toHaveTextContent("2026");
+    const row = within(section).getByRole("row", { name: /error/ });
     expect(row).toHaveTextContent("Reported by SDKs");
     expect(row).toHaveTextContent("No variation");
     expect(row).toHaveTextContent("2");

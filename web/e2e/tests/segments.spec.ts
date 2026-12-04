@@ -200,7 +200,7 @@ test.describe("segments", () => {
     await page.getByRole("link", { name: "Used by", exact: true }).click();
     await expect(page.getByRole("link", { name: "gated-checkout" })).toHaveAttribute(
       "href",
-      `/projects/${project}/flags/gated-checkout?environment=development`,
+      `/projects/${project}/flags/gated-checkout/targeting?environment=development`,
     );
     await expect(page.getByText("1 use in 1 flag")).toBeVisible();
 

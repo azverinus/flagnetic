@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { seedProject, signIn, unprotectProduction } from "../support/console";
 import {
-  environmentLink,
-  flagPanel,
+  environmentChoice,
+  environmentPicker,
   openFlag,
   seedFlag,
   stringFlag,
@@ -55,10 +55,12 @@ test.describe("protected environments", () => {
     await seedFlag(project, stringFlag("checkout_variant"));
     await openFlag(page, project, "checkout_variant");
 
-    await expect(
-      flagPanel(page).getByRole("link", { name: /^Production\s*Protected/ }),
-    ).toBeVisible();
-    await expect(environmentLink(page, "Staging")).not.toContainText("Protected");
+    await environmentPicker(page).click();
+    await expect(environmentChoice(page, "Production")).toHaveAccessibleName(
+      /^Production\s*Protected/,
+    );
+    await expect(environmentChoice(page, "Staging")).not.toHaveAccessibleName(/Protected/);
+    await page.keyboard.press("Escape");
 
     await page.goto(`/projects/${project}/flags`);
     await expect(page.getByRole("radio", { name: "Production (protected)" })).toBeVisible();

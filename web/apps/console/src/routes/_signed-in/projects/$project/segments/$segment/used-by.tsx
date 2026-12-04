@@ -44,7 +44,7 @@ function SegmentUsedBy() {
         cell: ({ row }) =>
           row.original.kind === "flag" ? (
             <Link
-              to="/projects/$project/flags/$flag"
+              to="/projects/$project/flags/$flag/targeting"
               params={{ project, flag: row.original.key }}
               search={row.original.environment ? { environment: row.original.environment } : {}}
               className="font-mono text-[12.5px] underline-offset-4 hover:underline"

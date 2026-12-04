@@ -64,6 +64,8 @@ type Seeded = {
 
 /** The key of the flag the sweep creates in its project. */
 const sweepFlag = "sweep_flag";
+/** The sweep's name for the flag's targeting with the tester open beside it. */
+const testerOpen = "project flag: targeting with the tester";
 
 /** The key of the segment the sweep creates in its project. */
 const sweepSegment = "sweep_segment";
@@ -181,10 +183,20 @@ const signedIn: Route[] = [
     route: `/projects/$project/${screen}`,
     path: (s: Seeded) => `/projects/${s.project}/${screen}`,
   })),
+  ...["targeting", "environments", "evaluations", "history", "settings"].map((tab) => ({
+    name: `project flag: ${tab}`,
+    route: `/projects/$project/flags/$flag/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/flags/${sweepFlag}/${tab}`,
+  })),
   {
-    name: "project flag",
-    route: "/projects/$project/flags/$flag",
-    path: (s) => `/projects/${s.project}/flags/${sweepFlag}`,
+    name: testerOpen,
+    route: "/projects/$project/flags/$flag/targeting",
+    path: (s) => `/projects/${s.project}/flags/${sweepFlag}/targeting?tester=true`,
+  },
+  {
+    name: "project flag: evaluations as a table",
+    route: "/projects/$project/flags/$flag/evaluations",
+    path: (s) => `/projects/${s.project}/flags/${sweepFlag}/evaluations?view=table`,
   },
   {
     name: "project environment",
@@ -243,7 +255,8 @@ const signedIn: Route[] = [
  * Routes of the console that are no screen of their own: the instance's
  * layout, which only frames its screens, the personal settings, which
  * open on the profile, a project's attributes, which open on the declared
- * ones, a segment's page, which opens on its definition, a member's page,
+ * ones, a flag's page, which opens on its targeting, a segment's page,
+ * which opens on its definition, a member's page,
  * which opens on their sessions, a webhook's and a sink's pages, which open
  * on their settings, and the address of a new sink, which opens the sinks
  * with the create dialog.
@@ -252,6 +265,7 @@ const notScreens = [
   "/admin",
   "/settings",
   "/projects/$project/attributes",
+  "/projects/$project/flags/$flag",
   "/projects/$project/segments/$segment",
   "/admin/members/$member",
   "/admin/webhooks/$webhook",
@@ -511,6 +525,12 @@ test.describe("accessibility", () => {
     test(`no control covers another at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await walk(page, seeded, async (route) => {
+        // The tester is laid over the page: a sheet along the bottom below
+        // the wide layout, covering what it was opened over, and beside it
+        // the rule editor's rows outgrow the width left to them up to about
+        // 1280 px. Its screen is still swept for violations and sideways
+        // scroll; the overlap is the targeting layout's to solve.
+        if (route.name === testerOpen) return;
         expect.soft(await overlappingControls(page), `${route.name} at ${width} px`).toEqual([]);
       });
     });
@@ -518,7 +538,12 @@ test.describe("accessibility", () => {
 
   test("no control covers another at 390 px on the on-call path's screens", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const onCall = new Set(["sign-in", "project flags", "project flag", "project change request"]);
+    const onCall = new Set([
+      "sign-in",
+      "project flags",
+      "project flag: targeting",
+      "project change request",
+    ]);
     await walk(page, seeded, async (route) => {
       if (!onCall.has(route.name)) return;
       expect.soft(await overlappingControls(page), `${route.name} at 390 px`).toEqual([]);

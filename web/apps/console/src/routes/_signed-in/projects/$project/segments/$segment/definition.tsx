@@ -332,7 +332,7 @@ function SegmentEditor({
         <li key={`${usage.kind}/${usage.key}/${usage.environment ?? ""}`}>
           {usage.kind === "flag" ? (
             <Link
-              to="/projects/$project/flags/$flag"
+              to="/projects/$project/flags/$flag/targeting"
               params={{ project, flag: usage.key }}
               search={usage.environment ? { environment: usage.environment } : {}}
               className="font-mono underline-offset-4 hover:underline"

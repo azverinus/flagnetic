@@ -1,9 +1,9 @@
 import type { EvaluationSource, Flag, FlagEvaluationDay } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useMemo } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 
-import { DailyChart, DayRangePicker } from "@/components/daily-chart";
+import { DailyChart } from "@/components/daily-chart";
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -22,29 +22,34 @@ import { flagEvaluationsQuery } from "@/lib/queries";
 export type FlagEvaluationsProps = {
   project: string;
   flag: Flag;
+  /** The environment counted, by key. */
   environment: string;
+  /** Its name, which each card's title carries. */
+  environmentName: string;
   days: DayRange;
-  onDays: (days: DayRange) => void;
+  /** Charts per source, or every count as a table. */
+  view: "chart" | "table";
 };
 
 /**
  * Whether code still reads the flag in one environment: when an SDK last
  * evaluated it, and its evaluations per UTC day over a range, what SDKs
- * reported apart from the remote evaluations the server answered. The two
- * are never added up: a client SDK is sent every flag whether its
- * application reads it or not, so only what SDKs report shows the flag is
- * read.
+ * reported apart from the remote evaluations the server answered, as a
+ * chart of each or as one table. The two are never added up: a client
+ * SDK is sent every flag whether its application reads it or not, so
+ * only what SDKs report shows the flag is read.
  */
 export function FlagEvaluations({
   project,
   flag,
   environment,
+  environmentName,
   days,
-  onDays,
+  view,
 }: FlagEvaluationsProps) {
   const { t } = useLingui();
-  const heading = useId();
-  // The range ends on the UTC day the section opened on.
+  const tableHeading = useId();
+  // The range ends on the UTC day the tab opened on.
   const range = useMemo(() => rangeOf(new Date(), days), [days]);
   const evaluations = useQuery(flagEvaluationsQuery(project, flag.key, environment, range));
   const variations = useMemo(() => flag.variations.map((variation) => variation.key), [flag]);
@@ -53,13 +58,23 @@ export function FlagEvaluations({
     [evaluations.data, range, variations],
   );
   const variationName = (key: string) => (key === noVariation ? t`No variation` : key);
+  const lastEvaluated = (
+    <Trans>
+      Last evaluated by an SDK: <Moment value={lastEvaluatedIn(flag.last_evaluated, environment)} />
+    </Trans>
+  );
   const sourceText: Record<
     EvaluationSource,
-    { title: string; description: string; empty: string }
+    { title: string; description: ReactNode; empty: string }
   > = {
     sdk: {
       title: t`Reported by SDKs`,
-      description: t`What SDKs counted evaluating in the application, per UTC day the server received their summaries.`,
+      description: (
+        <>
+          {t`What SDKs counted evaluating in the application, per UTC day the server received their summaries.`}{" "}
+          {lastEvaluated}
+        </>
+      ),
       empty: t`No SDK reported evaluating the flag here in these days.`,
     },
     remote_evaluation: {
@@ -69,54 +84,89 @@ export function FlagEvaluations({
     },
   };
 
+  if (evaluations.isError) {
+    return <QueryError error={evaluations.error} onRetry={() => void evaluations.refetch()} />;
+  }
+  if (evaluations.data === undefined) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy>
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+  if (view === "table") {
+    return (
+      <Card aria-labelledby={tableHeading}>
+        <CardHeader
+          titleId={tableHeading}
+          title={
+            <Trans>
+              Evaluations <ScopeName name={environmentName} />
+            </Trans>
+          }
+          description={lastEvaluated}
+        />
+        <CardContent>
+          <EvaluationsTable
+            items={evaluations.data.items}
+            sourceName={(source) => sourceText[source].title}
+            variationName={(variation) => variationName(variation ?? noVariation)}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <>
+      {evaluationSources.map((source) => (
+        <SourceCard
+          key={source}
+          title={sourceText[source].title}
+          environmentName={environmentName}
+          description={sourceText[source].description}
+        >
+          <DailyChart
+            label={sourceText[source].title}
+            stacked={series[source]}
+            nameOf={variationName}
+            empty={sourceText[source].empty}
+          />
+        </SourceCard>
+      ))}
+    </>
+  );
+}
+
+/** The environment a card is about, after its title. */
+function ScopeName({ name }: { name: string }) {
+  return <span className="font-normal text-muted-foreground">· {name}</span>;
+}
+
+function SourceCard({
+  title,
+  environmentName,
+  description,
+  children,
+}: {
+  title: string;
+  environmentName: string;
+  description: ReactNode;
+  children: ReactNode;
+}) {
+  const heading = useId();
   return (
     <Card aria-labelledby={heading}>
       <CardHeader
         titleId={heading}
-        title={<Trans>Evaluations</Trans>}
-        description={
-          <Trans>
-            Last evaluated by an SDK:{" "}
-            <Moment value={lastEvaluatedIn(flag.last_evaluated, environment)} />
-          </Trans>
-        }
-        actions={<DayRangePicker value={days} onChange={onDays} />}
-      />
-      <CardContent>
-        {evaluations.isError ? (
-          <QueryError error={evaluations.error} onRetry={() => void evaluations.refetch()} />
-        ) : evaluations.data === undefined ? (
-          <div className="flex flex-col gap-3" aria-busy>
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : (
+        title={
           <>
-            {evaluationSources.map((source) => (
-              <div key={source} className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{sourceText[source].title}</h3>
-                <p className="text-sm text-muted-foreground">{sourceText[source].description}</p>
-                <DailyChart
-                  label={sourceText[source].title}
-                  stacked={series[source]}
-                  nameOf={variationName}
-                  empty={sourceText[source].empty}
-                />
-              </div>
-            ))}
-            <details className="text-sm">
-              <summary className="cursor-pointer text-muted-foreground">
-                <Trans>Show as table</Trans>
-              </summary>
-              <EvaluationsTable
-                items={evaluations.data.items}
-                sourceName={(source) => sourceText[source].title}
-                variationName={(variation) => variationName(variation ?? noVariation)}
-              />
-            </details>
+            {title} <ScopeName name={environmentName} />
           </>
-        )}
-      </CardContent>
+        }
+        description={description}
+      />
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -180,7 +230,6 @@ function EvaluationsTable({
   );
   return (
     <Table
-      className="mt-2"
       caption={t`Evaluations per day`}
       hideCaption
       columns={columns}

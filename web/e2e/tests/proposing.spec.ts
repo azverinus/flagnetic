@@ -13,13 +13,13 @@ import {
 } from "../support/console";
 import {
   choose,
+  flagTab,
   openFlag,
   readConfiguration,
   readFlag,
   seedFlag,
   stringFlag,
   writeConfiguration,
-  flagPanel,
 } from "../support/flags";
 
 const password = "harness-lantern-quorum-8164";
@@ -131,11 +131,14 @@ test.describe("proposing from the editors", () => {
     await seedFlag(project, stringFlag("checkout_variant", { name: "Checkout variant" }));
     await openFlag(page, project, "checkout_variant");
 
-    await page.getByRole("button", { name: "Edit definition" }).click();
-    const sheet = page.getByRole("dialog", { name: "Edit definition" });
-    await sheet.getByLabel("Name", { exact: true }).first().fill("Checkout experiment");
-    await sheet.getByRole("group", { name: "Variation 2" }).getByLabel("Value").fill("treatment-b");
-    await sheet.getByRole("button", { name: "Save definition" }).click();
+    await flagTab(page, "Settings").click();
+    const definition = page.getByRole("region", { name: "Definition" });
+    await definition.getByLabel("Name", { exact: true }).first().fill("Checkout experiment");
+    await definition
+      .getByRole("group", { name: "Variation 2" })
+      .getByLabel("Value")
+      .fill("treatment-b");
+    await definition.getByRole("button", { name: "Save definition" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Propose the change" });
     await expect(dialog).toContainText("the variations and automatic exposure are proposed");
@@ -162,11 +165,14 @@ test.describe("proposing from the editors", () => {
     await protectProduction(project);
 
     await openFlag(page, project, "banner", { environment: "production" });
-    await flagPanel(page).getByRole("link", { name: "History" }).click();
+    await flagTab(page, "History").click();
     const history = page.getByRole("table", { name: "History of the flag" });
-    await history.getByRole("row").nth(2).getByRole("link").click();
-    const drawer = page.getByRole("dialog", { name: "Audit entry" });
-    await drawer.getByRole("button", { name: "Revert to this version" }).click();
+    await history
+      .getByRole("row")
+      .nth(2)
+      .getByRole("button", { name: /^Changes of / })
+      .click();
+    await history.getByRole("button", { name: "Revert to this version" }).click();
     await page
       .getByRole("dialog", { name: "Revert to version 2" })
       .getByRole("button", { name: "Revert", exact: true })

@@ -12,15 +12,17 @@ import { formatNumber } from "@/i18n/format";
 
 import { type DaysSearch, validateDaysSearch } from "./daily-counts";
 import { withinCodePoints } from "./forms";
+import { valuesOf } from "./search-params";
 
 import { flagViolationMessage } from "./flags";
 import { fingerprint } from "./structural-diff";
 
 /**
- * The flag detail's search parameters: the environment whose tab is open,
- * by key (the first environment when absent), or the History tab with the
- * entry open in its drawer; whether the tester is open beside an
- * environment's tab; and the days its evaluations cover.
+ * The search parameters a flag's address took before its tabs were
+ * routes: the environment shown, the History tab with an entry open in
+ * its drawer, the tester beside the configuration, and the days its
+ * evaluations covered. The bare address reads them to open the tab they
+ * meant.
  */
 export type FlagDetailSearch = DaysSearch & {
   environment?: string;
@@ -31,9 +33,8 @@ export type FlagDetailSearch = DaysSearch & {
 
 export function validateFlagDetailSearch(search: Record<string, unknown>): FlagDetailSearch {
   const out: FlagDetailSearch = validateDaysSearch(search);
-  if (typeof search.environment === "string" && search.environment.trim() !== "") {
-    out.environment = search.environment.trim();
-  }
+  const environment = environmentOf(search);
+  if (environment !== undefined) out.environment = environment;
   if (search.tab === "history") {
     out.tab = "history";
     if (typeof search.entry === "string" && search.entry.trim() !== "") {
@@ -43,6 +44,84 @@ export function validateFlagDetailSearch(search: Record<string, unknown>): FlagD
   if (search.tester === true || search.tester === "true") out.tester = true;
   return out;
 }
+
+/** The environment an address names by key, if it names one. */
+function environmentOf(search: Record<string, unknown>): string | undefined {
+  return typeof search.environment === "string" && search.environment.trim() !== ""
+    ? search.environment.trim()
+    : undefined;
+}
+
+/** The Targeting tab's search: the environment edited, and whether the tester is open beside it. */
+export type FlagTargetingSearch = { environment?: string; tester?: true };
+
+export function validateFlagTargetingSearch(search: Record<string, unknown>): FlagTargetingSearch {
+  const out: FlagTargetingSearch = {};
+  const environment = environmentOf(search);
+  if (environment !== undefined) out.environment = environment;
+  if (search.tester === true || search.tester === "true") out.tester = true;
+  return out;
+}
+
+/**
+ * The Evaluations tab's search: the environment counted, the days the
+ * counts cover, and whether they show as a table rather than charts.
+ */
+export type FlagEvaluationsSearch = DaysSearch & { environment?: string; view?: "table" };
+
+export function validateFlagEvaluationsSearch(
+  search: Record<string, unknown>,
+): FlagEvaluationsSearch {
+  const out: FlagEvaluationsSearch = validateDaysSearch(search);
+  const environment = environmentOf(search);
+  if (environment !== undefined) out.environment = environment;
+  if (search.view === "table") out.view = "table";
+  return out;
+}
+
+/**
+ * The History tab's facets: the environments by identifier, as the audit
+ * log takes them, the actions and the acting members. Each is a list,
+ * written in the address as the parameter repeated.
+ */
+export type FlagHistorySearch = { environment?: string[]; action?: string[]; actor?: string[] };
+
+export const flagHistoryFacets = ["environment", "action", "actor"] as const;
+
+export function validateFlagHistorySearch(search: Record<string, unknown>): FlagHistorySearch {
+  const out: FlagHistorySearch = {};
+  for (const facet of flagHistoryFacets) {
+    const values = valuesOf(search[facet]).filter((value) => value.trim() !== "");
+    if (values.length > 0) out[facet] = values;
+  }
+  return out;
+}
+
+/**
+ * The actions of a flag's history that change a configuration in one
+ * environment, each of which can be reverted to from its row: what
+ * "Revert…" opens the history filtered to.
+ */
+export const configurationActions = [
+  "flag.configuration_updated",
+  "flag.switched_on",
+  "flag.switched_off",
+  "flag.override_set",
+  "flag.override_removed",
+  "flag.salt_regenerated",
+  "flag.killed",
+  "flag.reverted",
+  "flag.configuration_copied",
+];
+
+/** The actions of a flag's history, as its Action facet offers them. */
+export const flagActions = [
+  "flag.created",
+  "flag.updated",
+  ...configurationActions,
+  "flag.archived",
+  "flag.restored",
+];
 
 /**
  * Whether a navigation only opens or closes the tester, which sits beside

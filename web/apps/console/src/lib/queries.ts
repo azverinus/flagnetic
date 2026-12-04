@@ -765,14 +765,26 @@ export function flagEntriesQuery(
  * entries in every environment, newest first, from the page's cursor.
  * The page shown stays while the next one loads.
  */
-export function flagHistoryQuery(project: string, flagId: string, cursor: string | undefined) {
+export function flagHistoryQuery(
+  project: string,
+  flagId: string,
+  cursor: string | undefined,
+  facets: { environment?: string[]; action?: string[]; actor?: string[] } = {},
+) {
   return queryOptions<AuditEntryList>({
-    queryKey: [...auditQueryKey, { project }, "flag", flagId, "history", cursor],
+    queryKey: [...auditQueryKey, { project }, "flag", flagId, "history", facets, cursor],
     queryFn: () =>
       unwrap(
         listProjectAuditEntries({
           path: { project },
-          query: { entity_kind: ["flag"], entity_id: flagId, ...(cursor ? { cursor } : {}) },
+          query: {
+            entity_kind: ["flag"],
+            entity_id: flagId,
+            ...(facets.environment ? { environment: facets.environment } : {}),
+            ...(facets.action ? { action: facets.action } : {}),
+            ...(facets.actor ? { actor: facets.actor } : {}),
+            ...(cursor ? { cursor } : {}),
+          },
         }),
       ),
     placeholderData: keepPreviousData,
