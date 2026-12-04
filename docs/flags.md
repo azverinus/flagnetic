@@ -138,7 +138,7 @@ To compare, `GET /flags?differs_between=staging,production` lists the flags whos
 
 ## Listing flags
 
-`GET /flags` lists the project's flags, each with its **flag state** in every environment: `{environment, on, has_rules, has_rollout, has_experiment, last_evaluated_at}`, and its `updated_at`.
+`GET /flags` lists the project's flags, each with its **flag state** in every environment: `{environment, on, has_rules, has_rollout, has_experiment, last_evaluated_at}`, its `updated_at`, and its `stale_reasons`: every reason it is stale for, as [the stale-flag list](#stale-flags) judges them and in its order, empty for a flag that is not stale and for an archived one.
 
 | Parameter                 | Lists                                                                                                                              |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -147,11 +147,12 @@ To compare, `GET /flags?differs_between=staging,production` lists the flags whos
 | `archived`                | The archived flags instead of the others.                                                                                          |
 | `environment` and `state` | Flags whose configuration in that environment is in one of those states: `on`, `off`, has `rules`, a `rollout` or an `experiment`. |
 | `differs_between`         | Flags whose configurations differ between two environments (above).                                                                |
+| `stale`                   | With `true`, the flags stale for some reason, as [the stale-flag list](#stale-flags) judges them; with `archived`, none.            |
 | `sort`                    | By `key` (the default) or `name` in byte order, or by `updated`, the last change to the definition first.                          |
 
 Every parameter given applies. `type`, `tag`, `owner` and `state` each take up to 50 values by repeating the parameter (`?tag=payments&tag=checkout`) and list the flags matching any of them; a single value lists as it always has. More than 50 values is refused `400 invalid_request`, as is a `type` or `state` the API does not know, named in the answer.
 
-Pages hold `limit` flags; `next_cursor` fetches the next page under the same `sort` and filters.
+Pages hold `limit` flags; `next_cursor` fetches the next page under the same `sort` and filters. Every page's `total` counts the flags its filters list, whichever page it is, so a list can show "51–100 of 137".
 
 In the console, **Flags** in the project navigation lists the project's flags with their type, their state in every environment (on or off, whether it has rules, whether a rule serves a rollout or an experiment), owner, tags and last update, filtered by text, type, tag, owner, archived, state in the chosen environment and **Differs between** two environments, sorted by key, name or last update, the filters, the order and the page kept in the address so a view can be shared. The list opens in the environment the address names, else the one this browser showed last in the project, else the first; a flag opens in that environment's tab. **New flag**, offered to a member holding `flag.edit`, creates a flag of any type: a boolean flag is created with its `true` and `false`, any other starts with two variations to fill in, and the owner is the member creating it unless they choose another member of the project. Creating it opens the flag's page.
 
@@ -183,7 +184,7 @@ In the console, each environment's tab of a flag shows, under the configuration,
 | `finished_rollout` | Every environment is on and serves the same variation to everyone, with no prerequisite and no override: through no rule at all, or through a first rule without conditions serving a rollout at 100 %. An environment switched off never counts, so a flag never switched on is not a finished rollout. The code can keep that one variation's branch. |
 | `experiment_overdue` | A running experiment on the flag is past its expected end, from the UTC day after it. The item's `experiment` names it with its `expected_end_at`; when several are, the one due earliest. |
 
-`reason` (repeatable) lists only the flags stale for one of the reasons given. Archived flags are never listed. The report reads `last_evaluated_at`, so it lags the SDKs as evaluations do. Webhook subscribers receive the same report every week as [the stale-flag digest](webhooks.md#the-stale-flag-digest).
+`reason` (repeatable) lists only the flags stale for one of the reasons given. Archived flags are never listed. The flags list judges the same reasons: each of its flags carries its `stale_reasons`, and `stale=true` lists only the stale ones under its other filters. The report reads `last_evaluated_at`, so it lags the SDKs as evaluations do. Webhook subscribers receive the same report every week as [the stale-flag digest](webhooks.md#the-stale-flag-digest).
 
 In the console, **Stale flags** in the project navigation, also linked from the flags list, shows the report 50 flags a page with **Previous** and **Next**: each flag links to its page, with its reasons (an overdue experiment linked, with its expected end), owner, lifetime and when it was last evaluated in each environment. One toggle per reason narrows the list to the flags stale for any of the reasons pressed; the reasons and the page are kept in the address.
 
