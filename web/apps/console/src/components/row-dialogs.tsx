@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import type { RowData } from "@tanstack/react-table";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { createContext, type ReactNode, useCallback, useContext, useRef } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useId, useRef } from "react";
 
 import { DisabledAction } from "@/components/can";
 import { Button } from "@/components/ui/button";
@@ -132,6 +132,12 @@ export type RowMenuItemProps = {
   onSelect: () => void;
   /** An action that destroys or takes away something, shown in the destructive colour. */
   destructive?: boolean;
+  /**
+   * Why the row's server refuses this action whoever asks. The item stays
+   * in the menu, marked disabled rather than made disabled, so the keyboard
+   * still reaches it and its reason; choosing it does nothing.
+   */
+  refused?: string;
 };
 
 /** One action of a row's `RowMenu`. */
@@ -141,16 +147,35 @@ export function RowMenuItem({
   icon: Icon,
   onSelect,
   destructive = false,
+  refused,
 }: RowMenuItemProps) {
   const choose = useContext(ChooseContext);
+  const reason = useId();
   return (
     <DropdownMenuItem
       aria-label={label}
-      onSelect={() => choose(onSelect)}
-      className={cn(destructive && "text-destructive focus:text-destructive")}
+      aria-disabled={refused ? true : undefined}
+      aria-describedby={refused ? reason : undefined}
+      title={refused}
+      onSelect={(event) => {
+        if (refused) {
+          event.preventDefault();
+          return;
+        }
+        choose(onSelect);
+      }}
+      className={cn(
+        destructive && "text-destructive focus:text-destructive",
+        refused && "opacity-50",
+      )}
     >
       {Icon ? <Icon aria-hidden /> : null}
       {children}
+      {refused ? (
+        <span id={reason} className="sr-only">
+          {refused}
+        </span>
+      ) : null}
     </DropdownMenuItem>
   );
 }

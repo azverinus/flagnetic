@@ -1,5 +1,5 @@
 import { type Environment, setEnvironmentProtection } from "@flagnetic/api";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -58,7 +58,8 @@ export function EnvironmentProtection({
   });
 
   return (
-    <Card>
+    <Card aria-labelledby={`${label}-card`}>
+      <CardHeader titleId={`${label}-card`} title={<Trans>Protection</Trans>} />
       <CardContent>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
