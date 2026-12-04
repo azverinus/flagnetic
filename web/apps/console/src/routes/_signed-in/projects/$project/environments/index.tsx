@@ -245,11 +245,11 @@ function Environments() {
 /**
  * A new environment: its key and name, and whether it starts protected.
  * The server creates an environment unprotected, so a protected one is
- * created and then protected, two writes; only an owner, who may protect
- * environments, is offered the switch. Should the protection be refused,
- * the new environment is deleted again, so no environment meant to be
- * protected is left serving unprotected, and the refusal is shown in the
- * dialog to try again. Only if that deletion fails too does the
+ * created and then protected, two writes; the switch is disabled, saying
+ * what it takes, for a member who may not protect environments. Should the
+ * protection be refused, the new environment is deleted again, so no
+ * environment meant to be protected is left serving unprotected, and the
+ * refusal is shown in the dialog to try again. Only if that deletion fails too does the
  * environment stay, unprotected, and the member is told so.
  */
 function CreateEnvironment({ project, onDone }: { project: string; onDone: () => void }) {
