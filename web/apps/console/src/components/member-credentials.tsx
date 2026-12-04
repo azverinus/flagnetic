@@ -1,17 +1,26 @@
-import { type Member, revokeMemberSessions, revokeMemberToken } from "@flagnetic/api";
+import {
+  type Member,
+  revokeMemberSession,
+  revokeMemberSessions,
+  revokeMemberToken,
+  type Session,
+} from "@flagnetic/api";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
+import { LogOutIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
+import { RowAction, withRowActions } from "@/components/row-dialogs";
 import { currentFirst, useSessionColumns } from "@/components/session-list";
 import { useRevocableTokens } from "@/components/token-list";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Table } from "@/components/ui/table";
+import { Table, type TableColumn } from "@/components/ui/table";
+import { deviceName } from "@/lib/device";
 import { unwrap } from "@/lib/errors";
 import { memberName } from "@/lib/members";
 import { useListMutation } from "@/lib/mutations";
@@ -19,22 +28,50 @@ import { memberSessionsQuery, memberTokensQuery } from "@/lib/queries";
 
 /**
  * The devices a member is signed in on, for an instance admin answering an
- * incident, and signing the member out of every one of them at once. On
- * their own page that includes the device they are using.
+ * incident, and signing the member out of one of them or of every one at
+ * once. On their own page that includes the device they are using, which
+ * signs out from the personal menu instead of a row, as on their own
+ * sessions.
  */
 export function MemberSessions({ member, self }: { member: Member; self: boolean }) {
-  const { t } = useLingui();
+  const { i18n, t } = useLingui();
   const sessions = useQuery(memberSessionsQuery(member.id));
   const [revoking, setRevoking] = useState(false);
+  const [revokingOne, setRevokingOne] = useState<Session>();
   const rows = useMemo(() => currentFirst(sessions.data ?? []), [sessions.data]);
   const live = rows.length;
-  const columns = useSessionColumns();
+  const sessionColumns = useSessionColumns();
   const name = memberName(member);
   const revoke = useListMutation(
     (_: void) => unwrap(revokeMemberSessions({ path: { member: member.id } })),
     memberSessionsQuery(member.id).queryKey,
     () => setRevoking(false),
   );
+  const revokeOne = useListMutation(
+    (session: Session) =>
+      unwrap(revokeMemberSession({ path: { member: member.id, session: session.id } })),
+    memberSessionsQuery(member.id).queryKey,
+    () => {
+      setRevokingOne(undefined);
+      toast.success(t`The session is revoked.`);
+    },
+  );
+  const columns = useMemo<TableColumn<Session>[]>(
+    () =>
+      withRowActions(sessionColumns, true, (session) => {
+        if (session.current) return null;
+        const device = deviceName(i18n, session.user_agent);
+        return (
+          <RowAction
+            label={t`Revoke the session on ${device}`}
+            icon={LogOutIcon}
+            onClick={() => setRevokingOne(session)}
+          />
+        );
+      }),
+    [i18n, sessionColumns, t],
+  );
+  const revokingDevice = revokingOne ? deviceName(i18n, revokingOne.user_agent) : "";
 
   if (sessions.isError) {
     return <QueryError error={sessions.error} onRetry={() => void sessions.refetch()} />;
@@ -60,6 +97,31 @@ export function MemberSessions({ member, self }: { member: Member; self: boolean
           getRowId={(session) => session.id}
         />
       </Card>
+      <ConfirmDialog
+        open={revokingOne !== undefined}
+        onOpenChange={(open) => {
+          if (!open) {
+            revokeOne.reset();
+            setRevokingOne(undefined);
+          }
+        }}
+        title={t`Revoke the session on ${revokingDevice}`}
+        confirmLabel={<Trans>Revoke session</Trans>}
+        destructive
+        pending={revokeOne.isPending}
+        refusal={revokeOne.error}
+        onConfirm={() => revokingOne && revokeOne.mutate(revokingOne)}
+      >
+        <p>
+          {self ? (
+            <Trans>That device is signed out at its next request and must sign in again.</Trans>
+          ) : (
+            <Trans>
+              That device is signed out at its next request, and {name} must sign in again there.
+            </Trans>
+          )}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={revoking}
         onOpenChange={(open) => {

@@ -308,11 +308,20 @@ test.describe("instance members", () => {
     await expect(sessions).toHaveCount(2);
     await expectNoSeriousViolations(page, "a member's page");
 
+    await sessions
+      .first()
+      .getByRole("button", { name: /^Revoke the session on / })
+      .click();
+    const one = page.getByRole("dialog", { name: /^Revoke the session on / });
+    await one.getByRole("button", { name: "Revoke session" }).click();
+    await expect(one).toBeHidden();
+    await expect(sessions).toHaveCount(1);
+
     await page.getByRole("button", { name: "Revoke all sessions" }).click();
     const dialog = page.getByRole("dialog", { name: `Sign ${member.name} out everywhere` });
-    await dialog.getByRole("button", { name: "Revoke 2 sessions" }).click();
+    await dialog.getByRole("button", { name: "Revoke 1 session" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText("Revoked 2 sessions.")).toBeVisible();
+    await expect(page.getByText("Revoked 1 session.")).toBeVisible();
     await expect(page.getByText(`${member.name} is not signed in anywhere.`)).toBeVisible();
     await device.reload();
     await expect(device).toHaveURL(/\/sign-in/);

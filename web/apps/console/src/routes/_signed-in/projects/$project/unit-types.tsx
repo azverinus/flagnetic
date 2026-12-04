@@ -37,7 +37,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { formatNumber } from "@/i18n/format";
+import { usageSummary } from "@/lib/declaration-usage";
 import { useCan } from "@/lib/access";
 import type { Permission } from "@/lib/access-names";
 import { ApiError, unwrap } from "@/lib/errors";
@@ -92,7 +92,7 @@ function UnitTypes() {
       {
         id: "usage",
         header: t`Used by`,
-        cell: ({ row }) => formatNumber(i18n, row.original.usage_count),
+        cell: ({ row }) => usageSummary(i18n, row.original.usage),
       },
     ];
     return withRowActions(columns, canManage, (row) => {

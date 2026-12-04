@@ -3,6 +3,7 @@ import type {
   Condition,
   Environment,
   Reference,
+  RuleReference,
   Segment,
   SegmentCreate,
   SegmentPatch,
@@ -195,6 +196,32 @@ export function segmentCloneOf(
 /** How many flags' rules name a segment, each flag counted once whatever its environments. */
 export function usedByFlags(usages: readonly Reference[]): number {
   return new Set(usages.filter((usage) => usage.kind === "flag").map((usage) => usage.key)).size;
+}
+
+/**
+ * A rule as a segment's usages name it: its number in evaluation order,
+ * with its description when it has one, such as "Rule 2, Beta testers".
+ */
+export function ruleLabel(i18n: I18n, rule: RuleReference): string {
+  const { position, description } = rule;
+  return description === ""
+    ? i18n._(msg`Rule ${position}`)
+    : i18n._(msg`Rule ${position}, ${description}`);
+}
+
+/**
+ * The usages with each flag and environment once, in the order given, for
+ * a list naming where a change lands rather than which rule: a flag whose
+ * rules name the segment twice in one environment is named there once.
+ */
+export function usagePlaces(usages: readonly Reference[]): Reference[] {
+  const seen = new Set<string>();
+  return usages.filter((usage) => {
+    const place = `${usage.kind}/${usage.key}/${usage.environment ?? ""}`;
+    if (seen.has(place)) return false;
+    seen.add(place);
+    return true;
+  });
 }
 
 /**

@@ -323,12 +323,12 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
 /**
  * What an `in_use` refusal names, one phrase per reference: a flag, a
  * segment, an experiment or an SDK key by its key, with the environment it
- * is named in when it is one.
+ * is named in when it is one and the rule's number when a rule names it.
  */
 export function referenceNames(i18n: I18n, error: ApiError): string[] {
   const references = error.problem.references;
   if (!Array.isArray(references)) return [];
-  return references.map(({ kind, key, environment }) => {
+  return references.map(({ kind, key, environment, rule }) => {
     const what =
       kind === "flag"
         ? i18n._(msg`the flag ${key}`)
@@ -339,7 +339,10 @@ export function referenceNames(i18n: I18n, error: ApiError): string[] {
             : kind === "sdk_key"
               ? i18n._(msg`the SDK key ${key}`)
               : key;
-    return environment ? i18n._(msg`${what} in ${environment}`) : what;
+    if (!environment) return what;
+    if (!rule) return i18n._(msg`${what} in ${environment}`);
+    const { position } = rule;
+    return i18n._(msg`${what} in ${environment}, rule ${position}`);
   });
 }
 

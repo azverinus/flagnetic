@@ -49,6 +49,7 @@ import {
   segmentIssues,
   segmentPatchOf,
   segmentViolationMessage,
+  usagePlaces,
 } from "@/lib/segments";
 import { diffSegments } from "@/lib/structural-diff";
 import { useConditionAttributes } from "@/lib/use-condition-attributes";
@@ -328,7 +329,7 @@ function SegmentEditor({
 
   const usageList = (
     <ul className="flex flex-col gap-1 text-sm">
-      {(usages.data ?? []).map((usage) => (
+      {usagePlaces(usages.data ?? []).map((usage) => (
         <li key={`${usage.kind}/${usage.key}/${usage.environment ?? ""}`}>
           {usage.kind === "flag" ? (
             <Link

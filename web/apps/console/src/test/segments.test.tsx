@@ -230,16 +230,27 @@ describe("a segment's page", () => {
     expect(screen.queryByText("A segment is the same in every environment")).toBeNull();
   });
 
-  it("lists the flags and environments that use it", async () => {
+  it("lists the rules, by flag and environment, that use it", async () => {
+    const rule = (n: number, position: number, description = "") => ({
+      id: `0192a000-0000-7000-8000-00000000090${n}`,
+      position,
+      description,
+    });
     fakeServer({
       ...shell,
       "GET /projects/checkout/segments/vip/usages": {
         status: 200,
         body: {
           items: [
-            { kind: "flag", key: "checkout-flow", environment: "development" },
-            { kind: "flag", key: "checkout-flow", environment: "production" },
-            { kind: "flag", key: "search", environment: "development" },
+            { kind: "flag", key: "checkout-flow", environment: "development", rule: rule(1, 1) },
+            {
+              kind: "flag",
+              key: "checkout-flow",
+              environment: "production",
+              rule: rule(2, 2, "Beta testers on recent apps"),
+            },
+            { kind: "flag", key: "checkout-flow", environment: "production", rule: rule(3, 3) },
+            { kind: "flag", key: "search", environment: "development", rule: rule(4, 1) },
           ],
         },
       },
@@ -247,17 +258,23 @@ describe("a segment's page", () => {
     await renderRoute("/projects/checkout/segments/vip/used-by");
 
     await screen.findByRole("link", { name: "search" });
+    expect(screen.getByRole("columnheader", { name: "Rule" })).toBeVisible();
     expect(
       screen
         .getAllByRole("row")
         .slice(1)
         .map((row) => row.textContent),
-    ).toEqual(["checkout-flowDevelopment", "checkout-flowProduction", "searchDevelopment"]);
+    ).toEqual([
+      "checkout-flowDevelopmentRule 1",
+      "checkout-flowProductionRule 2, Beta testers on recent apps",
+      "checkout-flowProductionRule 3",
+      "searchDevelopmentRule 1",
+    ]);
     expect(screen.getByRole("link", { name: "search" })).toHaveAttribute(
       "href",
       "/projects/checkout/flags/search/targeting?environment=development",
     );
-    expect(screen.getByText("3 uses in 2 flags")).toBeVisible();
+    expect(screen.getByText("4 uses in 2 flags")).toBeVisible();
   });
 
   it("says when no flag uses it", async () => {

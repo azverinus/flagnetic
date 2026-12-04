@@ -11,11 +11,13 @@ import {
   placeSegmentRefusal,
   proposesChange,
   protectedUsers,
+  ruleLabel,
   segmentCloneOf,
   segmentDraft,
   segmentIssues,
   segmentPatchOf,
   segmentSides,
+  usagePlaces,
   usedByFlags,
   validateSegmentsSearch,
 } from "./segments";
@@ -219,6 +221,30 @@ describe("where a segment is used", () => {
         { kind: "flag", key: "search", environment: "development" },
       ]),
     ).toBe(2);
+  });
+
+  it("names a rule by its number, with its description when it has one", () => {
+    const id = "0192a000-0000-7000-8000-000000000901";
+    expect(ruleLabel(i18n, { id, position: 2, description: "Beta testers" })).toBe(
+      "Rule 2, Beta testers",
+    );
+    expect(ruleLabel(i18n, { id, position: 1, description: "" })).toBe("Rule 1");
+  });
+
+  it("names each flag and environment once, however many of its rules use it", () => {
+    const rule = (position: number) => ({
+      id: `0192a000-0000-7000-8000-00000000090${position}`,
+      position,
+      description: "",
+    });
+    expect(
+      usagePlaces([
+        { kind: "flag", key: "checkout", environment: "production", rule: rule(1) },
+        { kind: "flag", key: "checkout", environment: "production", rule: rule(3) },
+        { kind: "flag", key: "checkout", environment: "staging", rule: rule(1) },
+        { kind: "flag", key: "search", environment: "production", rule: rule(2) },
+      ]).map((usage) => `${usage.key} ${usage.environment}`),
+    ).toEqual(["checkout production", "checkout staging", "search production"]);
   });
 
   it("names the protected environments whose rules use it, in environment order", () => {
