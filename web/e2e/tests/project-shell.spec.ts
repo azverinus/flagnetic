@@ -522,7 +522,7 @@ test.describe("the environment search parameter", () => {
   test("preselects the environment this project showed last", async ({ page }) => {
     await openProject(page, seededProject);
     await page.goto(`/projects/${seededProject.key}/flags?environment=staging`);
-    await expect(page.getByRole("radio", { name: "Staging", exact: true })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Environment: Staging" })).toBeVisible();
 
     await page.goto(`/projects/${seededProject.key}/flags`);
 

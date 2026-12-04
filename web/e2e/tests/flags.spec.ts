@@ -237,7 +237,7 @@ test.describe("creating a flag", () => {
 
     // The dialog is in the address: Back from the list closes it.
     await page.goto(`/projects/${projectKey}/flags`);
-    await page.getByRole("button", { name: "New flag" }).first().click();
+    await page.getByRole("button", { name: "New flag", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "New flag" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("dialog", { name: "New flag" })).toHaveCount(0);

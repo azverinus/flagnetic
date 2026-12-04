@@ -108,7 +108,7 @@ type FlagPage struct {
 	// StaleReasons lists only the flags stale for any of these reasons,
 	// Stale or not; none filters nothing.
 	StaleReasons []flags.StaleReason
-	Sort  FlagSort
+	Sort         FlagSort
 	// After is where the page starts, nil for the first.
 	After *FlagCursor
 	Limit int
