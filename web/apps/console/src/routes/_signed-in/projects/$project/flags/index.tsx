@@ -297,7 +297,7 @@ function FlagsTable({
         header: t`Flag`,
         cell: ({ row }) => (
           <Link
-            to="/projects/$project/flags/$flag"
+            to="/projects/$project/flags/$flag/targeting"
             params={{ project, flag: row.original.key }}
             search={{ environment }}
             className="flex flex-col hover:underline"

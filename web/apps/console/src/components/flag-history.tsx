@@ -5,24 +5,32 @@ import {
   type FlagConfiguration,
   revertFlagConfiguration,
 } from "@flagnetic/api";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { HistoryIcon, Undo2Icon } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ExternalLinkIcon, HistoryIcon, Undo2Icon } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { AuditEntriesTable, type EntryLinkComponent } from "@/components/audit-log";
-import { AuditEntrySheet } from "@/components/audit-entry-sheet";
+import type { Place } from "@/components/audit-log";
 import { Can } from "@/components/can";
+import { ExpandableHistory } from "@/components/expandable-history";
 import { useEnvironmentPlace } from "@/components/project-audit";
+import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
 import { QueryError } from "@/components/query-error";
 import { ConfigurationDiff, DefinitionDiff } from "@/components/structural-diff-view";
 import { Button } from "@/components/ui/button";
-import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FacetFilter } from "@/components/ui/facet-filter";
+import { ListFooter } from "@/components/ui/list-footer";
+import { Toolbar } from "@/components/ui/toolbar";
+import { actionLabel, actorOptions } from "@/lib/audit";
+import { environmentLabel } from "@/lib/environments";
 import { ApiError, unwrap } from "@/lib/errors";
+import { flagActions, flagHistoryFacets, type FlagHistorySearch } from "@/lib/flag-detail";
 import {
   configurationSides,
   definitionSides,
@@ -35,7 +43,7 @@ import {
   environmentsQuery,
   flagHistoryQuery,
   flagQuery,
-  projectAuditEntryQuery,
+  projectMembersQuery,
 } from "@/lib/queries";
 import { diffConfigurations, diffDefinitions } from "@/lib/structural-diff";
 import { useConfigurationAnswer } from "@/lib/use-configuration-answer";
@@ -43,136 +51,161 @@ import { useConfigurationAnswer } from "@/lib/use-configuration-answer";
 export type FlagHistoryProps = {
   project: string;
   flag: Flag;
-  /** The entry open in the drawer, by identifier. */
-  entry: string | undefined;
-  onCloseEntry: () => void;
+  /** The facets in force, as the address holds them. */
+  facets: FlagHistorySearch;
+  /** Applies other facets, in place of the history entry. */
+  onFacets: (facets: FlagHistorySearch) => void;
   nameOf: (member: string) => string;
 };
 
-/** The link to one entry of the flag's history, which opens it in the drawer. */
-function HistoryEntryLink({ entry, className, children }: ComponentProps<EntryLinkComponent>) {
-  const { project, flag } = useParams({ from: "/_signed-in/projects/$project/flags/$flag" });
-  return (
-    <Link
-      to="/projects/$project/flags/$flag"
-      params={{ project, flag }}
-      search={{ tab: "history", entry: entry.id }}
-      replace
-      className={className}
-    >
-      {children}
-    </Link>
-  );
-}
-
 /**
  * Every change to a flag, its definition and its configuration in every
- * environment, newest first and a page at a time; an entry opens in a
- * drawer with what it changed, and one that changed a configuration
- * offers to revert the configuration to the version it made.
+ * environment, newest first and a page at a time, narrowed by
+ * environment, action and actor. A row opens in place to what it
+ * changed; one that changed a configuration offers to revert the
+ * configuration to the version it made, and every row opens its audit
+ * entry.
  */
-export function FlagHistory({ project, flag, entry, onCloseEntry, nameOf }: FlagHistoryProps) {
-  const { t } = useLingui();
-  const place = useEnvironmentPlace(project);
+export function FlagHistory({ project, flag, facets, onFacets, nameOf }: FlagHistoryProps) {
+  const { i18n, t } = useLingui();
+  const environments = useQuery(environmentsQuery(project));
+  const members = useQuery(projectMembersQuery(project));
+  const environmentPlace = useEnvironmentPlace(project);
+  const place = useMemo<Place>(
+    () => ({
+      label: environmentPlace.label,
+      // A change to the definition applies in every environment.
+      of: (entry) => (entry.environment_id ? environmentPlace.of(entry) : t`Every environment`),
+    }),
+    [environmentPlace, t],
+  );
   // The cursor of the page shown, and those of the pages before it, so
-  // "Previous" goes back one page at a time.
+  // "Previous" goes back one page at a time; other facets start again
+  // from the newest page.
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
-  const cursor = cursors.at(-1);
-  const page = useQuery(flagHistoryQuery(project, flag.id, cursor));
-
-  if (page.isError) {
-    return <QueryError error={page.error} onRetry={() => void page.refetch()} />;
+  const facetsKey = JSON.stringify(facets);
+  const [facetsOfCursors, setFacetsOfCursors] = useState(facetsKey);
+  if (facetsOfCursors !== facetsKey) {
+    setFacetsOfCursors(facetsKey);
+    setCursors([undefined]);
   }
+  const cursor = cursors.at(-1);
+  const page = useQuery(flagHistoryQuery(project, flag.id, cursor, facets));
+  const entries = useMemo(() => page.data?.items ?? [], [page.data]);
   const next = page.data?.next_cursor ?? undefined;
+
+  const known = useMemo(
+    () =>
+      (members.data ?? []).map((member) => ({
+        value: member.member,
+        label: member.display_name || member.email,
+      })),
+    [members.data],
+  );
+  const actors = useMemo(
+    () => actorOptions(i18n, known, entries, facets.actor),
+    [i18n, known, entries, facets.actor],
+  );
+  const facet = (name: keyof FlagHistorySearch) => ({
+    value: facets[name] ?? [],
+    onChange: (values: string[]) =>
+      onFacets({ ...facets, [name]: values.length > 0 ? values : undefined }),
+  });
+  const filtered = flagHistoryFacets.some((name) => facets[name] !== undefined);
+  const byEnvironment = (id: string | null) =>
+    environments.data?.find((environment) => environment.id === id);
+
   return (
-    <div className="flex flex-col gap-4">
-      {page.data?.items.length === 0 && cursor === undefined ? (
-        <EmptyState
-          icon={<HistoryIcon />}
-          title={<Trans>Nothing has changed on this flag yet.</Trans>}
-        />
+    <div className="flex flex-col gap-3">
+      <Toolbar
+        facets={
+          <>
+            <FacetFilter
+              label={t`Environment`}
+              options={(environments.data ?? []).map((environment) => ({
+                value: environment.id,
+                label: environmentLabel(i18n, environment),
+              }))}
+              {...facet("environment")}
+            />
+            <FacetFilter
+              label={t`Action`}
+              options={flagActions.map((action) => ({
+                value: action,
+                label: actionLabel(i18n, action),
+              }))}
+              {...facet("action")}
+            />
+            <FacetFilter label={t`Actor`} options={actors} {...facet("actor")} />
+          </>
+        }
+        filtered={filtered}
+        onReset={() => onFacets({})}
+      />
+      {page.isError ? (
+        <QueryError error={page.error} onRetry={() => void page.refetch()} />
+      ) : entries.length === 0 && !page.isPending && cursor === undefined ? (
+        <Card list>
+          <EmptyState
+            icon={<HistoryIcon />}
+            title={
+              filtered ? (
+                <Trans>No change matches these filters.</Trans>
+              ) : (
+                <Trans>Nothing has changed on this flag yet.</Trans>
+              )
+            }
+          />
+        </Card>
       ) : (
         <>
-          <AuditEntriesTable
-            caption={t`History of the flag`}
-            entries={page.data?.items ?? []}
-            loading={page.isPending}
-            EntryLink={HistoryEntryLink}
-            place={place}
+          <Card list>
+            <ExpandableHistory
+              caption={t`History of the flag`}
+              entries={entries}
+              loading={page.isPending}
+              place={place}
+              diff={(entry) => <HistoryEntryChanges entry={entry} nameOf={nameOf} />}
+              expanded={(entry) => {
+                const environment = byEnvironment(entry.environment_id);
+                const current = flag.environments.find(
+                  (configuration) => configuration.environment === environment?.key,
+                );
+                return environment && current ? (
+                  <RevertAction
+                    project={project}
+                    flag={flag}
+                    entry={entry}
+                    environment={environment}
+                    current={current}
+                  />
+                ) : null;
+              }}
+              actions={(entry) => (
+                <Button variant="ghost" size="icon" asChild>
+                  <Link
+                    to="/projects/$project/audit/$entry"
+                    params={{ project, entry: entry.id }}
+                    aria-label={t`Open the audit entry`}
+                    title={t`Open the audit entry`}
+                  >
+                    <ExternalLinkIcon aria-hidden />
+                  </Link>
+                </Button>
+              )}
+            />
+          </Card>
+          <ListFooter
+            label={t`Pages of the history`}
+            count={entries.length}
+            items={(n) => t`${plural(n, { one: "# change", other: "# changes" })}`}
+            busy={page.isFetching}
+            onPrevious={cursors.length > 1 ? () => setCursors(cursors.slice(0, -1)) : undefined}
+            onNext={next === undefined ? undefined : () => setCursors([...cursors, next])}
           />
-          <nav aria-label={t`Pages of the history`} className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              disabled={cursors.length === 1 || page.isFetching}
-              onClick={() => setCursors(cursors.slice(0, -1))}
-            >
-              <Trans>Previous</Trans>
-            </Button>
-            <Button
-              variant="outline"
-              disabled={next === undefined || page.isFetching}
-              onClick={() => setCursors([...cursors, next])}
-            >
-              <Trans>Next</Trans>
-            </Button>
-          </nav>
         </>
       )}
-      {entry ? (
-        <HistoryEntrySheet
-          project={project}
-          flag={flag}
-          entryId={entry}
-          onClose={onCloseEntry}
-          nameOf={nameOf}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function HistoryEntrySheet({
-  project,
-  flag,
-  entryId,
-  onClose,
-  nameOf,
-}: {
-  project: string;
-  flag: Flag;
-  entryId: string;
-  onClose: () => void;
-  nameOf: (member: string) => string;
-}) {
-  const { t } = useLingui();
-  const entry = useQuery(projectAuditEntryQuery(project, entryId));
-  const environments = useQuery(environmentsQuery(project));
-  const environment = environments.data?.find((env) => env.id === entry.data?.environment_id);
-  const current = flag.environments.find(
-    (configuration) => configuration.environment === environment?.key,
-  );
-
-  return (
-    <AuditEntrySheet
-      onClose={onClose}
-      entry={entry.data}
-      pending={entry.isPending}
-      error={entry.error}
-      onRetry={() => void entry.refetch()}
-      place={environment ? { label: t`Environment`, value: environment.name } : undefined}
-      changes={entry.data ? <HistoryEntryChanges entry={entry.data} nameOf={nameOf} /> : undefined}
-      actions={
-        entry.data && environment && current ? (
-          <RevertAction
-            project={project}
-            flag={flag}
-            entry={entry.data}
-            environment={environment}
-            current={current}
-          />
-        ) : undefined
-      }
-    />
   );
 }
 

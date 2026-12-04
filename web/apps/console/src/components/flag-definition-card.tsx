@@ -20,15 +20,17 @@ import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
 import { DefinitionDiff } from "@/components/structural-diff-view";
 import { TagsInput } from "@/components/tags-input";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { FormActions, FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
-import { Sheet } from "@/components/ui/sheet";
+import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { VariationsEditor } from "@/components/variations-editor";
+import { useCan, useMissingPermissionReason } from "@/lib/access";
 import { ApiError, unwrap } from "@/lib/errors";
 import { entryOfVersion } from "@/lib/flag-detail";
 import {
@@ -51,11 +53,9 @@ import {
   variationIssues,
 } from "@/lib/variations";
 
-export type FlagDefinitionSheetProps = {
+export type FlagDefinitionCardProps = {
   project: string;
   flag: Flag;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   /** A member's name by identifier, for the owner and the conflict's diff. */
   nameOf: (member: string) => string;
 };
@@ -63,34 +63,30 @@ export type FlagDefinitionSheetProps = {
 /**
  * A flag's definition, edited once for every environment: its name,
  * description, owner, tags, lifetime, automatic exposure and variations.
- * Its key and type never change, so they are shown, not edited.
+ * Its key and type never change, so they are shown, not edited. Where a
+ * protected environment uses the flag, the variations and automatic
+ * exposure are proposed for review; the rest is saved at once.
  */
-export function FlagDefinitionSheet({
-  project,
-  flag,
-  open,
-  onOpenChange,
-  nameOf,
-}: FlagDefinitionSheetProps) {
-  const { t } = useLingui();
+export function FlagDefinitionCard({ project, flag, nameOf }: FlagDefinitionCardProps) {
+  const heading = useId();
+  const can = useCan("flag.edit");
+  const missing = useMissingPermissionReason("flag.edit");
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t`Edit definition`}
-      description={<Trans>Applies to the flag in every environment.</Trans>}
-      className="measure-form"
-    >
-      {/* Mounted while open only, so every opening starts from the flag as it is now. */}
-      {open ? (
-        <DefinitionForm
-          project={project}
-          flag={flag}
-          onDone={() => onOpenChange(false)}
-          nameOf={nameOf}
-        />
-      ) : null}
-    </Sheet>
+    <Card aria-labelledby={heading}>
+      <CardHeader
+        titleId={heading}
+        title={<Trans>Definition</Trans>}
+        description={<Trans>Applies to the flag in every environment.</Trans>}
+      />
+      <CardContent>
+        {can ? null : (
+          <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+            {missing}
+          </p>
+        )}
+        <DefinitionForm project={project} flag={flag} nameOf={nameOf} readOnly={!can} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -111,13 +107,14 @@ type Proposing = { proposal: Proposal; metadata: FlagPatch; at: number };
 function DefinitionForm({
   project,
   flag,
-  onDone,
   nameOf,
+  readOnly,
 }: {
   project: string;
   flag: Flag;
-  onDone: () => void;
   nameOf: (member: string) => string;
+  /** Shown but not edited, by a member who may not edit the flag. */
+  readOnly: boolean;
 }) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
@@ -168,6 +165,18 @@ function DefinitionForm({
   const [unread, setUnread] = useState(false);
   const [proposing, setProposing] = useState<Proposing>();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: valuesOf(flag) });
+  const dirty = form.formState.isDirty;
+
+  // The form starts again from a definition: the one just saved, the
+  // newest read, or the one it was filled from when its edits are dropped.
+  const restart = (definition: FlagDefinition) => {
+    setBase(definition);
+    setVersion(definition.version);
+    form.reset(valuesOf(definition));
+    setConflict(undefined);
+    setUnread(false);
+    save.reset();
+  };
 
   const patchOf = (values: Values): FlagPatch => {
     const patch: FlagPatch = {};
@@ -213,7 +222,7 @@ function DefinitionForm({
       queryClient.setQueryData(flagQuery(project, flag.key).queryKey, saved);
       void queryClient.invalidateQueries({ queryKey: [...flagsQueryKey(project), "list"] });
       toast.success(t`The definition is saved.`);
-      onDone();
+      restart(saved);
     },
     onError: async (error, { values, at }) => {
       if (error instanceof ApiError && error.code === "change_request_required") {
@@ -262,6 +271,15 @@ function DefinitionForm({
     },
   });
 
+  // A newer definition read while nothing is edited, such as one saved in
+  // another tab, is shown as it is; one read during edits is the
+  // conflict banner's to explain.
+  if (!dirty && flag.version !== version && !save.isPending && conflict === undefined) {
+    setBase(flag);
+    setVersion(flag.version);
+    form.reset(valuesOf(flag));
+  }
+
   // Someone else saved the definition while this one has unsaved edits:
   // the banner shows at once, not at the refusal of Save.
   useNewerVersionNotice(
@@ -292,7 +310,7 @@ function DefinitionForm({
 
   const submit = form.handleSubmit((values) => {
     if (Object.keys(patchOf(values)).length === 0) {
-      onDone();
+      form.reset(values);
       return;
     }
     setConflict(undefined);
@@ -340,190 +358,194 @@ function DefinitionForm({
 
   return (
     <>
-      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
-        {conflict ? (
-          <ConflictBanner
-            subject="form"
-            entry={conflict.entry}
-            diff={
-              <DefinitionDiff changes={diffDefinitions(base, conflict.current)} nameOf={nameOf} />
-            }
-            actions={
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setBase(conflict.current);
-                    setVersion(conflict.current.version);
-                    form.reset(valuesOf(conflict.current));
-                    setConflict(undefined);
-                    save.reset();
-                  }}
-                >
-                  <Trans>Reload and lose my edits</Trans>
-                </Button>
-                <Button
-                  type="button"
-                  disabled={save.isPending}
-                  onClick={() => {
-                    const at = conflict.current.version;
-                    void form.handleSubmit((values) => {
-                      setVersion(at);
-                      setConflict(undefined);
-                      save.mutate({ values, at });
-                    })();
-                  }}
-                >
-                  <Trans>Keep my edits</Trans>
-                </Button>
-              </>
-            }
-          />
-        ) : null}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">
-            <Trans>Key</Trans>
-          </dt>
-          <dd className="font-mono">{flag.key}</dd>
-          <dt className="text-muted-foreground">
-            <Trans>Type</Trans>
-          </dt>
-          <dd>{flagTypeName(i18n, flag.type)}</dd>
-        </dl>
-        <Field label={<Trans>Name</Trans>} error={errors.name?.message ?? at("/name")}>
-          <Input autoComplete="off" {...form.register("name")} />
-        </Field>
-        <Field
-          label={<Trans>Description</Trans>}
-          error={errors.description?.message ?? at("/description")}
-        >
-          <Textarea rows={3} {...form.register("description")} />
-        </Field>
-        <Controller
-          control={form.control}
-          name="owner"
-          render={({ field }) => (
-            <Field
-              label={<Trans>Owner</Trans>}
-              hint={<Trans>The member accountable for the flag</Trans>}
-              error={at("/owner")}
-            >
-              <Select
-                ref={field.ref}
-                onBlur={field.onBlur}
-                value={field.value}
-                onValueChange={field.onChange}
-              >
-                {owners.map((owner) => (
-                  <SelectItem key={owner.value} value={owner.value}>
-                    {owner.label}
-                  </SelectItem>
-                ))}
-              </Select>
-            </Field>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="tags"
-          render={({ field }) => (
-            <Field
-              label={<Trans>Tags</Trans>}
-              hint={<Trans>Press Enter after each tag</Trans>}
-              error={
-                errors.tags?.message ??
-                (tagsRefusal ? flagViolationMessage(i18n, tagsRefusal) : undefined)
+      <form noValidate onSubmit={submit}>
+        <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5">
+          {conflict ? (
+            <ConflictBanner
+              subject="form"
+              entry={conflict.entry}
+              diff={
+                <DefinitionDiff changes={diffDefinitions(base, conflict.current)} nameOf={nameOf} />
               }
-            >
-              <TagsInput
-                ref={field.ref}
-                onBlur={field.onBlur}
-                value={field.value}
-                onChange={field.onChange}
-              />
-            </Field>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="lifetime"
-          render={({ field }) => (
-            <Field label={<Trans>Lifetime</Trans>} error={at("/lifetime")}>
-              <Select
-                ref={field.ref}
-                onBlur={field.onBlur}
-                value={field.value}
-                onValueChange={field.onChange}
-              >
-                <SelectItem value="temporary">{t`Temporary`}</SelectItem>
-                <SelectItem value="permanent">{t`Permanent`}</SelectItem>
-              </Select>
-            </Field>
-          )}
-        />
-        {lifetime === "temporary" ? (
-          <Field
-            label={<Trans>Expected removal</Trans>}
-            hint={<Trans>Left empty, 90 days from today</Trans>}
-            error={at("/expected_removal_at")}
-            className="w-56"
-          >
-            <Input type="date" {...form.register("expected_removal_at")} />
-          </Field>
-        ) : null}
-        <Controller
-          control={form.control}
-          name="automatic_exposure"
-          render={({ field }) => (
-            <div className="flex items-start gap-3">
-              <Switch
-                id={exposureId}
-                ref={field.ref}
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                aria-describedby={`${exposureId}-hint`}
-              />
-              <div className="flex flex-col gap-1">
-                <Label htmlFor={exposureId}>
-                  <Trans>Automatic exposure</Trans>
-                </Label>
-                <p id={`${exposureId}-hint`} className="text-sm text-muted-foreground">
-                  <Trans>
-                    SDKs record an exposure after every evaluation whose result carries an
-                    experiment
-                  </Trans>
-                </p>
-              </div>
-            </div>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="variations"
-          render={({ field }) => (
-            <VariationsEditor
-              type={flag.type}
-              rows={field.value}
-              onChange={(next) => {
-                // A refusal points at rows by their places, which adding or
-                // removing a row moves; it is dropped rather than shown on a
-                // row it was not about.
-                if (next.length !== field.value.length) save.reset();
-                field.onChange(next);
-              }}
-              errors={variationErrors}
-              refusal={refusal}
+              actions={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setBase(conflict.current);
+                      setVersion(conflict.current.version);
+                      form.reset(valuesOf(conflict.current));
+                      setConflict(undefined);
+                      save.reset();
+                    }}
+                  >
+                    <Trans>Reload and lose my edits</Trans>
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      const at = conflict.current.version;
+                      void form.handleSubmit((values) => {
+                        setVersion(at);
+                        setConflict(undefined);
+                        save.mutate({ values, at });
+                      })();
+                    }}
+                  >
+                    <Trans>Keep my edits</Trans>
+                  </Button>
+                </>
+              }
             />
-          )}
-        />
-        <FormRefusal refusal={shownAtFields ? undefined : refusal} />
-        <FormActions
-          submitLabel={<Trans>Save definition</Trans>}
-          onCancel={onDone}
-          pending={save.isPending}
-        />
+          ) : null}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">
+              <Trans>Key</Trans>
+            </dt>
+            <dd className="font-mono">{flag.key}</dd>
+            <dt className="text-muted-foreground">
+              <Trans>Type</Trans>
+            </dt>
+            <dd>{flagTypeName(i18n, flag.type)}</dd>
+          </dl>
+          <Field label={<Trans>Name</Trans>} error={errors.name?.message ?? at("/name")}>
+            <Input autoComplete="off" {...form.register("name")} />
+          </Field>
+          <Field
+            label={<Trans>Description</Trans>}
+            error={errors.description?.message ?? at("/description")}
+          >
+            <Textarea rows={3} {...form.register("description")} />
+          </Field>
+          <Controller
+            control={form.control}
+            name="owner"
+            render={({ field }) => (
+              <Field
+                label={<Trans>Owner</Trans>}
+                hint={<Trans>The member accountable for the flag</Trans>}
+                error={at("/owner")}
+              >
+                <Select
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  {owners.map((owner) => (
+                    <SelectItem key={owner.value} value={owner.value}>
+                      {owner.label}
+                    </SelectItem>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="tags"
+            render={({ field }) => (
+              <Field
+                label={<Trans>Tags</Trans>}
+                hint={<Trans>Press Enter after each tag</Trans>}
+                error={
+                  errors.tags?.message ??
+                  (tagsRefusal ? flagViolationMessage(i18n, tagsRefusal) : undefined)
+                }
+              >
+                <TagsInput
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="lifetime"
+            render={({ field }) => (
+              <Field label={<Trans>Lifetime</Trans>} error={at("/lifetime")}>
+                <Select
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  <SelectItem value="temporary">{t`Temporary`}</SelectItem>
+                  <SelectItem value="permanent">{t`Permanent`}</SelectItem>
+                </Select>
+              </Field>
+            )}
+          />
+          {lifetime === "temporary" ? (
+            <Field
+              label={<Trans>Expected removal</Trans>}
+              hint={<Trans>Left empty, 90 days from today</Trans>}
+              error={at("/expected_removal_at")}
+              className="w-56"
+            >
+              <Input type="date" {...form.register("expected_removal_at")} />
+            </Field>
+          ) : null}
+          <Controller
+            control={form.control}
+            name="automatic_exposure"
+            render={({ field }) => (
+              <div className="flex items-start gap-3">
+                <Switch
+                  id={exposureId}
+                  ref={field.ref}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  aria-describedby={`${exposureId}-hint`}
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={exposureId}>
+                    <Trans>Automatic exposure</Trans>
+                  </Label>
+                  <p id={`${exposureId}-hint`} className="text-sm text-muted-foreground">
+                    <Trans>
+                      SDKs record an exposure after every evaluation whose result carries an
+                      experiment
+                    </Trans>
+                  </p>
+                </div>
+              </div>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="variations"
+            render={({ field }) => (
+              <VariationsEditor
+                type={flag.type}
+                rows={field.value}
+                onChange={(next) => {
+                  // A refusal points at rows by their places, which adding or
+                  // removing a row moves; it is dropped rather than shown on a
+                  // row it was not about.
+                  if (next.length !== field.value.length) save.reset();
+                  field.onChange(next);
+                }}
+                errors={variationErrors}
+                refusal={refusal}
+              />
+            )}
+          />
+          <FormRefusal refusal={shownAtFields ? undefined : refusal} />
+          <FormActions submitLabel={<Trans>Save definition</Trans>} pending={save.isPending} />
+        </fieldset>
       </form>
+      <UnsavedChangesBar
+        dirty={dirty}
+        onDiscard={() => restart(base)}
+        onSave={() => void submit()}
+        pending={save.isPending}
+      />
       {/* Beside the form, not in it: its own form's submit would bubble to this one through the portal. */}
       <ProposeDialog
         project={project}
@@ -551,7 +573,12 @@ function DefinitionForm({
               }
             : undefined
         }
-        onProposed={onDone}
+        onProposed={() => {
+          setProposing(undefined);
+          // What was saved before proposing is the newest definition; the
+          // proposal waits for review, so the form shows what is in force.
+          restart(queryClient.getQueryData(flagQuery(project, flag.key).queryKey) ?? flag);
+        }}
       >
         <p className="text-sm">
           <Trans>

@@ -75,8 +75,6 @@ export type ConfigurationEditorProps = {
   switches: ReactNode;
   /** The overrides, written on their own, shown in their place in evaluation order. */
   overrides: ReactNode;
-  /** Whether SDKs still evaluate the flag here: the card that shares the Serving card's row. */
-  evaluations: ReactNode;
   /** Why the configuration cannot be edited here, when it cannot. */
   readOnly?: string;
   /**
@@ -116,7 +114,6 @@ export function ConfigurationEditor({
   declarations,
   switches,
   overrides,
-  evaluations,
   readOnly,
   proposes = false,
   tester,
@@ -442,70 +439,57 @@ export function ConfigurationEditor({
           }
         />
       ) : null}
-      {/* In evaluation order from the top; from 1280 px two columns, in which
-          Serving shares its row with Evaluations and Prerequisites with
-          Overrides, and Rules take the full width. */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-stretch [&>*]:min-w-0">
-        <div className="flex flex-col xl:col-start-1 xl:row-start-1 [&>section]:flex-1">
-          <Card aria-labelledby={servingHeading}>
-            <CardHeader titleId={servingHeading} title={<Trans>Serving</Trans>} />
-            <CardContent>
-              {switches}
-              <Field
-                label={<Trans>Off variation</Trans>}
-                hint={<Trans>Served while the flag is off, and when a prerequisite fails</Trans>}
-                error={errors.get("off_variation")}
-              >
-                {variationSelect("offVariation", "off_variation")}
-              </Field>
-              <Field
-                label={<Trans>Fallthrough variation</Trans>}
-                hint={<Trans>Served while the flag is on and no rule matches</Trans>}
-                error={errors.get("fallthrough")}
-              >
-                {variationSelect("fallthrough", "fallthrough")}
-              </Field>
-            </CardContent>
-          </Card>
-        </div>
-        <div className="flex flex-col xl:col-start-1 xl:row-start-2 [&>section]:flex-1">
-          <PrerequisitesSection
-            prerequisites={draft.prerequisites}
-            onChange={(prerequisites) => setDraft((current) => ({ ...current, prerequisites }))}
-            flags={otherFlags}
-            errors={errors}
-            disabled={readOnly !== undefined}
-          />
-        </div>
-        <div className="flex flex-col xl:col-start-2 xl:row-start-2 [&>section]:flex-1">
-          {overrides}
-        </div>
-        <div className="flex flex-col xl:col-span-2 xl:row-start-3">
-          <RuleEditor
-            rules={draft.rules}
-            onChange={(rules) => setDraft((current) => ({ ...current, rules }))}
-            variations={flag.variations}
-            unitTypes={declarations.unitTypes}
-            attributes={attributes}
-            segments={declarations.segments}
-            flags={otherFlags}
-            project={project}
-            experiments={declarations.experiments}
-            errors={errors}
-            saltedRules={salted}
-            onRegenerateSalt={readOnly === undefined ? setSalting : undefined}
-            regenerateBlocked={
-              proposes
-                ? t`A protected environment never takes a new salt: it would move units to other variations without a review.`
-                : undefined
-            }
-            matchedRule={matched}
-            disabled={readOnly !== undefined}
-          />
-        </div>
-        <div className="flex flex-col xl:col-start-2 xl:row-start-1 [&>section]:flex-1">
-          {evaluations}
-        </div>
+      {/* One column, in evaluation order from the top. */}
+      <div className="flex flex-col gap-5 [&>*]:min-w-0">
+        <Card aria-labelledby={servingHeading}>
+          <CardHeader titleId={servingHeading} title={<Trans>Serving</Trans>} />
+          <CardContent>
+            {switches}
+            <Field
+              label={<Trans>Off variation</Trans>}
+              hint={<Trans>Served while the flag is off, and when a prerequisite fails</Trans>}
+              error={errors.get("off_variation")}
+            >
+              {variationSelect("offVariation", "off_variation")}
+            </Field>
+            <Field
+              label={<Trans>Fallthrough variation</Trans>}
+              hint={<Trans>Served while the flag is on and no rule matches</Trans>}
+              error={errors.get("fallthrough")}
+            >
+              {variationSelect("fallthrough", "fallthrough")}
+            </Field>
+          </CardContent>
+        </Card>
+        <PrerequisitesSection
+          prerequisites={draft.prerequisites}
+          onChange={(prerequisites) => setDraft((current) => ({ ...current, prerequisites }))}
+          flags={otherFlags}
+          errors={errors}
+          disabled={readOnly !== undefined}
+        />
+        {overrides}
+        <RuleEditor
+          rules={draft.rules}
+          onChange={(rules) => setDraft((current) => ({ ...current, rules }))}
+          variations={flag.variations}
+          unitTypes={declarations.unitTypes}
+          attributes={attributes}
+          segments={declarations.segments}
+          flags={otherFlags}
+          project={project}
+          experiments={declarations.experiments}
+          errors={errors}
+          saltedRules={salted}
+          onRegenerateSalt={readOnly === undefined ? setSalting : undefined}
+          regenerateBlocked={
+            proposes
+              ? t`A protected environment never takes a new salt: it would move units to other variations without a review.`
+              : undefined
+          }
+          matchedRule={matched}
+          disabled={readOnly !== undefined}
+        />
       </div>
       {checked && issues.size > 0 ? (
         <p role="alert" className="flex items-start gap-2 text-sm">
