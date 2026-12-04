@@ -3,10 +3,8 @@ import {
   type Member,
   type MemberInvitation,
   type MemberInvite,
-  type MemberStatus,
 } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
-import { Page } from "@/components/ui/page";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -15,24 +13,23 @@ import { type ReactNode, useMemo, useState } from "react";
 
 import { InvitationLinkDialog } from "@/components/invitation-link-dialog";
 import { InviteForm, type InviteProjects, type InviteValues } from "@/components/invite-form";
+import { MemberAvatar } from "@/components/member-avatar";
+import { MemberStatusBadge } from "@/components/member-status-badge";
+import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
-import { SearchField } from "@/components/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
+import { FacetFilter, useSearchFacet, useSearchFacetsReset } from "@/components/ui/facet-filter";
+import { ListFooter } from "@/components/ui/list-footer";
+import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Table, type TableColumn } from "@/components/ui/table";
-import { formatDateTime, formatNumber } from "@/i18n/format";
+import { Toolbar } from "@/components/ui/toolbar";
+import { formatNumber } from "@/i18n/format";
 import { unwrap } from "@/lib/errors";
-import {
-  type MemberSearch,
-  memberName,
-  memberStatuses,
-  memberStatusName,
-  validateMemberSearch,
-} from "@/lib/members";
+import { memberName, memberStatuses, memberStatusName, validateMemberSearch } from "@/lib/members";
 import {
   memberSearchQuery,
   projectInvitationsQuery,
@@ -46,29 +43,27 @@ export const Route = createFileRoute("/_signed-in/admin/members/")({
   component: Members,
 });
 
-/** The status filter's value for every status. */
-const everyStatus = "all";
-
 /**
  * Every member of the instance, found by name or email and filtered by
- * status, with inviting someone: the invitation is mailed, or its one-time
- * link is shown once, to pass on.
+ * the statuses they may be in, with inviting someone: the invitation is
+ * mailed, or its one-time link is shown once, to pass on.
  */
 function Members() {
   const { i18n, t } = useLingui();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const members = useQuery(memberSearchQuery(search));
+  const status = useSearchFacet("status", { resets: [] });
+  const reset = useSearchFacetsReset(["status"], { resets: [] });
   const [inviting, setInviting] = useState(false);
   const [issued, setIssued] = useState<MemberInvitation>();
   const filtered = search.q !== undefined || search.status !== undefined;
-
-  const apply = (next: MemberSearch) => void navigate({ search: next, replace: true });
 
   return (
     <Page>
       <PageHeader
         title={t`Members`}
+        description={<Trans>Everyone who can sign in to this instance.</Trans>}
         actions={
           <Button onClick={() => setInviting(true)}>
             <UserPlusIcon aria-hidden />
@@ -76,44 +71,51 @@ function Members() {
           </Button>
         }
       />
-      <div className="flex flex-wrap items-end gap-4">
-        <SearchField
-          value={search.q ?? ""}
-          onChange={(q) => apply({ ...search, q: q.trim() === "" ? undefined : q.trim() })}
-        />
-        <Field label={<Trans>Status</Trans>} className="w-48">
-          <Select
-            value={search.status ?? everyStatus}
-            onValueChange={(value) =>
-              apply({
-                ...search,
-                status: value === everyStatus ? undefined : (value as MemberStatus),
-              })
-            }
-          >
-            <SelectItem value={everyStatus}>{t`Every status`}</SelectItem>
-            {memberStatuses.map((status) => (
-              <SelectItem key={status} value={status}>
-                {memberStatusName(i18n, status)}
-              </SelectItem>
-            ))}
-          </Select>
-        </Field>
-      </div>
+      <Toolbar
+        search={{
+          value: search.q ?? "",
+          placeholder: t`Name or email`,
+          onChange: (q) =>
+            void navigate({
+              search: (prev) => ({ ...prev, q: q.trim() === "" ? undefined : q.trim() }),
+              replace: true,
+            }),
+        }}
+        facets={
+          <FacetFilter
+            label={t`Status`}
+            options={memberStatuses.map((value) => ({
+              value,
+              label: memberStatusName(i18n, value),
+            }))}
+            {...status}
+          />
+        }
+        {...reset}
+      />
       {members.isError ? (
         <QueryError error={members.error} onRetry={() => void members.refetch()} />
       ) : (
-        <MembersTable
-          members={members.data ?? []}
-          loading={members.isPending}
-          empty={
-            filtered ? (
-              <Trans>No member matches the search and the status filter.</Trans>
-            ) : (
-              <Trans>No members yet.</Trans>
-            )
-          }
-        />
+        <>
+          <MembersTable
+            members={members.data ?? []}
+            loading={members.isPending}
+            empty={
+              filtered ? (
+                <Trans>No member matches the search and the status filter.</Trans>
+              ) : (
+                <Trans>No members yet.</Trans>
+              )
+            }
+          />
+          {members.data ? (
+            <ListFooter
+              label={t`Pages of members`}
+              count={members.data.length}
+              items={(n) => t`${plural(n, { one: "# member", other: "# members" })}`}
+            />
+          ) : null}
+        </>
       )}
 
       <InviteDialog
@@ -146,28 +148,32 @@ function MembersTable({
         header: t`Member`,
         cell: ({ row }) => {
           const { provider } = row.original;
+          const name = memberName(row.original);
           return (
-            <span className="flex flex-col">
-              <span className="flex flex-wrap items-center gap-2">
-                <Link
-                  to="/admin/members/$member"
-                  params={{ member: row.original.id }}
-                  className="font-medium hover:underline"
-                >
-                  {memberName(row.original)}
-                </Link>
-                {row.original.instance_admin ? (
-                  <Badge>
-                    <Trans>Instance admin</Trans>
-                  </Badge>
-                ) : null}
-                {provider === null ? null : (
-                  <Badge variant="muted">
-                    <Trans>Provisioned by {provider}</Trans>
-                  </Badge>
-                )}
+            <span className="flex items-center gap-3">
+              <MemberAvatar name={row.original.display_name} email={row.original.email} />
+              <span className="flex min-w-0 flex-col">
+                <span className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to="/admin/members/$member"
+                    params={{ member: row.original.id }}
+                    className="font-medium hover:underline"
+                  >
+                    {name}
+                  </Link>
+                  {row.original.instance_admin ? (
+                    <Badge variant="muted">
+                      <Trans>Instance admin</Trans>
+                    </Badge>
+                  ) : null}
+                  {provider === null ? null : (
+                    <span className="text-xs text-muted-foreground">
+                      <Trans>Provisioned by {provider}</Trans>
+                    </span>
+                  )}
+                </span>
+                <span className="text-xs text-muted-foreground">{row.original.email}</span>
               </span>
-              <span className="text-xs text-muted-foreground">{row.original.email}</span>
             </span>
           );
         },
@@ -175,7 +181,7 @@ function MembersTable({
       {
         id: "status",
         header: t`Status`,
-        cell: ({ row }) => memberStatusName(i18n, row.original.status),
+        cell: ({ row }) => <MemberStatusBadge status={row.original.status} />,
       },
       {
         id: "projects",
@@ -185,14 +191,7 @@ function MembersTable({
       {
         id: "signed-in",
         header: t`Last sign-in`,
-        cell: ({ row }) =>
-          row.original.last_sign_in_at ? (
-            <time dateTime={row.original.last_sign_in_at}>
-              {formatDateTime(i18n, row.original.last_sign_in_at)}
-            </time>
-          ) : (
-            t`Never`
-          ),
+        cell: ({ row }) => <Moment value={row.original.last_sign_in_at} relative />,
       },
     ],
     [i18n, t],

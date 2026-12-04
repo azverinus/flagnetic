@@ -69,6 +69,12 @@ describe("the form of a provider", () => {
   });
 });
 
+describe("a new provider's form", () => {
+  it("starts disabled, so the provider is set up and tested before the sign-in page offers it", () => {
+    expect(formOf().enabled).toBe(false);
+  });
+});
+
 describe("what a form sends", () => {
   const filled: OidcProviderForm = {
     ...formOf(provider),

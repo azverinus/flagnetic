@@ -20,7 +20,9 @@ import {
   replayBodyOf,
   startFromOf,
   testBodyOf,
-  validateSinkSearch,
+  sinkTabOf,
+  exportedEnvironments,
+  exportedKinds,
 } from "./sinks";
 
 describe("the sink form", () => {
@@ -319,10 +321,28 @@ describe("a replay", () => {
   });
 });
 
-describe("a sink screen's search", () => {
-  it("keeps a tab it knows and drops anything else", () => {
-    expect(validateSinkSearch({ tab: "gaps" })).toEqual({ tab: "gaps" });
-    expect(validateSinkSearch({ tab: "dead-letters" })).toEqual({ tab: "dead-letters" });
-    expect(validateSinkSearch({ tab: "elsewhere" })).toEqual({});
+describe("a sink page's tab from an old address", () => {
+  it("is the tab named by the search parameter it once was, or the settings", () => {
+    expect(sinkTabOf({ tab: "gaps" })).toBe("gaps");
+    expect(sinkTabOf({ tab: "dead-letters" })).toBe("dead-letters");
+    expect(sinkTabOf({ tab: "replay" })).toBe("replay");
+    expect(sinkTabOf({ tab: "elsewhere" })).toBe("settings");
+    expect(sinkTabOf({})).toBe("settings");
+  });
+});
+
+describe("what a sink exports, in words", () => {
+  it("names the event kinds and environments chosen, or says every one", () => {
+    expect(exportedKinds(i18n, clickhouseSink)).toBe("Every event kind");
+    expect(exportedEnvironments(i18n, clickhouseSink)).toBe("Every environment");
+    const narrowed = {
+      ...clickhouseSink,
+      event_kinds: ["exposure", "alias"] as const,
+      environments: ["production"],
+    };
+    expect(exportedKinds(i18n, { ...narrowed, event_kinds: [...narrowed.event_kinds] })).toBe(
+      "Exposures and Aliases",
+    );
+    expect(exportedEnvironments(i18n, { ...narrowed, event_kinds: [] })).toBe("production");
   });
 });

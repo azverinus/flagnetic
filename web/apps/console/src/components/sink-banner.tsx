@@ -1,11 +1,10 @@
 import { plural } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { Banner } from "@/components/ui/banner";
-import { Page } from "@/components/ui/page";
-import { useCan } from "@/lib/access";
+import { Button } from "@/components/ui/button";
 import { attentionReasons, needsAttention, sinksQuery } from "@/lib/sinks";
 
 /**
@@ -20,41 +19,41 @@ function useSinksNeedingAttention(project: string, enabled: boolean) {
 }
 
 /**
- * The banner above a project's screens for those who manage its sinks,
- * naming each sink that needs them and why. Others see nothing, and read
- * nothing: the list is not theirs to ask for.
+ * The banner over a project's list of sinks naming each sink that needs
+ * attention and why, with the way to open it.
  */
-export function ProjectSinkBanner({ project }: { project: string }) {
-  const can = useCan("sink.manage");
+export function SinkAttentionBanner({ project }: { project: string }) {
   const { i18n, t } = useLingui();
-  const attention = useSinksNeedingAttention(project, can);
-  if (!can || attention.length === 0) return null;
+  const attention = useSinksNeedingAttention(project, true);
+  if (attention.length === 0) return null;
   return (
-    <Page band>
-      <Banner
-        tone="error"
-        role="status"
-        title={t`${plural(attention.length, {
-          one: "# sink needs your attention.",
-          other: "# sinks need your attention.",
-        })}`}
-      >
-        <ul className="flex flex-col gap-1">
-          {attention.map((sink) => (
-            <li key={sink.id}>
-              <Link
-                to="/projects/$project/sinks/$sink"
-                params={{ project, sink: sink.id }}
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
-                {sink.name}
-              </Link>{" "}
-              — {attentionReasons(i18n, sink).join(", ")}
+    <Banner
+      tone="error"
+      role="status"
+      title={t`${plural(attention.length, {
+        one: "# sink needs your attention",
+        other: "# sinks need your attention",
+      })}`}
+    >
+      <ul className="flex flex-col gap-2">
+        {attention.map((sink) => {
+          const { name } = sink;
+          return (
+            <li key={sink.id} className="flex flex-wrap items-center gap-3">
+              <span>
+                <span className="font-medium text-foreground">{name}</span>:{" "}
+                {attentionReasons(i18n, sink).join(", ")}
+              </span>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/projects/$project/sinks/$sink" params={{ project, sink: sink.id }}>
+                  <Trans>Open {name}</Trans>
+                </Link>
+              </Button>
             </li>
-          ))}
-        </ul>
-      </Banner>
-    </Page>
+          );
+        })}
+      </ul>
+    </Banner>
   );
 }
 

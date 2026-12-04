@@ -71,7 +71,7 @@ describe("the form of a SAML provider", () => {
       domains: "",
       link_by_email: false,
       auto_provision: false,
-      enabled: true,
+      enabled: false,
     });
   });
 
@@ -111,7 +111,7 @@ describe("the request that creates a SAML provider", () => {
       slug: "corp",
       kind: "saml",
       display_name: "Corp",
-      enabled: true,
+      enabled: false,
       domains: ["corp.example"],
       link_by_email: false,
       auto_provision: false,

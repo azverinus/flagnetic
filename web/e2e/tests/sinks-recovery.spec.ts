@@ -46,11 +46,21 @@ const banner = (page: Page) =>
     .filter({ hasText: "need your attention" })
     .or(page.getByRole("status").filter({ hasText: "needs your attention" }));
 
+/** A tab of a sink's page: a link in the sink's navigation. */
+const sinkTab = (page: Page, name: string | RegExp) =>
+  page.getByRole("navigation", { name: "Sink" }).getByRole("link", { name });
+
 /** Opens each tab of a sink's page in a theme and checks it against the accessibility rules. */
 async function checkTabs(page: Page, theme: "light" | "dark") {
-  for (const tab of ["Settings", /^Dead letters/, "Gaps", "Replay"]) {
-    await page.getByRole("tab", { name: tab }).click();
-    await expect(page.getByRole("tabpanel")).toBeVisible();
+  for (const [tab, path] of [
+    ["Settings", "settings"],
+    [/^Dead letters/, "dead-letters"],
+    [/^Gaps/, "gaps"],
+    ["Replay", "replay"],
+  ] as const) {
+    await sinkTab(page, tab).click();
+    await expect(page).toHaveURL(new RegExp(`/${path}$`));
+    await expect(sinkTab(page, tab)).toHaveAttribute("aria-current", "page");
     await expectNoSeriousViolations(page, `a sink's ${String(tab)} tab (${theme})`);
   }
 }
@@ -99,11 +109,12 @@ test.describe("sink recovery", () => {
         )
         .toBe("stopped");
 
-      // Outside the sinks screens: the banner links to the sink and the navigation is marked.
+      // Outside the sinks screens only the navigation is marked; the list of
+      // sinks carries the banner, which links to the sink.
       await signIn(page);
       await page.goto(`/projects/${project}/flags`);
-      await expect(banner(page)).toContainText("1 sink needs your attention.");
-      await expect(banner(page)).toContainText("stopped");
+      await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
+      await expect(banner(page)).toHaveCount(0);
       // The sidebar's settings group carries the mark while folded, and its
       // sinks screen once unfolded.
       const settings = sidebarGroup(page, "Settings");
@@ -117,16 +128,24 @@ test.describe("sink recovery", () => {
           .getByText("1 sink needs your attention"),
       ).toBeAttached();
       await expect(settings.getByText("1 sink needs your attention")).toHaveCount(0);
+      await page
+        .getByRole("navigation", { name: "Settings", exact: true })
+        .getByRole("link", { name: /^Sinks/ })
+        .click();
+      await expect(banner(page)).toContainText("1 sink needs your attention");
+      await expect(banner(page)).toContainText("stopped");
       await expectNoSeriousViolations(page, "the sinks banner");
-      await banner(page).getByRole("link", { name: "Warehouse hook" }).click();
+      await banner(page).getByRole("link", { name: "Open Warehouse hook" }).click();
+      await expect(page).toHaveURL(/\/sinks\/[0-9a-f-]{36}\/settings$/);
 
-      const stopped = page.getByRole("alert").filter({ hasText: "Stopped by the platform" });
+      const stopped = page.getByRole("status").filter({ hasText: "Stopped by the platform" });
       await expect(stopped).toContainText("Exposures stream");
       await expect(stopped).toContainText("422");
       await expectNoSeriousViolations(page, "a stopped sink");
 
-      await page.getByRole("tab", { name: "Dead letters (2)" }).click();
-      await expect(page).toHaveURL(/tab=dead-letters/);
+      await expect(sinkTab(page, /^Dead letters/)).toContainText("2");
+      await sinkTab(page, /^Dead letters/).click();
+      await expect(page).toHaveURL(/\/dead-letters$/);
       const letters = page.getByRole("table", { name: "Dead letters" }).getByRole("row");
       await expect(letters).toHaveCount(3);
       await expect(letters.nth(1)).toContainText("Pending");
@@ -150,19 +169,23 @@ test.describe("sink recovery", () => {
       await expectNoSeriousViolations(page, "the discard dialog");
       await discard.getByRole("button", { name: "Discard dead letter" }).click();
       await expect(page.getByRole("row", { name: /Pending/ })).toHaveCount(0);
-      await expect(page.getByRole("tab", { name: "Dead letters", exact: true })).toBeVisible();
+      await expect(sinkTab(page, "Dead letters")).toHaveText("Dead letters");
 
       // Resumed, the sink delivers what comes next, and the banner goes.
       await stopped.getByRole("button", { name: "Resume" }).click();
       await expect(stopped).toBeHidden();
-      await expect(banner(page)).toBeHidden();
+      await page.goto(`/projects/${project}/sinks`);
+      await expect(page.getByRole("heading", { name: "Sinks", level: 1 })).toBeVisible();
+      await expect(banner(page)).toHaveCount(0);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/dead-letters$/);
       await postExposures(key, [exposure("r-3")]);
       await expect
         .poll(() => acknowledgedUnits(receiver).get("r-3") ?? 0, { timeout: 30_000 })
         .toBe(1);
 
       // A replay from before the first exposure sends everything still stored again.
-      await page.getByRole("tab", { name: "Replay" }).click();
+      await sinkTab(page, "Replay").click();
       const delivered = receiver.received.length;
       await page.getByLabel("From", { exact: true }).fill(localInput(before));
       await expectNoSeriousViolations(page, "the replay form");

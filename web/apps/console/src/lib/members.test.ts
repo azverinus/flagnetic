@@ -6,9 +6,15 @@ describe("the members screen's search", () => {
   it("keeps text and a known status, and drops the rest", () => {
     expect(validateMemberSearch({ q: "  grace ", status: "active" })).toEqual({
       q: "grace",
-      status: "active",
+      status: ["active"],
     });
     expect(validateMemberSearch({ q: "   ", status: "gone", page: 2 })).toEqual({});
+  });
+
+  it("keeps several statuses, in the order of a member's life, without the unknown ones", () => {
+    expect(validateMemberSearch({ status: ["deactivated", "gone", "invited"] })).toEqual({
+      status: ["invited", "deactivated"],
+    });
   });
 });
 

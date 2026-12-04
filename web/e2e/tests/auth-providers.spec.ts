@@ -13,6 +13,11 @@ import { readState } from "../support/instance";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const personalMenu = (page: Page, name: string) => page.getByRole("button", { name });
+/** Chooses an action from a provider's row menu on the list. */
+const rowAction = async (page: Page, provider: string, name: string) => {
+  await page.getByRole("button", { name: `Actions for ${provider}` }).click();
+  await page.getByRole("menuitem", { name }).click();
+};
 
 /** The domain Dex's people have addresses in; the harness's own members share it. */
 const domain = "flagnetic.test";
@@ -49,12 +54,15 @@ test.describe("auth providers", () => {
     const dialog = page.getByRole("dialog", { name: "New auth provider" });
     await dialog.getByLabel("Name", { exact: true }).fill("Dex");
     await dialog.getByLabel("Slug").fill(dexSlug);
-    await dialog.getByLabel("Issuer").fill(dex.issuer);
-    await dialog.getByLabel("Client ID").fill(dex.clientId);
-    await dialog.getByLabel("Client secret").fill(dex.clientSecret);
+    await dialog.getByLabel("Issuer", { exact: true }).fill(dex.issuer);
+    await dialog.getByLabel("Client ID", { exact: true }).fill(dex.clientId);
+    await dialog.getByLabel("Client secret", { exact: true }).fill(dex.clientSecret);
     await dialog.getByLabel("Domains").fill(domain);
     // Linking is what lets Vera, who exists, sign in as herself.
     await dialog.getByRole("switch", { name: "Link members by email" }).click();
+    // A new provider starts off the sign-in page; Vera signs in through it below.
+    await expect(dialog.getByRole("switch", { name: "Enabled" })).not.toBeChecked();
+    await dialog.getByRole("switch", { name: "Enabled" }).click();
     await dialog.getByRole("button", { name: "Add provider" }).click();
 
     await expect(heading(page, "Dex")).toBeVisible();
@@ -207,13 +215,13 @@ test.describe("auth providers", () => {
     await page.goto("/admin/auth-providers");
 
     // Vera signed in, so the provider has an identity: it cannot be deleted.
-    await page.getByRole("button", { name: "Delete Dex" }).click();
+    await rowAction(page, "Dex", "Delete Dex");
     const dialog = page.getByRole("dialog", { name: "Delete Dex" });
     await dialog.getByRole("button", { name: "Delete provider" }).click();
     await expect(dialog.getByRole("alert")).toContainText("still used by linked identities");
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    await page.getByRole("button", { name: "Disable Dex" }).click();
+    await rowAction(page, "Dex", "Disable Dex");
     await expect(page.getByRole("row", { name: /Dex/ })).toContainText("Disabled");
 
     // The sign-in page stops offering it, and its address answers 404.
@@ -228,7 +236,7 @@ test.describe("auth providers", () => {
     expect(refused.status()).toBe(404);
     await signedOut.close();
 
-    await page.getByRole("button", { name: "Enable Dex" }).click();
+    await rowAction(page, "Dex", "Enable Dex");
     await expect(page.getByRole("row", { name: /Dex/ })).toContainText("Enabled");
   });
 

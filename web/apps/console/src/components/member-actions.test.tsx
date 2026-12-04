@@ -6,7 +6,31 @@ import { describe, expect, it } from "vitest";
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithProviders } from "@/test/render";
 
-import { MemberActions } from "./member-actions";
+import { PageHeader } from "./ui/page-header";
+import { type MemberActionsProps, useMemberActions } from "./member-actions";
+
+/** The actions as the member's page has them: in its header's menu, with their dialogs. */
+function MemberActions(props: MemberActionsProps) {
+  const { items, dialogs } = useMemberActions(props);
+  return (
+    <>
+      <PageHeader title="Grace Hopper" more={items} />
+      {dialogs}
+    </>
+  );
+}
+
+/** Opens the header's "More actions" menu. */
+async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  return screen.findByRole("menu");
+}
+
+/** Chooses an action from the header's menu. */
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const menu = await openMenu(user);
+  await user.click(within(menu).getByRole("menuitem", { name }));
+}
 
 function member(overrides: Partial<Member> = {}): Member {
   return {
@@ -29,7 +53,7 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member({ instance_admin: true })} self={false} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Revoke instance admin" }));
+    await choose(user, "Revoke instance admin");
     const dialog = await screen.findByRole("dialog", {
       name: "Revoke instance admin from Grace Hopper",
     });
@@ -45,7 +69,7 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member({ instance_admin: true })} self />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Revoke instance admin" }));
+    await choose(user, "Revoke instance admin");
     const dialog = await screen.findByRole("dialog", {
       name: "Revoke instance admin from Grace Hopper",
     });
@@ -67,7 +91,7 @@ describe("what an instance admin does to a member", () => {
     queryClient.setQueryData(["projects", "checkout", "me"], { grants: [], permissions: [] });
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Revoke instance admin" }));
+    await choose(user, "Revoke instance admin");
     const dialog = await screen.findByRole("dialog", {
       name: "Revoke instance admin from Grace Hopper",
     });
@@ -85,7 +109,7 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member()} self={false} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Make instance admin" }));
+    await choose(user, "Make instance admin");
     const dialog = await screen.findByRole("dialog", {
       name: "Make Grace Hopper an instance admin",
     });
@@ -111,7 +135,7 @@ describe("what an instance admin does to a member", () => {
     );
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Issue a new invitation link" }));
+    await choose(user, "Issue a new invitation link");
     const confirm = await screen.findByRole("dialog", {
       name: "Issue a new invitation link for Grace Hopper",
     });
@@ -151,7 +175,7 @@ describe("what an instance admin does to a member", () => {
     const { queryClient } = renderWithProviders(<MemberActions member={member()} self={false} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Issue a password reset link" }));
+    await choose(user, "Issue a password reset link");
     const confirm = await screen.findByRole("dialog", {
       name: "Issue a password reset link for Grace Hopper",
     });
@@ -194,7 +218,7 @@ describe("what an instance admin does to a member", () => {
       const view = renderWithProviders(<MemberActions member={member()} self={false} />);
       const user = userEvent.setup();
 
-      await user.click(screen.getByRole("button", { name: "Issue a password reset link" }));
+      await choose(user, "Issue a password reset link");
       const dialog = await screen.findByRole("dialog", {
         name: "Issue a password reset link for Grace Hopper",
       });
@@ -219,8 +243,9 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member({ status: "deactivated" })} self={false} />);
     const user = userEvent.setup();
 
-    expect(screen.queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reactivate" }));
+    const menu = await openMenu(user);
+    expect(within(menu).queryByRole("menuitem", { name: "Deactivate" })).not.toBeInTheDocument();
+    await user.click(within(menu).getByRole("menuitem", { name: "Reactivate" }));
     const confirm = await screen.findByRole("dialog", { name: "Reactivate Grace Hopper" });
     await user.click(within(confirm).getByRole("button", { name: "Reactivate" }));
 
@@ -233,7 +258,7 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member()} self={false} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await choose(user, "Edit");
     const dialog = await screen.findByRole("dialog", { name: "Edit Grace Hopper" });
     const email = within(dialog).getByLabelText("Email");
     await user.clear(email);
@@ -252,7 +277,7 @@ describe("what an instance admin does to a member", () => {
     renderWithProviders(<MemberActions member={member()} self={false} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await choose(user, "Edit");
     const dialog = await screen.findByRole("dialog", { name: "Edit Grace Hopper" });
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -261,38 +286,43 @@ describe("what an instance admin does to a member", () => {
   });
 
   describe("a member the directory provisions", () => {
-    it("disables the actions the directory owns and gives the reason", async () => {
+    it("disables the actions the directory owns", async () => {
       renderWithProviders(<MemberActions member={member({ provider: "acme" })} self={false} />);
-      const user = userEvent.setup();
+      const menu = await openMenu(userEvent.setup());
 
       for (const name of ["Edit", "Deactivate"]) {
-        const button = screen.getByRole("button", { name });
-        expect(button).toBeDisabled();
-        expect(button).toHaveAccessibleDescription(
-          /provisioned by acme.*decides their email, name and whether they are active/i,
+        expect(within(menu).getByRole("menuitem", { name })).toHaveAttribute(
+          "aria-disabled",
+          "true",
         );
       }
-      await user.hover(screen.getByRole("button", { name: "Deactivate" }));
-      expect(await screen.findAllByRole("tooltip", { hidden: false })).not.toHaveLength(0);
       // What the directory does not own stays available.
-      expect(screen.getByRole("button", { name: "Make instance admin" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Issue a password reset link" })).toBeEnabled();
+      for (const name of ["Make instance admin", "Issue a password reset link"]) {
+        expect(within(menu).getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
+      }
     });
 
-    it("disables reactivating a deactivated one", () => {
+    it("disables reactivating a deactivated one", async () => {
       renderWithProviders(
         <MemberActions member={member({ provider: "acme", status: "deactivated" })} self={false} />,
       );
+      const menu = await openMenu(userEvent.setup());
 
-      expect(screen.getByRole("button", { name: "Reactivate" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+      for (const name of ["Reactivate", "Edit"]) {
+        expect(within(menu).getByRole("menuitem", { name })).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+      }
     });
 
-    it("leaves every action of a member nobody provisioned enabled", () => {
+    it("leaves every action of a member nobody provisioned enabled", async () => {
       renderWithProviders(<MemberActions member={member()} self={false} />);
+      const menu = await openMenu(userEvent.setup());
 
-      expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Deactivate" })).toBeEnabled();
+      for (const name of ["Edit", "Deactivate"]) {
+        expect(within(menu).getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
+      }
     });
   });
 });

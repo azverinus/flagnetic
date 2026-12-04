@@ -2,18 +2,27 @@ import { type Member, type MemberStatus, zMemberStatus } from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
+import { valuesOf } from "./search-params";
+
 /** Every status a member can be in, in the order of a member's life. */
 export const memberStatuses: readonly MemberStatus[] = zMemberStatus.options;
 
-/** The search parameters of the members screen: text in a name or email, and a status. */
-export type MemberSearch = { q?: string; status?: MemberStatus };
+/**
+ * The search parameters of the members screen: text in a name or email,
+ * and the statuses a member may be in, any of them matching.
+ */
+export type MemberSearch = { q?: string; status?: MemberStatus[] };
 
-/** Reads the members screen's search parameters, dropping what names no filter. */
+/**
+ * Reads the members screen's search parameters, dropping what names no
+ * filter: the status holds one value or the parameter repeated, and an
+ * unknown status among them is left out rather than emptying the filter.
+ */
 export function validateMemberSearch(search: Record<string, unknown>): MemberSearch {
   const out: MemberSearch = {};
   if (typeof search.q === "string" && search.q.trim() !== "") out.q = search.q.trim();
-  const status = zMemberStatus.safeParse(search.status);
-  if (status.success) out.status = status.data;
+  const statuses = memberStatuses.filter((status) => valuesOf(search.status).includes(status));
+  if (statuses.length > 0) out.status = statuses;
   return out;
 }
 

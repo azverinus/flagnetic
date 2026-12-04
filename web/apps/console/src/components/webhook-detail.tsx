@@ -1,22 +1,22 @@
 import type { Webhook } from "@flagnetic/api";
-import { Card, CardContent } from "@/components/ui/card";
-import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
-import { Page } from "@/components/ui/page";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRoundIcon, PowerIcon, SendIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import { KeyRoundIcon, PowerIcon, PowerOffIcon, SendIcon, Trash2Icon } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Page } from "@/components/ui/page";
 import { PageHeader, PageTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs } from "@/components/ui/tabs";
-import { WebhookDeliveries } from "@/components/webhook-deliveries";
+import { type TabLink, TabLinks } from "@/components/ui/tabs";
 import { WebhookEditor } from "@/components/webhook-editor";
 import { useWebhookNavigation } from "@/components/webhook-link";
 import { WebhookSecretDialog } from "@/components/webhook-secret-dialog";
@@ -25,10 +25,8 @@ import { ApiError } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
 import {
   deliveriesKey,
-  describeEvents,
   isPlatformDisabled,
   type WebhookScope,
-  type WebhookSearch,
   webhookApi,
   webhookKey,
   webhookQuery,
@@ -36,21 +34,19 @@ import {
 } from "@/lib/webhooks";
 
 /**
- * One subscription: its settings and its delivery log in two tabs, with
- * sending a test, rotating its secret, enabling and deleting it. Which tab
- * is open, the log's filters and the delivery open beside it are in the
- * address.
+ * One subscription as a page: its header, with sending a test, rotating
+ * its secret, enabling, disabling and deleting it, then the tabs Settings
+ * and Deliveries, each its own address under the subscription's. The
+ * open tab is the route's `children`.
  */
-export function WebhookScreen({
+export function WebhookLayout({
   scope,
   webhook: id,
-  search,
-  onSearch,
+  children,
 }: {
   scope: WebhookScope;
   webhook: string;
-  search: WebhookSearch;
-  onSearch: (search: WebhookSearch) => void;
+  children: ReactNode;
 }) {
   const webhook = useQuery(webhookQuery(scope, id));
   // A failed read of a subscription already held keeps it on screen, with
@@ -78,7 +74,11 @@ export function WebhookScreen({
       </Page>
     );
   }
-  return <WebhookPage scope={scope} webhook={webhook.data} search={search} onSearch={onSearch} />;
+  return (
+    <WebhookFrame key={webhook.data.id} scope={scope} webhook={webhook.data}>
+      {children}
+    </WebhookFrame>
+  );
 }
 
 function WebhookNotFound({ scope }: { scope: WebhookScope }) {
@@ -98,18 +98,16 @@ function WebhookNotFound({ scope }: { scope: WebhookScope }) {
   );
 }
 
-function WebhookPage({
+function WebhookFrame({
   scope,
   webhook,
-  search,
-  onSearch,
+  children,
 }: {
   scope: WebhookScope;
   webhook: Webhook;
-  search: WebhookSearch;
-  onSearch: (search: WebhookSearch) => void;
+  children: ReactNode;
 }) {
-  const { i18n, t } = useLingui();
+  const { t } = useLingui();
   const queryClient = useQueryClient();
   const navigation = useWebhookNavigation(scope);
   const api = webhookApi(scope);
@@ -122,6 +120,7 @@ function WebhookPage({
     queryClient.setQueryData(webhookQuery(scope, webhook.id).queryKey, saved);
     void queryClient.invalidateQueries({ queryKey: webhooksKey(scope), exact: true });
   };
+  const name = webhook.name;
   const enable = useMutation({
     mutationFn: () => api.enable(webhook.id),
     onSuccess: (saved) => {
@@ -129,11 +128,18 @@ function WebhookPage({
       toast.success(t`The webhook is enabled.`);
     },
   });
+  const disable = useMutation({
+    mutationFn: () => api.update(webhook, { enabled: false }),
+    onSuccess: (saved) => {
+      remember(saved);
+      toast.success(t`${name} is disabled.`);
+    },
+  });
   const test = useMutation({
     mutationFn: () => api.test(webhook.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: deliveriesKey(scope, webhook.id) });
-      onSearch({ tab: "deliveries" });
+      navigation.deliveries(webhook.id);
     },
   });
   const rotate = useListMutation(
@@ -161,18 +167,60 @@ function WebhookPage({
   });
 
   const disabledByPlatform = isPlatformDisabled(webhook);
-  const name = webhook.name;
-  const tab = search.tab ?? "settings";
+  const failures = webhook.consecutive_failures;
+  const id = webhook.id;
+  // The tabs, in the project's settings or the instance area.
+  const tabs: TabLink[] =
+    scope === "instance"
+      ? [
+          { to: "/admin/webhooks/$webhook/settings", params: { webhook: id }, label: t`Settings` },
+          {
+            to: "/admin/webhooks/$webhook/deliveries",
+            params: { webhook: id },
+            label: t`Deliveries`,
+          },
+        ]
+      : [
+          {
+            to: "/projects/$project/webhooks/$webhook/settings",
+            params: { project: scope.project, webhook: id },
+            label: t`Settings`,
+          },
+          {
+            to: "/projects/$project/webhooks/$webhook/deliveries",
+            params: { project: scope.project, webhook: id },
+            label: t`Deliveries`,
+          },
+        ];
   return (
     <Page>
       <PageHeader
         title={webhook.name}
-        description={
-          <span className="flex flex-wrap items-center gap-2">
-            <WebhookStateBadge webhook={webhook} />
-            <code className="font-mono text-xs break-all">{webhook.url}</code>
-          </span>
-        }
+        badge={<WebhookStateBadge webhook={webhook} />}
+        meta={[
+          <code key="url" className="font-mono text-[12.5px] break-all text-foreground-secondary">
+            {webhook.url}
+          </code>,
+          webhook.last_success_at ? (
+            <span key="success">
+              <Trans>
+                Last success <Moment value={webhook.last_success_at} relative />
+              </Trans>
+            </span>
+          ) : (
+            t`No success yet`
+          ),
+          t`${plural(failures, { one: "# failure in a row", other: "# failures in a row" })}`,
+          webhook.previous_secret_expires_at ? (
+            <span key="previous">
+              <Trans>
+                Previous secret signs until <Moment value={webhook.previous_secret_expires_at} />
+              </Trans>
+            </span>
+          ) : (
+            t`No previous secret`
+          ),
+        ]}
         actions={
           <>
             {webhook.enabled ? null : (
@@ -181,6 +229,10 @@ function WebhookPage({
                 <Trans>Enable</Trans>
               </Button>
             )}
+            <Button variant="outline" onClick={() => setRotating(true)}>
+              <KeyRoundIcon aria-hidden />
+              <Trans>Rotate secret</Trans>
+            </Button>
             <Button
               variant="outline"
               disabled={!webhook.enabled || test.isPending}
@@ -194,10 +246,12 @@ function WebhookPage({
         }
         more={
           <>
-            <DropdownMenuItem onSelect={() => setRotating(true)}>
-              <KeyRoundIcon aria-hidden />
-              <Trans>Rotate secret</Trans>
-            </DropdownMenuItem>
+            {webhook.enabled ? (
+              <DropdownMenuItem disabled={disable.isPending} onSelect={() => disable.mutate()}>
+                <PowerOffIcon aria-hidden />
+                <Trans>Disable</Trans>
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => setDeleting(true)}
@@ -209,11 +263,7 @@ function WebhookPage({
         }
       />
       {disabledByPlatform ? (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm"
-        >
-          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <Banner tone="error" role="status" title={t`Disabled by the platform`}>
           <p>
             <Trans>
               The platform disabled this webhook after its receiver kept failing, and dropped the
@@ -221,75 +271,10 @@ function WebhookPage({
               can then be redelivered from the log.
             </Trans>
           </p>
-        </div>
+        </Banner>
       ) : null}
-      <Card>
-        <CardContent>
-          <KeyValue layout="columns">
-            <KeyValueItem term={<Trans>Sent</Trans>}>
-              {describeEvents(i18n, webhook.events)}
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Last success</Trans>}>
-              <Moment value={webhook.last_success_at} />
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Failures in a row</Trans>}>
-              {webhook.consecutive_failures}
-            </KeyValueItem>
-            <KeyValueItem term={<Trans>Previous secret</Trans>}>
-              {webhook.previous_secret_expires_at ? (
-                <Trans>
-                  Signs until <Moment value={webhook.previous_secret_expires_at} />
-                </Trans>
-              ) : (
-                <Trans>None</Trans>
-              )}
-            </KeyValueItem>
-          </KeyValue>
-        </CardContent>
-      </Card>
-      <Tabs
-        label={t`Webhook`}
-        value={tab}
-        onValueChange={(next) => onSearch(next === "deliveries" ? { tab: "deliveries" } : {})}
-        tabs={[
-          {
-            value: "settings",
-            label: t`Settings`,
-            content: (
-              <div className="measure-form">
-                <Card>
-                  <CardContent>
-                    {/* A newer version reaches the form through its own conflict check. */}
-                    <WebhookEditor
-                      key={webhook.id}
-                      scope={scope}
-                      webhook={webhook}
-                      layout="page"
-                      onSaved={(saved) => {
-                        remember(saved);
-                        const { name: savedName } = saved;
-                        toast.success(t`${savedName} is saved.`);
-                      }}
-                    />
-                  </CardContent>
-                </Card>
-              </div>
-            ),
-          },
-          {
-            value: "deliveries",
-            label: t`Deliveries`,
-            content: (
-              <WebhookDeliveries
-                scope={scope}
-                webhook={webhook.id}
-                search={{ ...search, tab: "deliveries" }}
-                onSearch={onSearch}
-              />
-            ),
-          },
-        ]}
-      />
+      <TabLinks label={t`Webhook`} links={tabs} />
+      {children}
       <ConfirmDialog
         open={rotating}
         onOpenChange={(open) => {
@@ -332,5 +317,40 @@ function WebhookPage({
         </p>
       </ConfirmDialog>
     </Page>
+  );
+}
+
+/**
+ * The Settings tab of a subscription: its form, in one card. The layout
+ * above has read the subscription already; the tab reads it from there.
+ */
+export function WebhookSettings({ scope, webhook: id }: { scope: WebhookScope; webhook: string }) {
+  const { t } = useLingui();
+  const queryClient = useQueryClient();
+  // The layout's read keeps it fresh; a tab opening is no reason to read it again.
+  const webhook = useQuery({ ...webhookQuery(scope, id), refetchOnMount: false }).data;
+  if (webhook === undefined) return null;
+  return (
+    <Card>
+      <CardHeader
+        title={<Trans>Subscription</Trans>}
+        description={<Trans>What is sent, where to and from which environments.</Trans>}
+      />
+      <CardContent className="pt-3">
+        {/* A newer version reaches the form through its own conflict check. */}
+        <WebhookEditor
+          key={webhook.id}
+          scope={scope}
+          webhook={webhook}
+          layout="page"
+          onSaved={(saved) => {
+            queryClient.setQueryData(webhookQuery(scope, webhook.id).queryKey, saved);
+            void queryClient.invalidateQueries({ queryKey: webhooksKey(scope), exact: true });
+            const { name: savedName } = saved;
+            toast.success(t`${savedName} is saved.`);
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }

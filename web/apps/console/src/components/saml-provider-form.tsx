@@ -394,7 +394,8 @@ export function SamlProviderForm({
               label={<Trans>Enabled</Trans>}
               hint={
                 <Trans>
-                  Offer the provider on the sign-in page now; turn it off to test it first
+                  Offer the provider on the sign-in page at once; leave it off to set it up and test
+                  it first
                 </Trans>
               }
               checked={field.value}

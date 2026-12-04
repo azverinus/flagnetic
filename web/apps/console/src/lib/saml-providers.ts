@@ -75,7 +75,7 @@ export function samlFormOf(provider?: AuthProvider): SamlProviderForm {
     domains: provider?.domains.join(" ") ?? "",
     link_by_email: provider?.link_by_email ?? false,
     auto_provision: provider?.auto_provision ?? false,
-    enabled: provider?.enabled ?? true,
+    enabled: provider?.enabled ?? false,
   };
 }
 

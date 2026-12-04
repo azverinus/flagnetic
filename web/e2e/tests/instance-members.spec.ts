@@ -43,6 +43,15 @@ async function revealed(page: Page, title: string): Promise<string> {
   return value;
 }
 
+/** The member page's header, whose line of facts says their status. */
+const headerOf = (page: Page) => page.getByRole("main").locator("header").first();
+
+/** Chooses an action from the member page's "More actions" menu. */
+async function act(page: Page, name: string) {
+  await headerOf(page).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
 async function openMember(page: Page, id: string, name: string) {
   await page.goto(`/admin/members/${id}`);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -106,7 +115,7 @@ test.describe("instance members", () => {
 
     await rowOf(page, name).getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await act(page, "Deactivate");
     const deactivate = page.getByRole("dialog", { name: `Deactivate ${name}` });
     await expect(deactivate).toContainText(
       `Deactivation ends every session and API token of ${name} at once`,
@@ -114,30 +123,34 @@ test.describe("instance members", () => {
     await deactivate.getByRole("button", { name: "Deactivate" }).click();
     await expect(deactivate).toBeHidden();
     await expect(page.getByText(`${name} is deactivated.`)).toBeVisible();
-    await expect(page.getByRole("definition").filter({ hasText: "Deactivated" })).toBeVisible();
+    await expect(headerOf(page).getByText("Deactivated", { exact: true })).toBeVisible();
 
     // Deactivation revoked the invitee's session.
     await invitee.reload();
     await expect(invitee).toHaveURL(/\/sign-in/);
     await expect(invitee.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Reactivate" }).click();
+    await act(page, "Reactivate");
     const reactivate = page.getByRole("dialog", { name: `Reactivate ${name}` });
     await expect(reactivate).toContainText("What deactivation revoked stays revoked");
     await reactivate.getByRole("button", { name: "Reactivate" }).click();
     await expect(reactivate).toBeHidden();
-    await expect(page.getByRole("definition").filter({ hasText: "Active" })).toBeVisible();
+    await expect(headerOf(page).getByText("Active", { exact: true })).toBeVisible();
 
     // The status filter lives in the address, like the search.
     await page.goto(`/admin/members?q=${encodeURIComponent(email)}`);
-    await page.getByRole("combobox", { name: "Status" }).click();
-    await page.getByRole("option", { name: "Active" }).click();
+    await page.getByRole("button", { name: "Status" }).click();
+    await page.getByRole("checkbox", { name: "Active" }).check();
     await expect(page).toHaveURL(/status=active/);
     await expect(rowOf(page, name)).toBeVisible();
-    await page.getByRole("combobox", { name: "Status" }).click();
-    await page.getByRole("option", { name: "Deactivated" }).click();
-    await expect(page).toHaveURL(/status=deactivated/);
+    // Several statuses are any of them; leaving only Deactivated hides her.
+    await page.getByRole("checkbox", { name: "Deactivated" }).check();
+    await expect(page).toHaveURL(/status=active&status=deactivated/);
+    await expect(rowOf(page, name)).toBeVisible();
+    await page.getByRole("checkbox", { name: "Active" }).uncheck();
+    await expect(page).toHaveURL(/status=deactivated$/);
     await expect(rowOf(page, name)).toBeHidden();
+    await page.keyboard.press("Escape");
     await expect(
       page.getByText("No member matches the search and the status filter."),
     ).toBeVisible();
@@ -158,7 +171,7 @@ test.describe("instance members", () => {
     await signIn(page);
     await openMember(page, member.id, member.name);
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await act(page, "Edit");
     const edit = page.getByRole("dialog", { name: `Edit ${member.name}` });
     await edit.getByLabel("Email").fill(admin.email);
     await edit.getByRole("button", { name: "Save" }).click();
@@ -171,7 +184,7 @@ test.describe("instance members", () => {
       page.getByRole("heading", { name: "Edith Clarke Renamed", level: 1 }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Make instance admin" }).click();
+    await act(page, "Make instance admin");
     await page
       .getByRole("dialog", { name: "Make Edith Clarke Renamed an instance admin" })
       .getByRole("button", { name: "Make instance admin" })
@@ -181,7 +194,7 @@ test.describe("instance members", () => {
     await expect(rowOf(page, "Edith Clarke Renamed")).toContainText("Instance admin");
 
     await openMember(page, member.id, "Edith Clarke Renamed");
-    await page.getByRole("button", { name: "Revoke instance admin" }).click();
+    await act(page, "Revoke instance admin");
     await page
       .getByRole("dialog", { name: "Revoke instance admin from Edith Clarke Renamed" })
       .getByRole("button", { name: "Revoke instance admin" })
@@ -189,7 +202,8 @@ test.describe("instance members", () => {
     await expect(
       page.getByText("Edith Clarke Renamed is no longer an instance admin."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Make instance admin" })).toBeVisible();
+    await headerOf(page).getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Make instance admin" })).toBeVisible();
   });
 
   test("refuses to take instance admin from the last one, saying why", async ({ page }) => {
@@ -198,7 +212,7 @@ test.describe("instance members", () => {
     await rowOf(page, admin.name).getByRole("link", { name: admin.name }).click();
     await expect(page.getByRole("heading", { name: admin.name, level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Revoke instance admin" }).click();
+    await act(page, "Revoke instance admin");
     const dialog = page.getByRole("dialog", { name: `Revoke instance admin from ${admin.name}` });
     await expect(dialog).toContainText("lose the instance's screens at once");
     await dialog.getByRole("button", { name: "Revoke instance admin" }).click();
@@ -207,7 +221,7 @@ test.describe("instance members", () => {
     );
 
     await dialog.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await act(page, "Deactivate");
     const deactivate = page.getByRole("dialog", { name: `Deactivate ${admin.name}` });
     await deactivate.getByRole("button", { name: "Deactivate" }).click();
     await expect(deactivate.getByRole("alert")).toContainText("last active instance admin");
@@ -220,9 +234,9 @@ test.describe("instance members", () => {
     const invited = await seedInvitation("ida", "Ida Rhodes");
     await signIn(page);
     await openMember(page, invited.id, invited.name);
-    await expect(page.getByRole("definition").filter({ hasText: "Invited" })).toBeVisible();
+    await expect(headerOf(page).getByText("Invited", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Issue a new invitation link" }).click();
+    await act(page, "Issue a new invitation link");
     const confirm = page.getByRole("dialog", {
       name: `Issue a new invitation link for ${invited.name}`,
     });
@@ -251,8 +265,9 @@ test.describe("instance members", () => {
     await signIn(page);
     await openMember(page, invited.id, invited.name);
 
-    await expect(page.getByRole("button", { name: "Make instance admin" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Reactivate" }).click();
+    await headerOf(page).getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Make instance admin" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Reactivate", exact: true }).click();
     await page
       .getByRole("dialog", { name: `Reactivate ${invited.name}` })
       .getByRole("button", { name: "Reactivate" })
@@ -261,7 +276,7 @@ test.describe("instance members", () => {
     await expect(dialog).toContainText("never set a password");
     const link = await revealed(page, `${invited.name} is invited again`);
     expect(link).toContain("/invitations/");
-    await expect(page.getByRole("definition").filter({ hasText: "Invited" })).toBeVisible();
+    await expect(headerOf(page).getByText("Invited", { exact: true })).toBeVisible();
   });
 
   test("lists a member's sessions and tokens, and revokes them", async ({ page, browser }) => {
@@ -302,8 +317,11 @@ test.describe("instance members", () => {
     await device.reload();
     await expect(device).toHaveURL(/\/sign-in/);
 
-    await page.getByRole("tab", { name: "API tokens" }).click();
-    await expect(page).toHaveURL(/tab=tokens/);
+    await page
+      .getByRole("navigation", { name: `What ${member.name} holds` })
+      .getByRole("link", { name: "API tokens" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/admin/members/${member.id}/api-tokens$`));
     const tokens = page.getByRole("table", { name: `The API tokens of ${member.name}` });
     const row = tokens.getByRole("row").filter({ hasText: "deploy-bot" });
     await expect(row).toContainText(created.token.hint);
@@ -389,7 +407,10 @@ test.describe("instance members", () => {
       await rowOf(page, viewer.name).getByRole("link", { name: viewer.name }).click();
       await expect(page.getByRole("heading", { name: viewer.name, level: 1 })).toBeVisible();
       await expectNoSeriousViolations(page, `a member's sessions (${theme})`);
-      await page.getByRole("tab", { name: "API tokens" }).click();
+      await page
+        .getByRole("navigation", { name: `What ${viewer.name} holds` })
+        .getByRole("link", { name: "API tokens" })
+        .click();
       await expect(
         page.getByRole("table", { name: `The API tokens of ${viewer.name}` }),
       ).toBeAttached();

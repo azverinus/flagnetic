@@ -191,7 +191,8 @@ test.describe("resetting a forgotten password", () => {
     await signIn(page);
     await page.goto(`/admin/members/${member.id}`);
 
-    await page.getByRole("button", { name: "Issue a password reset link" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Issue a password reset link" }).click();
     const confirm = page.getByRole("dialog", {
       name: "Issue a password reset link for Tomas Lindqvist",
     });
@@ -221,8 +222,12 @@ test.describe("resetting a forgotten password", () => {
     // An invited member joins through their invitation instead.
     const invited = await seedInvitation("ines", "Ines Duarte");
     await page.goto(`/admin/members/${invited.id}`);
-    await expect(page.getByRole("button", { name: "Issue a new invitation link" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Issue a password reset link" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Ines Duarte" })).toBeVisible();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Issue a new invitation link" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Issue a password reset link" })).toHaveCount(
+      0,
+    );
   });
 
   test("reads in Russian for a Russian browser", async ({ browser }) => {

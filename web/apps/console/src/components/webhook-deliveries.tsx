@@ -10,31 +10,37 @@ import { QueryError } from "@/components/query-error";
 import { RowAction, withRowActions } from "@/components/row-dialogs";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { FacetFilter } from "@/components/ui/facet-filter";
 import { Input } from "@/components/ui/input";
-import { Select, SelectItem } from "@/components/ui/select";
+import { OptionPicker } from "@/components/ui/option-picker";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { Toolbar } from "@/components/ui/toolbar";
 import { WebhookDeliverySheet } from "@/components/webhook-delivery-sheet";
 import { DeliveryStatusBadge } from "@/components/webhook-status";
 import {
+  auditEntryType,
   deliveriesKey,
   deliveriesQuery,
   deliveryStatus,
   deliveryStatuses,
+  type DeliverySearch,
   isDeliveryFiltered,
   latestResponse,
+  queuedRangeName,
+  queuedRanges,
   type WebhookScope,
-  type WebhookSearch,
   webhookApi,
   webhookEventTypesQuery,
 } from "@/lib/webhooks";
 
-/** The select's value for a filter left unset: Radix keeps the empty string for itself. */
-const any = "any";
+/** The Queued picker's value for no range: the picker needs one for every choice. */
+const anyTime = "any";
 
 /**
- * One subscription's delivery log: the newest first, filtered by status,
- * event type and day, every delivery opening its attempts beside the log
- * and redeliverable. The filters and the open delivery are in the address.
+ * One subscription's delivery log: the newest first, filtered by any of
+ * several statuses and event types and by when each was queued, every
+ * delivery opening its attempts beside the log and redeliverable. The
+ * filters and the open delivery are in the address.
  */
 export function WebhookDeliveries({
   scope,
@@ -44,14 +50,17 @@ export function WebhookDeliveries({
 }: {
   scope: WebhookScope;
   webhook: string;
-  search: WebhookSearch;
-  onSearch: (search: WebhookSearch) => void;
+  search: DeliverySearch;
+  onSearch: (search: DeliverySearch) => void;
 }) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
-  const { delivery: open, tab: _tab, ...filters } = search;
+  const { delivery: open, ...filters } = search;
   const log = useInfiniteQuery(deliveriesQuery(scope, webhook, filters));
-  const catalogue = useQuery(webhookEventTypesQuery);
+  const instance = scope === "instance";
+  // An instance subscription is sent audit entries and pings only, so the
+  // project catalogue would offer types it can never have been sent.
+  const catalogue = useQuery({ ...webhookEventTypesQuery, enabled: !instance });
   const deliveries = useMemo(() => log.data?.pages.flatMap((page) => page.items) ?? [], [log.data]);
   const { mutate: redeliver } = useMutation({
     mutationFn: (delivery: WebhookDelivery) => webhookApi(scope).redeliver(webhook, delivery.id),
@@ -61,7 +70,13 @@ export function WebhookDeliveries({
     },
   });
 
-  const filter = (patch: Partial<typeof filters>) => onSearch({ ...search, ...patch });
+  // An emptied facet leaves the address rather than staying in it as an empty list.
+  const filter = (patch: Partial<typeof filters>) => {
+    const next: DeliverySearch = { ...search, ...patch };
+    if (next.status?.length === 0) delete next.status;
+    if (next.event_type?.length === 0) delete next.event_type;
+    onSearch(next);
+  };
   const columns = useMemo<TableColumn<WebhookDelivery>[]>(() => {
     const base: TableColumn<WebhookDelivery>[] = [
       {
@@ -115,65 +130,83 @@ export function WebhookDeliveries({
     });
   }, [i18n, onSearch, redeliver, search, t]);
 
-  const types = new Set((catalogue.data ?? []).map((info) => info.type));
-  if (filters.event_type) types.add(filters.event_type);
+  const types = new Set(
+    instance ? [auditEntryType] : (catalogue.data ?? []).map((info) => info.type),
+  );
+  for (const type of filters.event_type ?? []) types.add(type);
   types.add("ping");
   const filtered = isDeliveryFiltered(filters);
+  const custom = filters.queued === "custom";
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="search"
-        aria-label={t`Filter the deliveries`}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <Select
-          aria-label={t`Status`}
-          className="w-40"
-          value={filters.status ?? any}
-          onValueChange={(value) =>
-            filter({ status: deliveryStatuses.find((status) => status === value) })
+      <div role="search" aria-label={t`Filter the deliveries`}>
+        <Toolbar
+          facets={
+            <>
+              <FacetFilter
+                label={t`Status`}
+                options={deliveryStatuses.map((status) => ({
+                  value: status,
+                  label: deliveryStatus(i18n, status).label,
+                }))}
+                value={filters.status ?? []}
+                onChange={(values) =>
+                  filter({
+                    status: deliveryStatuses.filter((status) => values.includes(status)),
+                  })
+                }
+              />
+              <FacetFilter
+                label={t`Event type`}
+                options={[...types].sort().map((type) => ({ value: type, label: type }))}
+                value={filters.event_type ?? []}
+                onChange={(values) => filter({ event_type: values })}
+              />
+              <OptionPicker
+                label={t`Queued`}
+                value={filters.queued ?? anyTime}
+                options={[
+                  { value: anyTime, label: queuedRangeName(i18n, undefined) },
+                  ...queuedRanges.map((range) => ({
+                    value: range,
+                    label: queuedRangeName(i18n, range),
+                  })),
+                ]}
+                onChange={(value) => {
+                  const queued = queuedRanges.find((range) => range === value);
+                  // Days belong to custom dates alone: a preset or any time drops them.
+                  onSearch({
+                    ...search,
+                    queued,
+                    from: queued === "custom" ? search.from : undefined,
+                    to: queued === "custom" ? search.to : undefined,
+                  });
+                }}
+              />
+              {custom ? (
+                <>
+                  <Input
+                    type="date"
+                    aria-label={t`From`}
+                    className="h-8 w-40"
+                    value={filters.from ?? ""}
+                    onChange={(event) => filter({ from: event.target.value || undefined })}
+                  />
+                  <Input
+                    type="date"
+                    aria-label={t`To`}
+                    className="h-8 w-40"
+                    value={filters.to ?? ""}
+                    onChange={(event) => filter({ to: event.target.value || undefined })}
+                  />
+                </>
+              ) : null}
+            </>
           }
-        >
-          <SelectItem value={any}>{t`Any status`}</SelectItem>
-          {deliveryStatuses.map((status) => (
-            <SelectItem key={status} value={status}>
-              {deliveryStatus(i18n, status).label}
-            </SelectItem>
-          ))}
-        </Select>
-        <Select
-          aria-label={t`Event type`}
-          className="w-64"
-          value={filters.event_type ?? any}
-          onValueChange={(value) => filter({ event_type: value === any ? undefined : value })}
-        >
-          <SelectItem value={any}>{t`Any event type`}</SelectItem>
-          {[...types].sort().map((type) => (
-            <SelectItem key={type} value={type}>
-              {type}
-            </SelectItem>
-          ))}
-        </Select>
-        <Input
-          type="date"
-          aria-label={t`From`}
-          className="w-40"
-          value={filters.from ?? ""}
-          onChange={(event) => filter({ from: event.target.value || undefined })}
+          filtered={filtered}
+          onReset={() => onSearch({})}
         />
-        <Input
-          type="date"
-          aria-label={t`To`}
-          className="w-40"
-          value={filters.to ?? ""}
-          onChange={(event) => filter({ to: event.target.value || undefined })}
-        />
-        {filtered ? (
-          <Button variant="ghost" size="sm" onClick={() => onSearch({ tab: search.tab })}>
-            <Trans>Clear the filters</Trans>
-          </Button>
-        ) : null}
       </div>
       {log.isError ? (
         <QueryError error={log.error} onRetry={() => void log.refetch()} />

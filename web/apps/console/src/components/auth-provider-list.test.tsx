@@ -1,5 +1,5 @@
 import type { AuthProvider } from "@flagnetic/api";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -41,8 +41,14 @@ function renderList() {
   return renderWithRouter(() => <AuthProviderList />);
 }
 
+/** Chooses an action from a provider's row menu. */
+async function choose(user: ReturnType<typeof userEvent.setup>, provider: string, name: string) {
+  await user.click(await screen.findByRole("button", { name: `Actions for ${provider}` }));
+  await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name }));
+}
+
 describe("the auth provider list", () => {
-  it("shows each provider's kind, state and domains", async () => {
+  it("shows each provider's protocol, state and domains", async () => {
     fakeServer({
       "GET /instance/auth-providers": { status: 200, body: { items: [acme, globex] } },
     });
@@ -73,10 +79,13 @@ describe("the auth provider list", () => {
 
     await user.click(await screen.findByRole("button", { name: "New provider" }));
     const dialog = await screen.findByRole("dialog", { name: "New auth provider" });
-    expect(screen.getByRole("radio", { name: "OpenID Connect" })).toBeChecked();
+    expect(within(dialog).getByRole("group", { name: "Protocol" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^OpenID Connect/ })).toBeChecked();
     expect(screen.getByLabelText("Issuer")).toBeInTheDocument();
+    // A new provider stays off the sign-in page until it is enabled.
+    expect(within(dialog).getByRole("switch", { name: "Enabled" })).not.toBeChecked();
 
-    const saml = screen.getByRole("radio", { name: "SAML" });
+    const saml = screen.getByRole("radio", { name: /^SAML/ });
     await user.click(saml);
 
     expect(saml).toBeChecked();
@@ -102,11 +111,11 @@ describe("the auth provider list", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Enable Globex" }));
+    await choose(user, "Globex", "Enable Globex");
     await waitFor(() =>
       expect(screen.getByRole("row", { name: /Globex/ })).toHaveTextContent("Enabled"),
     );
-    await user.click(screen.getByRole("button", { name: "Disable Acme SSO" }));
+    await choose(user, "Acme SSO", "Disable Acme SSO");
 
     await waitFor(() =>
       expect(server.requests.some((r) => r.url.endsWith("/auth-providers/acme/disable"))).toBe(
@@ -125,7 +134,7 @@ describe("the auth provider list", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Delete Acme SSO" }));
+    await choose(user, "Acme SSO", "Delete Acme SSO");
     const dialog = await screen.findByRole("dialog", { name: "Delete Acme SSO" });
     await user.click(screen.getByRole("button", { name: "Delete provider" }));
 
@@ -147,7 +156,7 @@ describe("the auth provider list", () => {
     await renderList();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Delete Acme SSO" }));
+    await choose(user, "Acme SSO", "Delete Acme SSO");
     await screen.findByRole("dialog", { name: "Delete Acme SSO" });
     await user.click(screen.getByRole("button", { name: "Delete provider" }));
 
