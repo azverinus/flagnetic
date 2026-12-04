@@ -5,12 +5,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { activateForTests } from "@/test/render";
 
 import {
+  configurationActions,
   entryOfVersion,
+  flagActions,
   killReasonReady,
   lastKillOf,
   onlyViewChanged,
   overrideIssues,
   validateFlagDetailSearch,
+  validateFlagEvaluationsSearch,
+  validateFlagHistorySearch,
+  validateFlagTargetingSearch,
 } from "./flag-detail";
 
 describe("the flag page's address", () => {
@@ -31,6 +36,44 @@ describe("the flag page's address", () => {
       environment: "qa",
       days: 7,
     });
+  });
+
+  it("reads the Targeting tab's environment and tester, and nothing else", () => {
+    expect(
+      validateFlagTargetingSearch({ environment: " qa ", tester: "true", days: 7, tab: "x" }),
+    ).toEqual({ environment: "qa", tester: true });
+    expect(validateFlagTargetingSearch({ environment: " ", tester: "no" })).toEqual({});
+  });
+
+  it("reads the Evaluations tab's environment, days and table view", () => {
+    expect(validateFlagEvaluationsSearch({ environment: "qa", days: "7", view: "table" })).toEqual({
+      environment: "qa",
+      days: 7,
+      view: "table",
+    });
+    expect(validateFlagEvaluationsSearch({ view: "chart" })).toEqual({});
+  });
+
+  it("reads the History tab's facets as lists, one value or repeated", () => {
+    expect(
+      validateFlagHistorySearch({
+        environment: "env-1",
+        action: ["flag.killed", "flag.reverted"],
+        actor: ["", "ada"],
+        cursor: "c",
+      }),
+    ).toEqual({
+      environment: ["env-1"],
+      action: ["flag.killed", "flag.reverted"],
+      actor: ["ada"],
+    });
+    expect(validateFlagHistorySearch({ action: [] })).toEqual({});
+  });
+
+  it("offers every action of a flag's history, the configuration's among them", () => {
+    expect(flagActions).toEqual(expect.arrayContaining(configurationActions));
+    expect(configurationActions).not.toContain("flag.updated");
+    expect(flagActions).not.toContain("flag.deleted");
   });
 
   it("leaves the draft on screen when only the tester opens or closes", () => {
