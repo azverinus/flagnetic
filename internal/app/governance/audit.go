@@ -20,8 +20,11 @@ var ErrNotFound = errors.New("governance: not found")
 // AuditFilter selects audit entries; every field set narrows the selection.
 type AuditFilter struct {
 	// Projects selects the entries of those projects; empty selects the
-	// entries of every project and of none.
+	// entries of every project and of none, unless NoProject is set.
 	Projects []workspace.ProjectID
+	// NoProject selects the entries that name no project as well: alone,
+	// those only; beside Projects, those and the entries of the projects.
+	NoProject bool
 	// Actors selects the changes of those members, made directly or
 	// through their personal access tokens.
 	Actors []access.MemberID

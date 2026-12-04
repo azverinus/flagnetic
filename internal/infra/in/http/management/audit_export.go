@@ -10,7 +10,6 @@ import (
 
 	appgovernance "github.com/azverinus/flagnetic/internal/app/governance"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
-	"github.com/azverinus/flagnetic/internal/domain/workspace"
 	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
 )
 
@@ -27,7 +26,7 @@ func (a *api) ExportProjectAuditEntries(ctx context.Context, req ExportProjectAu
 	if err != nil {
 		return nil, err
 	}
-	f, err := auditFilter([]workspace.ProjectID{projectID(ctx)}, ListProjectAuditEntriesParams{
+	f, err := auditFilter(projectAuditScope(ctx), ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest,
 	})
@@ -38,18 +37,19 @@ func (a *api) ExportProjectAuditEntries(ctx context.Context, req ExportProjectAu
 }
 
 // ExportAuditEntries answers the download of the instance's audit log,
-// narrowed to the projects the request names, if any.
+// narrowed to the projects the request names, or to the entries of no
+// project, if it asks.
 func (a *api) ExportAuditEntries(ctx context.Context, req ExportAuditEntriesRequestObject) (ExportAuditEntriesResponseObject, error) {
 	q := req.Params
 	format, err := exportFormat((*string)(q.Format))
 	if err != nil {
 		return nil, err
 	}
-	projects, err := filterIDs[workspace.Project]("project", q.Project)
+	scope, err := instanceAuditScope(q.Project, q.NoProject)
 	if err != nil {
 		return nil, err
 	}
-	f, err := auditFilter(projects, ListProjectAuditEntriesParams{
+	f, err := auditFilter(scope, ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest,
 	})

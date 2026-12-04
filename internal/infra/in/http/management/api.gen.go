@@ -5513,6 +5513,9 @@ type AuditFrom = time.Time
 // AuditKillSwitch defines model for AuditKillSwitch.
 type AuditKillSwitch = bool
 
+// AuditNoProject defines model for AuditNoProject.
+type AuditNoProject = bool
+
 // AuditQ defines model for AuditQ.
 type AuditQ = string
 
@@ -5650,6 +5653,12 @@ type ListAuditEntriesParams struct {
 	// Project The identifier of a project whose entries to list, kept by its entries after the project is gone; any of these.
 	Project *[]openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
 
+	// NoProject When true, also selects the entries that name no project (instance
+	// settings, members, sign-ins, project deletions): alone, those only;
+	// beside `project`, those and the entries of the projects named. False
+	// selects as if it were not given.
+	NoProject *AuditNoProject `form:"no_project,omitempty" json:"no_project,omitempty"`
+
 	// Actor A member's identifier; their own changes and those of their personal
 	// access tokens. Up to 50, repeating the parameter, for the entries of
 	// any of them.
@@ -5698,6 +5707,12 @@ type ListAuditEntriesParams struct {
 type ExportAuditEntriesParams struct {
 	// Project The identifier of a project whose entries to download, kept by its entries after the project is gone; any of these.
 	Project *[]openapi_types.UUID `form:"project,omitempty" json:"project,omitempty"`
+
+	// NoProject When true, also selects the entries that name no project (instance
+	// settings, members, sign-ins, project deletions): alone, those only;
+	// beside `project`, those and the entries of the projects named. False
+	// selects as if it were not given.
+	NoProject *AuditNoProject `form:"no_project,omitempty" json:"no_project,omitempty"`
 
 	// Actor A member's identifier; their own changes and those of their personal
 	// access tokens. Up to 50, repeating the parameter, for the entries of
@@ -8011,7 +8026,9 @@ type ClientInterface interface {
 	//
 	// Every entry of the instance, of every project and of none (members,
 	// sign-ins, settings), newest first, filtered by every parameter given.
-	// `project` narrows it to the entries of those projects. `project`,
+	// `project` narrows it to the entries of those projects, and
+	// `no_project=true` to the entries that name no project; given
+	// together, they list both. `project`,
 	// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
 	// take up to 50 values, repeating the parameter, and list the entries
 	// matching any of them.
@@ -8039,7 +8056,9 @@ type ClientInterface interface {
 	// `too_many_exports` with `Retry-After`. A client that stops taking the
 	// download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 	//
-	// `project` narrows it to the entries of those projects.
+	// `project` narrows it to the entries of those projects, and
+	// `no_project=true` to the entries that name no project; given
+	// together, they download both.
 	//
 	// Corresponds with GET /audit/export (the `ExportAuditEntries` operationId).
 	ExportAuditEntries(ctx context.Context, params *ExportAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12260,7 +12279,9 @@ type ClientInterface interface {
 //
 // Every entry of the instance, of every project and of none (members,
 // sign-ins, settings), newest first, filtered by every parameter given.
-// `project` narrows it to the entries of those projects. `project`,
+// `project` narrows it to the entries of those projects, and
+// `no_project=true` to the entries that name no project; given
+// together, they list both. `project`,
 // `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
 // take up to 50 values, repeating the parameter, and list the entries
 // matching any of them.
@@ -12298,7 +12319,9 @@ func (c *Client) ListAuditEntries(ctx context.Context, params *ListAuditEntriesP
 // `too_many_exports` with `Retry-After`. A client that stops taking the
 // download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 //
-// `project` narrows it to the entries of those projects.
+// `project` narrows it to the entries of those projects, and
+// `no_project=true` to the entries that name no project; given
+// together, they download both.
 //
 // Corresponds with GET /audit/export (the `ExportAuditEntries` operationId).
 func (c *Client) ExportAuditEntries(ctx context.Context, params *ExportAuditEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19254,6 +19277,18 @@ func NewListAuditEntriesRequest(server string, params *ListAuditEntriesParams) (
 
 		}
 
+		if params.NoProject != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "no_project", *params.NoProject, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Actor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actor", *params.Actor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -19455,6 +19490,18 @@ func NewExportAuditEntriesRequest(server string, params *ExportAuditEntriesParam
 		if params.Project != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NoProject != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "no_project", *params.NoProject, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30087,7 +30134,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Every entry of the instance, of every project and of none (members,
 	// sign-ins, settings), newest first, filtered by every parameter given.
-	// `project` narrows it to the entries of those projects. `project`,
+	// `project` narrows it to the entries of those projects, and
+	// `no_project=true` to the entries that name no project; given
+	// together, they list both. `project`,
 	// `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
 	// take up to 50 values, repeating the parameter, and list the entries
 	// matching any of them.
@@ -30117,7 +30166,9 @@ type ClientWithResponsesInterface interface {
 	// `too_many_exports` with `Retry-After`. A client that stops taking the
 	// download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 	//
-	// `project` narrows it to the entries of those projects.
+	// `project` narrows it to the entries of those projects, and
+	// `no_project=true` to the entries that name no project; given
+	// together, they download both.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -51387,7 +51438,9 @@ func (r TestInstanceWebhookResponse) ContentType() string {
 //
 // Every entry of the instance, of every project and of none (members,
 // sign-ins, settings), newest first, filtered by every parameter given.
-// `project` narrows it to the entries of those projects. `project`,
+// `project` narrows it to the entries of those projects, and
+// `no_project=true` to the entries that name no project; given
+// together, they list both. `project`,
 // `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
 // take up to 50 values, repeating the parameter, and list the entries
 // matching any of them.
@@ -51423,7 +51476,9 @@ func (c *ClientWithResponses) ListAuditEntriesWithResponse(ctx context.Context, 
 // `too_many_exports` with `Retry-After`. A client that stops taking the
 // download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 //
-// `project` narrows it to the entries of those projects.
+// `project` narrows it to the entries of those projects, and
+// `no_project=true` to the entries that name no project; given
+// together, they download both.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73515,6 +73570,19 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "no_project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "no_project", r.URL.Query(), &params.NoProject, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "no_project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "no_project", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "actor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
@@ -73713,6 +73781,19 @@ func (siw *ServerInterfaceWrapper) ExportAuditEntries(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "no_project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "no_project", r.URL.Query(), &params.NoProject, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "no_project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "no_project", Err: err})
 		}
 		return
 	}

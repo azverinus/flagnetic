@@ -22,7 +22,7 @@ const (
 
 // ListProjectAuditEntries answers a page of the project's audit log.
 func (a *api) ListProjectAuditEntries(ctx context.Context, req ListProjectAuditEntriesRequestObject) (ListProjectAuditEntriesResponseObject, error) {
-	list, err := a.auditPage(ctx, []workspace.ProjectID{projectID(ctx)}, req.Params)
+	list, err := a.auditPage(ctx, projectAuditScope(ctx), req.Params)
 	if err != nil {
 		return nil, err
 	}
@@ -30,17 +30,15 @@ func (a *api) ListProjectAuditEntries(ctx context.Context, req ListProjectAuditE
 }
 
 // ListAuditEntries answers a page of the instance's audit log, narrowed to
-// the projects the request names, if any.
+// the projects the request names, or to the entries of no project, if it
+// asks.
 func (a *api) ListAuditEntries(ctx context.Context, req ListAuditEntriesRequestObject) (ListAuditEntriesResponseObject, error) {
-	// A project is named by its identifier, which its entries keep after
-	// the project is gone and which a later project reusing its key never
-	// has.
-	projects, err := filterIDs[workspace.Project]("project", req.Params.Project)
+	scope, err := instanceAuditScope(req.Params.Project, req.Params.NoProject)
 	if err != nil {
 		return nil, err
 	}
 	q := req.Params
-	list, err := a.auditPage(ctx, projects, ListProjectAuditEntriesParams{
+	list, err := a.auditPage(ctx, scope, ListProjectAuditEntriesParams{
 		Actor: q.Actor, ActorKind: q.ActorKind, Action: q.Action, EntityKind: q.EntityKind, EntityId: q.EntityId,
 		Environment: q.Environment, From: q.From, To: q.To, Q: q.Q, KillSwitch: q.KillSwitch, ChangeRequest: q.ChangeRequest, Cursor: q.Cursor,
 		Limit: q.Limit,
@@ -65,12 +63,38 @@ func (a *api) GetProjectAuditEntry(ctx context.Context, req GetProjectAuditEntry
 	return GetProjectAuditEntry200JSONResponse(auditEntryOut(e)), nil
 }
 
+// auditScope is the part of the log a request reads: the entries of
+// projects, those of no project when noProject is set, and the whole
+// instance's when neither narrows it.
+type auditScope struct {
+	projects  []workspace.ProjectID
+	noProject bool
+}
+
+// projectAuditScope is the log of the open project.
+func projectAuditScope(ctx context.Context) auditScope {
+	return auditScope{projects: []workspace.ProjectID{projectID(ctx)}}
+}
+
+// instanceAuditScope is the part of the instance's log a request names,
+// refusing too many projects.
+func instanceAuditScope(project *[]openapi_types.UUID, noProject *bool) (auditScope, error) {
+	// A project is named by its identifier, which its entries keep after
+	// the project is gone and which a later project reusing its key never
+	// has.
+	projects, err := filterIDs[workspace.Project]("project", project)
+	if err != nil {
+		return auditScope{}, err
+	}
+	return auditScope{projects: projects, noProject: noProject != nil && *noProject}, nil
+}
+
 // auditFilter returns the filter that q asks for, over the entries of
-// projects (none for the whole instance), refusing a filter given too many
-// values.
-func auditFilter(projects []workspace.ProjectID, q ListProjectAuditEntriesParams) (appgovernance.AuditFilter, error) {
+// scope, refusing a filter given too many values.
+func auditFilter(scope auditScope, q ListProjectAuditEntriesParams) (appgovernance.AuditFilter, error) {
 	f := appgovernance.AuditFilter{
-		Projects: projects, EntityID: valueOf(q.EntityId), Q: valueOf(q.Q), KillSwitch: q.KillSwitch,
+		Projects: scope.projects, NoProject: scope.noProject,
+		EntityID: valueOf(q.EntityId), Q: valueOf(q.Q), KillSwitch: q.KillSwitch,
 	}
 	var err error
 	if f.Actors, err = filterIDs[access.Member]("actor", q.Actor); err != nil {
@@ -104,10 +128,9 @@ func auditFilter(projects []workspace.ProjectID, q ListProjectAuditEntriesParams
 	return f, nil
 }
 
-// auditPage answers the page of the log of projects (none for the whole
-// instance) that q asks for.
-func (a *api) auditPage(ctx context.Context, projects []workspace.ProjectID, q ListProjectAuditEntriesParams) (AuditEntryList, error) {
-	f, err := auditFilter(projects, q)
+// auditPage answers the page of the log of scope that q asks for.
+func (a *api) auditPage(ctx context.Context, scope auditScope, q ListProjectAuditEntriesParams) (AuditEntryList, error) {
+	f, err := auditFilter(scope, q)
 	if err != nil {
 		return AuditEntryList{}, err
 	}
