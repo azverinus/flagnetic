@@ -5,6 +5,7 @@ import {
   type Experiment,
   type ExperimentStop,
   type Flag,
+  regenerateExperimentSalts,
   setExperimentDecisionNote,
   startExperiment,
   stopExperiment,
@@ -14,7 +15,7 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleAlertIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
@@ -22,6 +23,8 @@ import { toast } from "sonner";
 import { Can } from "@/components/can";
 import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
 import { QueryError } from "@/components/query-error";
+import { Badge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ExperimentStatusBadge } from "@/components/experiment-status-badge";
@@ -36,6 +39,7 @@ import {
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatDay } from "@/i18n/format";
@@ -74,6 +78,7 @@ type ExperimentWrite =
   | { action: "stop"; body: ExperimentStop }
   | { action: "note"; note: string }
   | { action: "archive" }
+  | { action: "salts" }
   | { action: "delete" };
 
 /**
@@ -140,6 +145,8 @@ function useExperimentWrite(
           return unwrap(setExperimentDecisionNote({ ...options, body: { note: write.note } }));
         case "archive":
           return unwrap(archiveExperiment(options));
+        case "salts":
+          return unwrap(regenerateExperimentSalts(options));
         case "delete":
           await unwrap(deleteExperiment(options));
           return undefined;
@@ -193,6 +200,8 @@ function doneMessage(
       return i18n._(msg`The decision note is saved.`);
     case "archive":
       return i18n._(msg`The experiment ${key} is archived.`);
+    case "salts":
+      return i18n._(msg`New salts are drawn for ${key}.`);
   }
 }
 
@@ -231,6 +240,13 @@ export type ExperimentTransitionsProps = {
   editing: boolean;
   /** Takes the experiment a transition answered, or the newer one it met. */
   onChanged: (saved: Experiment) => void;
+  /**
+   * The transition whose dialog is open, for a page whose other places
+   * open the same dialogs, such as a Grow button by the traffic allocation
+   * or the danger zone's rows; the header keeps it to itself otherwise.
+   */
+  asking?: ExperimentAction | undefined;
+  onAskingChange?: (action: ExperimentAction | undefined) => void;
 };
 
 /**
@@ -244,11 +260,15 @@ export function ExperimentTransitions({
   unitTypes,
   editing,
   onChanged,
+  ...controlled
 }: ExperimentTransitionsProps) {
   const { t } = useLingui();
-  const [asking, setAsking] = useState<ExperimentAction>();
+  const [own, setOwn] = useState<ExperimentAction>();
+  const asking = controlled.onAskingChange ? controlled.asking : own;
+  const setAsking = controlled.onAskingChange ?? setOwn;
   const write = useExperimentWrite(project, experiment, onChanged);
   const flag = useQuery(flagQuery(project, experiment.flag));
+  const environments = useQuery(environmentsQuery(project));
   const environmentName = useEnvironmentNames(project);
   const actions = experimentActions(experiment.status);
   const key = experiment.key;
@@ -279,7 +299,14 @@ export function ExperimentTransitions({
         setProposing(proposal);
       },
     });
-  const holders = flag.data ? holdingEnvironments(flag.data, key).map(environmentName) : undefined;
+  const holding = flag.data ? holdingEnvironments(flag.data, key) : undefined;
+  const holders = holding?.map(environmentName);
+  // The protected environments a stop rewrites a rule in: the stop is
+  // proposed for review there rather than written.
+  const guarded = (holding ?? []).filter(
+    (environment) =>
+      environments.data?.find((candidate) => candidate.key === environment)?.protected,
+  );
   const flagFailure: FlagFailure | undefined = flag.isError
     ? { error: flag.error, retry: () => void flag.refetch() }
     : undefined;
@@ -399,6 +426,7 @@ export function ExperimentTransitions({
         flag={flag.data}
         flagFailure={flagFailure}
         environmentName={environmentName}
+        guarded={guarded.map(environmentName)}
         pending={write.isPending}
         refusal={write.error}
         onStop={(body) => send({ action: "stop", body })}
@@ -415,13 +443,13 @@ export function ExperimentTransitions({
         <p>
           {experiment.status === "draft" ? (
             <Trans>
-              The draft never starts and nothing about it changes any more; no ruleset changes.
-              Archived experiments are listed only on request; it can still be cloned.
+              The draft never starts and nothing about it changes any more; no ruleset changes. It
+              is listed in the Archived view, and can still be cloned.
             </Trans>
           ) : (
             <Trans>
               Nothing about the experiment changes any more, its decision note included; no ruleset
-              changes. Archived experiments are listed only on request; it can still be cloned.
+              changes. It is listed in the Archived view, and can still be cloned.
             </Trans>
           )}
         </p>
@@ -438,6 +466,24 @@ export function ExperimentTransitions({
       >
         <p>
           <Trans>The draft is deleted. This cannot be taken back; its audit entries stay.</Trans>
+        </p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        {...dialog("salts")}
+        title={t`Regenerate the salts of ${key}?`}
+        confirmLabel={<Trans>Regenerate salts</Trans>}
+        destructive
+        pending={write.isPending}
+        refusal={write.error}
+        refusalMessage={experimentRefusalMessage}
+        onConfirm={() => send({ action: "salts" })}
+      >
+        <p>
+          <Trans>
+            A new inclusion salt and a new variation salt are drawn, so every unit is bucketed
+            afresh once the experiment starts. Analyses that recompute buckets from the old salts
+            stop matching. Only a draft has its salts regenerated.
+          </Trans>
         </p>
       </ConfirmDialog>
       <CloneDialog {...dialog("clone")} project={project} experiment={experiment} />
@@ -651,6 +697,8 @@ export type StopDialogProps = {
   /** Set when the flag could not be read, so the rules a stop rewrites are unknown. */
   flagFailure?: FlagFailure;
   environmentName: (key: string) => string;
+  /** The names of the protected environments holding it, where the stop is proposed for review. */
+  guarded?: readonly string[];
   pending: boolean;
   refusal: unknown;
   onStop: (body: ExperimentStop) => void;
@@ -679,6 +727,7 @@ function StopForm({
   flag,
   flagFailure,
   environmentName,
+  guarded = [],
   pending,
   refusal,
   onStop,
@@ -694,6 +743,7 @@ function StopForm({
     return known && known !== variation ? `${known} (${variation})` : variation;
   };
   const rules = flag ? holdingRules(flag, experiment.key) : undefined;
+  const guardedNames = guarded.join(", ");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -801,6 +851,14 @@ function StopForm({
           </>
         )}
       </div>
+      {guarded.length > 0 ? (
+        <Banner tone="warning" title={t`Protected: ${guardedNames}`}>
+          <Trans>
+            Stopping is proposed as a change request, and takes effect once it is approved and
+            applied.
+          </Trans>
+        </Banner>
+      ) : null}
       <ExperimentRefusal refusal={refusal} />
     </DialogForm>
   );
@@ -965,18 +1023,25 @@ export type ExperimentStatusCardProps = {
   experiment: Experiment;
   editing: boolean;
   onChanged: (saved: Experiment) => void;
+  /** Who started it, as the audit log names them, once read. */
+  startedBy?: string;
+  /** Whether it runs past its expected end. */
+  overdue?: boolean;
 };
 
 /**
- * Where an experiment is in its life: its status, its dates, and once
- * stopped the decision with its note, editable while it stays stopped.
- * What identifies it, its salts included, is in the context panel.
+ * Where an experiment is in its life and what it tests: its hypothesis,
+ * when and by whom it started, its expected end, its unit type and flag,
+ * and once stopped the decision with its note, editable while it stays
+ * stopped. Its salts are on the Settings tab.
  */
 export function ExperimentStatusCard({
   project,
   experiment,
   editing,
   onChanged,
+  startedBy,
+  overdue = false,
 }: ExperimentStatusCardProps) {
   const { i18n, t } = useLingui();
   const [noting, setNoting] = useState(false);
@@ -984,17 +1049,8 @@ export function ExperimentStatusCard({
   const at = (value: string | null) => (value ? formatDateTime(i18n, value) : undefined);
   const decision = experiment.decision;
   const winner = decision?.winner_variation;
-
-  const dates: [string, string | undefined][] = [
-    [t`Started`, at(experiment.started_at)],
-    [
-      t`Expected end`,
-      experiment.expected_end_at ? formatDay(i18n, experiment.expected_end_at) : undefined,
-    ],
-    [t`Stopped`, at(experiment.stopped_at)],
-    [t`Archived`, at(experiment.archived_at)],
-  ];
-  const known = dates.filter(([, value]) => value !== undefined);
+  const started = at(experiment.started_at);
+  const flag = experiment.flag;
 
   return (
     <Card aria-labelledby="experiment-status">
@@ -1004,24 +1060,63 @@ export function ExperimentStatusCard({
         actions={<ExperimentStatusBadge status={experiment.status} />}
       />
       <CardContent>
-        {known.length === 0 && !decision ? (
+        {experiment.started_at === null ? (
           <p className="text-sm text-muted-foreground">
             <Trans>It has not started: nothing about it is served yet.</Trans>
           </p>
         ) : null}
-        <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
-          {known.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
+        <KeyValue>
+          <KeyValueItem term={<Trans>Hypothesis</Trans>}>
+            {experiment.hypothesis ? (
+              <span className="whitespace-pre-wrap">{experiment.hypothesis}</span>
+            ) : (
+              <span className="text-muted-foreground">
+                <Trans>None yet</Trans>
+              </span>
+            )}
+          </KeyValueItem>
+          {started ? (
+            <KeyValueItem term={<Trans>Started</Trans>}>
+              {startedBy ? (
+                <Trans>
+                  {started} by {startedBy}
+                </Trans>
+              ) : (
+                started
+              )}
+            </KeyValueItem>
+          ) : null}
+          {experiment.expected_end_at ? (
+            <KeyValueItem term={<Trans>Expected end</Trans>}>
+              <span className="flex flex-wrap items-center gap-2">
+                {formatDay(i18n, experiment.expected_end_at)}
+                {overdue ? (
+                  <Badge variant="muted">
+                    <Trans>Overdue</Trans>
+                  </Badge>
+                ) : null}
+              </span>
+            </KeyValueItem>
+          ) : null}
+          {experiment.stopped_at ? (
+            <KeyValueItem term={<Trans>Stopped</Trans>}>{at(experiment.stopped_at)}</KeyValueItem>
+          ) : null}
+          {experiment.archived_at ? (
+            <KeyValueItem term={<Trans>Archived</Trans>}>{at(experiment.archived_at)}</KeyValueItem>
+          ) : null}
+          <KeyValueItem term={<Trans>Unit type</Trans>}>{experiment.unit_type}</KeyValueItem>
+          <KeyValueItem term={<Trans>Flag</Trans>}>
+            <Link
+              to="/projects/$project/flags/$flag"
+              params={{ project, flag }}
+              className="font-mono text-[12.5px] hover:underline"
+            >
+              {flag}
+            </Link>
+          </KeyValueItem>
           {decision ? (
-            <div className="flex flex-col gap-0.5 sm:col-span-4">
-              <dt className="text-muted-foreground">
-                <Trans>Decision</Trans>
-              </dt>
-              <dd className="flex flex-col gap-1">
+            <KeyValueItem term={<Trans>Decision</Trans>}>
+              <span className="flex flex-col items-start gap-1">
                 <span>
                   {decision.outcome === "winner" && winner ? (
                     <Trans>Shipped {winner}: its rules serve it.</Trans>
@@ -1037,26 +1132,24 @@ export function ExperimentStatusCard({
                   </span>
                 )}
                 {experiment.status === "stopped" ? (
-                  <span>
-                    <Can permission="experiment.edit" whenMissing="disable">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={editing}
-                        onClick={() => {
-                          write.reset();
-                          setNoting(true);
-                        }}
-                      >
-                        <Trans>Edit note</Trans>
-                      </Button>
-                    </Can>
-                  </span>
+                  <Can permission="experiment.edit" whenMissing="disable">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={editing}
+                      onClick={() => {
+                        write.reset();
+                        setNoting(true);
+                      }}
+                    >
+                      <Trans>Edit note</Trans>
+                    </Button>
+                  </Can>
                 ) : null}
-              </dd>
-            </div>
+              </span>
+            </KeyValueItem>
           ) : null}
-        </dl>
+        </KeyValue>
       </CardContent>
       <Dialog open={noting} onOpenChange={setNoting} title={t`Decision note`}>
         {noting ? (

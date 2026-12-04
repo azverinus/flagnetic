@@ -9,7 +9,7 @@ import { type ReactNode, useId } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useCan } from "@/lib/access";
 import { cn } from "@/lib/cn";
-import { experimentsQuery } from "@/lib/queries";
+import { overdueExperimentsQuery } from "@/lib/queries";
 import { needsAttention, sinksQuery } from "@/lib/sinks";
 import { isPlatformDisabled, webhooksQuery } from "@/lib/webhooks";
 
@@ -65,7 +65,7 @@ export function NeedsAttention({
   const heading = useId();
   const managesSinks = useCan("sink.manage");
   const managesWebhooks = useCan("webhook.manage");
-  const overdue = useQuery(experimentsQuery(project, { past_expected_end: true }));
+  const overdue = useQuery(overdueExperimentsQuery(project));
   const sinks = useQuery({ ...sinksQuery(project), enabled: managesSinks });
   const webhooks = useQuery({ ...webhooksQuery({ project }), enabled: managesWebhooks });
 
@@ -113,10 +113,12 @@ export function NeedsAttention({
       <Row
         key="overdue"
         tone="risk"
+        // The Needs attention view lists the overdue experiments among the
+        // others that need a look.
         link={{
           to: "/projects/$project/experiments",
           params: { project },
-          search: { past_expected_end: true },
+          search: { view: "attention" },
         }}
         text={
           more

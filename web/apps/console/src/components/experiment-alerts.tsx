@@ -56,10 +56,9 @@ export function ExperimentAlertBanners({
     mutationFn: (alert: string) =>
       unwrap(acknowledgeExperimentAlert({ path: { project, experiment: experiment.key, alert } })),
     onSuccess: async () => {
-      // The list's markers read the active alerts under the experiment's key too.
-      await queryClient.invalidateQueries({
-        queryKey: [...experimentsQueryKey(project), "detail", experiment.key, "alerts"],
-      });
+      // The experiment's alerts, its active alerts on the list and the
+      // experiment itself all count the acknowledged alert.
+      await queryClient.invalidateQueries({ queryKey: experimentsQueryKey(project) });
       void queryClient.invalidateQueries({ queryKey: auditQueryKey });
       toast.success(t`The alert is acknowledged.`);
     },

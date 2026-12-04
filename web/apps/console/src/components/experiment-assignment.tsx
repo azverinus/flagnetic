@@ -2,7 +2,7 @@ import type { Experiment, ExperimentAssignment } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,14 @@ export type ExperimentAssignmentLookupProps = {
  * An experiment's assignment as a card: its weights as one split bar in
  * the series colours its exposure tables and charts use, then the lookup.
  */
-export function ExperimentAssignmentCard({ project, experiment }: ExperimentAssignmentLookupProps) {
+export function ExperimentAssignmentCard({
+  project,
+  experiment,
+  actions,
+}: ExperimentAssignmentLookupProps & {
+  /** In the card's heading, such as the button that grows the traffic allocation. */
+  actions?: ReactNode;
+}) {
   const { i18n, t } = useLingui();
   const allocation = percentText(i18n, experiment.traffic_allocation);
   // The first four variations take the series tokens, as the dots of the
@@ -43,6 +50,7 @@ export function ExperimentAssignmentCard({ project, experiment }: ExperimentAssi
       <CardHeader
         titleId="experiment-assignment"
         title={<Trans>Assignment</Trans>}
+        actions={actions}
         description={
           <Trans>
             Units are included up to the traffic allocation of {allocation}, then split by weight.

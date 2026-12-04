@@ -11,6 +11,7 @@ import {
   experimentPatchOf,
   holdingEnvironments,
   isExperimentsFiltered,
+  isOldExperimentsAddress,
   listExperimentsQueryOf,
   lockedFields,
   parsePercent,
@@ -136,53 +137,66 @@ describe("the fields an experiment's status leaves open", () => {
 });
 
 describe("the experiments list's search", () => {
-  it("keeps the filters the API takes and drops the rest", () => {
+  it("keeps the view and the filters the API takes and drops the rest", () => {
     expect(
       validateExperimentsSearch({
-        status: "running",
+        view: "attention",
+        q: " checkout ",
+        status: ["running", "paused"],
         flag: " checkout ",
-        owner: "0190a3c1-0000-7000-8000-000000000001",
+        owner: ["0190a3c1-0000-7000-8000-000000000001", ""],
         tag: "web",
-        archived: "true",
         cursor: "abc",
-        q: "ignored",
+        create: "true",
+        sort: "ignored",
       }),
     ).toEqual({
-      status: "running",
-      flag: "checkout",
-      owner: "0190a3c1-0000-7000-8000-000000000001",
-      tag: "web",
-      archived: true,
+      view: "attention",
+      q: "checkout",
+      status: ["running"],
+      flag: ["checkout"],
+      owner: ["0190a3c1-0000-7000-8000-000000000001"],
+      tag: ["web"],
       cursor: "abc",
+      create: true,
     });
-    expect(validateExperimentsSearch({ status: "paused" })).toEqual({});
+    expect(validateExperimentsSearch({ status: "paused", view: "stale" })).toEqual({});
   });
 
-  it("keeps the overdue and awaiting code removal filters only when set", () => {
-    expect(
-      validateExperimentsSearch({ past_expected_end: "true", awaiting_code_removal: true }),
-    ).toEqual({ past_expected_end: true, awaiting_code_removal: true });
-    expect(
-      validateExperimentsSearch({ past_expected_end: "false", awaiting_code_removal: "yes" }),
-    ).toEqual({});
-  });
-
-  it("asks for the overdue and awaiting code removal filters by the API's names", () => {
-    expect(
-      listExperimentsQueryOf({ past_expected_end: true, awaiting_code_removal: true }),
-    ).toEqual({ past_expected_end: true, awaiting_code_removal: true });
-  });
-
-  it("is filtered by anything but the page", () => {
-    expect(isExperimentsFiltered({ cursor: "abc" })).toBe(false);
-    expect(isExperimentsFiltered({ archived: true })).toBe(true);
-  });
-
-  it("asks for archived experiments with the API's name", () => {
-    expect(listExperimentsQueryOf({ archived: true, tag: "web" })).toEqual({
-      include_archived: true,
+  it("opens an address written before the views in the view that lists what it did", () => {
+    expect(validateExperimentsSearch({ archived: "true", tag: "web" })).toEqual({
+      view: "archived",
       tag: ["web"],
     });
+    expect(validateExperimentsSearch({ past_expected_end: true })).toEqual({ view: "attention" });
+    expect(validateExperimentsSearch({ awaiting_code_removal: "true" })).toEqual({
+      view: "attention",
+    });
+    expect(validateExperimentsSearch({ past_expected_end: "false" })).toEqual({});
+    expect(isOldExperimentsAddress({ archived: "true" })).toBe(true);
+    expect(isOldExperimentsAddress({ view: "archived" })).toBe(false);
+  });
+
+  it("asks for a view by the API's filters, the page size with it", () => {
+    expect(listExperimentsQueryOf({ view: "attention", tag: ["web"] }, 50)).toEqual({
+      needs_attention: true,
+      tag: ["web"],
+      limit: 50,
+    });
+    expect(listExperimentsQueryOf({ q: "cta", create: true })).toEqual({ q: "cta" });
+  });
+
+  it("lists only the archived in the Archived view, whatever status the address holds", () => {
+    expect(listExperimentsQueryOf({ view: "archived", status: ["running"] })).toEqual({
+      status: ["archived"],
+    });
+    expect(isExperimentsFiltered({ view: "archived", status: ["running"] })).toBe(false);
+  });
+
+  it("is filtered by the search and the facets, not by the view, the page or the dialog", () => {
+    expect(isExperimentsFiltered({ view: "attention", cursor: "abc", create: true })).toBe(false);
+    expect(isExperimentsFiltered({ q: "cta" })).toBe(true);
+    expect(isExperimentsFiltered({ owner: ["m1"] })).toBe(true);
   });
 });
 

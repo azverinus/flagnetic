@@ -336,8 +336,29 @@ export function experimentsQuery(project: string, search: ExperimentsSearch) {
   return queryOptions<ExperimentList>({
     queryKey: [...experimentsQueryKey(project), "list", search],
     queryFn: () =>
-      unwrap(listExperiments({ path: { project }, query: listExperimentsQueryOf(search) })),
+      unwrap(
+        listExperiments({
+          path: { project },
+          query: listExperimentsQueryOf(search, experimentsPageSize),
+        }),
+      ),
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * How many experiments a page of the list holds: every page before the
+ * last is full, so the footer counts where a page starts from how many
+ * pages came before it.
+ */
+export const experimentsPageSize = 50;
+
+/** The running experiments past their expected end: how many, with the first page of them. */
+export function overdueExperimentsQuery(project: string) {
+  return queryOptions<ExperimentList>({
+    queryKey: [...experimentsQueryKey(project), "list", "overdue"],
+    queryFn: () =>
+      unwrap(listExperiments({ path: { project }, query: { past_expected_end: true } })),
   });
 }
 
@@ -500,12 +521,27 @@ export function experimentAlertsQuery(
 }
 
 /** An experiment's exposures per UTC day in one environment, every day it has. */
-export function experimentTimelineQuery(project: string, experiment: string, environment: string) {
+export function experimentTimelineQuery(
+  project: string,
+  experiment: string,
+  environment: string,
+  range: { from: string; to: string },
+) {
   return queryOptions<ExposureTimeline>({
-    queryKey: [...experimentsQueryKey(project), "detail", experiment, "timeline", environment],
+    queryKey: [
+      ...experimentsQueryKey(project),
+      "detail",
+      experiment,
+      "timeline",
+      environment,
+      range,
+    ],
     queryFn: () =>
       unwrap(
-        getExperimentExposureTimeline({ path: { project, experiment }, query: { environment } }),
+        getExperimentExposureTimeline({
+          path: { project, experiment },
+          query: { environment, ...range },
+        }),
       ),
   });
 }
@@ -811,6 +847,55 @@ export function segmentHistoryQuery(
         }),
       ),
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The audit entry of an experiment's start, if it started: who started
+ * it, which the experiment itself does not record.
+ */
+export function experimentStartedQuery(project: string, experimentId: string) {
+  return queryOptions<AuditEntry | null>({
+    queryKey: [...auditQueryKey, { project }, "experiment", experimentId, "started"],
+    queryFn: async () =>
+      (
+        await unwrap(
+          listProjectAuditEntries({
+            path: { project },
+            query: {
+              entity_kind: ["experiment"],
+              entity_id: experimentId,
+              action: ["experiment.started"],
+              limit: 1,
+            },
+          }),
+        )
+      ).items[0] ?? null,
+  });
+}
+
+/**
+ * The history of one experiment, a page at a time, newest first: its
+ * edits and transitions, and the alerts the checks raised on it.
+ */
+export function experimentHistoryQuery(
+  project: string,
+  experimentId: string,
+  cursor: string | undefined,
+) {
+  return queryOptions<AuditEntryList>({
+    queryKey: [...auditQueryKey, { project }, "experiment", experimentId, "history", cursor],
+    queryFn: () =>
+      unwrap(
+        listProjectAuditEntries({
+          path: { project },
+          query: {
+            entity_kind: ["experiment"],
+            entity_id: experimentId,
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+      ),
   });
 }
 

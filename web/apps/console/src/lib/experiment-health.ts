@@ -2,27 +2,47 @@ import type { ExposureDay } from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
-/** What an experiment's page keeps in its address: the environment whose exposures are open. */
-export type ExperimentSearch = { environment?: string };
+import { type DaysSearch, validateDaysSearch } from "./daily-counts";
 
-export function validateExperimentSearch(search: Record<string, unknown>): ExperimentSearch {
-  return typeof search.environment === "string" && search.environment.trim() !== ""
-    ? { environment: search.environment.trim() }
-    : {};
+/**
+ * What an experiment's Results tab keeps in its address: the environment
+ * whose results are open and the days the Per day card covers, unless
+ * they are the defaults.
+ */
+export type ExperimentResultsSearch = DaysSearch & { environment?: string };
+
+export function validateExperimentResultsSearch(
+  search: Record<string, unknown>,
+): ExperimentResultsSearch {
+  return {
+    ...validateDaysSearch(search),
+    ...(typeof search.environment === "string" && search.environment.trim() !== ""
+      ? { environment: search.environment.trim() }
+      : {}),
+  };
 }
 
 /**
- * The environment whose exposures the page opens: the one the address
- * names, else the first whose rules serve the experiment, where its
- * exposures come from, else the project's first.
+ * The environments the Results tab offers, in the project's order: those
+ * whose rules serve the experiment, where its exposures come from; every
+ * environment when none does, as for a draft no rule serves yet or a
+ * stopped experiment whose rules were rewritten, whose results are still
+ * read.
  */
-export function exposureEnvironment(
+export function resultsEnvironments(
   environments: readonly string[],
   holding: readonly string[],
+): string[] {
+  const held = environments.filter((key) => holding.includes(key));
+  return held.length > 0 ? held : [...environments];
+}
+
+/** The environment whose results the tab opens: the one the address names among those offered, else the first. */
+export function resultsEnvironment(
+  offered: readonly string[],
   asked: string | undefined,
 ): string | undefined {
-  if (asked !== undefined && environments.includes(asked)) return asked;
-  return holding.find((key) => environments.includes(key)) ?? environments[0];
+  return asked !== undefined && offered.includes(asked) ? asked : offered[0];
 }
 
 export type DayCounts = Pick<ExposureDay, "exposures" | "overridden" | "first_exposures">;
