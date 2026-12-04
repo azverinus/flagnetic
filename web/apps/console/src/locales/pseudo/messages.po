@@ -132,6 +132,10 @@ msgstr ""
 msgid "{days, plural, one {Last # day} other {Last # days}}"
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "{draft} draft · {stopped} stopped"
+msgstr ""
+
 #: src/lib/project-import.ts
 msgid "{email} may not own anything in this project, so the importing member owns it instead."
 msgstr ""
@@ -162,6 +166,10 @@ msgstr ""
 msgid "{environment}, rule {position} “{description}”"
 msgstr ""
 
+#: src/components/project-cards.tsx
+msgid "{environments, plural, one {# environment} other {# environments}}"
+msgstr ""
+
 #: src/components/experiment-exposures.tsx
 msgid "{exposures, plural, one {# exposure, {overridden} overridden} other {# exposures, {overridden} overridden}}"
 msgstr ""
@@ -184,6 +192,10 @@ msgstr ""
 
 #: src/lib/conditions.ts
 msgid "{flag} serves {variation}"
+msgstr ""
+
+#: src/components/project-cards.tsx
+msgid "{flags, plural, one {# flag} other {# flags}}"
 msgstr ""
 
 #: src/components/event-volume.tsx
@@ -281,6 +293,10 @@ msgstr ""
 
 #: src/components/member-credentials.tsx
 msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
+msgstr ""
+
+#: src/components/project-cards.tsx
+msgid "{members, plural, one {# member} other {# members}}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -441,8 +457,20 @@ msgstr ""
 msgid "{name} will no longer be able to sign in through {provider} with this account. The member and everything they hold stays, and they can link it again."
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "{on} of {total}"
+msgstr ""
+
 #: src/components/session-list.tsx
 msgid "{others, plural, one {Revoke # session} other {Revoke # sessions}}"
+msgstr ""
+
+#: src/components/needs-attention.tsx
+msgid "{overdueCount, plural, one {# experiment is running past its expected end} other {# experiments are running past their expected end}}"
+msgstr ""
+
+#: src/components/needs-attention.tsx
+msgid "{overdueCount}+ experiments are running past their expected end"
 msgstr ""
 
 #: src/lib/project-import.ts
@@ -490,10 +518,18 @@ msgstr ""
 msgid "{revoked, plural, one {Revoked # session.} other {Revoked # sessions.}}"
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "{running} running"
+msgstr ""
+
 #: src/components/auth-provider-detail.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 msgid "{savedName} is saved."
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "{server} server · {client} client"
 msgstr ""
 
 #. Under a list: the rows shown, then all of them, such as 1–12 of 37 flags.
@@ -509,8 +545,8 @@ msgstr ""
 msgid "{staleCount, plural, one {# stale flag may be ready to remove} other {# stale flags may be ready to remove}}"
 msgstr ""
 
-#: src/components/needs-attention.tsx
-msgid "{staleCount}+ stale flags may be ready to remove"
+#: src/components/project-overview.tsx
+msgid "{temporary} temporary · {stale} stale"
 msgstr ""
 
 #: src/components/compare-environments.tsx
@@ -735,10 +771,6 @@ msgstr ""
 
 #: src/components/saml-provider-detail.tsx
 msgid "A new key pair is generated beside the current one, valid for three years. The SP metadata lists both certificates, and assertions encrypted to either are accepted, so sign-ins keep working while the identity provider imports the new metadata."
-msgstr ""
-
-#: src/routes/_signed-in/admin/projects.tsx
-msgid "A new project starts with the environments development, staging and production, the unit types user and anonymous, and the standard attributes."
 msgstr ""
 
 #: src/components/sink-screen.tsx
@@ -1725,6 +1757,10 @@ msgstr ""
 msgid "Awaiting my decision"
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "awaiting your decision"
+msgstr ""
+
 #: src/components/firebase-wizard.tsx
 msgid "Back"
 msgstr ""
@@ -1793,6 +1829,7 @@ msgstr ""
 msgid "Can decide"
 msgstr ""
 
+#: src/components/create-from-document.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
 #: src/components/scim-tokens.tsx
@@ -1880,6 +1917,7 @@ msgid "Change request rebased"
 msgstr ""
 
 #: src/components/area-screens.ts
+#: src/components/project-overview.tsx
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/route.tsx
@@ -1900,6 +1938,10 @@ msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
 msgid "changed"
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "Changed"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -2540,6 +2582,7 @@ msgstr ""
 msgid "Create flag"
 msgstr ""
 
+#: src/components/create-from-document.tsx
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "Create from a document"
 msgstr ""
@@ -2566,7 +2609,7 @@ msgstr ""
 msgid "Create one to have exposures, aliases and evaluation summaries delivered to ClickHouse, object storage or a webhook."
 msgstr ""
 
-#: src/routes/_signed-in/admin/projects.tsx
+#: src/components/new-project-dialog.tsx
 msgid "Create project"
 msgstr ""
 
@@ -2879,11 +2922,11 @@ msgstr ""
 #: src/components/attribute-form.tsx
 #: src/components/change-request-actions.tsx
 #: src/components/flag-definition-sheet.tsx
+#: src/components/new-project-dialog.tsx
 #: src/components/propose-dialog.tsx
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
-#: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
@@ -3601,13 +3644,14 @@ msgstr ""
 #: src/components/area-screens.ts
 #: src/components/flag-panel.tsx
 #: src/components/import-project.tsx
+#: src/components/project-overview.tsx
+#: src/components/projects-table.tsx
 #: src/components/sink-editor.tsx
 #: src/components/webhook-editor.tsx
 #: src/lib/sinks.ts
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/environments/route.tsx
-#: src/routes/_signed-in/projects/$project/index.tsx
 msgid "Environments"
 msgstr ""
 
@@ -3808,6 +3852,10 @@ msgstr ""
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr ""
 
+#: src/routes/_signed-in/admin/projects.tsx
+msgid "Every project of the instance."
+msgstr ""
+
 #: src/routes/_signed-in/admin/auth-settings.tsx
 msgid "Every replica of the instance applies a change within a second."
 msgstr ""
@@ -3930,10 +3978,15 @@ msgstr ""
 
 #: src/components/area-screens.ts
 #: src/components/import-project.tsx
+#: src/components/project-overview.tsx
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/route.tsx
 msgid "Experiments"
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "Experiments running"
 msgstr ""
 
 #: src/components/project-token-list.tsx
@@ -4194,6 +4247,8 @@ msgstr ""
 #: src/components/area-screens.ts
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
+#: src/components/project-overview.tsx
+#: src/components/projects-table.tsx
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/route.tsx
@@ -4202,6 +4257,10 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 msgid "Flags and rules"
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "Flags on"
 msgstr ""
 
 #: src/components/prerequisites-section.tsx
@@ -4292,6 +4351,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Give the metadata as a URL or pasted, not both."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/index.tsx
+msgid "Go to flags"
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
@@ -4468,7 +4531,7 @@ msgstr ""
 msgid "How rules name the segment; it never changes"
 msgstr ""
 
-#: src/routes/_signed-in/admin/projects.tsx
+#: src/components/new-project-dialog.tsx
 msgid "How SDKs and scripts name the project: lowercase letters, digits, - and _; it never changes"
 msgstr ""
 
@@ -4801,6 +4864,10 @@ msgstr ""
 msgid "It is still in use."
 msgstr ""
 
+#: src/components/new-project-dialog.tsx
+msgid "It starts with the environments development, staging and production, the unit types user and anonymous, and the standard attributes."
+msgstr ""
+
 #: src/components/schedule-failure-notice.tsx
 msgid "It was superseded afterwards, so it is not applied. Copy it to propose it again."
 msgstr ""
@@ -4871,12 +4938,12 @@ msgstr ""
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-definition-sheet.tsx
 #: src/components/flag-panel.tsx
+#: src/components/new-project-dialog.tsx
 #: src/components/projects-table.tsx
 #: src/components/sdk-inventory.tsx
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
 #: src/components/variations-editor.tsx
-#: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
@@ -5226,6 +5293,10 @@ msgstr ""
 msgid "manage environments"
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "Manage environments"
+msgstr ""
+
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "manage project tokens"
@@ -5455,7 +5526,6 @@ msgid "More environments"
 msgstr ""
 
 #: src/components/navigation.tsx
-#: src/components/needs-attention.tsx
 msgid "More than {awaitingCountLimit} change requests await your decision"
 msgstr ""
 
@@ -5490,6 +5560,7 @@ msgstr ""
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-definition-sheet.tsx
+#: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
 #: src/components/saml-provider-form.tsx
@@ -5506,7 +5577,6 @@ msgstr ""
 #: src/lib/auth-providers.ts
 #: src/lib/sinks.ts
 #: src/lib/webhooks.ts
-#: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
@@ -5624,6 +5694,7 @@ msgstr ""
 msgid "New password"
 msgstr ""
 
+#: src/components/new-project-dialog.tsx
 #: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/index.tsx
 msgid "New project"
@@ -5868,6 +5939,10 @@ msgstr ""
 msgid "No project matches that."
 msgstr ""
 
+#: src/routes/_signed-in/index.tsx
+msgid "No project matches the search."
+msgstr ""
+
 #: src/routes/_signed-in/admin/projects.tsx
 #: src/routes/_signed-in/index.tsx
 msgid "No projects yet"
@@ -6073,10 +6148,6 @@ msgstr ""
 
 #: src/components/webhook-deliveries.tsx
 msgid "Nothing has been sent to this webhook yet."
-msgstr ""
-
-#: src/components/project-audit.tsx
-msgid "Nothing has changed in this project yet."
 msgstr ""
 
 #: src/components/flag-history.tsx
@@ -6915,10 +6986,6 @@ msgstr ""
 msgid "Received"
 msgstr ""
 
-#: src/components/project-audit.tsx
-msgid "Recent activity"
-msgstr ""
-
 #: src/components/tester-panel.tsx
 msgid "Recent contexts"
 msgstr ""
@@ -7620,6 +7687,18 @@ msgstr ""
 msgid "SDKs record an exposure after every evaluation whose result carries an experiment"
 msgstr ""
 
+#: src/components/project-overview.tsx
+msgid "SDKs seen"
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "SDKs seen in the last 24 h"
+msgstr ""
+
+#: src/components/project-overview.tsx
+msgid "SDKs seen, 24 h"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/flags/$flag.tsx
 msgid "SDKs stop receiving the flag in every environment and code falls back to its default. It can be restored later; refused while another flag requires it."
 msgstr ""
@@ -7637,6 +7716,7 @@ msgid "Search by name or email"
 msgstr ""
 
 #: src/components/project-switcher.tsx
+#: src/routes/_signed-in/index.tsx
 msgid "Search projects"
 msgstr ""
 
@@ -8176,7 +8256,7 @@ msgstr ""
 msgid "Starting puts it into the ruleset of each of these environments at once, and its flag, unit type and weights stay as they are while it runs:"
 msgstr ""
 
-#: src/routes/_signed-in/admin/projects.tsx
+#: src/components/create-from-document.tsx
 msgid "Starts a project from a project document, such as the export of a project of this or another instance. The project holds exactly what the document names, plus the standard attributes."
 msgstr ""
 
@@ -9050,10 +9130,6 @@ msgstr ""
 msgid "The most events one delivery carries; empty for the default"
 msgstr ""
 
-#: src/components/project-audit.tsx
-msgid "The most recent changes in this project"
-msgstr ""
-
 #: src/components/saml-provider-form.tsx
 msgid "The name identifier format the instance asks the identity provider for"
 msgstr ""
@@ -9676,7 +9752,7 @@ msgid "This instance allows a token at most {lifetime} ahead."
 msgstr ""
 
 #: src/components/create-from-document.tsx
-#: src/routes/_signed-in/admin/projects.tsx
+#: src/components/new-project-dialog.tsx
 msgid "This instance already has a project with that key."
 msgstr ""
 
@@ -10328,14 +10404,6 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
 msgid "View"
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/index.tsx
-msgid "View all environments"
-msgstr ""
-
-#: src/components/project-audit.tsx
-msgid "View the audit log"
 msgstr ""
 
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.

@@ -36,6 +36,7 @@ import {
   getMe,
   getProject,
   getProjectMe,
+  getProjectSummary,
   listProjects,
   listRoles,
   listAttributes,
@@ -84,6 +85,7 @@ import {
   type Me,
   type PasswordReset,
   type Project,
+  type ProjectSummary,
   type ProjectMe,
   type Role,
   type UnitTypeListItem,
@@ -153,6 +155,18 @@ export function projectQuery(project: string) {
     queryFn: () => unwrap(getProject({ path: { project } })),
     staleTime: 30_000,
     retry: false,
+  });
+}
+
+/**
+ * The project summary: the project's figures and each environment's, as
+ * the overview shows them. Kept under the project's key, so a write to
+ * anything in the project, which invalidates that key, counts again.
+ */
+export function projectSummaryQuery(project: string) {
+  return queryOptions<ProjectSummary>({
+    queryKey: ["projects", project, "summary"],
+    queryFn: () => unwrap(getProjectSummary({ path: { project } })),
   });
 }
 

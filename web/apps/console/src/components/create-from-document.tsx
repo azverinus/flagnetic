@@ -5,6 +5,7 @@ import { type ChangeEvent, useState } from "react";
 
 import { ImportChanges, ImportRefusal, ImportWarnings } from "@/components/import-project";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogActions, useDialogDirty, useDialogGuard } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/errors";
@@ -18,13 +19,43 @@ import {
 import { projectsQuery } from "@/lib/queries";
 
 /**
- * Creates a project from a project document, for an instance admin: the
- * file, the key and name (the document's unless changed), a dry run of
- * what the new project would hold, then the creation, after which the
- * new project is opened. A key the instance already has is explained
- * beside the key.
+ * The dialog creating a project from a project document, for an instance
+ * admin. Every opening starts from no document.
  */
-export function CreateFromDocument() {
+export function CreateFromDocumentDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      title={t`Create from a document`}
+      size="lg"
+      description={
+        <Trans>
+          Starts a project from a project document, such as the export of a project of this or
+          another instance. The project holds exactly what the document names, plus the standard
+          attributes.
+        </Trans>
+      }
+    >
+      {open ? <CreateFromDocument onCancel={onClose} /> : null}
+    </Dialog>
+  );
+}
+
+/**
+ * Creates a project from a project document: the file, the key and name
+ * (the document's unless changed), a dry run of what the new project
+ * would hold, then the creation, after which the new project is opened.
+ * A key the instance already has is explained beside the key.
+ */
+function CreateFromDocument({ onCancel }: { onCancel: () => void }) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -76,9 +107,12 @@ export function CreateFromDocument() {
   const result = dryRun.data?.result;
   const createdKey = result?.project.key ?? "";
   const busy = dryRun.isPending || create.isPending;
+  const guard = useDialogGuard();
+  // A chosen document is what closing the dialog would lose.
+  useDialogDirty(document !== undefined && !create.isSuccess);
 
   return (
-    <div className="flex w-full measure-form flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5">
       <Field
         label={t`Project document`}
         hint={t`A JSON or YAML file, such as an export of a project of this or another instance`}
@@ -126,14 +160,22 @@ export function CreateFromDocument() {
           <ImportWarnings result={result} />
         </div>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
+      <DialogActions>
         <Button
           type="button"
           variant="outline"
+          className="mr-auto"
           disabled={document === undefined || busy}
           onClick={() => document && dryRun.mutate(document)}
         >
           <Trans>Check what it would create</Trans>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => (guard ? guard.requestClose(onCancel) : onCancel())}
+        >
+          <Trans>Cancel</Trans>
         </Button>
         <Button
           type="button"
@@ -142,7 +184,7 @@ export function CreateFromDocument() {
         >
           <Trans>Create from this document</Trans>
         </Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }

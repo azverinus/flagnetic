@@ -1,13 +1,12 @@
 import type { AuditEntry } from "@flagnetic/api";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, type LinkProps, type RegisteredRouter, useParams } from "@tanstack/react-router";
-import { type ComponentProps, useId, useMemo } from "react";
+import { type ComponentProps, useMemo } from "react";
 
-import { AuditEntriesTable, type EntryLinkComponent, type Place } from "@/components/audit-log";
-import { QueryError } from "@/components/query-error";
-import { type AuditSearch, validateProjectAuditSearch } from "@/lib/audit";
-import { auditEntriesQuery, environmentsQuery } from "@/lib/queries";
+import type { EntryLinkComponent, Place } from "@/components/audit-log";
+import { validateProjectAuditSearch } from "@/lib/audit";
+import { environmentsQuery } from "@/lib/queries";
 
 /**
  * An environment's name by its identifier, for what an audit entry names;
@@ -70,62 +69,5 @@ export function ProjectAuditEntryLink({
     >
       {children}
     </Link>
-  );
-}
-
-/**
- * The link to one entry from the overview's recent activity: the entry
- * opens over the log, and closing it goes back to the overview.
- */
-function RecentEntryLink(props: EntryLinkProps) {
-  return <ProjectAuditEntryLink {...props} search={{ opened_from: "overview" }} />;
-}
-
-/** How many entries the overview shows. */
-const recentEntries = 8;
-
-const unfiltered: AuditSearch = {};
-
-/**
- * The newest entries of the project's audit log, on its overview, with
- * the way to the whole log.
- */
-export function RecentActivity({ project }: { project: string }) {
-  const { t } = useLingui();
-  const heading = useId();
-  const entries = useQuery(auditEntriesQuery({ project }, unfiltered, recentEntries));
-  const place = useEnvironmentPlace(project);
-
-  return (
-    <section aria-labelledby={heading} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <h2 id={heading} className="text-base font-medium">
-          <Trans>Recent activity</Trans>
-        </h2>
-        <Link
-          to="/projects/$project/audit"
-          params={{ project }}
-          className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-        >
-          <Trans>View the audit log</Trans>
-        </Link>
-      </div>
-      {entries.isError ? (
-        <QueryError error={entries.error} onRetry={() => void entries.refetch()} />
-      ) : entries.data?.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          <Trans>Nothing has changed in this project yet.</Trans>
-        </p>
-      ) : (
-        <AuditEntriesTable
-          caption={t`The most recent changes in this project`}
-          entries={entries.data?.items ?? []}
-          loading={entries.isPending}
-          EntryLink={RecentEntryLink}
-          place={place}
-          relativeTimes
-        />
-      )}
-    </section>
   );
 }

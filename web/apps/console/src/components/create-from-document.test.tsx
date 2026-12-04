@@ -1,12 +1,12 @@
 import type { ImportKindChanges, ImportResult } from "@flagnetic/api";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
 import { activateForTests, renderWithRouter } from "@/test/render";
 
-import { CreateFromDocument } from "./create-from-document";
+import { CreateFromDocumentDialog } from "./create-from-document";
 
 const none: ImportKindChanges = { created: [], updated: [], deleted: [] };
 
@@ -50,7 +50,9 @@ describe("creating a project from a document", () => {
           : { status: 201, body: answer(key, false) };
       },
     });
-    const { router } = await renderWithRouter(() => <CreateFromDocument />);
+    const { router } = await renderWithRouter(() => (
+      <CreateFromDocumentDialog open onClose={() => undefined} />
+    ));
 
     await choose();
     expect(screen.getByLabelText("Key")).toHaveValue("shop");
@@ -77,7 +79,7 @@ describe("creating a project from a document", () => {
     const server = fakeServer({
       "POST /projects/import": { status: 200, body: answer("shop", true) },
     });
-    await renderWithRouter(() => <CreateFromDocument />);
+    await renderWithRouter(() => <CreateFromDocumentDialog open onClose={() => undefined} />);
 
     await userEvent.upload(
       screen.getByLabelText("Project document"),
@@ -94,7 +96,7 @@ describe("creating a project from a document", () => {
 
   it("explains a taken key beside the key field", async () => {
     fakeServer({ "POST /projects/import": problem(409, "already_exists") });
-    await renderWithRouter(() => <CreateFromDocument />);
+    await renderWithRouter(() => <CreateFromDocumentDialog open onClose={() => undefined} />);
 
     await choose();
     await userEvent.click(screen.getByRole("button", { name: "Check what it would create" }));
@@ -103,5 +105,22 @@ describe("creating a project from a document", () => {
       await screen.findByText("This instance already has a project with that key."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create from this document" })).toBeDisabled();
+  });
+
+  it("asks before discarding a chosen document, and closes at once without one", async () => {
+    fakeServer({});
+    const onClose = vi.fn();
+    await renderWithRouter(() => <CreateFromDocumentDialog open onClose={onClose} />);
+
+    expect(screen.getByRole("dialog", { name: "Create from a document" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await choose();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
