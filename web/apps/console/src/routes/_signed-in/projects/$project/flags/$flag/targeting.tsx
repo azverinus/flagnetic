@@ -1,16 +1,14 @@
 import type { Environment, Flag, FlagConfiguration, UnitType } from "@flagnetic/api";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useContext } from "react";
 
 import { ConfigurationEditor } from "@/components/configuration-editor";
-import { FlagOnOff } from "@/components/flag-on-off";
-import { OverridesSection } from "@/components/overrides-section";
 import { QueryError } from "@/components/query-error";
 import { Banner } from "@/components/ui/banner";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EnvironmentPicker, type PickedEnvironment } from "@/components/ui/environment-picker";
+import { EnvironmentBar } from "@/components/ui/environment-bar";
+import type { PickedEnvironment } from "@/components/ui/environment-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WaitingChangeRequests } from "@/components/waiting-change-requests";
 import { AccessContext, missingPermissionReason } from "@/lib/access";
@@ -33,9 +31,9 @@ export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/
 });
 
 /**
- * What the flag serves in one environment, chosen above the configuration:
- * the environment the address names, else the one shown last in the
- * project, else the first.
+ * What the flag serves in one environment: the environment bar above,
+ * then that environment's targeting. The environment is the one the
+ * address names, else the one shown last in the project, else the first.
  */
 function FlagTargeting() {
   const { project, flag, nameOf, testerButton } = useFlagPage();
@@ -54,19 +52,21 @@ function FlagTargeting() {
     flag.environments[0];
   const known = environments.data?.find((env) => env.key === configuration?.environment);
   // Closing the tester returns the keyboard to the button that opens it.
-  const closeTester = () => {
-    void navigate({ search: (prev) => ({ ...prev, tester: undefined }), replace: true });
-    testerButton.current?.focus();
+  const setTester = (open: boolean) => {
+    void navigate({
+      search: (prev) => ({ ...prev, tester: open ? (true as const) : undefined }),
+      replace: true,
+    });
+    if (!open) testerButton.current?.focus();
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <EnvironmentPicker
+      <EnvironmentBar
         environments={choices}
         value={configuration?.environment}
         onChange={choose}
         states={flag.environments.map(({ environment: key, on }) => ({ environment: key, on }))}
-        className="self-start"
       />
       {configuration ? (
         <EnvironmentPage
@@ -76,13 +76,16 @@ function FlagTargeting() {
           flag={flag}
           configuration={configuration}
           environment={known}
+          environments={choices}
+          projectEnvironments={environments.data ?? []}
           environmentsRead={{
             error: environments.error,
             retry: () => void environments.refetch(),
           }}
           unitTypes={unitTypes.data ?? []}
           nameOf={nameOf}
-          tester={search.tester ? { onClose: closeTester } : undefined}
+          onSwitch={choose}
+          tester={{ open: search.tester === true, onOpenChange: setTester }}
         />
       ) : null}
     </div>
@@ -113,18 +116,19 @@ type EnvironmentPageProps = {
   configuration: FlagConfiguration;
   /** The environment, once the project's environments are read. */
   environment: Environment | undefined;
+  environments: readonly PickedEnvironment[];
+  projectEnvironments: readonly Environment[];
   /** Reading the environments again, and why they could not be read. */
   environmentsRead: { error: unknown; retry: () => void };
   unitTypes: readonly UnitType[];
   nameOf: (member: string) => string;
-  /** The tester beside the configuration, while it is open. */
-  tester?: { onClose: () => void };
+  onSwitch: (key: string) => void;
+  tester: { open: boolean; onOpenChange: (open: boolean) => void };
 };
 
 /**
- * What the flag serves in one environment, in the order evaluation reads
- * it: whether it is on, its off variation, overrides, prerequisites,
- * rules and fallthrough.
+ * One environment's targeting, once what it names is read: the project's
+ * attributes, segments, flags and the flag's experiments.
  */
 function EnvironmentPage(props: EnvironmentPageProps) {
   const { i18n, t } = useLingui();
@@ -142,12 +146,6 @@ function EnvironmentPage(props: EnvironmentPageProps) {
     editing.kind === "read"
       ? missingPermissionReason(i18n, editing.missing, access.roles)
       : undefined;
-  // An override is written at once, on its own, and a protected environment
-  // refuses every write that changes what its SDKs receive, with no change
-  // request that carries one, so overrides are read there.
-  const overridesProtected = environment?.protected
-    ? t`The environment is protected, so overrides are not added or removed here: each would change what its SDKs receive without a review.`
-    : undefined;
   const attributes = useQuery(attributesQuery(project));
   const segments = useQuery(segmentsQuery(project));
   const flags = useQuery(flagChoicesQuery(project));
@@ -156,77 +154,59 @@ function EnvironmentPage(props: EnvironmentPageProps) {
   // A refetch that failed keeps the data it held, and with it the editor.
   const failed = reads.find((read) => read.isError && read.data === undefined);
 
-  const switches = <FlagOnOff {...props} frozen={frozen !== undefined} />;
+  if (failed) {
+    return <QueryError error={failed.error} onRetry={() => void failed.refetch()} />;
+  }
+  if (!environment && props.environmentsRead.error) {
+    return (
+      <QueryError error={props.environmentsRead.error} onRetry={props.environmentsRead.retry} />
+    );
+  }
+  if (!(environment && attributes.data && segments.data && flags.data && experiments.data)) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy>
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      <WaitingChangeRequests
-        project={project}
-        flag={flag.key}
-        environment={configuration.environment}
-      />
-      {frozen ? (
-        <Banner role="status" title={frozen} />
-      ) : missing !== undefined ? (
-        <Banner role="status" title={missing} />
-      ) : editing.kind === "propose" ? (
-        <Banner
-          role="status"
-          title={
-            <Trans>
-              The environment is protected: changes to its configuration are proposed as change
-              requests and go live once approved and applied.
-            </Trans>
-          }
-        />
-      ) : null}
-      {failed ? (
+    <ConfigurationEditor
+      project={project}
+      flag={flag}
+      configuration={configuration}
+      environment={environment}
+      environments={props.environments}
+      projectEnvironments={props.projectEnvironments}
+      declarations={{
+        attributes: attributes.data,
+        unitTypes: props.unitTypes,
+        segments: segments.data,
+        flags: flags.data,
+        experiments: experiments.data,
+      }}
+      nameOf={props.nameOf}
+      onSwitch={props.onSwitch}
+      notices={
         <>
-          <Card>
-            <CardHeader title={<Trans>Serving</Trans>} />
-            <CardContent>{switches}</CardContent>
-          </Card>
-          <QueryError error={failed.error} onRetry={() => void failed.refetch()} />
+          <WaitingChangeRequests
+            project={project}
+            flag={flag.key}
+            environment={configuration.environment}
+          />
+          {frozen ? (
+            <Banner role="status" title={frozen} />
+          ) : missing !== undefined ? (
+            <Banner role="status" title={missing} />
+          ) : null}
         </>
-      ) : environment && attributes.data && segments.data && flags.data && experiments.data ? (
-        <ConfigurationEditor
-          // A configuration of another environment starts a draft of its own.
-          key={configuration.environment}
-          project={project}
-          flag={flag}
-          configuration={configuration}
-          environment={environment}
-          declarations={{
-            attributes: attributes.data,
-            unitTypes: props.unitTypes,
-            segments: segments.data,
-            flags: flags.data,
-            experiments: experiments.data,
-          }}
-          switches={switches}
-          overrides={
-            // The archived flag's reason is the page's status above; saying it
-            // again under the overrides would repeat it.
-            <OverridesSection {...props} frozen={frozen ? true : overridesProtected} />
-          }
-          readOnly={frozen ?? missing}
-          proposes={editing.kind === "propose"}
-          tester={props.tester}
-        />
-      ) : (
-        <>
-          <Card>
-            <CardHeader title={<Trans>Serving</Trans>} />
-            <CardContent>
-              {switches}
-              <div className="flex flex-col gap-3" aria-busy>
-                <Skeleton className="h-9 w-64" />
-                <Skeleton className="h-32 w-full" />
-              </div>
-            </CardContent>
-          </Card>
-        </>
-      )}
-    </div>
+      }
+      readOnly={frozen ?? missing}
+      frozen={frozen !== undefined}
+      proposes={editing.kind === "propose"}
+      tester={props.tester}
+    />
   );
 }

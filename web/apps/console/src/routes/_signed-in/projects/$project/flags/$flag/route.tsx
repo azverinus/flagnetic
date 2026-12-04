@@ -198,7 +198,7 @@ function FlagFrame({ project, flag }: { project: string; flag: Flag }) {
   const page = useMemo(() => ({ project, flag, nameOf, testerButton }), [project, flag, nameOf]);
 
   return (
-    <Page reserve={testerOpen}>
+    <Page>
       <PageHeader
         title={flag.name}
         badge={

@@ -501,3 +501,216 @@ describe("the Settings tab of a flag on in a protected environment", () => {
     );
   });
 });
+
+describe("the Targeting tab", () => {
+  const configurationPath = (key: string) =>
+    `/projects/checkout/flags/${flag.key}/environments/${key}` as const;
+  const user = { key: "user", name: "User", description: "", version: 1 };
+  /** The shell with unit types, recording every configuration the tab writes. */
+  function targeting(over: Record<string, unknown> = {}) {
+    const writes: Array<{ environment: string; body: Record<string, unknown> }> = [];
+    const routes = shell({
+      "GET /projects/checkout/me": reply({
+        grants: [],
+        permissions: [...permissions, "change_request.propose", "flag_configuration.kill"],
+      }),
+      "GET /projects/checkout/unit-types": reply({ items: [user] }),
+      [`PUT ${configurationPath("development")}`]: async (request: Request) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        writes.push({ environment: "development", body });
+        return reply(configuration("development", { ...body, version: 4 } as never));
+      },
+      ...over,
+    });
+    fakeServer(routes);
+    return writes;
+  }
+
+  it("names the environment it edits in the pinned bar, the cards' titles and a scope line", async () => {
+    targeting();
+    await renderRoute(path("/targeting?environment=development"));
+
+    const bar = await screen.findByRole("region", { name: "Editing Development" });
+    expect(within(bar).getByRole("button", { name: "Save changes" })).toBeDisabled();
+    const titles = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "Serving · Development",
+        "Prerequisites · Development",
+        "Overrides · Development",
+        "Rules · Development",
+      ]),
+    );
+    expect(screen.getByText(/Targeting below applies to/)).toHaveTextContent(
+      "Targeting below applies to Development only.",
+    );
+  });
+
+  it("takes the switch and an added override into the draft, saving both in one write", async () => {
+    const writes = targeting();
+    await renderRoute(path("/targeting?environment=development"));
+    const actor = userEvent.setup();
+
+    await actor.click(
+      await screen.findByRole("switch", { name: "checkout.new-flow on in Development" }),
+    );
+    const bar = screen.getByRole("region", { name: "Editing Development" });
+    expect(bar).toHaveTextContent("1 unsaved change");
+
+    await actor.click(screen.getByRole("button", { name: "Add override" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add override" });
+    await actor.type(within(dialog).getByLabelText("Unit ID"), "qa-7");
+    await actor.click(within(dialog).getByRole("button", { name: "Add override" }));
+    const row = screen
+      .getByRole("table", { name: "Overrides in this environment" })
+      .querySelector("tbody tr");
+    expect(row).toHaveTextContent("qa-7");
+    expect(row).toHaveTextContent("Not saved yet");
+    expect(bar).toHaveTextContent("2 unsaved changes");
+    expect(writes).toEqual([]);
+
+    await actor.click(within(bar).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toMatchObject({
+      on: false,
+      overrides: [{ unit_type: "user", unit_id: "qa-7", variation: "on", note: null }],
+    });
+  });
+
+  it("strikes a removed rule through, with Undo, until the draft is saved", async () => {
+    targeting();
+    await renderRoute(path("/targeting?environment=development"));
+    const actor = userEvent.setup();
+
+    await actor.click(await screen.findByRole("button", { name: "Remove rule 1" }));
+    expect(screen.getByText("Rule 1, Beta, removed")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Rule 1" })).toBeNull();
+
+    await actor.click(screen.getByRole("button", { name: "Undo removing rule 1" }));
+    expect(screen.getByRole("region", { name: "Rule 1" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Editing Development" })).not.toHaveTextContent(
+      "unsaved",
+    );
+  });
+
+  it("copies another environment's targeting into the draft and saves nothing", async () => {
+    const writes = targeting();
+    await renderRoute(path("/targeting?environment=staging"));
+    const actor = userEvent.setup();
+
+    await actor.click(await screen.findByRole("button", { name: "More actions for Staging" }));
+    await actor.click(await screen.findByRole("menuitem", { name: "Copy targeting from…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Copy targeting into Staging" });
+    await actor.click(within(dialog).getByRole("radio", { name: /Development/ }));
+    await actor.click(within(dialog).getByRole("button", { name: "Copy into the draft" }));
+
+    expect(await screen.findByRole("region", { name: "Rule 1" })).toBeVisible();
+    expect(screen.getByText(/Targeting copied from/)).toHaveTextContent(
+      "Targeting copied from Development, not saved yet; its rollouts get new salts when saved.",
+    );
+    expect(writes).toEqual([]);
+  });
+
+  it("asks before leaving a dirty draft, and saves it and goes on when asked to", async () => {
+    const writes = targeting();
+    const { router } = await renderRoute(path("/targeting?environment=development"));
+    const actor = userEvent.setup();
+
+    await actor.click(
+      await screen.findByRole("switch", { name: "checkout.new-flow on in Development" }),
+    );
+    await actor.click(screen.getByRole("link", { name: "History" }));
+    const asked = await screen.findByRole("dialog", { name: "Unsaved changes in Development" });
+    expect(asked).toHaveTextContent(
+      "Not saved yet: 1 change to the targeting of checkout.new-flow in Development.",
+    );
+    await actor.click(within(asked).getByRole("button", { name: "Save and continue" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path("/history")));
+    expect(writes).toHaveLength(1);
+  });
+
+  it("asks before switching environment, and stays on Keep editing", async () => {
+    targeting();
+    const { router } = await renderRoute(path("/targeting?environment=development"));
+    const actor = userEvent.setup();
+
+    await actor.click(
+      await screen.findByRole("switch", { name: "checkout.new-flow on in Development" }),
+    );
+    await actor.click(screen.getByRole("button", { name: /Staging/ }));
+    const asked = await screen.findByRole("dialog", { name: "Unsaved changes in Development" });
+    await actor.click(within(asked).getByRole("button", { name: "Keep editing" }));
+
+    expect(router.state.location.search).toMatchObject({ environment: "development" });
+    expect(
+      screen.getByRole("switch", { name: "checkout.new-flow on in Development" }),
+    ).not.toBeChecked();
+  });
+
+  it("proposes in a protected environment, saying what the change request carries", async () => {
+    targeting({ [`GET ${configurationPath("production")}`]: reply(flag.environments[2]) });
+    await renderRoute(path("/targeting?environment=production"));
+    const actor = userEvent.setup();
+
+    await actor.click(
+      await screen.findByRole("switch", { name: "checkout.new-flow on in Production" }),
+    );
+    const bar = screen.getByRole("region", { name: "Editing Production" });
+    await actor.click(within(bar).getByRole("button", { name: "Propose changes" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Propose the change" });
+    expect(dialog).toHaveTextContent(
+      "1 change to the targeting of checkout.new-flow in Production. You cannot approve your own change request.",
+    );
+  });
+
+  it("evaluates in every environment, once each, with the draft only where it is edited", async () => {
+    const asked: Array<{ environment: string; draft: boolean }> = [];
+    const answer = (environment: string) => async (request: Request) => {
+      const body = (await request.json()) as { draft?: unknown };
+      asked.push({ environment, draft: body.draft !== undefined });
+      const on = environment === "development";
+      return reply({
+        flags: {
+          [flag.key]: {
+            value: on,
+            variation: on ? "on" : "off",
+            reason: on ? "fallthrough" : "off",
+          },
+        },
+      });
+    };
+    targeting(
+      Object.fromEntries(
+        ["development", "staging", "production"].map((key) => [
+          `POST /projects/checkout/environments/${key}/evaluate`,
+          answer(key),
+        ]),
+      ),
+    );
+    await renderRoute(path("/targeting?environment=development&tester=true"));
+    const actor = userEvent.setup();
+
+    const sheet = await screen.findByRole("dialog", { name: "Evaluate for context" });
+    await actor.type(within(sheet).getByLabelText("Unit ID (unit 1)"), "someone");
+    await actor.click(within(sheet).getByRole("button", { name: "Evaluate in all environments" }));
+
+    const table = await within(sheet).findByRole("table", { name: "Results in every environment" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/Development.*on.*Fallthrough$/),
+      expect.stringMatching(/Staging.*off.*Off$/),
+      expect.stringMatching(/Production.*off.*Off$/),
+    ]);
+    expect(asked.map((one) => one.environment).sort()).toEqual([
+      "development",
+      "production",
+      "staging",
+    ]);
+    expect(asked.every((one) => !one.draft)).toBe(true);
+    expect(within(sheet).getByRole("heading", { name: "In Development" })).toBeVisible();
+  });
+});

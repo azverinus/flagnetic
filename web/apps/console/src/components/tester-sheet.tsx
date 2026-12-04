@@ -5,24 +5,25 @@ import {
   type EvaluationResult,
   type FlagConfigurationPut,
   type UnitType,
+  type Violation,
 } from "@flagnetic/api";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
-import { CircleAlertIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { CircleAlertIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import { ListValueInput, ScalarValueInput } from "@/components/condition-row";
 import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Button } from "@/components/ui/button";
+import {
+  EnvironmentName,
+  type EnvironmentServing,
+  type PickedEnvironment,
+} from "@/components/ui/environment-picker";
+import { Lamp } from "@/components/ui/lamp";
+import { Sheet } from "@/components/ui/sheet";
+import { Table, type TableColumn } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -30,6 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { formatNumber } from "@/i18n/format";
 import type { AttributeTypes } from "@/lib/conditions";
 import { ApiError, unwrap } from "@/lib/errors";
+import { cn } from "@/lib/cn";
 import { configurationViolationMessage } from "@/lib/flag-detail";
 import { stringifyLossless } from "@/lib/lossless-json";
 import { problemMessage } from "@/lib/problem-messages";
@@ -46,10 +48,17 @@ import {
   rememberContext,
 } from "@/lib/tester";
 
-export type TesterPanelProps = {
+export type TesterSheetProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   project: string;
   flagKey: string;
+  /** The environment open on Targeting, which Evaluate asks and the draft is of. */
   environment: { key: string; name: string };
+  /** Every environment of the flag, in the project's order, for evaluating in all of them. */
+  environments: readonly PickedEnvironment[];
+  /** Whether the flag is on in each environment, as saved. */
+  states: readonly EnvironmentServing[];
   /** The saved configuration's rules, as the editor would show them. */
   savedRules: readonly RuleDraft[];
   /** The unsaved draft as a save would send it, with its cards; absent without changes. */
@@ -61,12 +70,24 @@ export type TesterPanelProps = {
   unitTypes: readonly UnitType[];
   attributes: readonly Attribute[];
   types: AttributeTypes;
-  /** The card of the rule that served the last result, or none. */
-  onMatch: (rule: string | undefined) => void;
-  onClose: () => void;
 };
 
-type Outcome = { result: EvaluationResult; withDraft: boolean; rule: MatchedRule | undefined };
+/** One environment's answer when the flag is evaluated in all of them. */
+type EnvironmentOutcome = {
+  environment: PickedEnvironment;
+  result?: EvaluationResult;
+  /** Why the environment could not be evaluated. */
+  refusal?: string;
+};
+
+type Outcome = {
+  /** The answer in the environment open on Targeting, when it was asked. */
+  result: EvaluationResult | undefined;
+  withDraft: boolean;
+  rule: MatchedRule | undefined;
+  /** Every environment's answer, when they were all asked. */
+  all?: EnvironmentOutcome[];
+};
 
 /**
  * One evaluation as it was asked: the context, the draft sent if any,
@@ -79,7 +100,16 @@ type Evaluating = {
   sent: { configuration: FlagConfigurationPut } | undefined;
   evaluated: readonly RuleDraft[];
   shown: readonly RuleDraft[];
+  /** Whether every environment is asked, not only the one open. */
+  all: boolean;
 };
+
+/** A request refused for a reason in the unsaved draft, which the tester says apart. */
+class DraftRefused extends Error {
+  constructor(readonly violations: Violation[]) {
+    super();
+  }
+}
 
 /** Rows to start from: the context evaluated last in the project, else one unit to fill in. */
 function startingDraft(project: string, unitTypes: readonly UnitType[], types: AttributeTypes) {
@@ -90,16 +120,37 @@ function startingDraft(project: string, unitTypes: readonly UnitType[], types: A
 }
 
 /**
- * Evaluating the flag for a context in one environment as the server
- * does, against the saved configuration or the unsaved draft, which is
- * never stored: what it serves, why, which rule decided, and for a
- * rollout the unit's bucket and the salt. It reads nothing a viewer may
- * not, so everyone who can open the flag can explain what a user gets.
+ * Evaluating the flag for a context as the server does, in a wide sheet
+ * over the Targeting tab: in the environment open there, against the
+ * saved configuration or the unsaved draft, which is never stored, or in
+ * every environment at once, one evaluation each, the draft standing in
+ * for the open environment's configuration only. It says what the flag
+ * serves, why, which rule decided, and for a rollout the unit's bucket
+ * and the salt. It reads nothing a viewer may not, so everyone who can
+ * open the flag can explain what a user gets.
  */
-export function TesterPanel({
+export function TesterSheet({ open, onOpenChange, ...props }: TesterSheetProps) {
+  const { t } = useLingui();
+  const name = props.environment.name;
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      size="wide"
+      title={t`Evaluate for context`}
+      description={<Trans>In {name}, as the server evaluates the flag.</Trans>}
+    >
+      {open ? <Tester {...props} /> : null}
+    </Sheet>
+  );
+}
+
+function Tester({
   project,
   flagKey,
   environment,
+  environments,
+  states,
   savedRules,
   draft,
   draftIssues,
@@ -107,12 +158,8 @@ export function TesterPanel({
   unitTypes,
   attributes,
   types,
-  onMatch,
-  onClose,
-}: TesterPanelProps) {
+}: Omit<TesterSheetProps, "open" | "onOpenChange">) {
   const { i18n, t } = useLingui();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const headingId = useId();
   const useDraftId = useId();
   const [rows, setRows] = useState<ContextDraft>(() => startingDraft(project, unitTypes, types));
   const [recent, setRecent] = useState(() => recentContexts(project));
@@ -125,61 +172,82 @@ export function TesterPanel({
   const issues = checked ? built.issues : new Map<string, string>();
   const name = environment.name;
 
-  useEffect(() => heading.current?.focus(), []);
-
-  const run = useMutation({
-    mutationFn: ({ context, sent }: Evaluating) =>
-      unwrap(
+  // One environment's answer; the draft goes only with the open one, and
+  // a refusal of the draft is told apart from any other.
+  const evaluateIn = async (key: string, context: EvaluationContext, sent: Evaluating["sent"]) => {
+    const withDraft = sent !== undefined && key === environment.key;
+    try {
+      const evaluation = await unwrap(
         evaluate({
-          path: { project, environment: environment.key },
+          path: { project, environment: key },
           body: {
             context,
             flags: [flagKey],
-            ...(sent ? { draft: { flag: flagKey, configuration: sent.configuration } } : {}),
+            ...(withDraft ? { draft: { flag: flagKey, configuration: sent.configuration } } : {}),
           },
         }),
-      ),
+      );
+      return evaluation.flags[flagKey];
+    } catch (error) {
+      const ofDraft =
+        withDraft && error instanceof ApiError
+          ? error.violations.filter((violation) => violation.pointer.startsWith("/draft/"))
+          : [];
+      throw ofDraft.length > 0 ? new DraftRefused(ofDraft) : error;
+    }
+  };
+
+  const refusalOf = (error: unknown) =>
+    error instanceof ApiError ? problemMessage(i18n, error) : i18n._(msg`The request was refused.`);
+
+  const run = useMutation({
+    mutationFn: async ({ context, sent, all }: Evaluating) => {
+      if (!all) return { open: await evaluateIn(environment.key, context, sent) };
+      const answers = await Promise.allSettled(
+        environments.map((each) => evaluateIn(each.key, context, sent)),
+      );
+      const index = environments.findIndex((each) => each.key === environment.key);
+      const mine = answers[index];
+      // The draft's own mistakes are the member's to fix first, as with one environment.
+      if (mine?.status === "rejected" && mine.reason instanceof DraftRefused) throw mine.reason;
+      return {
+        open: mine?.status === "fulfilled" ? mine.value : undefined,
+        all: environments.map((each, at): EnvironmentOutcome => {
+          const answer = answers[at]!;
+          return answer.status === "fulfilled"
+            ? { environment: each, result: answer.value }
+            : { environment: each, refusal: refusalOf(answer.reason) };
+        }),
+      };
+    },
     meta: { toast: false },
-    onSuccess: (evaluation, { context, sent, evaluated, shown }) => {
-      const result = evaluation.flags[flagKey];
-      if (!result) return;
+    onSuccess: ({ open, all }, { context, sent, evaluated, shown }) => {
+      if (!open && !all) return;
       // The rule is found among the cards evaluated, and numbered as the
       // editor showed it when asked, which a draft may have reordered.
-      const matched = matchedRuleOf(result.rule_id, evaluated);
+      const matched = open ? matchedRuleOf(open.rule_id, evaluated) : undefined;
       const at = matched ? shown.findIndex((card) => card.key === matched.key) : -1;
       const rule = matched && at >= 0 ? { ...matched, position: at + 1 } : matched;
-      setOutcome({ result, withDraft: sent !== undefined, rule });
-      onMatch(rule?.key);
+      setOutcome({ result: open, withDraft: sent !== undefined, rule, all });
       rememberContext(project, context);
       setRecent(recentContexts(project));
     },
     onError: (error) => {
       setOutcome(undefined);
-      onMatch(undefined);
-      const ofDraft =
-        error instanceof ApiError
-          ? error.violations.filter((violation) => violation.pointer.startsWith("/draft/"))
-          : [];
-      if (ofDraft.length > 0) {
+      if (error instanceof DraftRefused) {
         setRefusal({
           draft: true,
-          messages: ofDraft.map((violation) => configurationViolationMessage(i18n, violation)),
+          messages: error.violations.map((violation) =>
+            configurationViolationMessage(i18n, violation),
+          ),
         });
         return;
       }
-      setRefusal({
-        draft: false,
-        messages: [
-          error instanceof ApiError
-            ? problemMessage(i18n, error)
-            : i18n._(msg`The request was refused.`),
-        ],
-      });
+      setRefusal({ draft: false, messages: [refusalOf(error)] });
     },
   });
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const ask = (all: boolean) => {
     setChecked(true);
     setRefusal(undefined);
     if (built.issues.size > 0) return;
@@ -187,7 +255,6 @@ export function TesterPanel({
     if (withDraft && draftIssues.length > 0) {
       onDraftIssues();
       setOutcome(undefined);
-      onMatch(undefined);
       setRefusal({ draft: true, messages: [...draftIssues] });
       return;
     }
@@ -196,15 +263,13 @@ export function TesterPanel({
       sent: withDraft ? draft : undefined,
       evaluated: withDraft && draft ? draft.rules : savedRules,
       shown: draft?.rules ?? savedRules,
+      all,
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    // A list opened from the panel is drawn elsewhere in the page and
-    // closes on its own Escape; only the panel's own keys close it.
-    if (event.key !== "Escape" || !event.currentTarget.contains(event.target as Node)) return;
-    event.stopPropagation();
-    onClose();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    ask(false);
   };
 
   const setUnit = (index: number, patch: Partial<ContextDraft["units"][number]>) =>
@@ -220,32 +285,7 @@ export function TesterPanel({
   const sortedAttributes = [...attributes].sort((a, b) => (a.key < b.key ? -1 : 1));
 
   return (
-    <aside
-      aria-labelledby={headingId}
-      onKeyDown={onKeyDown}
-      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-4 overflow-y-auto border-t bg-background p-4 shadow-lg lg:top-14 lg:left-auto lg:max-h-none lg:w-[26rem] lg:border-t-0 lg:border-l"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <h2
-            ref={heading}
-            id={headingId}
-            tabIndex={-1}
-            className="text-base font-medium outline-none"
-          >
-            <Trans>Evaluate for context</Trans>
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            <Trans>In {name}, as the server evaluates the flag.</Trans>
-          </p>
-        </div>
-        <Button type="button" variant="ghost" size="icon" onClick={onClose}>
-          <XIcon aria-hidden />
-          <span className="sr-only">
-            <Trans>Close the tester</Trans>
-          </span>
-        </Button>
-      </div>
+    <div className="flex flex-col gap-4">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">
@@ -418,9 +458,19 @@ export function TesterPanel({
             </p>
           ) : null}
         </div>
-        <Button type="submit" className="w-fit" disabled={run.isPending}>
-          <Trans>Evaluate</Trans>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={run.isPending}>
+            <Trans>Evaluate</Trans>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={run.isPending}
+            onClick={() => ask(true)}
+          >
+            <Trans>Evaluate in all environments</Trans>
+          </Button>
+        </div>
       </form>
       {refusal ? (
         <div role="alert" className="flex items-start gap-2 text-sm">
@@ -441,7 +491,15 @@ export function TesterPanel({
           )}
         </div>
       ) : null}
-      {outcome ? <TesterResult outcome={outcome} /> : null}
+      {outcome?.all ? (
+        <AllEnvironments outcomes={outcome.all} open={environment.key} states={states} />
+      ) : null}
+      {outcome?.result ? (
+        <TesterResult
+          outcome={{ ...outcome, result: outcome.result }}
+          environment={outcome.all ? name : undefined}
+        />
+      ) : null}
       {recent.length > 0 ? (
         <section aria-label={t`Recent contexts`} className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">
@@ -467,7 +525,7 @@ export function TesterPanel({
           </ul>
         </section>
       ) : null}
-    </aside>
+    </div>
   );
 }
 
@@ -508,7 +566,87 @@ function useReason(reason: string): { label: string; meaning: string } {
   }
 }
 
-function TesterResult({ outcome }: { outcome: Outcome }) {
+/** Every environment's answer as a table, the open environment's marked. */
+function AllEnvironments({
+  outcomes,
+  open,
+  states,
+}: {
+  outcomes: readonly EnvironmentOutcome[];
+  open: string;
+  states: readonly EnvironmentServing[];
+}) {
+  const { t } = useLingui();
+  const on = new Map(states.map((state) => [state.environment, state.on]));
+  const columns: TableColumn<EnvironmentOutcome>[] = [
+    {
+      id: "environment",
+      header: t`Environment`,
+      cell: ({ row }) => {
+        const { environment } = row.original;
+        const serving = on.get(environment.key);
+        return (
+          <span
+            className={cn("flex items-center gap-1.5", environment.key === open && "font-medium")}
+          >
+            {serving === undefined ? null : <Lamp on={serving} />}
+            <EnvironmentName environment={environment} />
+            {environment.key === open ? (
+              <span className="text-muted-foreground">
+                <Trans>(open)</Trans>
+              </span>
+            ) : null}
+          </span>
+        );
+      },
+    },
+    {
+      id: "variation",
+      header: t`Variation`,
+      cell: ({ row }) => {
+        const { result, refusal } = row.original;
+        if (refusal !== undefined) return <span className="text-destructive">{refusal}</span>;
+        return result?.variation !== undefined ? (
+          <code className="font-mono text-xs">{result.variation}</code>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        );
+      },
+    },
+    {
+      id: "reason",
+      header: t`Evaluation reason`,
+      cell: ({ row }) =>
+        row.original.result ? <ReasonLabel reason={row.original.result.reason} /> : null,
+    },
+  ];
+  return (
+    <section aria-label={t`Results in every environment`} className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">
+        <Trans>Result in every environment</Trans>
+      </h3>
+      <Table
+        columns={columns}
+        data={[...outcomes]}
+        caption={t`Results in every environment`}
+        hideCaption
+        getRowId={(row) => row.environment.key}
+      />
+    </section>
+  );
+}
+
+function ReasonLabel({ reason }: { reason: string }) {
+  return <>{useReason(reason).label}</>;
+}
+
+function TesterResult({
+  outcome,
+  environment,
+}: {
+  outcome: Outcome & { result: EvaluationResult };
+  environment?: string;
+}) {
   const { i18n, t } = useLingui();
   const { result, withDraft, rule } = outcome;
   const reason = useReason(result.reason);
@@ -521,6 +659,11 @@ function TesterResult({ outcome }: { outcome: Outcome }) {
       aria-label={t`Evaluation result`}
       className="flex flex-col gap-3 rounded-md border p-3 text-sm"
     >
+      {environment ? (
+        <h3 className="font-medium">
+          <Trans>In {environment}</Trans>
+        </h3>
+      ) : null}
       <p className="text-muted-foreground">
         {withDraft ? (
           <Trans>Evaluated with the unsaved draft.</Trans>
