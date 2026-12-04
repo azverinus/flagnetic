@@ -30,6 +30,7 @@ import { EnvironmentStrip, StateCell } from "@/components/ui/state-cell";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useCan } from "@/lib/access";
 import { environmentLabel } from "@/lib/environments";
 import {
   comparedWith,
@@ -41,6 +42,7 @@ import {
   type FlagsSearch,
   type FlagsSort,
   type FlagStateFilter,
+  inEnvironment,
   isFlagsFiltered,
   validateFlagsSearch,
 } from "@/lib/flags";
@@ -83,9 +85,10 @@ function Flags() {
   const { environment, choose } = useEnvironmentInAddress(project, environmentsRead.data, {
     resets: ["cursor", "differs_between"],
   });
-  const shown: FlagsSearch = { ...search, environment };
+  const shown = inEnvironment(search, environment);
   const ready = environmentsRead.data !== undefined;
   const reset = useSearchFacetsReset(flagsFacets);
+  const canCreate = useCan("flag.edit");
 
   // The header's create action shows once the project is known to have
   // flags: while the list loads, fails or is empty it would flicker away,
@@ -173,7 +176,10 @@ function Flags() {
       )}
       <FlagCreateDialog
         project={project}
-        open={search.create === true}
+        // An address can open the dialog, so it opens only for a member who
+        // may create a flag; anyone else stays on the list, where New flag
+        // shows why it is disabled.
+        open={search.create === true && canCreate}
         onOpenChange={setCreating}
       />
     </Page>

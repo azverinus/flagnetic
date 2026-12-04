@@ -97,6 +97,17 @@ describe("the environment picker", () => {
     expect(lastEnvironment("checkout")).toBe("development");
   });
 
+  it("drops the page's cursor with an unknown environment, as a change of environment does", async () => {
+    const { router } = await renderWithRouter(
+      () => <Picker />,
+      "/?environment=removed&cursor=abc&q=beta",
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ environment: "development", q: "beta" }),
+    );
+  });
+
   it("shows each environment's lamp where the object's state applies", async () => {
     const user = userEvent.setup();
     renderWithProviders(

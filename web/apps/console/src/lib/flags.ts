@@ -202,6 +202,20 @@ export function listFlagsQueryOf(search: FlagsSearch): NonNullable<ListFlagsData
 }
 
 /**
+ * The search the list shows in an environment, the one resolved for the
+ * page. A comparison is with the environment shown, so a pair whose first
+ * is another one is dropped: the address can hold one whose environment
+ * the project no longer has, the page then showing another in its place,
+ * and sending that pair would compare two environments neither of which
+ * is on the screen.
+ */
+export function inEnvironment(search: FlagsSearch, environment: string | undefined): FlagsSearch {
+  const { differs_between: pair, ...rest } = search;
+  const kept = environment !== undefined && environmentPair(pair)?.[0] === environment;
+  return { ...rest, environment, ...(kept ? { differs_between: pair } : {}) };
+}
+
+/**
  * The environment a comparison in the address sets beside the one shown,
  * which the "Differs from" facet holds.
  */

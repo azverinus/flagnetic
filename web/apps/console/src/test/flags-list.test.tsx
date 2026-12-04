@@ -216,6 +216,20 @@ describe("the flags list", () => {
     );
   });
 
+  it("drops a comparison whose environment the project no longer has", async () => {
+    const list = listing([banner]);
+    fakeServer({ ...shell, ...list.route });
+    const { router } = await renderRoute("/projects/checkout/flags?differs_between=gone,staging");
+
+    await screen.findByRole("link", { name: "Home banner" });
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ environment: "development" }),
+    );
+    expect(list.asked.at(-1)?.get("environment")).toBe("development");
+    expect(list.asked.every((asked) => !asked.has("differs_between"))).toBe(true);
+    expect(screen.getByRole("button", { name: /^Differs from$/ })).toBeVisible();
+  });
+
   it("lists the stale flags in the Stale view, narrowed by the reasons asked for", async () => {
     const list = listing([legacy]);
     fakeServer({ ...shell, ...list.route });
@@ -324,6 +338,23 @@ describe("the flags list", () => {
       expect(router.state.location.pathname).toMatch(/^\/projects\/checkout\/flags\/gift-card/),
     );
     expect(sent).toMatchObject({ key: "gift-card", name: "Gift card", type: "string" });
+  });
+
+  it("leaves the create dialog closed for a member who may not create a flag", async () => {
+    const list = listing([banner]);
+    fakeServer({
+      ...shell,
+      ...list.route,
+      "GET /projects/checkout/me": reply({ grants: [], permissions: [] }),
+    });
+    await renderRoute("/projects/checkout/flags/-/new");
+
+    await screen.findByRole("link", { name: "Home banner" });
+    expect(screen.getByRole("button", { name: "New flag" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("dialog", { name: "New flag" })).toBeNull();
   });
 
   it("asks before Escape discards a dirty create dialog", async () => {

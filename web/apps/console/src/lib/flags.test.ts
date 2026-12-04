@@ -6,6 +6,7 @@ import { activateForTests } from "@/test/render";
 import {
   comparedWith,
   flagsPageSize,
+  inEnvironment,
   isFlagsFiltered,
   listFlagsQueryOf,
   resolveEnvironment,
@@ -200,6 +201,13 @@ describe("the comparison's other environment", () => {
   it("is the second of the pair, the first being the one shown", () => {
     expect(comparedWith({ differs_between: "staging,production" })).toBe("production");
     expect(comparedWith({})).toBeUndefined();
+  });
+
+  it("is kept only while the environment shown is the pair's first", () => {
+    const search = { environment: "gone", differs_between: "gone,staging", q: "cart" };
+    expect(inEnvironment(search, "gone")).toEqual(search);
+    expect(inEnvironment(search, "development")).toEqual({ environment: "development", q: "cart" });
+    expect(inEnvironment(search, undefined)).toEqual({ environment: undefined, q: "cart" });
   });
 });
 

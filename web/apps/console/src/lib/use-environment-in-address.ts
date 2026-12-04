@@ -35,32 +35,31 @@ export function useEnvironmentInAddress(
       )
     : asked;
   const known = environments !== undefined;
+  const resetKeys = resets.join("\u0000");
 
   useEffect(() => {
     if (!known || environment === undefined) return;
     rememberLastEnvironment(project, environment);
     if (environment !== asked) {
+      // An environment the address names that the project lacks is
+      // replaced as a change of environment is, dropping what belonged to
+      // it; an address naming none had nothing that belonged to one.
+      const dropped = asked === undefined ? {} : droppedBy(resetKeys);
       void navigate({
         to: ".",
-        search: (prev: Record<string, unknown>) => ({ ...prev, environment }),
+        search: (prev: Record<string, unknown>) => ({ ...prev, ...dropped, environment }),
         replace: true,
       } as never);
     }
-  }, [known, environment, asked, project, navigate]);
+  }, [known, environment, asked, project, navigate, resetKeys]);
 
-  const resetKeys = resets.join("\u0000");
   const choose = useCallback(
     (key: string) =>
       void navigate({
         to: ".",
         search: (prev: Record<string, unknown>) => ({
           ...prev,
-          ...Object.fromEntries(
-            resetKeys
-              .split("\u0000")
-              .filter(Boolean)
-              .map((name) => [name, undefined]),
-          ),
+          ...droppedBy(resetKeys),
           environment: key,
         }),
       } as never),
@@ -68,4 +67,14 @@ export function useEnvironmentInAddress(
   );
 
   return { environment, choose };
+}
+
+/** The parameters named in `keys`, joined by NUL, each set to none. */
+function droppedBy(keys: string): Record<string, undefined> {
+  return Object.fromEntries(
+    keys
+      .split("\u0000")
+      .filter(Boolean)
+      .map((name) => [name, undefined]),
+  );
 }
