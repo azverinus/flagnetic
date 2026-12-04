@@ -25,6 +25,7 @@ const (
 // ListExperiments answers a page of the project's experiments by key.
 func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObject) (ListExperimentsResponseObject, error) {
 	page := appexperiments.ExperimentPage{Limit: defaultExperimentLimit}
+	page.Text = valueOf(req.Params.Q)
 	page.IncludeArchived = valueOr(req.Params.IncludeArchived, false)
 	page.PastExpectedEnd = valueOr(req.Params.PastExpectedEnd, false)
 	page.AwaitingCodeRemoval = valueOr(req.Params.AwaitingCodeRemoval, false)

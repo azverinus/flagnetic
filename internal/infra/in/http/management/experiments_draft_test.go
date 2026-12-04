@@ -548,3 +548,43 @@ func TestAReplaceDeletesAServedDraftWithTheFlagServingIt(t *testing.T) {
 		t.Errorf("references = %v, want the configuration serving it", got)
 	}
 }
+
+func TestListingExperimentsSearchesTheirKeyAndNameIgnoringCase(t *testing.T) {
+	f := startExperiments(t)
+	for _, e := range []struct{ key, name string }{
+		{"a_checkout", "Shorter checkout"},
+		{"b_banner", "Banner at 50% width"},
+		{"c_ranking", "Search ranking"},
+	} {
+		createExperiment(t, f.admin, f.project.Key, management.ExperimentCreate{
+			Key: e.key, Name: e.name, Flag: "checkout_title", UnitType: "user", Variations: weights("a", 5000, "b", 5000),
+		})
+	}
+	putInStatus(t, f, "c_ranking", experiments.StatusArchived)
+
+	for _, c := range []struct {
+		what   string
+		params management.ListExperimentsParams
+		want   []string
+	}{
+		{"part of a key", management.ListExperimentsParams{Q: ptr("CHECK")}, []string{"a_checkout"}},
+		{"part of a name", management.ListExperimentsParams{Q: ptr("banner AT")}, []string{"b_banner"}},
+		{"a percent sign stands for itself", management.ListExperimentsParams{Q: ptr("50%")}, []string{"b_banner"}},
+		{"an underscore stands for itself", management.ListExperimentsParams{Q: ptr("a_c")}, []string{"a_checkout"}},
+		{"the other filters still apply", management.ListExperimentsParams{Q: ptr("ranking")}, nil},
+		{"with the archived", management.ListExperimentsParams{Q: ptr("ranking"), IncludeArchived: ptr(true)}, []string{"c_ranking"}},
+		{"empty matches every experiment", management.ListExperimentsParams{Q: ptr("")}, []string{"a_checkout", "b_banner"}},
+	} {
+		res := do(f.admin.ListExperimentsWithResponse(t.Context(), f.project.Key, &c.params))
+		if res.JSON200 == nil {
+			t.Fatalf("%s: GET experiments = %d: %s", c.what, res.StatusCode(), res.Body)
+		}
+		var got []string
+		for _, e := range res.JSON200.Items {
+			got = append(got, e.Key)
+		}
+		if !slices.Equal(got, c.want) || res.JSON200.Total != len(c.want) {
+			t.Errorf("%s: experiments = %v (total %d), want %v", c.what, got, res.JSON200.Total, c.want)
+		}
+	}
+}

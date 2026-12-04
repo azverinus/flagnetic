@@ -24,6 +24,9 @@ func (h *GetExperiment) Handle(ctx context.Context, project workspace.ProjectID,
 
 // ExperimentFilter narrows a list of experiments; every field given applies.
 type ExperimentFilter struct {
+	// Text lists the experiments whose key or name contains it, ignoring
+	// case; "" for any.
+	Text string
 	// Statuses lists the experiments in one of those statuses; empty for
 	// any.
 	Statuses []experiments.Status

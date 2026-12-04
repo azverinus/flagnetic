@@ -4227,6 +4227,7 @@ export const zListExperimentsPath = z.object({
 });
 
 export const zListExperimentsQuery = z.object({
+  q: z.string().optional(),
   status: z.array(zExperimentStatus).max(50).optional(),
   flag: z.array(z.string()).max(50).optional(),
   owner: z.array(z.uuid()).max(50).optional(),

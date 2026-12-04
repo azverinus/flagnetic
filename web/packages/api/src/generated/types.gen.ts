@@ -9882,6 +9882,12 @@ export type ListExperimentsData = {
   };
   query?: {
     /**
+     * Text the experiment's key or name contains, ignoring case; `%`,
+     * `_` and `\` stand for themselves.
+     *
+     */
+    q?: string;
+    /**
      * Lists the experiments in one of these statuses.
      */
     status?: Array<ExperimentStatus>;

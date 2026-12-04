@@ -3155,7 +3155,8 @@ paths:
       summary: The project's experiments
       description: |
         The project's experiments by key in byte order (capitals before
-        lower case). Every filter given applies; `status`, `flag`, `owner`
+        lower case). Every filter given applies; `q` matches the key or the
+        name; `status`, `flag`, `owner`
         and `tag` each take up to 50 values, repeating the parameter, and
         list the experiments matching any of them. Archived experiments are
         left out unless `include_archived` is true or `status` names
@@ -3165,6 +3166,13 @@ paths:
       x-permission: project.read
       tags: [experiments]
       parameters:
+        - name: q
+          in: query
+          description: |
+            Text the experiment's key or name contains, ignoring case; `%`,
+            `_` and `\` stand for themselves.
+          schema:
+            type: string
         - name: status
           in: query
           description: Lists the experiments in one of these statuses.

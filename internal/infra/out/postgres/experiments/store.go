@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -205,9 +206,9 @@ func (s *Store) Experiments(ctx context.Context, project workspace.ProjectID, fi
 	args = append(args, after, limit)
 	rows, err := s.db(ctx).Query(ctx, `
 		SELECT `+columns+from+`
-		WHERE `+where+` AND ($13 = '' OR e.key COLLATE "C" > $13)
+		WHERE `+where+` AND ($14 = '' OR e.key COLLATE "C" > $14)
 		ORDER BY e.key COLLATE "C"
-		LIMIT $14`, args...)
+		LIMIT $15`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing experiments: %w", err)
 	}
@@ -261,8 +262,11 @@ const awaitingCodeRemoval = `(e.status = 'stopped' AND EXISTS (
 const unacknowledgedAlert = `EXISTS (SELECT 1 FROM experiment_alerts a
 		      WHERE a.experiment_id = e.id AND a.cleared_at IS NULL AND a.acknowledged_at IS NULL)`
 
+// likeEscaper makes text match itself in a LIKE pattern.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 // filterSQL returns the condition on experiments e of project that filter
-// selects at now, and its twelve arguments.
+// selects at now, and its thirteen arguments.
 func filterSQL(project workspace.ProjectID, filter appexperiments.ExperimentFilter, now time.Time) (string, []any) {
 	statuses := make([]string, len(filter.Statuses))
 	for i, st := range filter.Statuses {
@@ -283,10 +287,11 @@ func filterSQL(project workspace.ProjectID, filter appexperiments.ExperimentFilt
 		  AND (coalesce(cardinality($9::text[]), 0) = 0 OR EXISTS (
 		      SELECT 1 FROM flag_configurations c JOIN environments env ON env.id = c.environment_id
 		      WHERE c.flag_id = e.flag_id AND env.key = ANY ($9) AND ` + servedIn + `))
-		  AND (NOT $10 OR ` + pastExpectedEnd + ` OR ` + awaitingCodeRemoval + ` OR ` + unacknowledgedAlert + `)`,
+		  AND (NOT $10 OR ` + pastExpectedEnd + ` OR ` + awaitingCodeRemoval + ` OR ` + unacknowledgedAlert + `)
+		  AND ($13::text = '' OR e.key ILIKE '%' || $13 || '%' OR e.name ILIKE '%' || $13 || '%')`,
 		[]any{project.Bytes(), statuses, filter.IncludeArchived, filter.Flags, owners, filter.Tags,
 			filter.PastExpectedEnd, filter.AwaitingCodeRemoval, filter.Environments, filter.NeedsAttention,
-			now.Format(time.DateOnly), appexperiments.AwaitingCodeRemovalDays}
+			now.Format(time.DateOnly), appexperiments.AwaitingCodeRemovalDays, likeEscaper.Replace(filter.Text)}
 }
 
 // Holdings returns, for each of es that exists, the keys of the

@@ -6212,6 +6212,10 @@ type GetEventVolumeParams struct {
 
 // ListExperimentsParams defines parameters for ListExperiments.
 type ListExperimentsParams struct {
+	// Q Text the experiment's key or name contains, ignoring case; `%`,
+	// `_` and `\` stand for themselves.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
 	// Status Lists the experiments in one of these statuses.
 	Status *[]ExperimentStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -10106,7 +10110,8 @@ type ClientInterface interface {
 	// ListExperiments The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// lower case). Every filter given applies; `q` matches the key or the
+	// name; `status`, `flag`, `owner`
 	// and `tag` each take up to 50 values, repeating the parameter, and
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
@@ -15734,7 +15739,8 @@ func (c *Client) GetEventVolume(ctx context.Context, project ProjectKey, params 
 // ListExperiments The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies; `status`, `flag`, `owner`
+// lower case). Every filter given applies; `q` matches the key or the
+// name; `status`, `flag`, `owner`
 // and `tag` each take up to 50 values, repeating the parameter, and
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
@@ -24611,6 +24617,18 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -32477,7 +32495,8 @@ type ClientWithResponsesInterface interface {
 	// ListExperimentsWithResponse The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// lower case). Every filter given applies; `q` matches the key or the
+	// name; `status`, `flag`, `owner`
 	// and `tag` each take up to 50 values, repeating the parameter, and
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
@@ -54683,7 +54702,8 @@ func (c *ClientWithResponses) GetEventVolumeWithResponse(ctx context.Context, pr
 // ListExperimentsWithResponse The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies; `status`, `flag`, `owner`
+// lower case). Every filter given applies; `q` matches the key or the
+// name; `status`, `flag`, `owner`
 // and `tag` each take up to 50 values, repeating the parameter, and
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
@@ -77938,6 +77958,19 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListExperimentsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "status" -------------
 

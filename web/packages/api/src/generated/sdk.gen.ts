@@ -2992,7 +2992,8 @@ export const getEventVolume = <ThrowOnError extends boolean = false>(
  * The project's experiments
  *
  * The project's experiments by key in byte order (capitals before
- * lower case). Every filter given applies; `status`, `flag`, `owner`
+ * lower case). Every filter given applies; `q` matches the key or the
+ * name; `status`, `flag`, `owner`
  * and `tag` each take up to 50 values, repeating the parameter, and
  * list the experiments matching any of them. Archived experiments are
  * left out unless `include_archived` is true or `status` names
