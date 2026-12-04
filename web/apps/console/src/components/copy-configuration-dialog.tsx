@@ -106,7 +106,8 @@ function CopyForm({
 
   // A copy writes the target's configuration at once; a protected
   // environment refuses every write that changes what its SDKs receive
-  // without a review, so it is not offered as a target.
+  // without a review, so choosing one as the target is refused here with
+  // that reason rather than left for the server to refuse.
   const protectedTarget = environmentOf(target)?.protected === true;
   const same = source === target;
   const problem = protectedTarget

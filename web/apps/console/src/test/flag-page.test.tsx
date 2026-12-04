@@ -227,6 +227,19 @@ describe("the flag's header", () => {
     expect(router.state.location.search).toMatchObject({ tester: true });
   });
 
+  it("leaves `t` to an open menu, which jumps to its items with letters", async () => {
+    fakeServer(shell());
+    const { router } = await renderRoute(path("/environments"));
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    await user.keyboard("t");
+
+    expect(router.state.location.pathname).toBe(path("/environments"));
+    expect(router.state.location.search).not.toMatchObject({ tester: true });
+  });
+
   it("offers Revert… as the history narrowed to the configuration's changes", async () => {
     fakeServer(shell());
     const { router } = await renderRoute(path("/environments"));
@@ -342,6 +355,12 @@ describe("the Evaluations tab", () => {
 
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: "table" }));
     expect(await screen.findByRole("region", { name: "Evaluations · Staging" })).toBeVisible();
+  });
+  it("says the environments could not be read, rather than show an empty bar", async () => {
+    fakeServer(shell({ "GET /projects/checkout/environments": problem(500, "internal") }));
+    await renderRoute(path("/evaluations"));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
   });
 });
 

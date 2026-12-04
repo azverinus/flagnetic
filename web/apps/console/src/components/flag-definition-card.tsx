@@ -19,6 +19,7 @@ import { ConflictBanner } from "@/components/conflict-banner";
 import { type Proposal, ProposeDialog } from "@/components/propose-dialog";
 import { DefinitionDiff } from "@/components/structural-diff-view";
 import { TagsInput } from "@/components/tags-input";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -79,11 +80,7 @@ export function FlagDefinitionCard({ project, flag, nameOf }: FlagDefinitionCard
         description={<Trans>Applies to the flag in every environment.</Trans>}
       />
       <CardContent>
-        {can ? null : (
-          <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-            {missing}
-          </p>
-        )}
+        {can ? null : <Banner role="status" title={missing} />}
         <DefinitionForm project={project} flag={flag} nameOf={nameOf} readOnly={!can} />
       </CardContent>
     </Card>

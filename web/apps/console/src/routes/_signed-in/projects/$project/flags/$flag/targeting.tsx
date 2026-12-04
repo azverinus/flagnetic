@@ -8,6 +8,7 @@ import { ConfigurationEditor } from "@/components/configuration-editor";
 import { FlagOnOff } from "@/components/flag-on-off";
 import { OverridesSection } from "@/components/overrides-section";
 import { QueryError } from "@/components/query-error";
+import { Banner } from "@/components/ui/banner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EnvironmentPicker, type PickedEnvironment } from "@/components/ui/environment-picker";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -165,20 +166,19 @@ function EnvironmentPage(props: EnvironmentPageProps) {
         environment={configuration.environment}
       />
       {frozen ? (
-        <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-          {frozen}
-        </p>
+        <Banner role="status" title={frozen} />
       ) : missing !== undefined ? (
-        <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-          {missing}
-        </p>
+        <Banner role="status" title={missing} />
       ) : editing.kind === "propose" ? (
-        <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-          <Trans>
-            The environment is protected: changes to its configuration are proposed as change
-            requests and go live once approved and applied.
-          </Trans>
-        </p>
+        <Banner
+          role="status"
+          title={
+            <Trans>
+              The environment is protected: changes to its configuration are proposed as change
+              requests and go live once approved and applied.
+            </Trans>
+          }
+        />
       ) : null}
       {failed ? (
         <>

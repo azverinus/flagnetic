@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { DayRangePicker } from "@/components/daily-chart";
 import { FlagEvaluations } from "@/components/flag-evaluations";
+import { QueryError } from "@/components/query-error";
 import { EnvironmentBar } from "@/components/ui/environment-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { dayRangeOf, daysSearchOf } from "@/lib/daily-counts";
@@ -37,6 +38,11 @@ function FlagEvaluationsTab() {
   );
   const shown = choices.find((candidate) => candidate.key === environment);
 
+  // Without the environments there is nothing to choose or count: say so,
+  // rather than leave an empty bar.
+  if (environments.isError && environments.data === undefined) {
+    return <QueryError error={environments.error} onRetry={() => void environments.refetch()} />;
+  }
   return (
     <div className="flex flex-col gap-4">
       <EnvironmentBar

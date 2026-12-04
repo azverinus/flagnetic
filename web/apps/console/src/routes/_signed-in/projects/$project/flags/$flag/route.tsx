@@ -95,7 +95,11 @@ function FlagNotFound({ project }: { project: string }) {
   );
 }
 
-/** Where a key press is typing or choosing, which a page's shortcut leaves alone. */
+/**
+ * Where a key press is typing or choosing, which a page's shortcut leaves
+ * alone. An open menu takes letters to jump to its items, so `t` there
+ * moves within the menu rather than opening the tester.
+ */
 const typingPlaces = [
   "input",
   "textarea",
@@ -105,6 +109,7 @@ const typingPlaces = [
   "[role=dialog]",
   "[role=listbox]",
   "[role=combobox]",
+  "[role=menu]",
 ].join(", ");
 
 /**
@@ -158,7 +163,7 @@ function FlagFrame({ project, flag }: { project: string; flag: Flag }) {
   );
 
   // `t` opens the tester from anywhere on the page but where it would be
-  // typed: a field, a list, or a dialog over the page.
+  // typed or chosen: a field, a list, a menu, or a dialog over the page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "t" || event.ctrlKey || event.metaKey || event.altKey) return;
