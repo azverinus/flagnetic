@@ -78,6 +78,14 @@ func flagPageOf(params ListFlagsParams) (appflags.FlagPage, error) {
 	for _, st := range states {
 		page.States = append(page.States, appflags.StateFilter(st))
 	}
+	reasons, err := filterValues("stale_reason", params.StaleReason, StaleReason.Valid,
+		"lifetime_exceeded, not_evaluated, owner_inactive, finished_rollout and experiment_overdue")
+	if err != nil {
+		return page, err
+	}
+	for _, r := range reasons {
+		page.StaleReasons = append(page.StaleReasons, flags.StaleReason(r))
+	}
 	if len(page.States) > 0 && page.Environment == "" {
 		return page, flaghttp.InvalidRequest("state is judged in the environment named by environment")
 	}

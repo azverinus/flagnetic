@@ -3984,6 +3984,7 @@ export const zListFlagsQuery = z.object({
     .optional(),
   differs_between: z.tuple([zKey, zKey]).optional(),
   stale: z.boolean().optional().default(false),
+  stale_reason: z.array(zStaleReason).max(50).optional(),
   sort: z.enum(["key", "name", "updated"]).optional().default("key"),
   cursor: z.string().optional(),
   limit: z.int().gte(1).lte(200).optional().default(50),

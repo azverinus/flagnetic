@@ -148,9 +148,10 @@ To compare, `GET /flags?differs_between=staging,production` lists the flags whos
 | `environment` and `state` | Flags whose configuration in that environment is in one of those states: `on`, `off`, has `rules`, a `rollout` or an `experiment`. |
 | `differs_between`         | Flags whose configurations differ between two environments (above).                                                                |
 | `stale`                   | With `true`, the flags stale for some reason, as [the stale-flag list](#stale-flags) judges them; with `archived`, none.            |
+| `stale_reason`            | Flags stale for one of those reasons, as [the stale-flag list](#stale-flags) judges them; with `archived`, none.                   |
 | `sort`                    | By `key` (the default) or `name` in byte order, or by `updated`, the last change to the definition first.                          |
 
-Every parameter given applies. `type`, `tag`, `owner` and `state` each take up to 50 values by repeating the parameter (`?tag=payments&tag=checkout`) and list the flags matching any of them; a single value lists as it always has. More than 50 values is refused `400 invalid_request`, as is a `type` or `state` the API does not know, named in the answer.
+Every parameter given applies. `type`, `tag`, `owner`, `state` and `stale_reason` each take up to 50 values by repeating the parameter (`?tag=payments&tag=checkout`) and list the flags matching any of them; a single value lists as it always has. More than 50 values is refused `400 invalid_request`, as is a `type`, `state` or `stale_reason` the API does not know, named in the answer.
 
 Pages hold `limit` flags; `next_cursor` fetches the next page under the same `sort` and filters. Every page's `total` counts the flags its filters list, whichever page it is, so a list can show "51–100 of 137".
 

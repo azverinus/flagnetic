@@ -6442,6 +6442,11 @@ type ListFlagsParams struct {
 	// `archived` it lists nothing. `false` or absent filters nothing.
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty"`
 
+	// StaleReason Lists only the flags stale for any of these reasons, as
+	// `listStaleFlags` judges them, whether `stale` is given or not;
+	// each flag still carries every reason it is stale for.
+	StaleReason *[]StaleReason `form:"stale_reason,omitempty" json:"stale_reason,omitempty"`
+
 	// Sort `key` and `name` in byte order (capitals before lower case),
 	// `updated` by the last change to the flag's definition, the most
 	// recent first; ties by key.
@@ -10524,8 +10529,9 @@ type ClientInterface interface {
 	//
 	// The project's flags, each with its flag state in every environment,
 	// in the order `sort` names. Every filter given applies; `type`,
-	// `tag`, `owner` and `state` each take up to 50 values, repeating the
-	// parameter, and list the flags matching any of them. Page with
+	// `tag`, `owner`, `state` and `stale_reason` each take up to 50
+	// values, repeating the parameter, and list the flags matching any of
+	// them. Page with
 	// `cursor` set to the `next_cursor` of the previous page, under the
 	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
@@ -16382,8 +16388,9 @@ func (c *Client) ExportProject(ctx context.Context, project ProjectKey, params *
 //
 // The project's flags, each with its flag state in every environment,
 // in the order `sort` names. Every filter given applies; `type`,
-// `tag`, `owner` and `state` each take up to 50 values, repeating the
-// parameter, and list the flags matching any of them. Page with
+// `tag`, `owner`, `state` and `stale_reason` each take up to 50
+// values, repeating the parameter, and list the flags matching any of
+// them. Page with
 // `cursor` set to the `next_cursor` of the previous page, under the
 // same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
@@ -25930,6 +25937,18 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 
 		}
 
+		if params.StaleReason != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stale_reason", *params.StaleReason, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Sort != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -32921,8 +32940,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The project's flags, each with its flag state in every environment,
 	// in the order `sort` names. Every filter given applies; `type`,
-	// `tag`, `owner` and `state` each take up to 50 values, repeating the
-	// parameter, and list the flags matching any of them. Page with
+	// `tag`, `owner`, `state` and `stale_reason` each take up to 50
+	// values, repeating the parameter, and list the flags matching any of
+	// them. Page with
 	// `cursor` set to the `next_cursor` of the previous page, under the
 	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
@@ -55265,8 +55285,9 @@ func (c *ClientWithResponses) ExportProjectWithResponse(ctx context.Context, pro
 //
 // The project's flags, each with its flag state in every environment,
 // in the order `sort` names. Every filter given applies; `type`,
-// `tag`, `owner` and `state` each take up to 50 values, repeating the
-// parameter, and list the flags matching any of them. Page with
+// `tag`, `owner`, `state` and `stale_reason` each take up to 50
+// values, repeating the parameter, and list the flags matching any of
+// them. Page with
 // `cursor` set to the `next_cursor` of the previous page, under the
 // same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
@@ -79100,6 +79121,19 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stale"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stale", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "stale_reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stale_reason", r.URL.Query(), &params.StaleReason, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stale_reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stale_reason", Err: err})
 		}
 		return
 	}
