@@ -253,7 +253,8 @@ const signedIn: Route[] = [
  * Routes of the console that are no screen of their own: the instance's
  * layout, which only frames its screens, the personal settings, which
  * open on the profile, a project's attributes, which open on the declared
- * ones, a flag's page, which opens on its targeting, a segment's page,
+ * ones, a flag's page, which opens on its targeting, an experiment's page,
+ * which opens on its overview, a segment's page,
  * which opens on its definition, a member's page,
  * which opens on their sessions, a webhook's and a sink's pages, which open
  * on their settings, and the address of a new sink, which opens the sinks
@@ -264,6 +265,7 @@ const notScreens = [
   "/settings",
   "/projects/$project/attributes",
   "/projects/$project/flags/$flag",
+  "/projects/$project/experiments/$experiment",
   "/projects/$project/segments/$segment",
   "/admin/members/$member",
   "/admin/webhooks/$webhook",
