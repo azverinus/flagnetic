@@ -1918,6 +1918,7 @@ msgid "Can decide"
 msgstr "Кто решает"
 
 #: src/components/create-from-document.tsx
+#: src/components/download-ruleset.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
 #: src/components/scim-tokens.tsx
@@ -3269,6 +3270,10 @@ msgstr "Скачать"
 #: src/components/download-audit.tsx
 msgid "Download CSV"
 msgstr "Скачать CSV"
+
+#: src/components/download-ruleset.tsx
+msgid "Download JSON"
+msgstr "Скачать JSON"
 
 #: src/components/download-audit.tsx
 msgid "Download JSON Lines"
@@ -9846,6 +9851,10 @@ msgstr "У rollout новая соль."
 #: src/components/saml-provider-detail.tsx
 msgid "The rotation of {name} is complete."
 msgstr "Ротация {name} завершена."
+
+#: src/components/download-ruleset.tsx
+msgid "The ruleset is the document a server SDK downloads from this environment: every flag's configuration here and the segments its rules name. Use it to bootstrap an SDK or to see exactly what is served."
+msgstr "Ruleset — это документ, который серверный SDK скачивает из этого окружения: конфигурация каждого флага здесь и сегменты, на которые ссылаются её правила. С ним можно запустить SDK или увидеть, что именно отдаётся."
 
 #: src/components/experiment-transitions.tsx
 msgid "The ruleset of each of these environments changes at once:"

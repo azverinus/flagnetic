@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,10 @@ describe("downloading an environment's ruleset", () => {
     renderWithProviders(<DownloadRuleset project="checkout" environment="staging" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Download ruleset" }));
+    const dialog = screen.getByRole("dialog", { name: "Download ruleset" });
+    expect(dialog).toHaveAccessibleDescription(/the document a server SDK downloads/);
+    expect(clicked).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Download JSON" }));
 
     await waitFor(() =>
       expect(clicked).toEqual([
@@ -46,21 +50,33 @@ describe("downloading an environment's ruleset", () => {
     );
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0] as Blob;
     expect(JSON.parse(await textOf(blob))).toEqual(document);
+    // Saved, the dialog has done its work.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("downloads nothing when the dialog is cancelled", async () => {
+    const calls = fakeServer({ [path]: { status: 200, body: { version: 1 } } });
+    renderWithProviders(<DownloadRuleset project="checkout" environment="staging" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Download ruleset" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(calls.requests).toEqual([]);
   });
 
   it("saves nothing when the server cannot load the ruleset", async () => {
     fakeServer({ [path]: problem(503, "ruleset_unavailable") });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const { queryClient } = renderWithProviders(
-      <DownloadRuleset project="checkout" environment="staging" />,
-    );
+    renderWithProviders(<DownloadRuleset project="checkout" environment="staging" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Download ruleset" }));
+    const dialog = screen.getByRole("dialog", { name: "Download ruleset" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Download JSON" }));
 
-    await waitFor(() =>
-      expect(queryClient.getMutationCache().getAll()[0]?.state.status).toBe("error"),
-    );
+    // The refusal is explained in the dialog, which stays to ask again.
+    expect(await within(dialog).findByRole("alert")).toBeVisible();
     expect(click).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Download ruleset" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Download JSON" })).toBeEnabled();
   });
 });

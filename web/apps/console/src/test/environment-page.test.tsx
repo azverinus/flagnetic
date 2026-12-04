@@ -558,11 +558,12 @@ describe("the environments screen", () => {
     expect(await protect.json()).toEqual({ protected: true });
   });
 
-  it("keeps an environment whose protection was refused, and says it is unprotected", async () => {
-    fakeServer(
+  it("deletes the new environment again when its protection is refused, and says why", async () => {
+    const server = fakeServer(
       shell({
         "POST /projects/checkout/environments": reply(environment(3, "qa-7", "QA 7"), 201),
         "PUT /projects/checkout/environments/qa-7/protection": problem(403, "permission_denied"),
+        "DELETE /projects/checkout/environments/qa-7": reply(undefined, 204),
       }),
     );
     await renderRoute(list);
@@ -575,7 +576,33 @@ describe("the environments screen", () => {
     await user.click(within(dialog).getByRole("switch", { name: "Protected" }));
     await user.click(within(dialog).getByRole("button", { name: "Create environment" }));
 
-    expect(await screen.findByText(/QA 7 is created, but it could not be protected/)).toBeVisible();
+    // The refusal stays in the dialog, its input kept, to try again.
+    expect(await within(dialog).findByRole("alert")).toBeVisible();
+    expect(within(dialog).getByLabelText("Key")).toHaveValue("qa-7");
+    const remove = server.requests.find((request) => request.method === "DELETE")!;
+    expect(remove.headers.get("If-Match")).toBe('"4"');
+  });
+
+  it("keeps an environment it could neither protect nor delete again, and says it is unprotected", async () => {
+    fakeServer(
+      shell({
+        "POST /projects/checkout/environments": reply(environment(3, "qa-9", "QA 9"), 201),
+        "PUT /projects/checkout/environments/qa-9/protection": problem(403, "permission_denied"),
+        "DELETE /projects/checkout/environments/qa-9": problem(412, "version_mismatch"),
+      }),
+    );
+    await renderRoute(list);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New environment" }));
+    const dialog = await screen.findByRole("dialog", { name: "New environment" });
+    await user.type(within(dialog).getByLabelText("Key"), "qa-9");
+    await user.type(within(dialog).getByLabelText("Name"), "QA 9");
+    await user.click(within(dialog).getByRole("switch", { name: "Protected" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create environment" }));
+
+    expect(await screen.findByText(/QA 9 is created, but it could not be protected/)).toBeVisible();
+    expect(dialog).not.toBeInTheDocument();
   });
 
   it("creates an unprotected environment with one write", async () => {

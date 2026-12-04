@@ -1918,6 +1918,7 @@ msgid "Can decide"
 msgstr ""
 
 #: src/components/create-from-document.tsx
+#: src/components/download-ruleset.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
 #: src/components/scim-tokens.tsx
@@ -3268,6 +3269,10 @@ msgstr ""
 
 #: src/components/download-audit.tsx
 msgid "Download CSV"
+msgstr ""
+
+#: src/components/download-ruleset.tsx
+msgid "Download JSON"
 msgstr ""
 
 #: src/components/download-audit.tsx
@@ -9845,6 +9850,10 @@ msgstr ""
 
 #: src/components/saml-provider-detail.tsx
 msgid "The rotation of {name} is complete."
+msgstr ""
+
+#: src/components/download-ruleset.tsx
+msgid "The ruleset is the document a server SDK downloads from this environment: every flag's configuration here and the segments its rules name. Use it to bootstrap an SDK or to see exactly what is served."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx

@@ -101,9 +101,13 @@ test.describe("downloading the ruleset", () => {
     const project = await seedProject("ruleset-download");
     await openEnvironment(page, project, "SDK keys");
 
-    const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download ruleset", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Download ruleset" });
+    await expectNoSeriousViolations(page, "the download ruleset dialog");
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download JSON" }).click();
     const file = await download;
+    await expect(dialog).toBeHidden();
     expect(file.suggestedFilename()).toMatch(
       new RegExp(`^${project}-staging-ruleset-\\d+\\.json$`),
     );
@@ -115,8 +119,9 @@ test.describe("downloading the ruleset", () => {
 
   test("is open to a viewer, who needs only to read the project", async ({ page }) => {
     await openEnvironment(page, seededProject.key, "SDKs", viewer);
-    const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download ruleset", exact: true }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download JSON" }).click();
     expect((await download).suggestedFilename()).toMatch(/^checkout-staging-ruleset-\d+\.json$/);
   });
 });

@@ -247,7 +247,10 @@ function Environments() {
  * The server creates an environment unprotected, so a protected one is
  * created and then protected, two writes; only an owner, who may protect
  * environments, is offered the switch. Should the protection be refused,
- * the environment stays, unprotected, and the member is told so.
+ * the new environment is deleted again, so no environment meant to be
+ * protected is left serving unprotected, and the refusal is shown in the
+ * dialog to try again. Only if that deletion fails too does the
+ * environment stay, unprotected, and the member is told so.
  */
 function CreateEnvironment({ project, onDone }: { project: string; onDone: () => void }) {
   const { i18n, t } = useLingui();
@@ -274,8 +277,18 @@ function CreateEnvironment({ project, onDone }: { project: string; onDone: () =>
           }),
         );
         return { created, unprotected: undefined };
-      } catch (error) {
-        return { created, unprotected: error };
+      } catch (refusal) {
+        try {
+          await unwrap(
+            deleteEnvironment({
+              path: { project, environment: created.key },
+              headers: ifMatch(created.version),
+            }),
+          );
+        } catch {
+          return { created, unprotected: refusal };
+        }
+        throw refusal;
       }
     },
     meta: { toast: false },
