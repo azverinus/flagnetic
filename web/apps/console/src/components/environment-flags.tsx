@@ -312,7 +312,9 @@ function EnvironmentFlagsTable({
             className="flex flex-col hover:underline"
           >
             <span className="font-medium">{row.original.name}</span>
-            <code className="font-mono text-xs text-muted-foreground">{row.original.key}</code>
+            <code className="font-mono text-xs break-all text-muted-foreground">
+              {row.original.key}
+            </code>
           </Link>
         ),
       },
@@ -364,7 +366,6 @@ function EnvironmentFlagsTable({
       <Table
         caption={t`Flags in ${name}`}
         hideCaption
-        stickyFirstColumn
         columns={columns}
         data={flags}
         loading={loading}

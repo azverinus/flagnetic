@@ -155,7 +155,9 @@ function EnvironmentExperimentsTable({
               className="flex flex-col hover:underline"
             >
               <span className="font-medium">{row.original.name}</span>
-              <code className="font-mono text-xs text-muted-foreground">{row.original.key}</code>
+              <code className="font-mono text-xs break-all text-muted-foreground">
+                {row.original.key}
+              </code>
             </Link>
             <AttentionMarkers experiment={row.original} now={now} />
           </span>
@@ -200,7 +202,6 @@ function EnvironmentExperimentsTable({
       <Table
         caption={t`Experiments in ${name}`}
         hideCaption
-        stickyFirstColumn
         columns={columns}
         data={experiments}
         loading={loading}
