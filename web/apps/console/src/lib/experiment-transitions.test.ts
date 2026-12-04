@@ -172,7 +172,13 @@ describe("a clone's key", () => {
 
 describe("the transitions an experiment offers", () => {
   it("follow its status", () => {
-    expect([...experimentActions("draft")]).toEqual(["start", "archive", "clone", "delete"]);
+    expect([...experimentActions("draft")]).toEqual([
+      "start",
+      "archive",
+      "clone",
+      "delete",
+      "salts",
+    ]);
     expect([...experimentActions("running")]).toEqual(["grow", "stop", "clone"]);
     expect([...experimentActions("stopped")]).toEqual(["note", "archive", "clone"]);
     expect([...experimentActions("archived")]).toEqual(["clone"]);

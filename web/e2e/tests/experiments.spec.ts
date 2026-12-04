@@ -31,9 +31,24 @@ async function openExperiments(page: Page, project: string, who: Credentials = a
   await expect(page.getByRole("heading", { level: 1, name: "Experiments" })).toBeVisible();
 }
 
-/** The experiments list's context panel, where its facets are. */
-const filterPanel = (page: Page) =>
-  page.getByRole("navigation", { name: "Filter the experiments" });
+/** Picks one value of a facet in the list's toolbar, then closes its menu. */
+async function pickFacet(page: Page, facet: string, option: string) {
+  await page.getByRole("button", { name: facet }).click();
+  await page
+    .getByRole("group", { name: facet })
+    .getByRole("checkbox", { name: option, exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+}
+
+/** One of an experiment's tabs, in the row under its header. */
+const tab = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Experiment" }).getByRole("link", { name, exact: true });
+
+/** Opens one of an experiment's tabs by its address. */
+async function openTab(page: Page, project: string, experiment: string, tab: string) {
+  await page.goto(`/projects/${project}/experiments/${experiment}/${tab}`);
+}
 
 /** The list's row of one experiment, by its key. */
 const rowFor = (page: Page, key: string) =>
@@ -79,10 +94,12 @@ test.describe("experiments", () => {
     await openExperiments(page, project);
     await expect(page.getByText("This project has no experiment yet.")).toBeVisible();
 
-    await page.getByRole("link", { name: "New experiment" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "New experiment" })).toBeVisible();
-    await page.getByLabel("Key").fill("cta_copy");
-    await page.getByLabel("Name").fill("CTA copy");
+    await page.getByRole("button", { name: "New experiment" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New experiment" });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/create=true/);
+    await dialog.getByLabel("Key").fill("cta_copy");
+    await dialog.getByLabel("Name").fill("CTA copy");
     await choose(page, "Flag", "checkout_cta");
     // Choosing the flag splits its variations evenly.
     await expect(page.getByText("Total: 100.00 %")).toBeVisible();
@@ -102,7 +119,7 @@ test.describe("experiments", () => {
     await expect(
       page.getByText("Choose the day the experiment is expected to end: it starts only with one."),
     ).toBeVisible();
-    await expect(page).toHaveURL(/\/experiments\/-\/new$/);
+    await expect(dialog).toBeVisible();
 
     await page.getByLabel("Weight of variation 1 (%)").fill("70");
     await page.getByLabel("Hypothesis").fill("A shorter call to action converts better.");
@@ -114,7 +131,8 @@ test.describe("experiments", () => {
     await page.getByRole("button", { name: "Create experiment" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "CTA copy" })).toBeVisible();
-    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/experiments\/cta_copy\/overview$/);
+    await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
     const created = await readExperiment(project, "cta_copy");
     expect(created).toMatchObject({
       status: "draft",
@@ -141,9 +159,12 @@ test.describe("experiments", () => {
     await expect(row.getByRole("link", { name: "checkout_cta" })).toBeVisible();
     await expect(row.getByRole("list", { name: "Holding environments" })).toHaveText("Development");
     await expect(row.getByText("growth")).toBeVisible();
+    await expect(page.getByText("1–1 of 1 experiment")).toBeVisible();
   });
 
-  test("filters by flag and status, keeping the filters in the address", async ({ page }) => {
+  test("filters by flag, status and search, keeping the filters in the address", async ({
+    page,
+  }) => {
     const project = await seedProject("exp-filter");
     await seedFlag(project, stringFlag("checkout_cta"));
     await seedFlag(project, stringFlag("search_ranking"));
@@ -154,21 +175,22 @@ test.describe("experiments", () => {
     await expect(rowFor(page, "ranking_v2")).toBeVisible();
     await expect(rowFor(page, "ranking_v2").getByText("No rule serves it")).toBeVisible();
 
-    const panel = filterPanel(page);
-    await panel.getByRole("radio", { name: "search_ranking", exact: true }).check();
+    await pickFacet(page, "Flag", "search_ranking");
     await expect(page).toHaveURL(/flag=search_ranking/);
-    await expect(page.getByRole("list", { name: "Filters in force" })).toContainText(
-      "Flag: search_ranking",
-    );
     await expect(rowFor(page, "ranking_v2")).toBeVisible();
     await expect(rowFor(page, "cta_copy")).toHaveCount(0);
-    await expectNoSeriousViolations(page, "the experiments' facets and filter chips");
+    await expectNoSeriousViolations(page, "the experiments' toolbar and facets");
 
-    await panel.getByRole("radio", { name: "Running", exact: true }).check();
+    await pickFacet(page, "Status", "Running");
     await expect(page.getByText("No experiment matches these filters.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).click();
-    await expect(page.getByRole("list", { name: "Filters in force" })).toHaveCount(0);
     await expect(rowFor(page, "cta_copy")).toBeVisible();
+
+    // The search reads the key or the name, on the server.
+    await page.getByPlaceholder("Key or name").fill("CTA");
+    await expect(page).toHaveURL(/q=CTA/);
+    await expect(rowFor(page, "cta_copy")).toBeVisible();
+    await expect(rowFor(page, "ranking_v2")).toHaveCount(0);
   });
 
   test("edits a draft and keeps the member's edits over a change saved meanwhile", async ({
@@ -178,9 +200,9 @@ test.describe("experiments", () => {
     await seedFlag(project, stringFlag("checkout_cta"));
     const seeded = await seedExperiment(project, experimentOn("checkout_cta", "cta_copy"));
     await signIn(page, admin);
-    await page.goto(`/projects/${project}/experiments/cta_copy`);
+    await openTab(page, project, "cta_copy", "settings");
     await expect(page.getByRole("heading", { level: 1, name: "cta_copy" })).toBeVisible();
-    await expect(page.getByLabel("Key")).toBeDisabled();
+    await expect(page.getByLabel("Key", { exact: true })).toBeDisabled();
 
     await page.getByLabel("Name").fill("CTA copy");
     await page.getByRole("button", { name: "Split evenly" }).click();
@@ -244,12 +266,14 @@ test.describe("experiments", () => {
     await expectNoSeriousViolations(page, "the start dialog");
     await dialog.getByRole("button", { name: "Start experiment" }).click();
     await expect(page.getByText("The experiment cta_copy is running.")).toBeVisible();
-    await expect(page.getByText("Running", { exact: true })).toBeVisible();
+    await expect(page.getByText("Running", { exact: true }).first()).toBeVisible();
     expect((await readExperiment(project, "cta_copy")).status).toBe("running");
 
     // The traffic allocation only grows, through its own confirmation.
+    await tab(page, "Settings").click();
     await expect(page.getByLabel("Traffic allocation (%)")).toBeDisabled();
-    await chooseFromMore(page, "Grow traffic allocation");
+    await tab(page, "Overview").click();
+    await page.getByRole("button", { name: "Grow traffic allocation" }).click();
     dialog = page.getByRole("dialog", { name: "Grow the traffic allocation of cta_copy" });
     await dialog.getByLabel("New traffic allocation (%)").fill("20");
     await dialog.getByRole("button", { name: "Grow traffic allocation" }).click();
@@ -302,8 +326,8 @@ test.describe("experiments", () => {
     await dialog.getByLabel("Key").fill("cta_copy_rerun");
     await dialog.getByRole("button", { name: "Clone experiment" }).click();
     await expect(page.getByText("The draft cta_copy_rerun is created.")).toBeVisible();
-    await expect(page).toHaveURL(/\/experiments\/cta_copy_rerun$/);
-    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/experiments\/cta_copy_rerun\/overview$/);
+    await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
     const clone = await readExperiment(project, "cta_copy_rerun");
     expect(clone).toMatchObject({ status: "draft", name: "cta_copy", decision: null });
     expect(clone.inclusion_salt).not.toBe(source.inclusion_salt);
@@ -359,18 +383,18 @@ test.describe("experiments", () => {
     expect(result.rejected.map(({ code }) => code)).toEqual(["unknown_variation"]);
 
     await signIn(page, admin);
-    await page.goto(`/projects/${project}/experiments/cta_copy`);
-    // The exposures are cards of the page, one environment's at a time.
+    await openTab(page, project, "cta_copy", "results");
+    // The results are cards of the tab, one environment's at a time.
     const exposures = page.getByRole("region", { name: "Exposures per variation" });
     const perDayCard = page.getByRole("region", { name: "Per day" });
     const conflictsCard = page.getByRole("region", { name: "Conflicts" });
-    await expect(exposures.getByRole("combobox", { name: "Environment" })).toHaveText(/Staging/);
-    // The panel lists the environments holding the rule, the open one current.
-    await expect(
-      page
-        .getByRole("navigation", { name: "Environments and details" })
-        .getByRole("link", { name: /^Staging/ }),
-    ).toHaveAttribute("aria-current", "page");
+    // Only the environments holding the experiment are offered, the first open.
+    const chips = page.getByRole("group", { name: "Environment" });
+    await expect(chips.getByRole("button", { name: /Staging/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(chips.getByRole("button", { name: /Development/ })).toHaveCount(0);
     // The rollup counts what was committed about every 10 seconds; the page
     // shows its counts once it has.
     const perVariation = exposures.getByRole("table", { name: "Per variation" });
@@ -398,14 +422,12 @@ test.describe("experiments", () => {
         .getByRole("table", { name: /Conflicting units/ })
         .getByRole("row", { name: /user-3/ }),
     ).toHaveText(/user-3\s*user\s*treatment\s*control/);
-    await expectNoSeriousViolations(page, "an experiment's exposures");
+    await expectNoSeriousViolations(page, "an experiment's results");
 
-    // Development holds no exposure of it.
-    await choose(page, "Environment", "Development");
-    await expect(page).toHaveURL(/environment=development/);
-    await expect(
-      perDayCard.getByText("No exposure has been received in this environment yet."),
-    ).toBeVisible();
+    // The Overview links the holding environment to its results.
+    await tab(page, "Overview").click();
+    const holding = page.getByRole("table", { name: "Holding environments" });
+    await expect(holding.getByRole("row", { name: /Staging/ })).toContainText("Rule 1");
 
     // The lookup answers as the API does, with its query to copy.
     const expected = must(
@@ -474,7 +496,7 @@ test.describe("experiments", () => {
     }
 
     await signIn(page, admin);
-    await page.goto(`/projects/${project}/experiments/${key}`);
+    await openTab(page, project, key, "results");
     const exposures = page.getByRole("region", { name: "Exposures per variation" });
     // The rollup counts the exposures within seconds; the check every 10
     // minutes would come too late for a test, so the stop takes its check
@@ -502,9 +524,12 @@ test.describe("experiments", () => {
     await expect(banners).toContainText(
       "p-value < 0.0001; units first exposed: 1,200 (control 800, expected 600; treatment 400, expected 600).",
     );
-    // The stop deleted the rule, so the page opens the project's first
-    // environment; the check is Staging's.
-    await choose(page, "Environment", "Staging");
+    // The stop deleted the rule, so no environment holds it and every one is
+    // offered, the project's first open; the check is Staging's.
+    await page
+      .getByRole("group", { name: "Environment" })
+      .getByRole("button", { name: /Staging/ })
+      .click();
     const check = page.getByRole("region", { name: "Sample-ratio check" });
     await expect(check).toContainText("Mismatch: the units first exposed are out of line");
     // The next round of the checks would complete it, once the rollup has read
@@ -514,9 +539,10 @@ test.describe("experiments", () => {
 
     // The list marks it until someone acknowledges the alert.
     await page.goto(`/projects/${project}/experiments`);
-    await expect(rowFor(page, key).getByRole("list", { name: "Needs attention" })).toHaveText(
-      "1 alert",
-    );
+    await expect(rowFor(page, key).getByText("1 alert", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Needs attention" }).click();
+    await expect(page).toHaveURL(/view=attention/);
+    await expect(rowFor(page, key)).toBeVisible();
     await rowFor(page, key).getByRole("link").first().click();
 
     await banners.getByRole("button", { name: "Acknowledge" }).click();
@@ -528,7 +554,7 @@ test.describe("experiments", () => {
     );
     await page.goto(`/projects/${project}/experiments`);
     await expect(rowFor(page, key)).toBeVisible();
-    await expect(rowFor(page, key).getByRole("list", { name: "Needs attention" })).toHaveCount(0);
+    await expect(rowFor(page, key).getByText("1 alert", { exact: true })).toHaveCount(0);
   });
 
   test("tells a viewer which roles may create and edit experiments", async ({ page }) => {
@@ -552,12 +578,13 @@ test.describe("experiments", () => {
     await seedExperiment(project, experimentOn(flag, key));
     await openExperiments(page, project, viewer);
 
-    await expect(page.getByRole("link", { name: "New experiment" }).first()).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "New experiment" }).first()).toHaveAttribute(
       "aria-disabled",
       "true",
     );
     await rowFor(page, key).getByRole("link").first().click();
     await expect(page.getByRole("heading", { level: 1, name: key })).toBeVisible();
+    await tab(page, "Settings").click();
     await expect(
       page.getByRole("status").filter({ hasText: "edit and run experiments" }),
     ).toBeVisible();

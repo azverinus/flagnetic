@@ -18,127 +18,41 @@ import { QueryError } from "@/components/query-error";
 import { Swatch, swatchOf } from "@/components/swatch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { formatDay, formatNumber } from "@/i18n/format";
 import { cn } from "@/lib/cn";
-import { environmentLabel } from "@/lib/environments";
 import { pValueText } from "@/lib/experiment-alerts";
+import { shareText, timelineDays, type TimelineDay } from "@/lib/experiment-health";
 import {
-  exposureEnvironment,
-  shareText,
-  timelineDays,
-  type TimelineDay,
-} from "@/lib/experiment-health";
-import { holdingEnvironments } from "@/lib/experiments";
-import {
-  environmentsQuery,
   experimentConflictsQuery,
   experimentExposuresQuery,
   experimentTimelineQuery,
-  flagQuery,
 } from "@/lib/queries";
 
-export type ExperimentExposuresSectionProps = {
+export type ExperimentResultsProps = {
   project: string;
   experiment: Experiment;
-  /** The environment the address names, if any. */
-  environment: string | undefined;
-  onEnvironment: (environment: string | undefined) => void;
+  /** The environment whose results are shown. */
+  environment: string;
+  /** The UTC days, both included, the Per day card covers. */
+  range: { from: string; to: string };
 };
 
 /**
- * Whether an experiment fills up evenly, per environment: units first
- * exposed per variation against the shares its weights ask for, the same
- * per day, the exposures refused, and a sample of units seen in more than
- * one variation. It opens on the first environment whose rules serve the
- * experiment, since that is where its exposures come from.
+ * Whether an experiment fills up evenly in one environment: units first
+ * exposed per variation against the shares its weights ask for, the
+ * sample-ratio check, the same per day over the range, the exposures
+ * refused, and a sample of units seen in more than one variation.
  */
-export function ExperimentExposuresSection({
-  project,
-  experiment,
-  environment: asked,
-  onEnvironment,
-}: ExperimentExposuresSectionProps) {
-  const { i18n, t } = useLingui();
-  const environments = useQuery(environmentsQuery(project));
-  // Which environments hold the experiment only picks the environment
-  // selected first; without the flag the project's first environment opens.
-  const flag = useQuery(flagQuery(project, experiment.flag));
-  const keys = (environments.data ?? []).map(({ key }) => key);
-  const holding = flag.data ? holdingEnvironments(flag.data, experiment.key) : [];
-  const first = exposureEnvironment(keys, holding, undefined);
-  const open = exposureEnvironment(keys, holding, asked);
-
-  // The environment is chosen in the first card's heading: the panel lists
-  // those holding the rule, this lists them all, since a stopped
-  // experiment holds none and its exposures are still read.
-  const control =
-    open === undefined || environments.data === undefined ? undefined : (
-      <Select
-        aria-label={t`Environment`}
-        className="w-44"
-        value={open}
-        onValueChange={(next) => onEnvironment(next === first ? undefined : next)}
-      >
-        {environments.data.map((environment) => (
-          <SelectItem key={environment.key} value={environment.key}>
-            {environmentLabel(i18n, environment)}
-          </SelectItem>
-        ))}
-      </Select>
-    );
-  const waiting = (body: ReactNode) => (
-    <Card aria-labelledby="experiment-exposures">
-      <CardHeader
-        titleId="experiment-exposures"
-        title={<Trans>Exposures per variation</Trans>}
-        actions={control}
-      />
-      <CardContent>{body}</CardContent>
-    </Card>
-  );
-
-  if (environments.isError) {
-    return waiting(
-      <QueryError error={environments.error} onRetry={() => void environments.refetch()} />,
-    );
-  }
-  if (environments.data === undefined || (flag.isPending && asked === undefined)) {
-    return waiting(<Skeleton className="h-40 w-full" />);
-  }
-  if (open === undefined) {
-    return waiting(
-      <p className="text-sm text-muted-foreground">
-        <Trans>The project has no environment.</Trans>
-      </p>,
-    );
-  }
-  return (
-    <EnvironmentExposures
-      key={open}
-      project={project}
-      experiment={experiment}
-      environment={open}
-      control={control}
-    />
-  );
-}
-
-function EnvironmentExposures({
+export function ExperimentResults({
   project,
   experiment,
   environment,
-  control,
-}: {
-  project: string;
-  experiment: Experiment;
-  environment: string;
-  control: ReactNode;
-}) {
+  range,
+}: ExperimentResultsProps) {
   const summary = useQuery(experimentExposuresQuery(project, experiment.key, environment));
-  const timeline = useQuery(experimentTimelineQuery(project, experiment.key, environment));
+  const timeline = useQuery(experimentTimelineQuery(project, experiment.key, environment, range));
   const conflicts = useQuery(experimentConflictsQuery(project, experiment.key, environment));
   const reads = [summary, timeline, conflicts];
   const refresh = () => reads.forEach((read) => void read.refetch());
@@ -146,11 +60,7 @@ function EnvironmentExposures({
   const failed = reads.find((read) => read.isError);
   const waiting = (body: ReactNode) => (
     <Card aria-labelledby="experiment-exposures">
-      <CardHeader
-        titleId="experiment-exposures"
-        title={<Trans>Exposures per variation</Trans>}
-        actions={control}
-      />
+      <CardHeader titleId="experiment-exposures" title={<Trans>Exposures per variation</Trans>} />
       <CardContent>{body}</CardContent>
     </Card>
   );
@@ -172,7 +82,6 @@ function EnvironmentExposures({
       stoppedAt={experiment.stopped_at}
       refreshing={reads.some((read) => read.isFetching)}
       onRefresh={refresh}
-      control={control}
     />
   );
 }
@@ -190,8 +99,6 @@ export type ExposuresViewProps = {
   stoppedAt?: string | null;
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** Chooses the environment shown, placed in the first card's heading. */
-  control?: ReactNode;
 };
 
 /** One environment's exposures, as the three reads answered them. */
@@ -203,7 +110,6 @@ export function ExposuresView({
   stoppedAt = null,
   refreshing = false,
   onRefresh,
-  control,
 }: ExposuresViewProps) {
   const { t } = useLingui();
   const total = summary.variations.reduce((sum, row) => sum + row.first_exposures, 0);
@@ -235,7 +141,6 @@ export function ExposuresView({
           }
           actions={
             <>
-              {control}
               {onRefresh ? (
                 <Button variant="outline" size="sm" disabled={refreshing} onClick={onRefresh}>
                   <RefreshCwIcon aria-hidden className={cn(refreshing && "animate-spin")} />

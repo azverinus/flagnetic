@@ -422,16 +422,17 @@ test.describe("the console in Russian", () => {
     await expect(
       page.getByRole("row").filter({ has: page.getByText("cta_copy", { exact: true }) }),
     ).toContainText("Черновик");
-    await expect(page.getByRole("link", { name: "Новый эксперимент" }).first()).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "Новый эксперимент" }).first()).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    // The list's facets are in the panel, in Russian.
+    // The views and the facets in the toolbar read in Russian.
+    await expect(page.getByRole("button", { name: "Требует внимания" })).toBeVisible();
+    await page.getByRole("button", { name: "Статус" }).click();
     await expect(
-      page
-        .getByRole("navigation", { name: "Фильтр экспериментов" })
-        .getByRole("radio", { name: "Черновик", exact: true }),
+      page.getByRole("group", { name: "Статус" }).getByRole("checkbox", { name: "Черновик" }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
     await expectNoSeriousViolations(page, "the experiments in Russian");
 
     // The admin starts and stops it through dialogs that name what changes.
@@ -439,13 +440,18 @@ test.describe("the console in Russian", () => {
     await signIn(page, admin, russian);
     await page.goto(`/projects/${own}/experiments/cta_copy`);
     await expect(page.getByRole("heading", { name: "Текст кнопки", level: 1 })).toBeVisible();
-    await expect(page.getByLabel("Гипотеза")).toBeVisible();
-    // The panel lists the environment holding the rule; the cards and the
-    // "more" menu read in Russian too.
+    await expect(page.getByText("Короткий текст повышает конверсию.")).toBeVisible();
+    // The Overview lists the environment holding the rule; its cards, the
+    // tabs and the "more" menu read in Russian too.
     await expect(
       page
-        .getByRole("navigation", { name: "Окружения и сведения" })
-        .getByRole("link", { name: /^Development/ }),
+        .getByRole("table", { name: "Окружения с правилом" })
+        .getByRole("row", { name: /Development/ }),
+    ).toContainText("Правило 1");
+    await expect(
+      page
+        .getByRole("navigation", { name: "Эксперимент" })
+        .getByRole("link", { name: "Результаты" }),
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Назначение" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Другие действия" })).toBeVisible();
@@ -461,7 +467,12 @@ test.describe("the console in Russian", () => {
     // A toast is checked once it has faded in: halfway, its text is paler.
     const started = page.locator("[data-sonner-toast]").filter({ hasText: "запущен." });
     await expect(started).toHaveCSS("opacity", "1");
-    await expect(page.locator("span").filter({ hasText: /^Запущен$/ })).toBeVisible();
+    await expect(
+      page
+        .locator("span")
+        .filter({ hasText: /^Запущен$/ })
+        .first(),
+    ).toBeVisible();
 
     await page.getByRole("button", { name: "Остановить", exact: true }).click();
     const stop = page.getByRole("dialog", { name: "Остановить cta_copy" });

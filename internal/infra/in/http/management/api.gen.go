@@ -2748,6 +2748,12 @@ type ExperimentStop struct {
 	WinnerVariation *string `json:"winner_variation,omitempty"`
 }
 
+// ExperimentTagList defines model for ExperimentTagList.
+type ExperimentTagList struct {
+	// Items Every tag the project's experiments carry, each once, in byte order.
+	Items []string `json:"items"`
+}
+
 // ExperimentTransition The transition an `experiment` change request proposes: `start` of
 // a draft; `stop` of a running experiment with `decision`, the body a
 // direct stop sends; or `set_traffic_allocation`, growing a running
@@ -6212,6 +6218,10 @@ type GetEventVolumeParams struct {
 
 // ListExperimentsParams defines parameters for ListExperiments.
 type ListExperimentsParams struct {
+	// Q Text the experiment's key or name contains, ignoring case; `%`,
+	// `_` and `\` stand for themselves.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
 	// Status Lists the experiments in one of these statuses.
 	Status *[]ExperimentStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -10103,10 +10113,20 @@ type ClientInterface interface {
 	// Corresponds with GET /projects/{project}/events/volume (the `GetEventVolume` operationId).
 	GetEventVolume(ctx context.Context, project ProjectKey, params *GetEventVolumeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListExperimentTags The tags the project's experiments carry
+	//
+	// Every tag an experiment of the project carries, archived ones
+	// included, each once, in byte order (capitals before lower case):
+	// the values the `tag` filter of the experiments list can take.
+	//
+	// Corresponds with GET /projects/{project}/experiment-tags (the `ListExperimentTags` operationId).
+	ListExperimentTags(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListExperiments The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// lower case). Every filter given applies; `q` matches the key or the
+	// name; `status`, `flag`, `owner`
 	// and `tag` each take up to 50 values, repeating the parameter, and
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
@@ -15731,10 +15751,30 @@ func (c *Client) GetEventVolume(ctx context.Context, project ProjectKey, params 
 	return c.Client.Do(req)
 }
 
+// ListExperimentTags The tags the project's experiments carry
+//
+// Every tag an experiment of the project carries, archived ones
+// included, each once, in byte order (capitals before lower case):
+// the values the `tag` filter of the experiments list can take.
+//
+// Corresponds with GET /projects/{project}/experiment-tags (the `ListExperimentTags` operationId).
+func (c *Client) ListExperimentTags(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExperimentTagsRequest(c.Server, project)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListExperiments The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies; `status`, `flag`, `owner`
+// lower case). Every filter given applies; `q` matches the key or the
+// name; `status`, `flag`, `owner`
 // and `tag` each take up to 50 values, repeating the parameter, and
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
@@ -24576,6 +24616,40 @@ func NewGetEventVolumeRequest(server string, project ProjectKey, params *GetEven
 	return req, nil
 }
 
+// NewListExperimentTagsRequest constructs an http.Request for the ListExperimentTags method
+func NewListExperimentTagsRequest(server string, project ProjectKey) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/experiment-tags", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListExperimentsRequest constructs an http.Request for the ListExperiments method
 func NewListExperimentsRequest(server string, project ProjectKey, params *ListExperimentsParams) (*http.Request, error) {
 	var err error
@@ -24610,6 +24684,18 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.Status != nil {
 
@@ -32474,10 +32560,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /projects/{project}/events/volume (the `GetEventVolume` operationId).
 	GetEventVolumeWithResponse(ctx context.Context, project ProjectKey, params *GetEventVolumeParams, reqEditors ...RequestEditorFn) (*GetEventVolumeResponse, error)
 
+	// ListExperimentTagsWithResponse The tags the project's experiments carry
+	//
+	// Every tag an experiment of the project carries, archived ones
+	// included, each once, in byte order (capitals before lower case):
+	// the values the `tag` filter of the experiments list can take.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /projects/{project}/experiment-tags (the `ListExperimentTags` operationId).
+	ListExperimentTagsWithResponse(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*ListExperimentTagsResponse, error)
+
 	// ListExperimentsWithResponse The project's experiments
 	//
 	// The project's experiments by key in byte order (capitals before
-	// lower case). Every filter given applies; `status`, `flag`, `owner`
+	// lower case). Every filter given applies; `q` matches the key or the
+	// name; `status`, `flag`, `owner`
 	// and `tag` each take up to 50 values, repeating the parameter, and
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
@@ -43128,6 +43226,75 @@ func (r GetEventVolumeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetEventVolumeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListExperimentTagsResponse401Headers the declared response headers of an HTTP 401 response for ListExperimentTags
+type ListExperimentTagsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type ListExperimentTagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExperimentTagList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListExperimentTagsResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExperimentTagsResponse) GetJSON200() *ExperimentTagList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListExperimentTagsResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListExperimentTagsResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListExperimentTagsResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExperimentTagsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExperimentTagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExperimentTagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExperimentTagsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54680,10 +54847,28 @@ func (c *ClientWithResponses) GetEventVolumeWithResponse(ctx context.Context, pr
 	return ParseGetEventVolumeResponse(rsp)
 }
 
+// ListExperimentTagsWithResponse The tags the project's experiments carry
+//
+// Every tag an experiment of the project carries, archived ones
+// included, each once, in byte order (capitals before lower case):
+// the values the `tag` filter of the experiments list can take.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /projects/{project}/experiment-tags (the `ListExperimentTags` operationId).
+func (c *ClientWithResponses) ListExperimentTagsWithResponse(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*ListExperimentTagsResponse, error) {
+	rsp, err := c.ListExperimentTags(ctx, project, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExperimentTagsResponse(rsp)
+}
+
 // ListExperimentsWithResponse The project's experiments
 //
 // The project's experiments by key in byte order (capitals before
-// lower case). Every filter given applies; `status`, `flag`, `owner`
+// lower case). Every filter given applies; `q` matches the key or the
+// name; `status`, `flag`, `owner`
 // and `tag` each take up to 50 values, repeating the parameter, and
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
@@ -65444,6 +65629,66 @@ func ParseGetEventVolumeResponse(rsp *http.Response) (*GetEventVolumeResponse, e
 	return response, nil
 }
 
+// ParseListExperimentTagsResponse parses an HTTP response from a ListExperimentTagsWithResponse call
+func ParseListExperimentTagsResponse(rsp *http.Response) (*ListExperimentTagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExperimentTagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExperimentTagList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListExperimentTagsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListExperimentsResponse parses an HTTP response from a ListExperimentsWithResponse call
 func ParseListExperimentsResponse(rsp *http.Response) (*ListExperimentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -73592,6 +73837,9 @@ type ServerInterface interface {
 	// GetEventVolume The events the project received per day, and the gaps
 	// (GET /projects/{project}/events/volume)
 	GetEventVolume(w http.ResponseWriter, r *http.Request, project ProjectKey, params GetEventVolumeParams)
+	// ListExperimentTags The tags the project's experiments carry
+	// (GET /projects/{project}/experiment-tags)
+	ListExperimentTags(w http.ResponseWriter, r *http.Request, project ProjectKey)
 	// ListExperiments The project's experiments
 	// (GET /projects/{project}/experiments)
 	ListExperiments(w http.ResponseWriter, r *http.Request, project ProjectKey, params ListExperimentsParams)
@@ -77921,6 +78169,32 @@ func (siw *ServerInterfaceWrapper) GetEventVolume(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListExperimentTags operation middleware
+func (siw *ServerInterfaceWrapper) ListExperimentTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "project" -------------
+	var project ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project", r.PathValue("project"), &project, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExperimentTags(w, r, project)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListExperiments operation middleware
 func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *http.Request) {
 
@@ -77938,6 +78212,19 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListExperimentsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "status" -------------
 
@@ -82846,6 +83133,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/events/volume", wrapper.GetEventVolume)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/experiments", wrapper.ListExperiments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/projects/{project}/experiments", wrapper.CreateExperiment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/experiment-tags", wrapper.ListExperimentTags)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/projects/{project}/experiments/{experiment}", wrapper.DeleteExperiment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/experiments/{experiment}", wrapper.GetExperiment)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/projects/{project}/experiments/{experiment}", wrapper.UpdateExperiment)
@@ -93154,6 +93442,79 @@ type GetEventVolume404ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetEventVolume404ApplicationProblemPlusJSONResponse) VisitGetEventVolumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentTagsRequestObject struct {
+	Project ProjectKey `json:"project"`
+}
+
+type ListExperimentTagsResponseObject interface {
+	VisitListExperimentTagsResponse(w http.ResponseWriter) error
+}
+
+type ListExperimentTags200JSONResponse ExperimentTagList
+
+func (response ListExperimentTags200JSONResponse) VisitListExperimentTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentTags401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListExperimentTags401ApplicationProblemPlusJSONResponse) VisitListExperimentTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentTags403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListExperimentTags403ApplicationProblemPlusJSONResponse) VisitListExperimentTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentTags404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListExperimentTags404ApplicationProblemPlusJSONResponse) VisitListExperimentTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -104346,6 +104707,9 @@ type StrictServerInterface interface {
 	// GetEventVolume The events the project received per day, and the gaps
 	// (GET /projects/{project}/events/volume)
 	GetEventVolume(ctx context.Context, request GetEventVolumeRequestObject) (GetEventVolumeResponseObject, error)
+	// ListExperimentTags The tags the project's experiments carry
+	// (GET /projects/{project}/experiment-tags)
+	ListExperimentTags(ctx context.Context, request ListExperimentTagsRequestObject) (ListExperimentTagsResponseObject, error)
 	// ListExperiments The project's experiments
 	// (GET /projects/{project}/experiments)
 	ListExperiments(ctx context.Context, request ListExperimentsRequestObject) (ListExperimentsResponseObject, error)
@@ -107615,6 +107979,32 @@ func (sh *strictHandler) GetEventVolume(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventVolumeResponseObject); ok {
 		if err := validResponse.VisitGetEventVolumeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExperimentTags operation middleware
+func (sh *strictHandler) ListExperimentTags(w http.ResponseWriter, r *http.Request, project ProjectKey) {
+	var request ListExperimentTagsRequestObject
+
+	request.Project = project
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListExperimentTags(ctx, request.(ListExperimentTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExperimentTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExperimentTagsResponseObject); ok {
+		if err := validResponse.VisitListExperimentTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
