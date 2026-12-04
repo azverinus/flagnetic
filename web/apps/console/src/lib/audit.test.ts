@@ -9,6 +9,7 @@ import {
   actionLabel,
   actorOptions,
   auditQueryOf,
+  noProject,
   changeRows,
   firstDayOf,
   localDay,
@@ -108,6 +109,18 @@ describe("the audit log's search parameters", () => {
 
     expect(query).toEqual({ actor_kind: ["member"], action: ["flag.updated"] });
     expect("project" in query).toBe(false);
+  });
+
+  it("asks for the entries of no project for the Project facet's Instance, alone or beside projects", () => {
+    const project = "0190d2a0-0000-7000-8000-0000000000aa";
+
+    const alone = auditQueryOf({ project: [noProject] });
+    expect(alone).toEqual({ no_project: true });
+    expect(auditQueryOf({ project: [project, noProject] })).toEqual({
+      project: [project],
+      no_project: true,
+    });
+    expect("no_project" in auditQueryOf({ project: [project] })).toBe(false);
   });
 });
 

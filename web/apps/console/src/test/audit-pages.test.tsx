@@ -416,6 +416,30 @@ describe("the instance's audit log", () => {
     );
   });
 
+  it("offers the entries of no project as Instance, last among the projects", async () => {
+    const server = fakeServer(instance);
+    const { router } = await renderRoute("/admin/audit", adminClient());
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Project" }));
+    const facet = screen.getByRole("group", { name: "Project" });
+    const options = within(facet).getAllByRole("checkbox");
+    expect(options.at(-1)).toHaveAccessibleName("Instance");
+    await user.click(within(facet).getByRole("checkbox", { name: "Instance" }));
+    await user.click(within(facet).getByRole("checkbox", { name: "Checkout" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ project: [project.id, "instance"] }),
+    );
+    await waitFor(() => {
+      const asked = server.requests
+        .map((request) => new URL(request.url))
+        .filter((url) => url.pathname === "/api/v1/audit")
+        .at(-1)?.searchParams;
+      expect(asked?.getAll("project")).toEqual([project.id]);
+      expect(asked?.get("no_project")).toBe("true");
+    });
+  });
+
   it("opens the member an entry is about", async () => {
     fakeServer(instance);
     await renderRoute(`/admin/audit/${deactivated.id}`, adminClient());

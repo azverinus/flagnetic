@@ -24,7 +24,10 @@ export type AuditDays = (typeof auditDayRanges)[number];
  * all time. `cursor` is the server's keyset cursor of the page shown.
  */
 export type AuditSearch = {
-  /** Projects' identifiers, on the instance's audit log only. */
+  /**
+   * Projects' identifiers, on the instance's audit log only; `noProject`
+   * among them stands for the entries that name no project.
+   */
   project?: string[];
   /** Members' identifiers: their own changes and their personal access tokens'. */
   actor?: string[];
@@ -39,6 +42,13 @@ export type AuditSearch = {
   q?: string;
   cursor?: string;
 };
+
+/**
+ * The value of the Project facet that stands for the entries of no project
+ * (instance settings, members, sign-ins), which the server is asked for
+ * apart from the projects. No project's identifier reads so.
+ */
+export const noProject = "instance";
 
 /** The facets of the audit log: the search parameters that hold lists. */
 export const auditFacets = [
@@ -125,12 +135,15 @@ export function auditQueryOf(
   search: AuditSearch,
   today: Date = new Date(),
 ): NonNullable<ListAuditEntriesData["query"]> {
-  const { from, to, days, ...rest } = search;
+  const { from, to, days, project, ...rest } = search;
   const first = days !== undefined ? firstDayOf(days, today) : from;
+  const projects = project?.filter((value) => value !== noProject);
   // A filter left unset stays absent, so the request asks for no narrowing by it.
   const set = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
   return {
     ...set,
+    ...(projects && projects.length > 0 ? { project: projects } : {}),
+    ...(project?.includes(noProject) ? { no_project: true } : {}),
     ...(first ? { from: instantOf(first, false) } : {}),
     ...(to && days === undefined ? { to: instantOf(to, true) } : {}),
   };
