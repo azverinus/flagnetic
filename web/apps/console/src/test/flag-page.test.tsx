@@ -185,6 +185,23 @@ describe("the flag's address", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(path("/history")));
   });
 
+  it("keeps an old History address's environment as the History tab's environment filter", async () => {
+    fakeServer(shell());
+    const { router } = await renderRoute(path("?tab=history&environment=staging"));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path("/history")));
+    // One value of a repeatable parameter reads back as a string.
+    expect([router.state.location.search.environment].flat()).toEqual([staging.id]);
+  });
+
+  it("drops an old History address's environment the project no longer has", async () => {
+    fakeServer(shell());
+    const { router } = await renderRoute(path("?tab=history&environment=gone"));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path("/history")));
+    expect(router.state.location.search).not.toHaveProperty("environment");
+  });
+
   it("opens the audit entry an old address had open in the history's drawer", async () => {
     fakeServer(shell({ "GET /projects/checkout/audit/e-1": problem(404, "not_found") }));
     const { router } = await renderRoute(path("?tab=history&entry=e-1"));
