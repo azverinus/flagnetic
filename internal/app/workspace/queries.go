@@ -56,15 +56,15 @@ func (h *List[T]) Handle(ctx context.Context, project workspace.ProjectID) ([]T,
 	return h.list(ctx, project)
 }
 
-// Used is a unit type or attribute with how many flags and segments name
-// it.
+// Used is a unit type or attribute with how many flags, segments and
+// experiments name it.
 type Used[T any] struct {
 	Declaration T
-	UsageCount  int
+	Usage       workspace.Usage
 }
 
-// ListUsed lists a project's unit types or attributes with how many flags
-// and segments name each.
+// ListUsed lists a project's unit types or attributes with how many flags,
+// segments and experiments name each.
 type ListUsed[T any] struct {
 	snapshots Snapshotter
 	list      func(ctx context.Context, project workspace.ProjectID) ([]T, error)
@@ -89,7 +89,7 @@ func (h *ListUsed[T]) Handle(ctx context.Context, project workspace.ProjectID) (
 		}
 		out = make([]Used[T], len(ds))
 		for i, d := range ds {
-			out[i] = Used[T]{Declaration: d, UsageCount: counts[h.key(d)]}
+			out[i] = Used[T]{Declaration: d, Usage: counts[h.key(d)]}
 		}
 		return nil
 	})

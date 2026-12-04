@@ -7,6 +7,7 @@ import { ApiError } from "./errors";
 import {
   formRefusal,
   problemMessage,
+  referenceNames,
   violationMessage,
   violationsByPointer,
 } from "./problem-messages";
@@ -163,6 +164,37 @@ describe("a refusal in the member's language", () => {
     ).toBe(
       "Провайдер всё ещё используется: привязанные учётные записи и токены SCIM. Отключите его: входы через него прекратятся, а участники, учётные записи и выданные роли сохранятся.",
     );
+  });
+});
+
+describe("an in_use refusal", () => {
+  it("names the rule of each flag's environment that still names what the write removes", () => {
+    activateForTests("en");
+    const rule = (position: number) => ({
+      id: `0192a000-0000-7000-8000-00000000090${position}`,
+      position,
+      description: "Beta testers",
+    });
+
+    expect(
+      referenceNames(
+        i18n,
+        refusal(409, {
+          code: "in_use",
+          references: [
+            { kind: "flag", key: "checkout", environment: "staging", rule: rule(2) },
+            { kind: "flag", key: "checkout", environment: "staging", rule: rule(3) },
+            { kind: "flag", key: "search", environment: "production" },
+            { kind: "segment", key: "staff", environment: null },
+          ],
+        }),
+      ),
+    ).toEqual([
+      "the flag checkout in staging, rule 2",
+      "the flag checkout in staging, rule 3",
+      "the flag search in production",
+      "the segment staff",
+    ]);
   });
 });
 

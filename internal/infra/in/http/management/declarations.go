@@ -247,7 +247,8 @@ func unitTypeOut(u workspace.UnitType) UnitType {
 func unitTypeListItemOut(u appworkspace.Used[workspace.UnitType]) UnitTypeListItem {
 	d := unitTypeOut(u.Declaration)
 	return UnitTypeListItem{
-		Id: d.Id, Key: d.Key, Name: d.Name, Description: d.Description, Version: d.Version, UsageCount: u.UsageCount,
+		Id: d.Id, Key: d.Key, Name: d.Name, Description: d.Description, Version: d.Version,
+		UsageCount: u.Usage.Total(), Usage: usageOut(u.Usage),
 	}
 }
 
@@ -255,8 +256,12 @@ func attributeListItemOut(a appworkspace.Used[workspace.Attribute]) AttributeLis
 	d := attributeOut(a.Declaration)
 	return AttributeListItem{
 		Id: d.Id, Key: d.Key, Type: d.Type, Name: d.Name, Description: d.Description, Standard: d.Standard,
-		Version: d.Version, UsageCount: a.UsageCount,
+		Version: d.Version, UsageCount: a.Usage.Total(), Usage: usageOut(a.Usage),
 	}
+}
+
+func usageOut(u workspace.Usage) DeclarationUsage {
+	return DeclarationUsage{Flags: u.Flags, Segments: u.Segments, Experiments: u.Experiments}
 }
 
 func attributeOut(a workspace.Attribute) Attribute {

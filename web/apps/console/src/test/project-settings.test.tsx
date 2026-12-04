@@ -53,7 +53,8 @@ const unitTypes: UnitTypeListItem[] = [
     key: "user",
     name: "User",
     description: "A signed-in customer",
-    usage_count: 31,
+    usage_count: 36,
+    usage: { flags: 31, segments: 2, experiments: 3 },
     version: 1,
   } as UnitTypeListItem,
 ];
@@ -67,6 +68,7 @@ const attributes: AttributeListItem[] = [
     description: "ios, android or web",
     standard: true,
     usage_count: 14,
+    usage: { flags: 12, segments: 2, experiments: 0 },
     version: 1,
   } as AttributeListItem,
   {
@@ -77,6 +79,7 @@ const attributes: AttributeListItem[] = [
     description: "",
     standard: false,
     usage_count: 0,
+    usage: { flags: 0, segments: 0, experiments: 0 },
     version: 1,
   } as AttributeListItem,
 ];
@@ -193,7 +196,9 @@ describe("a project's unit types", () => {
 
     const row = await screen.findByRole("row", { name: /^user/ });
     expect(screen.getByRole("columnheader", { name: "Used by" })).toBeVisible();
-    expect(within(row).getAllByRole("cell")[3]).toHaveTextContent("31");
+    expect(within(row).getAllByRole("cell")[3]).toHaveTextContent(
+      "31 flags, 2 segments, 3 experiments",
+    );
 
     await userEvent.click(within(row).getByRole("button", { name: "Actions for user" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit user" }));

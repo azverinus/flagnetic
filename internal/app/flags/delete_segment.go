@@ -12,8 +12,8 @@ import (
 // SegmentDeleter deletes a segment no rule names.
 type SegmentDeleter interface {
 	SegmentByKey(ctx context.Context, project workspace.ProjectID, key string) (flags.Segment, error)
-	// SegmentUsages returns one reference per flag and environment whose
-	// rules name the segment key, archived flags included.
+	// SegmentUsages returns one reference per flag, environment and rule
+	// naming the segment key, archived flags included.
 	SegmentUsages(ctx context.Context, project workspace.ProjectID, key string) ([]flags.Reference, error)
 	DeleteSegment(ctx context.Context, segment flags.SegmentID) error
 }

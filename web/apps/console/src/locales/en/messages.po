@@ -170,6 +170,10 @@ msgstr "{environment}, rule {position} “{description}”"
 msgid "{environments, plural, one {# environment} other {# environments}}"
 msgstr "{environments, plural, one {# environment} other {# environments}}"
 
+#: src/lib/declaration-usage.ts
+msgid "{experiments, plural, one {# experiment} other {# experiments}}"
+msgstr "{experiments, plural, one {# experiment} other {# experiments}}"
+
 #: src/components/experiment-exposures.tsx
 msgid "{exposures, plural, one {# exposure, {overridden} overridden} other {# exposures, {overridden} overridden}}"
 msgstr "{exposures, plural, one {# exposure, {overridden} overridden} other {# exposures, {overridden} overridden}}"
@@ -195,6 +199,7 @@ msgid "{flag} serves {variation}"
 msgstr "{flag} serves {variation}"
 
 #: src/components/project-cards.tsx
+#: src/lib/declaration-usage.ts
 msgid "{flags, plural, one {# flag} other {# flags}}"
 msgstr "{flags, plural, one {# flag} other {# flags}}"
 
@@ -312,13 +317,13 @@ msgstr "{n, plural, one {# change} other {# changes}}"
 msgid "{n, plural, one {# member} other {# members}}"
 msgstr "{n, plural, one {# member} other {# members}}"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "{n, plural, one {# rule} other {# rules}} in {flags, plural, one {# flag} other {# flags}}"
+msgstr "{n, plural, one {# rule} other {# rules}} in {flags, plural, one {# flag} other {# flags}}"
+
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "{n, plural, one {# segment} other {# segments}}"
 msgstr "{n, plural, one {# segment} other {# segments}}"
-
-#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
-msgid "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
-msgstr "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
 
 #: src/components/grant-form.tsx
 msgid "{name} ({email})"
@@ -530,6 +535,10 @@ msgstr "{running} running"
 msgid "{savedName} is saved."
 msgstr "{savedName} is saved."
 
+#: src/lib/declaration-usage.ts
+msgid "{segments, plural, one {# segment} other {# segments}}"
+msgstr "{segments, plural, one {# segment} other {# segments}}"
+
 #: src/components/project-overview.tsx
 msgid "{server} server · {client} client"
 msgstr "{server} server · {client} client"
@@ -602,6 +611,10 @@ msgstr "{webhookCount, plural, one {# webhook disabled by the platform} other {#
 #: src/lib/problem-messages.ts
 msgid "{what} in {environment}"
 msgstr "{what} in {environment}"
+
+#: src/lib/problem-messages.ts
+msgid "{what} in {environment}, rule {position}"
+msgstr "{what} in {environment}, rule {position}"
 
 #: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
@@ -6245,6 +6258,10 @@ msgstr "Nothing more is sent under it. This cannot be undone."
 msgid "Nothing that a member edits changed."
 msgstr "Nothing that a member edits changed."
 
+#: src/lib/declaration-usage.ts
+msgid "Nothing yet"
+msgstr "Nothing yet"
+
 #: src/components/experiment-transitions.tsx
 msgid "Now {current} %; it only grows: every unit included so far stays included"
 msgstr "Now {current} %; it only grows: every unit included so far stays included"
@@ -7465,14 +7482,17 @@ msgstr "Revoke key"
 msgid "Revoke key {name}"
 msgstr "Revoke key {name}"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke session"
 msgstr "Revoke session"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke the session on {device}"
 msgstr "Revoke the session on {device}"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke the session on {revokingDevice}"
 msgstr "Revoke the session on {revokingDevice}"
@@ -7553,6 +7573,7 @@ msgid "Rows lost"
 msgstr "Rows lost"
 
 #: src/components/tester-panel.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Rule"
 msgstr "Rule"
 
@@ -7564,6 +7585,7 @@ msgstr "Rule {from} moved to position {to}."
 #: src/components/compare-environments.tsx
 #: src/components/rule-editor.tsx
 #: src/components/tester-panel.tsx
+#: src/lib/segments.ts
 msgid "Rule {position}"
 msgstr "Rule {position}"
 
@@ -7594,6 +7616,10 @@ msgstr "Rule {position} removed: <0/>."
 #: src/components/rule-editor.tsx
 msgid "Rule {position} removed."
 msgstr "Rule {position} removed."
+
+#: src/lib/segments.ts
+msgid "Rule {position}, {description}"
+msgstr "Rule {position}, {description}"
 
 #: src/components/tester-panel.tsx
 msgid "Rule {position}, new in the draft"
@@ -8645,9 +8671,14 @@ msgstr "Testing…"
 msgid "That account at the identity provider is already linked to another member, so nothing was linked. Sign in to the provider as the account you want to link."
 msgstr "That account at the identity provider is already linked to another member, so nothing was linked. Sign in to the provider as the account you want to link."
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "That device is signed out at its next request and must sign in again."
 msgstr "That device is signed out at its next request and must sign in again."
+
+#: src/components/member-credentials.tsx
+msgid "That device is signed out at its next request, and {name} must sign in again there."
+msgstr "That device is signed out at its next request, and {name} must sign in again there."
 
 #: src/lib/problem-messages.ts
 msgid "That is not your current password."
@@ -9583,6 +9614,7 @@ msgstr "The server is unavailable. Try again in {retry}."
 msgid "The server is unavailable. Try again in a moment."
 msgstr "The server is unavailable. Try again in a moment."
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "The session is revoked."
 msgstr "The session is revoked."

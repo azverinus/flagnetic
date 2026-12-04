@@ -269,6 +269,89 @@ func TestAnInstanceAdminListsAndRevokesAnotherMembersSessions(t *testing.T) {
 	}
 }
 
+func TestAnInstanceAdminRevokesOneSessionOfAnotherMember(t *testing.T) {
+	srv := testkit.StartServer(t)
+	m := testkit.NewMember(t, testkit.Pool(t))
+	lost, kept := signedIn(t, srv, m), signedIn(t, srv, m)
+	lostID := currentOf(t, mySessions(t, lost)).Id
+	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
+
+	res, err := admin.RevokeMemberSessionWithResponse(t.Context(), m.ID.String(), lostID.String())
+	if err != nil || res.StatusCode() != http.StatusNoContent {
+		t.Fatalf("DELETE /members/{member}/sessions/{session} = %v %s, %v; want 204", res.StatusCode(), res.Body, err)
+	}
+	if got := res.HTTPResponse.Header.Values("Set-Cookie"); len(got) != 0 {
+		t.Errorf("revoking another member's session set cookies %q, want none", got)
+	}
+	wantSignedOut(t, lost, "the device revoked")
+	wantSignedIn(t, kept, "the member's other device")
+	entries := auditOf(t, srv, "session.revoked", m.ID.String())
+	if len(entries) != 1 || !slices.Equal(sessionIDsOf(t, entries[0]), []string{lostID.String()}) {
+		t.Errorf("session.revoked entries = %+v, want one naming the session revoked", entries)
+	}
+
+	stranger := testkit.NewMember(t, testkit.Pool(t))
+	strangersID := currentOf(t, mySessions(t, signedIn(t, srv, stranger))).Id
+	for name, path := range map[string][2]string{
+		"revoked already":          {m.ID.String(), lostID.String()},
+		"another member's":         {m.ID.String(), strangersID.String()},
+		"not an identifier":        {m.ID.String(), "not-an-id"},
+		"nobody's at all":          {m.ID.String(), "01890000-0000-7000-8000-000000000000"},
+		"of a member that is none": {"01890000-0000-7000-8000-000000000000", strangersID.String()},
+		"of no member identifier":  {"not-an-id", strangersID.String()},
+	} {
+		res, err := admin.RevokeMemberSessionWithResponse(t.Context(), path[0], path[1])
+		if err != nil || res.ApplicationproblemJSON404 == nil || res.ApplicationproblemJSON404.Code != "not_found" {
+			t.Errorf("%s: DELETE = %v %s, %v; want 404 not_found", name, res.StatusCode(), res.Body, err)
+		}
+	}
+	if got := auditOf(t, srv, "session.revoked", m.ID.String()); len(got) != 1 {
+		t.Errorf("session.revoked entries = %d after refusals, want still 1", len(got))
+	}
+}
+
+func TestOnlyAnInstanceAdminRevokesOneSessionOfAnotherMember(t *testing.T) {
+	srv := testkit.StartServer(t)
+	victim := testkit.NewMember(t, testkit.Pool(t))
+	victimsBrowser := signedIn(t, srv, victim)
+	victimsID := currentOf(t, mySessions(t, victimsBrowser)).Id.String()
+	m := testkit.NewMember(t, testkit.Pool(t))
+	for name, c := range map[string]*management.ClientWithResponses{
+		"session": signedIn(t, srv, m).ClientWithResponses,
+		"token":   testkit.Client(t, srv, testkit.PersonalToken(t, testkit.Pool(t), m.ID, "script", access.ScopeRead, access.ScopeInstanceAdmin)),
+	} {
+		res, err := c.RevokeMemberSessionWithResponse(t.Context(), victim.ID.String(), victimsID)
+		if err != nil || res.ApplicationproblemJSON403 == nil || res.ApplicationproblemJSON403.Code != "forbidden" {
+			t.Errorf("%s: DELETE another's session = %v %s, %v; want 403 forbidden", name, res.StatusCode(), res.Body, err)
+		}
+	}
+	wantSignedIn(t, victimsBrowser, "the member whose session was addressed")
+}
+
+func TestAnInstanceAdminRevokesTheirOwnSessionThroughTheMembersRouteOnlyFromASession(t *testing.T) {
+	srv := testkit.StartServer(t)
+	admin := testkit.NewMember(t, testkit.Pool(t), testkit.AsInstanceAdmin())
+	b := signedIn(t, srv, admin)
+	sessionID := currentOf(t, mySessions(t, b)).Id.String()
+	token := testkit.Client(t, srv, testkit.PersonalToken(t, testkit.Pool(t), admin.ID, "leaked",
+		access.ScopeRead, access.ScopeInstanceAdmin))
+
+	refused, err := token.RevokeMemberSessionWithResponse(t.Context(), admin.ID.String(), sessionID)
+	if err != nil || refused.ApplicationproblemJSON403 == nil || refused.ApplicationproblemJSON403.Code != "session_required" {
+		t.Errorf("DELETE /members/{owner}/sessions/{id} with the owner's token = %v %s, %v; want 403 session_required",
+			refused.StatusCode(), refused.Body, err)
+	}
+	wantSignedIn(t, b, "the token's owner")
+
+	res, err := b.RevokeMemberSessionWithResponse(t.Context(), admin.ID.String(), sessionID)
+	if err != nil || res.StatusCode() != http.StatusNoContent {
+		t.Fatalf("DELETE /members/{self}/sessions/{current} = %v %s, %v; want 204", res.StatusCode(), res.Body, err)
+	}
+	if got := res.HTTPResponse.Header.Values("Set-Cookie"); len(got) != 1 || got[0] != clearedCookie {
+		t.Errorf("Set-Cookie = %q, want the session cookie cleared", got)
+	}
+}
+
 func TestAnInstanceAdminRevokingTheirOwnSessionsEndsTheCurrentOneToo(t *testing.T) {
 	srv := testkit.StartServer(t)
 	admin := testkit.NewMember(t, testkit.Pool(t), testkit.AsInstanceAdmin())

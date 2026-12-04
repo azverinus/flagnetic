@@ -1528,6 +1528,7 @@ export type UnitTypeList = {
 
 export type UnitTypeListItem = UnitType & {
   usage_count: DeclarationUsageCount;
+  usage: DeclarationUsage;
 };
 
 /**
@@ -1539,6 +1540,28 @@ export type UnitTypeListItem = UnitType & {
  *
  */
 export type DeclarationUsageCount = number;
+
+/**
+ * What `usage_count` counts, kind by kind; the three add up to it.
+ *
+ */
+export type DeclarationUsage = {
+  /**
+   * The flags, archived ones included, each counted once whatever its
+   * environments, naming it in a rule's condition, a rollout or an
+   * override.
+   *
+   */
+  flags: number;
+  /**
+   * The segments naming it in a condition, each counted once.
+   */
+  segments: number;
+  /**
+   * The draft and running experiments assigning units of it; always 0 for an attribute.
+   */
+  experiments: number;
+};
 
 export type UnitTypeCreate = {
   key: Key;
@@ -1579,6 +1602,7 @@ export type AttributeList = {
 
 export type AttributeListItem = Attribute & {
   usage_count: DeclarationUsageCount;
+  usage: DeclarationUsage;
 };
 
 export type DiscoveredAttribute = {
@@ -1712,6 +1736,22 @@ export type Reference = {
    * The key of the environment it is named in; null when it is named in every environment.
    */
   environment: string | null;
+  /**
+   * The rule of the flag's configuration in `environment` that names it, on a segment's usages and the `in_use` refusal of deleting a segment; null or absent where what names it is not a rule.
+   */
+  rule?: RuleReference | null;
+};
+
+export type RuleReference = {
+  id: string;
+  /**
+   * Where the rule stands in the configuration's rules, from 1, in evaluation order.
+   */
+  position: number;
+  /**
+   * The rule's description, empty when it has none.
+   */
+  description: string;
 };
 
 /**
@@ -14134,6 +14174,62 @@ export type ListMemberSessionsResponses = {
 
 export type ListMemberSessionsResponse =
   ListMemberSessionsResponses[keyof ListMemberSessionsResponses];
+
+export type RevokeMemberSessionData = {
+  body?: never;
+  path: {
+    /**
+     * The member's identifier.
+     */
+    member: string;
+    /**
+     * The session's identifier, in either case.
+     */
+    session: string;
+  };
+  query?: never;
+  url: "/members/{member}/sessions/{session}";
+};
+
+export type RevokeMemberSessionErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+};
+
+export type RevokeMemberSessionError = RevokeMemberSessionErrors[keyof RevokeMemberSessionErrors];
+
+export type RevokeMemberSessionResponses = {
+  /**
+   * Revoked.
+   */
+  204: void;
+};
+
+export type RevokeMemberSessionResponse =
+  RevokeMemberSessionResponses[keyof RevokeMemberSessionResponses];
 
 export type ListMemberTokensData = {
   body?: never;

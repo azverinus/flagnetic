@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListFooter } from "@/components/ui/list-footer";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { environmentsQuery, segmentUsagesQuery } from "@/lib/queries";
-import { usedByFlags } from "@/lib/segments";
+import { ruleLabel, usedByFlags } from "@/lib/segments";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment/used-by")({
   staticData: { crumb: msg`Used by` },
@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_signed-in/projects/$project/segments/$se
 });
 
 /**
- * Where the segment is used: every flag and environment whose rules name
- * it, archived flags included, so a member sees what a change to it
- * would affect.
+ * Where the segment is used: every rule naming it, by flag and
+ * environment, archived flags included, so a member sees what a change to
+ * it would affect and which rule to change before deleting it.
  */
 function SegmentUsedBy() {
   const { i18n, t } = useLingui();
@@ -63,8 +63,13 @@ function SegmentUsedBy() {
             ? t`Every environment`
             : (names.get(row.original.environment) ?? row.original.environment),
       },
+      {
+        id: "rule",
+        header: t`Rule`,
+        cell: ({ row }) => (row.original.rule ? ruleLabel(i18n, row.original.rule) : null),
+      },
     ],
-    [names, project, t],
+    [i18n, names, project, t],
   );
 
   if (usages.isError) {
@@ -92,7 +97,9 @@ function SegmentUsedBy() {
           columns={columns}
           data={rows}
           loading={usages.isPending}
-          getRowId={(usage) => `${usage.kind}/${usage.key}/${usage.environment ?? ""}`}
+          getRowId={(usage) =>
+            `${usage.kind}/${usage.key}/${usage.environment ?? ""}/${usage.rule?.id ?? ""}`
+          }
         />
       </Card>
       {usages.data ? (
@@ -101,7 +108,7 @@ function SegmentUsedBy() {
           count={rows.length}
           items={(n) =>
             i18n._(
-              msg`${plural(n, { one: "# use", other: "# uses" })} in ${plural(flags, { one: "# flag", other: "# flags" })}`,
+              msg`${plural(n, { one: "# rule", other: "# rules" })} in ${plural(flags, { one: "# flag", other: "# flags" })}`,
             )
           }
         />

@@ -202,7 +202,7 @@ test.describe("segments", () => {
       "href",
       `/projects/${project}/flags/gated-checkout/targeting?environment=development`,
     );
-    await expect(page.getByText("1 use in 1 flag")).toBeVisible();
+    await expect(page.getByText("1 rule in 1 flag")).toBeVisible();
 
     await page.getByRole("link", { name: "Definition", exact: true }).click();
     await page.getByLabel("Description").fill("Internal accounts only.");
@@ -222,7 +222,7 @@ test.describe("segments", () => {
     const deleting = page.getByRole("dialog", { name: "Delete employees" });
     await deleting.getByRole("button", { name: "Delete segment" }).click();
     await expect(deleting.getByRole("alert")).toHaveText(
-      "It is still in use by the flag gated-checkout in development.",
+      "It is still in use by the flag gated-checkout in development, rule 1.",
     );
   });
 

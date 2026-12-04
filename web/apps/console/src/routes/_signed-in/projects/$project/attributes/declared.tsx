@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, type TableColumn } from "@/components/ui/table";
-import { formatNumber } from "@/i18n/format";
+import { usageSummary } from "@/lib/declaration-usage";
 import { useCan } from "@/lib/access";
 import { typeName } from "@/lib/attribute-types";
 import { unwrap } from "@/lib/errors";
@@ -73,7 +73,7 @@ function Declared() {
       {
         id: "usage",
         header: t`Used by`,
-        cell: ({ row }) => formatNumber(i18n, row.original.usage_count),
+        cell: ({ row }) => usageSummary(i18n, row.original.usage),
       },
     ];
     return withRowActions(columns, canManage, (row) => {

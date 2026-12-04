@@ -222,3 +222,13 @@ func TestAProjectHasAtMostTwentyEnvironments(t *testing.T) {
 		t.Errorf("at the limit = %s %s %s, want invalid_environment /key too_many", code, pointer, v)
 	}
 }
+
+func TestAUsageTotalsEveryKind(t *testing.T) {
+	u := workspace.Usage{Flags: 31, Segments: 2, Experiments: 3}
+	if got := u.Total(); got != 36 {
+		t.Errorf("total of %+v = %d, want 36", u, got)
+	}
+	if got := (workspace.Usage{}).Total(); got != 0 {
+		t.Errorf("total of nothing = %d, want 0", got)
+	}
+}

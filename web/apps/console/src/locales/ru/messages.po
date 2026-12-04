@@ -170,6 +170,10 @@ msgstr "{environment}, правило {position} «{description}»"
 msgid "{environments, plural, one {# environment} other {# environments}}"
 msgstr "{environments, plural, one {# окружение} few {# окружения} many {# окружений} other {# окружения}}"
 
+#: src/lib/declaration-usage.ts
+msgid "{experiments, plural, one {# experiment} other {# experiments}}"
+msgstr "{experiments, plural, one {# эксперимент} few {# эксперимента} many {# экспериментов} other {# эксперимента}}"
+
 #: src/components/experiment-exposures.tsx
 msgid "{exposures, plural, one {# exposure, {overridden} overridden} other {# exposures, {overridden} overridden}}"
 msgstr "{exposures, plural, one {# показ, из них по override: {overridden}} few {# показа, из них по override: {overridden}} many {# показов, из них по override: {overridden}} other {# показа, из них по override: {overridden}}}"
@@ -195,6 +199,7 @@ msgid "{flag} serves {variation}"
 msgstr "{flag} отдаёт {variation}"
 
 #: src/components/project-cards.tsx
+#: src/lib/declaration-usage.ts
 msgid "{flags, plural, one {# flag} other {# flags}}"
 msgstr "{flags, plural, one {# флаг} few {# флага} many {# флагов} other {# флага}}"
 
@@ -312,13 +317,13 @@ msgstr "{n, plural, one {# изменение} few {# изменения} many {
 msgid "{n, plural, one {# member} other {# members}}"
 msgstr "{n, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "{n, plural, one {# rule} other {# rules}} in {flags, plural, one {# flag} other {# flags}}"
+msgstr "{n, plural, one {# правило} few {# правила} many {# правил} other {# правила}} в {flags, plural, one {# флаге} few {# флагах} many {# флагах} other {# флага}}"
+
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "{n, plural, one {# segment} other {# segments}}"
 msgstr "{n, plural, one {# сегмент} few {# сегмента} many {# сегментов} other {# сегмента}}"
-
-#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
-msgid "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
-msgstr "{n, plural, one {# использование} few {# использования} many {# использований} other {# использования}} в {flags, plural, one {# флаге} few {# флагах} many {# флагах} other {# флага}}"
 
 #: src/components/grant-form.tsx
 msgid "{name} ({email})"
@@ -530,6 +535,10 @@ msgstr "{running} запущено"
 msgid "{savedName} is saved."
 msgstr "{savedName} сохранён."
 
+#: src/lib/declaration-usage.ts
+msgid "{segments, plural, one {# segment} other {# segments}}"
+msgstr "{segments, plural, one {# сегмент} few {# сегмента} many {# сегментов} other {# сегмента}}"
+
 #: src/components/project-overview.tsx
 msgid "{server} server · {client} client"
 msgstr "{server} серверных · {client} клиентских"
@@ -602,6 +611,10 @@ msgstr "{webhookCount, plural, one {# вебхук отключён платфо
 #: src/lib/problem-messages.ts
 msgid "{what} in {environment}"
 msgstr "{what} в окружении {environment}"
+
+#: src/lib/problem-messages.ts
+msgid "{what} in {environment}, rule {position}"
+msgstr "{what} в окружении {environment}, правило {position}"
 
 #: src/components/project-token-list.tsx
 #: src/components/token-list.tsx
@@ -6245,6 +6258,10 @@ msgstr "После удаления ему больше ничего не отп
 msgid "Nothing that a member edits changed."
 msgstr "Ничего из того, что редактируют участники, не изменилось."
 
+#: src/lib/declaration-usage.ts
+msgid "Nothing yet"
+msgstr "Пока ничего"
+
 #: src/components/experiment-transitions.tsx
 msgid "Now {current} %; it only grows: every unit included so far stays included"
 msgstr "Сейчас {current} %; охват только растёт: все юниты, уже попавшие в эксперимент, в нём остаются"
@@ -7465,14 +7482,17 @@ msgstr "Отозвать ключ"
 msgid "Revoke key {name}"
 msgstr "Отозвать ключ {name}"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke session"
 msgstr "Отозвать сессию"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke the session on {device}"
 msgstr "Отозвать сессию на устройстве {device}"
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "Revoke the session on {revokingDevice}"
 msgstr "Отозвать сессию на устройстве {revokingDevice}"
@@ -7553,6 +7573,7 @@ msgid "Rows lost"
 msgstr "Потеряно строк"
 
 #: src/components/tester-panel.tsx
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Rule"
 msgstr "Правило"
 
@@ -7564,6 +7585,7 @@ msgstr "Правило {from} перемещено на позицию {to}."
 #: src/components/compare-environments.tsx
 #: src/components/rule-editor.tsx
 #: src/components/tester-panel.tsx
+#: src/lib/segments.ts
 msgid "Rule {position}"
 msgstr "Правило {position}"
 
@@ -7594,6 +7616,10 @@ msgstr "Удалено правило {position}: <0/>."
 #: src/components/rule-editor.tsx
 msgid "Rule {position} removed."
 msgstr "Правило {position} удалено."
+
+#: src/lib/segments.ts
+msgid "Rule {position}, {description}"
+msgstr "Правило {position}, {description}"
 
 #: src/components/tester-panel.tsx
 msgid "Rule {position}, new in the draft"
@@ -8645,9 +8671,14 @@ msgstr "Проверяем…"
 msgid "That account at the identity provider is already linked to another member, so nothing was linked. Sign in to the provider as the account you want to link."
 msgstr "Эта учётная запись у провайдера идентификации уже привязана к другому участнику, поэтому ничего не привязано. Войдите у провайдера под той учётной записью, которую хотите привязать."
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "That device is signed out at its next request and must sign in again."
 msgstr "Это устройство выйдет из системы при следующем запросе, и на нём придётся войти снова."
+
+#: src/components/member-credentials.tsx
+msgid "That device is signed out at its next request, and {name} must sign in again there."
+msgstr "Это устройство выйдет из системы при следующем запросе, и участнику {name} придётся войти на нём снова."
 
 #: src/lib/problem-messages.ts
 msgid "That is not your current password."
@@ -9583,6 +9614,7 @@ msgstr "Сервер недоступен. Попробуйте ещё раз ч
 msgid "The server is unavailable. Try again in a moment."
 msgstr "Сервер недоступен. Попробуйте ещё раз через несколько секунд."
 
+#: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "The session is revoked."
 msgstr "Сессия отозвана."

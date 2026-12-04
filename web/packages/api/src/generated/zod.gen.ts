@@ -911,6 +911,16 @@ export const zEnvironmentPatch = z.object({
  */
 export const zDeclarationUsageCount = z.int().gte(0);
 
+/**
+ * What `usage_count` counts, kind by kind; the three add up to it.
+ *
+ */
+export const zDeclarationUsage = z.object({
+  flags: z.int().gte(0),
+  segments: z.int().gte(0),
+  experiments: z.int().gte(0),
+});
+
 export const zUnitTypeCreate = z.object({
   key: zKey,
   name: zName,
@@ -1005,10 +1015,17 @@ export const zAuditEntryList = z.object({
   next_cursor: z.string().nullable(),
 });
 
+export const zRuleReference = z.object({
+  id: z.uuid(),
+  position: z.int().gte(1),
+  description: z.string(),
+});
+
 export const zReference = z.object({
   kind: z.string(),
   key: z.string(),
   environment: z.string().nullable(),
+  rule: zRuleReference.nullish(),
 });
 
 /**
@@ -1091,6 +1108,7 @@ export const zUnitType = z.object({
 export const zUnitTypeListItem = zUnitType.and(
   z.object({
     usage_count: zDeclarationUsageCount,
+    usage: zDeclarationUsage,
   }),
 );
 
@@ -1111,6 +1129,7 @@ export const zAttribute = z.object({
 export const zAttributeListItem = zAttribute.and(
   z.object({
     usage_count: zDeclarationUsageCount,
+    usage: zDeclarationUsage,
   }),
 );
 
@@ -4982,6 +5001,16 @@ export const zListMemberSessionsPath = z.object({
  * The live sessions.
  */
 export const zListMemberSessionsResponse = zSessionList;
+
+export const zRevokeMemberSessionPath = z.object({
+  member: z.string(),
+  session: z.string(),
+});
+
+/**
+ * Revoked.
+ */
+export const zRevokeMemberSessionResponse = z.void();
 
 export const zListMemberTokensPath = z.object({
   member: z.string(),

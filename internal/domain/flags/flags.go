@@ -77,6 +77,20 @@ type Reference struct {
 	// Environment is the key of the environment it names it in, "" when it
 	// names it in every environment, as a segment does.
 	Environment string
+	// Rule is the rule of the flag's configuration in Environment that
+	// names it, nil when what names it is not one rule.
+	Rule *RuleReference
+}
+
+// RuleReference names one rule of a flag's configuration in an environment,
+// so a member finds the rule to change among the others.
+type RuleReference struct {
+	ID RuleID
+	// Position is where the rule stands in the configuration's rules, from 1
+	// in evaluation order, the number a member reads beside it.
+	Position int
+	// Description is the rule's description, "" when it has none.
+	Description string
 }
 
 // ErrInUse refuses a write that would leave refs naming nothing, listing
@@ -91,6 +105,11 @@ func ErrInUse(refs []Reference) error {
 			env = r.Environment
 		}
 		members[i] = map[string]any{"kind": r.Kind, "key": r.Key, "environment": env}
+		if r.Rule != nil {
+			members[i]["rule"] = map[string]any{
+				"id": r.Rule.ID.String(), "position": r.Rule.Position, "description": r.Rule.Description,
+			}
+		}
 	}
 	return apperrors.Conflict("in_use", "something still names what this write would remove").
 		WithExtension("references", members)

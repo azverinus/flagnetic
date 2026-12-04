@@ -69,11 +69,14 @@ func (s *Store) DeclarationReferences(ctx context.Context, project workspace.Pro
 // rules, rollouts and overrides name it there, as DeclarationReferences
 // finds them; a segment once however many of its conditions do. One query
 // answers every declaration of the project.
-func (s *Store) DeclarationUsageCounts(ctx context.Context, project workspace.ProjectID) (map[string]int, error) {
-	return s.counts(ctx, `
-		SELECT named.key, count(*)
+func (s *Store) DeclarationUsageCounts(ctx context.Context, project workspace.ProjectID) (map[string]workspace.Usage, error) {
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT named.key,
+		    count(*) FILTER (WHERE named.kind = 'flag'),
+		    count(*) FILTER (WHERE named.kind = 'segment'),
+		    count(*) FILTER (WHERE named.kind = 'experiment')
 		FROM (
-		    SELECT c.flag_id AS user_id, n.key
+		    SELECT 'flag' AS kind, c.flag_id AS user_id, n.key
 		    FROM flag_configurations c
 		    JOIN flags f ON f.id = c.flag_id
 		    CROSS JOIN LATERAL (
@@ -86,13 +89,29 @@ func (s *Store) DeclarationUsageCounts(ctx context.Context, project workspace.Pr
 		    ) n(key)
 		    WHERE f.project_id = $1 AND n.key IS NOT NULL
 		    UNION
-		    SELECT s.id, cond->>'attribute' FROM segments s, jsonb_array_elements(s.conditions) cond
+		    SELECT 'segment', s.id, cond->>'attribute' FROM segments s, jsonb_array_elements(s.conditions) cond
 		    WHERE s.project_id = $1
 		    UNION
-		    SELECT id, unit_type FROM experiments
+		    SELECT 'experiment', id, unit_type FROM experiments
 		    WHERE project_id = $1 AND status IN ('draft', 'running')
 		) named
-		GROUP BY named.key`, project)
+		GROUP BY named.key`, project.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("counting usages: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]workspace.Usage{}
+	for rows.Next() {
+		var (
+			key string
+			u   workspace.Usage
+		)
+		if err := rows.Scan(&key, &u.Flags, &u.Segments, &u.Experiments); err != nil {
+			return nil, err
+		}
+		out[key] = u
+	}
+	return out, rows.Err()
 }
 
 // SegmentUsageCounts returns, by the key of each segment of project a rule

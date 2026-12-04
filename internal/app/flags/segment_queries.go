@@ -24,9 +24,9 @@ func segmentNotFound(err error) error {
 // SegmentReader reads one segment of a project and where it is used.
 type SegmentReader interface {
 	SegmentByKey(ctx context.Context, project workspace.ProjectID, key string) (flags.Segment, error)
-	// SegmentUsages returns one reference per flag and environment whose
-	// rules name the segment key, archived flags included, by flag key and
-	// then environment order.
+	// SegmentUsages returns one reference per flag, environment and rule
+	// naming the segment key, archived flags included, by flag key,
+	// environment order and rule position.
 	SegmentUsages(ctx context.Context, project workspace.ProjectID, key string) ([]flags.Reference, error)
 }
 
@@ -103,8 +103,8 @@ func NewListSegmentUsages(snapshots Snapshotter, store SegmentReader) *ListSegme
 	return &ListSegmentUsages{snapshots: snapshots, store: store}
 }
 
-// Handle returns every flag and environment whose rules name project's
-// segment key, or not_found for a segment the project does not have. The
+// Handle returns every rule naming project's segment key, by flag and
+// environment, or not_found for a segment the project does not have. The
 // segment and its usages are read in one snapshot, so the usages are those
 // of the segment found.
 func (h *ListSegmentUsages) Handle(ctx context.Context, project workspace.ProjectID, key string) ([]flags.Reference, error) {

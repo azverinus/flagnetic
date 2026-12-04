@@ -1367,6 +1367,9 @@ type AttributeListItem struct {
 	// Type The type of an attribute's values; `semver` is a semantic version, `list` a list of strings.
 	Type AttributeType `json:"type"`
 
+	// Usage What `usage_count` counts, kind by kind; the three add up to it.
+	Usage DeclarationUsage `json:"usage"`
+
 	// UsageCount How many flags (archived ones included, each counted once whatever
 	// its environments) and segments name it, in a rule's condition, a
 	// rollout, an override or a segment's condition, plus the draft and
@@ -2006,6 +2009,20 @@ type Credential struct {
 
 // CredentialMethod defines model for Credential.Method.
 type CredentialMethod string
+
+// DeclarationUsage What `usage_count` counts, kind by kind; the three add up to it.
+type DeclarationUsage struct {
+	// Experiments The draft and running experiments assigning units of it; always 0 for an attribute.
+	Experiments int `json:"experiments"`
+
+	// Flags The flags, archived ones included, each counted once whatever its
+	// environments, naming it in a rule's condition, a rollout or an
+	// override.
+	Flags int `json:"flags"`
+
+	// Segments The segments naming it in a condition, each counted once.
+	Segments int `json:"segments"`
+}
 
 // DeclarationUsageCount How many flags (archived ones included, each counted once whatever
 // its environments) and segments name it, in a rule's condition, a
@@ -4054,6 +4071,9 @@ type Reference struct {
 
 	// Kind What names it, such as `flag`, `segment` or `experiment`.
 	Kind string `json:"kind"`
+
+	// Rule The rule of the flag's configuration in `environment` that names it, on a segment's usages and the `in_use` refusal of deleting a segment; null or absent where what names it is not a rule.
+	Rule *RuleReference `json:"rule,omitempty"`
 }
 
 // ReferenceList defines model for ReferenceList.
@@ -4128,6 +4148,16 @@ type RuleInput struct {
 	// receive; while it runs they carry its unit type, salts, traffic
 	// allocation and weights.
 	Serve Serve `json:"serve"`
+}
+
+// RuleReference defines model for RuleReference.
+type RuleReference struct {
+	// Description The rule's description, empty when it has none.
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Position Where the rule stands in the configuration's rules, from 1, in evaluation order.
+	Position int `json:"position"`
 }
 
 // SAMLNameIDFormat The format of the subject identifier requested of a SAML identity provider.
@@ -5213,6 +5243,9 @@ type UnitTypeListItem struct {
 	// Key Names the entity in URLs, SDK calls and rules, and never changes.
 	Key  Key  `json:"key"`
 	Name Name `json:"name"`
+
+	// Usage What `usage_count` counts, kind by kind; the three add up to it.
+	Usage DeclarationUsage `json:"usage"`
 
 	// UsageCount How many flags (archived ones included, each counted once whatever
 	// its environments) and segments name it, in a rule's condition, a
@@ -9223,6 +9256,18 @@ type ClientInterface interface {
 	// Corresponds with GET /members/{member}/sessions (the `ListMemberSessions` operationId).
 	ListMemberSessions(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevokeMemberSession Sign a member out of one device
+	//
+	// Revokes one live session of the member and records `session.revoked`.
+	// A session of another member, one that has ended or an identifier
+	// that names none is not found. When it is the session this request is
+	// signed in to, its cookie is cleared. An instance admin revokes their
+	// own sessions only from a session; their API token is refused
+	// `session_required`, as on `/me/sessions/{session}`.
+	//
+	// Corresponds with DELETE /members/{member}/sessions/{session} (the `RevokeMemberSession` operationId).
+	RevokeMemberSession(ctx context.Context, member MemberID, session SessionID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMemberTokens A member's personal access tokens
 	//
 	// Every personal access token of the member, the newest first, revoked and expired ones included, for an instance admin answering an incident.
@@ -11385,7 +11430,7 @@ type ClientInterface interface {
 
 	// ListSegmentUsages Where a segment is used
 	//
-	// Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+	// Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
 	//
 	// Corresponds with GET /projects/{project}/segments/{segment}/usages (the `ListSegmentUsages` operationId).
 	ListSegmentUsages(ctx context.Context, project ProjectKey, segment SegmentKey, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14199,6 +14244,28 @@ func (c *Client) RevokeMemberSessions(ctx context.Context, member MemberID, reqE
 // Corresponds with GET /members/{member}/sessions (the `ListMemberSessions` operationId).
 func (c *Client) ListMemberSessions(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMemberSessionsRequest(c.Server, member)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeMemberSession Sign a member out of one device
+//
+// Revokes one live session of the member and records `session.revoked`.
+// A session of another member, one that has ended or an identifier
+// that names none is not found. When it is the session this request is
+// signed in to, its cookie is cleared. An instance admin revokes their
+// own sessions only from a session; their API token is refused
+// `session_required`, as on `/me/sessions/{session}`.
+//
+// Corresponds with DELETE /members/{member}/sessions/{session} (the `RevokeMemberSession` operationId).
+func (c *Client) RevokeMemberSession(ctx context.Context, member MemberID, session SessionID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeMemberSessionRequest(c.Server, member, session)
 	if err != nil {
 		return nil, err
 	}
@@ -17671,7 +17738,7 @@ func (c *Client) UpdateSegment(ctx context.Context, project ProjectKey, segment 
 
 // ListSegmentUsages Where a segment is used
 //
-// Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+// Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
 //
 // Corresponds with GET /projects/{project}/segments/{segment}/usages (the `ListSegmentUsages` operationId).
 func (c *Client) ListSegmentUsages(ctx context.Context, project ProjectKey, segment SegmentKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21737,6 +21804,47 @@ func NewListMemberSessionsRequest(server string, member MemberID) (*http.Request
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRevokeMemberSessionRequest constructs an http.Request for the RevokeMemberSession method
+func NewRevokeMemberSessionRequest(server string, member MemberID, session SessionID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member", member, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "session", session, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/members/%s/sessions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -31455,6 +31563,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /members/{member}/sessions (the `ListMemberSessions` operationId).
 	ListMemberSessionsWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*ListMemberSessionsResponse, error)
 
+	// RevokeMemberSessionWithResponse Sign a member out of one device
+	//
+	// Revokes one live session of the member and records `session.revoked`.
+	// A session of another member, one that has ended or an identifier
+	// that names none is not found. When it is the session this request is
+	// signed in to, its cookie is cleared. An instance admin revokes their
+	// own sessions only from a session; their API token is refused
+	// `session_required`, as on `/me/sessions/{session}`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /members/{member}/sessions/{session} (the `RevokeMemberSession` operationId).
+	RevokeMemberSessionWithResponse(ctx context.Context, member MemberID, session SessionID, reqEditors ...RequestEditorFn) (*RevokeMemberSessionResponse, error)
+
 	// ListMemberTokensWithResponse A member's personal access tokens
 	//
 	// Every personal access token of the member, the newest first, revoked and expired ones included, for an instance admin answering an incident.
@@ -33739,7 +33861,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSegmentUsagesWithResponse Where a segment is used
 	//
-	// Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+	// Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -39083,6 +39205,75 @@ func (r ListMemberSessionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMemberSessionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RevokeMemberSessionResponse204Headers the declared response headers of an HTTP 204 response for RevokeMemberSession
+type RevokeMemberSessionResponse204Headers struct {
+	SetCookie *string
+}
+
+// RevokeMemberSessionResponse401Headers the declared response headers of an HTTP 401 response for RevokeMemberSession
+type RevokeMemberSessionResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RevokeMemberSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *RevokeMemberSessionResponse204Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RevokeMemberSessionResponse401Headers
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RevokeMemberSessionResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RevokeMemberSessionResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RevokeMemberSessionResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeMemberSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeMemberSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeMemberSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeMemberSessionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53200,6 +53391,26 @@ func (c *ClientWithResponses) ListMemberSessionsWithResponse(ctx context.Context
 	return ParseListMemberSessionsResponse(rsp)
 }
 
+// RevokeMemberSessionWithResponse Sign a member out of one device
+//
+// Revokes one live session of the member and records `session.revoked`.
+// A session of another member, one that has ended or an identifier
+// that names none is not found. When it is the session this request is
+// signed in to, its cookie is cleared. An instance admin revokes their
+// own sessions only from a session; their API token is refused
+// `session_required`, as on `/me/sessions/{session}`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /members/{member}/sessions/{session} (the `RevokeMemberSession` operationId).
+func (c *ClientWithResponses) RevokeMemberSessionWithResponse(ctx context.Context, member MemberID, session SessionID, reqEditors ...RequestEditorFn) (*RevokeMemberSessionResponse, error) {
+	rsp, err := c.RevokeMemberSession(ctx, member, session, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeMemberSessionResponse(rsp)
+}
+
 // ListMemberTokensWithResponse A member's personal access tokens
 //
 // Every personal access token of the member, the newest first, revoked and expired ones included, for an instance admin answering an incident.
@@ -56264,7 +56475,7 @@ func (c *ClientWithResponses) UpdateSegmentWithResponse(ctx context.Context, pro
 
 // ListSegmentUsagesWithResponse Where a segment is used
 //
-// Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+// Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -61615,6 +61826,72 @@ func ParseListMemberSessionsResponse(rsp *http.Response) (*ListMemberSessionsRes
 	switch {
 	case rsp.StatusCode == 401:
 		var headers ListMemberSessionsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRevokeMemberSessionResponse parses an HTTP response from a RevokeMemberSessionWithResponse call
+func ParseRevokeMemberSessionResponse(rsp *http.Response) (*RevokeMemberSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeMemberSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		var headers RevokeMemberSessionResponse204Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers204 = &headers
+	case rsp.StatusCode == 401:
+		var headers RevokeMemberSessionResponse401Headers
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -73177,6 +73454,9 @@ type ServerInterface interface {
 	// ListMemberSessions A member's sessions
 	// (GET /members/{member}/sessions)
 	ListMemberSessions(w http.ResponseWriter, r *http.Request, member MemberID)
+	// RevokeMemberSession Sign a member out of one device
+	// (DELETE /members/{member}/sessions/{session})
+	RevokeMemberSession(w http.ResponseWriter, r *http.Request, member MemberID, session SessionID)
 	// ListMemberTokens A member's personal access tokens
 	// (GET /members/{member}/tokens)
 	ListMemberTokens(w http.ResponseWriter, r *http.Request, member MemberID)
@@ -75297,6 +75577,41 @@ func (siw *ServerInterfaceWrapper) ListMemberSessions(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMemberSessions(w, r, member)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeMemberSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeMemberSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "member" -------------
+	var member MemberID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member", r.PathValue("member"), &member, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "member", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "session" -------------
+	var session SessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "session", r.PathValue("session"), &session, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeMemberSession(w, r, member, session)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -82591,6 +82906,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/identities/{identity}", wrapper.UnlinkMemberIdentity)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/sessions", wrapper.RevokeMemberSessions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members/{member}/sessions", wrapper.ListMemberSessions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/sessions/{session}", wrapper.RevokeMemberSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members/{member}/tokens", wrapper.ListMemberTokens)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/tokens/{token}", wrapper.RevokeMemberToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/auth-settings", wrapper.GetAuthSettings)
@@ -87741,6 +88057,82 @@ type ListMemberSessions404ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListMemberSessions404ApplicationProblemPlusJSONResponse) VisitListMemberSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMemberSessionRequestObject struct {
+	Member  MemberID  `json:"member"`
+	Session SessionID `json:"session"`
+}
+
+type RevokeMemberSessionResponseObject interface {
+	VisitRevokeMemberSessionResponse(w http.ResponseWriter) error
+}
+
+type RevokeMemberSession204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type RevokeMemberSession204Response struct {
+	Headers RevokeMemberSession204ResponseHeaders
+}
+
+func (response RevokeMemberSession204Response) VisitRevokeMemberSessionResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeMemberSession401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeMemberSession401ApplicationProblemPlusJSONResponse) VisitRevokeMemberSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMemberSession403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeMemberSession403ApplicationProblemPlusJSONResponse) VisitRevokeMemberSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMemberSession404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeMemberSession404ApplicationProblemPlusJSONResponse) VisitRevokeMemberSessionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -103816,6 +104208,9 @@ type StrictServerInterface interface {
 	// ListMemberSessions A member's sessions
 	// (GET /members/{member}/sessions)
 	ListMemberSessions(ctx context.Context, request ListMemberSessionsRequestObject) (ListMemberSessionsResponseObject, error)
+	// RevokeMemberSession Sign a member out of one device
+	// (DELETE /members/{member}/sessions/{session})
+	RevokeMemberSession(ctx context.Context, request RevokeMemberSessionRequestObject) (RevokeMemberSessionResponseObject, error)
 	// ListMemberTokens A member's personal access tokens
 	// (GET /members/{member}/tokens)
 	ListMemberTokens(ctx context.Context, request ListMemberTokensRequestObject) (ListMemberTokensResponseObject, error)
@@ -105850,6 +106245,33 @@ func (sh *strictHandler) ListMemberSessions(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMemberSessionsResponseObject); ok {
 		if err := validResponse.VisitListMemberSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeMemberSession operation middleware
+func (sh *strictHandler) RevokeMemberSession(w http.ResponseWriter, r *http.Request, member MemberID, session SessionID) {
+	var request RevokeMemberSessionRequestObject
+
+	request.Member = member
+	request.Session = session
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeMemberSession(ctx, request.(RevokeMemberSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeMemberSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeMemberSessionResponseObject); ok {
+		if err := validResponse.VisitRevokeMemberSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

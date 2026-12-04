@@ -26,9 +26,9 @@ A private segment's conditions never leave the server: only server-side evaluati
 
 ## Where a segment is used
 
-`GET /segments` lists the project's segments by key, each with a `usage_count`: how many flags have a rule naming it, archived flags included, each flag counted once whatever its environments. `GET /segments/{segment}/usages` lists every flag and environment whose rules name it.
+`GET /segments` lists the project's segments by key, each with a `usage_count`: how many flags have a rule naming it, archived flags included, each flag counted once whatever its environments. `GET /segments/{segment}/usages` lists every rule naming it: one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`: the rule's `id`, its `position` among the configuration's rules (from 1, in evaluation order) and its `description`.
 
-A rule naming a segment that does not exist is refused `unknown_segment`. A segment that a rule still names, an archived flag's included, is not deleted (`409 in_use`, `references` naming each flag and environment), since the rule would name nothing and a restored flag would come back broken.
+A rule naming a segment that does not exist is refused `unknown_segment`. A segment that a rule still names, an archived flag's included, is not deleted (`409 in_use`, `references` naming each flag, environment and rule, as the usages do), since the rule would name nothing and a restored flag would come back broken.
 
 ## Changes and history
 
@@ -41,7 +41,7 @@ Every segment carries a `version` answered as an `ETag`; changing or deleting on
 A segment's page names its key, how many conditions it holds, how many flags use it and who changed it last and when, and has three tabs, each with its own address:
 
 - **Definition** edits the segment as a draft: its details (name, description, private switch; the key never changes) and its conditions, which also read as one sentence above them. **Save** sends what changed under the version the page was opened at, and while flags use the segment it names them and asks first, since their rules follow the change; leaving with unsaved changes asks first; a refusal is shown on the field or condition it names. While a protected environment's rules use the segment, a banner says so up front, and a change to the conditions or the private switch is proposed as a change request (**Propose changes**); a new name or description is saved at once. If someone saved the segment meanwhile, saving shows who and when with a diff of their change, and offers to reload, losing the edits, or to keep the edits and save them onto the newer version.
-- **Used by** lists every flag and environment whose rules name the segment, archived flags included, each flag a link to it in that environment.
+- **Used by** lists every rule naming the segment, archived flags included: the flag, a link to it in that environment, the environment, and the rule by its number and description, such as "Rule 2, Beta testers on recent apps".
 - **History** lists the segment's audit entries, newest first; a row opens in place to what it changed.
 
-The page's **More actions** menu holds **Clone**, which opens the create dialog filled from the segment (its key and name marked as a copy) and creates a new segment with the same conditions, and **Delete**, offered to a member holding `segment.delete` and refused while a rule names the segment, naming each flag and environment.
+The page's **More actions** menu holds **Clone**, which opens the create dialog filled from the segment (its key and name marked as a copy) and creates a new segment with the same conditions, and **Delete**, offered to a member holding `segment.delete` and refused while a rule names the segment, naming each flag, environment and rule.

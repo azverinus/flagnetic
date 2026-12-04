@@ -1,6 +1,7 @@
 package management_test
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -22,6 +23,11 @@ func kindedReferencesOf(t *testing.T, name string, status int, body []byte) []st
 		}
 	}
 	return out
+}
+
+// usageOf returns a declaration's usage count and its split by kind.
+func usageOf(count int, u management.DeclarationUsage) string {
+	return fmt.Sprintf("%d: %d flags, %d segments, %d experiments", count, u.Flags, u.Segments, u.Experiments)
 }
 
 // declare creates the string attribute key in project as c.
@@ -209,11 +215,14 @@ func TestUnitTypesAttributesAndSegmentsAreListedWithTheirUsageCounts(t *testing.
 	if units.JSON200 == nil {
 		t.Fatalf("GET unit types = %d %s", units.StatusCode(), units.Body)
 	}
-	gotUnits := map[string]int{}
+	gotUnits := map[string]string{}
 	for _, u := range units.JSON200.Items {
-		gotUnits[u.Key] = u.UsageCount
+		gotUnits[u.Key] = usageOf(u.UsageCount, u.Usage)
 	}
-	wantUnits := map[string]int{"anonymous": 0, "device": 0, "organization": 3, "user": 0}
+	wantUnits := map[string]string{
+		"anonymous": "0: 0 flags, 0 segments, 0 experiments", "device": "0: 0 flags, 0 segments, 0 experiments",
+		"organization": "3: 2 flags, 1 segments, 0 experiments", "user": "0: 0 flags, 0 segments, 0 experiments",
+	}
 	if !maps.Equal(gotUnits, wantUnits) {
 		t.Errorf("unit type usage counts = %v, want %v", gotUnits, wantUnits)
 	}
@@ -222,13 +231,16 @@ func TestUnitTypesAttributesAndSegmentsAreListedWithTheirUsageCounts(t *testing.
 	if attrs.JSON200 == nil {
 		t.Fatalf("GET attributes = %d %s", attrs.StatusCode(), attrs.Body)
 	}
-	gotAttrs := map[string]int{}
+	gotAttrs := map[string]string{}
 	for _, a := range attrs.JSON200.Items {
-		if !a.Standard || a.UsageCount != 0 {
-			gotAttrs[a.Key] = a.UsageCount
+		if !a.Standard || a.UsageCount != 0 || a.Usage != (management.DeclarationUsage{}) {
+			gotAttrs[a.Key] = usageOf(a.UsageCount, a.Usage)
 		}
 	}
-	wantAttrs := map[string]int{"plan": 2, "region": 1, "spare": 0}
+	wantAttrs := map[string]string{
+		"plan": "2: 1 flags, 1 segments, 0 experiments", "region": "1: 1 flags, 0 segments, 0 experiments",
+		"spare": "0: 0 flags, 0 segments, 0 experiments",
+	}
 	if !maps.Equal(gotAttrs, wantAttrs) {
 		t.Errorf("declared attribute usage counts = %v, want %v and every standard attribute unused", gotAttrs, wantAttrs)
 	}
@@ -293,11 +305,11 @@ func TestAUnitTypeAssignedOnlyByAnExperimentIsListedAsUsed(t *testing.T) {
 	if units.JSON200 == nil {
 		t.Fatalf("GET unit types = %d %s", units.StatusCode(), units.Body)
 	}
-	got := map[string]int{}
+	got := map[string]string{}
 	for _, u := range units.JSON200.Items {
-		got[u.Key] = u.UsageCount
+		got[u.Key] = usageOf(u.UsageCount, u.Usage)
 	}
-	if got["organization"] != 1 || got["user"] != 0 {
-		t.Errorf("unit type usage counts = %v, want organization 1 and user 0", got)
+	if got["organization"] != "1: 0 flags, 0 segments, 1 experiments" || got["user"] != "0: 0 flags, 0 segments, 0 experiments" {
+		t.Errorf("unit type usages = %v, want organization used by one experiment and user unused", got)
 	}
 }

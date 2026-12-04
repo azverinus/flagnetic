@@ -217,8 +217,10 @@ test.describe("what names a declaration", () => {
     await openAttributes(page, projectKey);
 
     const used = rowFor(page, "plan");
-    await expect(used.getByRole("cell", { name: "2", exact: true })).toBeVisible();
-    await expect(rowFor(page, "tier").getByRole("cell", { name: "0", exact: true })).toBeVisible();
+    await expect(used.getByRole("cell", { name: "1 flag, 1 segment", exact: true })).toBeVisible();
+    await expect(
+      rowFor(page, "tier").getByRole("cell", { name: "Nothing yet", exact: true }),
+    ).toBeVisible();
     await expectNoSeriousViolations(page, "the attributes with their usage counts");
 
     await used.getByRole("button", { name: "Actions for plan" }).click();
@@ -255,7 +257,7 @@ test.describe("what names a declaration", () => {
     await openUnitTypes(page, projectKey);
 
     const account = rowFor(page, "account");
-    await expect(account.getByRole("cell", { name: "1", exact: true })).toBeVisible();
+    await expect(account.getByRole("cell", { name: "1 flag", exact: true })).toBeVisible();
     await expectNoSeriousViolations(page, "the unit types with their usage counts");
     await account.getByRole("button", { name: "Actions for account" }).click();
     await page.getByRole("menuitem", { name: "Delete account" }).click();

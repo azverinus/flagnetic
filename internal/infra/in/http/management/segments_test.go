@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,6 +108,71 @@ func TestSegmentLifecycle(t *testing.T) {
 		if status != http.StatusNotFound {
 			t.Errorf("%s of a deleted segment = %d, want 404", name, status)
 		}
+	}
+}
+
+// usageLines returns each reference as "flag environment #position description",
+// "-" for a reference naming no rule, with its rule's identifier checked
+// against ids by flag and environment.
+func usageLines(t *testing.T, refs []management.Reference, ids map[string][]management.Rule) []string {
+	t.Helper()
+	out := make([]string, len(refs))
+	for i, r := range refs {
+		if r.Rule == nil {
+			out[i] = r.Key + " " + valueOr(r.Environment) + " -"
+			continue
+		}
+		rules := ids[r.Key+" "+valueOr(r.Environment)]
+		if r.Rule.Position < 1 || r.Rule.Position > len(rules) || rules[r.Rule.Position-1].Id != r.Rule.Id {
+			t.Errorf("%s %s: rule %+v names no rule at its position in %+v", r.Key, valueOr(r.Environment), r.Rule, rules)
+		}
+		out[i] = r.Key + " " + valueOr(r.Environment) + " #" + strconv.Itoa(r.Rule.Position) + " " + r.Rule.Description
+	}
+	return out
+}
+
+func TestASegmentsUsagesNameEachRuleNamingIt(t *testing.T) {
+	srv := testkit.StartServer(t)
+	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
+	p := createProject(t, admin, projectKey())
+	createSegment(t, admin, p.Key, management.SegmentCreate{Key: "beta_testers", Name: "Beta testers"})
+	createSegment(t, admin, p.Key, management.SegmentCreate{Key: "staff", Name: "Staff"})
+	stringFlag(t, admin, p.Key, "copy")
+	createFlag(t, admin, p.Key, management.FlagCreate{Key: "banner", Type: management.FlagTypeBoolean, Name: "Banner"})
+	rules := map[string][]management.Rule{}
+	rules["copy staging"] = mustPut(t, admin, p.Key, "copy", "staging", 1, management.FlagConfigurationPut{OffVariation: "a", Fallthrough: "a",
+		Rules: &[]management.RuleInput{
+			{Description: ptr("Staff first"), Conditions: conditions(inSegment("staff")), Serve: serves("c")},
+			{Description: ptr("Beta testers on recent apps"), Conditions: conditions(inSegment("staff"), inSegment("beta_testers")), Serve: serves("b")},
+			{Conditions: conditions(management.Condition{Kind: "not_in_segment", Segment: ptr("beta_testers")}), Serve: serves("a")},
+		}}).Rules
+	rules["copy production"] = mustPut(t, admin, p.Key, "copy", "production", 1, management.FlagConfigurationPut{OffVariation: "a", Fallthrough: "a",
+		Rules: &[]management.RuleInput{{Conditions: conditions(inSegment("beta_testers")), Serve: serves("b")}}}).Rules
+	rules["banner development"] = mustPut(t, admin, p.Key, "banner", "development", 1, management.FlagConfigurationPut{OffVariation: "false", Fallthrough: "false",
+		Rules: &[]management.RuleInput{{Description: ptr("Testers"), Conditions: conditions(inSegment("beta_testers")), Serve: serves("true")}}}).Rules
+	archive(t, admin, p.Key, "banner", 1)
+	want := []string{
+		"banner development #1 Testers",
+		"copy staging #2 Beta testers on recent apps",
+		"copy staging #3 ",
+		"copy production #1 ",
+	}
+
+	usages := do(admin.ListSegmentUsagesWithResponse(t.Context(), p.Key, "beta_testers"))
+	if usages.JSON200 == nil {
+		t.Fatalf("usages = %d %s", usages.StatusCode(), usages.Body)
+	}
+	if got := usageLines(t, usages.JSON200.Items, rules); !slices.Equal(got, want) {
+		t.Errorf("usages = %q, want one per rule naming the segment %q", got, want)
+	}
+
+	refused := deleteSegment(t, admin, p.Key, "beta_testers", 1)
+	pr := assertProblem(t, "deleting a used segment", refused.StatusCode(), refused.Body, http.StatusConflict, "in_use")
+	if pr.References == nil {
+		t.Fatalf("in_use without references: %s", refused.Body)
+	}
+	if got := usageLines(t, *pr.References, rules); !slices.Equal(got, want) {
+		t.Errorf("in_use references = %q, want the usages %q", got, want)
 	}
 }
 
