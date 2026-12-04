@@ -128,6 +128,13 @@ describe("how many chips fit", () => {
     expect(chipsThatFit(1000, [100, 100], 100)).toBe(2);
   });
 
+  it("measures the row with the environment in force in the last place", () => {
+    // Three short chips and the long one in force leave no room for the
+    // third beside it, which they would if the third were measured.
+    expect(chipsThatFit(430, [100, 100, 100, 100, 200], 100, 4)).toBe(2);
+    expect(chipsThatFit(430, [100, 100, 100, 100, 200], 100, 1)).toBe(3);
+  });
+
   it("keeps at least one, the environment in force", () => {
     expect(chipsThatFit(50, [100, 100], 100)).toBe(1);
   });

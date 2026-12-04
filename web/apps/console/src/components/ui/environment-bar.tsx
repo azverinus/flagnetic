@@ -30,16 +30,25 @@ const chipGap = 8;
 /**
  * How many chips fit a bar of the given width, with "More" after them
  * whenever some are left out; never fewer than one, so the environment in
- * force always shows.
+ * force always shows. `current`, the index of the environment in force,
+ * takes the last place when it falls beyond the row, so the row is
+ * measured with its width in that place.
  */
-export function chipsThatFit(available: number, chips: readonly number[], more: number): number {
-  let used = 0;
-  for (let count = 0; count < chips.length; count++) {
-    used += chips[count]! + (count > 0 ? chipGap : 0);
-    const rest = count + 1 < chips.length ? chipGap + more : 0;
-    if (used + rest > available) return Math.max(1, count);
+export function chipsThatFit(
+  available: number,
+  chips: readonly number[],
+  more: number,
+  current = -1,
+): number {
+  for (let count = chips.length; count > 1; count--) {
+    let used = chipGap * (count - 1) + (count < chips.length ? chipGap + more : 0);
+    for (let index = 0; index < count; index++) {
+      const replaced = index === count - 1 && current >= count;
+      used += chips[replaced ? current : index]!;
+    }
+    if (used <= available) return count;
   }
-  return chips.length;
+  return Math.min(1, chips.length);
 }
 
 /** The chip that opens the environments left out of the row, saying how many. */
@@ -83,13 +92,14 @@ export function EnvironmentBar({
       }
       const widths = Array.from(sizes.children, (child) => (child as HTMLElement).offsetWidth);
       const more = widths.pop() ?? 0;
-      setFits(chipsThatFit(available, widths, more));
+      const current = environments.findIndex((environment) => environment.key === value);
+      setFits(chipsThatFit(available, widths, more, current));
     };
     fit();
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
     observer?.observe(element);
     return () => observer?.disconnect();
-  }, [environments, states]);
+  }, [environments, states, value]);
 
   const count = Math.max(1, Math.min(max, fits ?? max, environments.length));
   let shown = environments.slice(0, count);
