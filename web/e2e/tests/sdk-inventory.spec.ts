@@ -16,10 +16,11 @@ async function openEnvironment(
 ) {
   await signIn(page, who);
   await page.goto(`/projects/${project}/environments/${environment}`);
-  await page.getByRole("tab", { name: tab, exact: true }).click();
-  await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  const tabs = page.getByRole("navigation", { name: "Environment" });
+  await tabs.getByRole("link", { name: tab, exact: true }).click();
+  await expect(tabs.getByRole("link", { name: tab, exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 }
 
@@ -81,7 +82,9 @@ test.describe("the SDKs tab", () => {
     await expect(js).toContainText("Client");
     await expectNoSeriousViolations(page, "the SDKs tab with SDKs");
     // The tab is another environment's too: staging's SDKs are not production's.
+    // An address written before the tabs were routes still opens the tab.
     await page.goto(`/projects/${project}/environments/production?tab=sdks`);
+    await expect(page).toHaveURL(/\/environments\/production\/sdks$/);
     await expect(
       page.getByText("SDKs appear here after their first request", { exact: false }),
     ).toBeVisible();

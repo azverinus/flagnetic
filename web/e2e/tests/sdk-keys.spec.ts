@@ -13,13 +13,34 @@ async function openKeys(
 ) {
   await signIn(page, who);
   await page.goto(`/projects/${projectKey}/environments`);
-  await page.getByRole("link", { name: environment, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/environments/${environment}$`));
-  await expect(page.getByRole("tab", { name: "SDK keys" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await page
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: environment, exact: true }) })
+    .getByRole("link")
+    .click();
+  // An environment opens on its flags; its keys are a tab of their own.
+  await expect(page).toHaveURL(new RegExp(`/environments/${environment}/flags$`));
+  const tabs = page.getByRole("navigation", { name: "Environment" });
+  await tabs.getByRole("link", { name: "SDK keys" }).click();
+  await expect(page).toHaveURL(new RegExp(`/environments/${environment}/sdk-keys$`));
+  await expect(tabs.getByRole("link", { name: "SDK keys" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
   await expect(page.getByRole("button", { name: "New SDK key" })).toBeVisible();
+}
+
+/** Chooses one action from a key's row menu, the row found by the key's name and status. */
+async function rowAction(
+  page: Page,
+  action: "Edit" | "Rotate" | "Revoke",
+  name: string,
+  status?: string,
+) {
+  await keyRow(page, name, status)
+    .getByRole("button", { name: new RegExp(`^Actions for ${name} \\(`) })
+    .click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${action} ${name} \\(`) }).click();
 }
 
 /** The row of one key in the table, by its name and, when two share it, its status. */
@@ -37,8 +58,7 @@ async function createKey(
   await page.getByRole("button", { name: "New SDK key" }).click();
   const dialog = page.getByRole("dialog", { name: "New SDK key" });
   if (kind === "Client") {
-    await dialog.getByRole("combobox", { name: "Kind" }).click();
-    await page.getByRole("option", { name: "Client" }).click();
+    await dialog.getByRole("radio", { name: /^Client/ }).check();
   }
   await dialog.getByLabel("Name").fill(name);
   for (const origin of origins) {
@@ -106,8 +126,7 @@ test.describe("creating an SDK key", () => {
 
     await page.getByRole("button", { name: "New SDK key" }).click();
     const dialog = page.getByRole("dialog", { name: "New SDK key" });
-    await dialog.getByRole("combobox", { name: "Kind" }).click();
-    await page.getByRole("option", { name: "Client" }).click();
+    await dialog.getByRole("radio", { name: /^Client/ }).check();
     await dialog.getByLabel("Name").fill("storefront");
     const origins = dialog.getByLabel("Allowed origins");
     await origins.fill("HTTPS://Shop.Example.com:443");
@@ -143,19 +162,13 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     await openKeys(page, projectKey);
     const first = await createKey(page, { kind: "Server", name: "worker" });
 
-    await page.getByRole("button", { name: /^Rotate worker/ }).click();
+    await rowAction(page, "Rotate", "worker");
     const dialog = page.getByRole("dialog", { name: "Rotate key worker" });
-    const overlap = dialog.getByRole("combobox", { name: "Keep the old key working for" });
-    // Seven days is the server's own default.
-    await expect(overlap).toContainText("7 days");
-    await overlap.click();
-    await expect(page.getByRole("option")).toHaveText([
-      "None, end the old key now",
-      "1 hour",
-      "24 hours",
-      "7 days",
-    ]);
-    await page.getByRole("option", { name: "1 hour" }).click();
+    const overlap = dialog.getByRole("group", { name: "Keep the old key working for" });
+    // Seven days, the server's own default, is offered first and chosen.
+    await expect(overlap.getByRole("radio")).toHaveCount(4);
+    await expect(overlap.getByRole("radio", { name: /^7 days/ })).toBeChecked();
+    await overlap.getByRole("radio", { name: /^1 hour/ }).check();
     await dialog.getByRole("button", { name: "Rotate key" }).click();
 
     const second = await acknowledgeValue(page, "The replacement SDK key", "fn_srv_");
@@ -164,12 +177,17 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     await expect(keyRow(page, "worker", "Rotating")).toBeVisible();
     await expect(keyRow(page, "worker", "Active")).toBeVisible();
     // A key already rotated is never rotated again.
-    await expect(
-      keyRow(page, "worker", "Rotating").getByRole("button", { name: /^Rotate/ }),
-    ).toHaveCount(0);
-    await expect(
-      keyRow(page, "worker", "Active").getByRole("button", { name: /^Rotate/ }),
-    ).toBeVisible();
+    await keyRow(page, "worker", "Rotating")
+      .getByRole("button", { name: /^Actions for worker/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: /^Revoke worker/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /^Rotate/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await keyRow(page, "worker", "Active")
+      .getByRole("button", { name: /^Actions for worker/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: /^Rotate worker/ })).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
   test("with no overlap ends the old key at once", async ({ page }) => {
@@ -177,10 +195,9 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     await openKeys(page, projectKey);
     await createKey(page, { kind: "Server", name: "batch" });
 
-    await page.getByRole("button", { name: /^Rotate batch/ }).click();
+    await rowAction(page, "Rotate", "batch");
     const dialog = page.getByRole("dialog", { name: "Rotate key batch" });
-    await dialog.getByRole("combobox", { name: "Keep the old key working for" }).click();
-    await page.getByRole("option", { name: "None, end the old key now" }).click();
+    await dialog.getByRole("radio", { name: /^None, end the old key now/ }).check();
     await dialog.getByRole("button", { name: "Rotate key" }).click();
     await acknowledgeValue(page, "The replacement SDK key", "fn_srv_");
 
@@ -199,7 +216,7 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     });
     await expect(keyRow(page, "web shop")).toContainText("http://localhost:3000");
 
-    await page.getByRole("button", { name: /^Edit web shop/ }).click();
+    await rowAction(page, "Edit", "web shop");
     const dialog = page.getByRole("dialog", { name: "Edit key web shop" });
     await dialog.getByLabel("Name").fill("storefront");
     await dialog.getByRole("button", { name: "Remove tag http://localhost:3000" }).click();
@@ -210,7 +227,7 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     await expect(renamed).not.toContainText("http://localhost:3000");
 
     // Removing the last origin lifts the restriction: it is sent as an empty list, not left out.
-    await page.getByRole("button", { name: /^Edit storefront/ }).click();
+    await rowAction(page, "Edit", "storefront");
     const again = page.getByRole("dialog", { name: "Edit key storefront" });
     await again.getByRole("button", { name: "Remove tag https://shop.example.com" }).click();
     await again.getByRole("button", { name: "Save" }).click();
@@ -223,13 +240,13 @@ test.describe("rotating, editing and revoking an SDK key", () => {
     await openKeys(page, projectKey);
     await createKey(page, { kind: "Server", name: "leaked" });
 
-    await page.getByRole("button", { name: /^Revoke leaked/ }).click();
+    await rowAction(page, "Revoke", "leaked");
     const dialog = page.getByRole("dialog", { name: "Revoke key leaked" });
     await expect(dialog).toContainText("This cannot be undone.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(keyRow(page, "leaked")).toContainText("Active");
 
-    await page.getByRole("button", { name: /^Revoke leaked/ }).click();
+    await rowAction(page, "Revoke", "leaked");
     await dialog.getByRole("button", { name: "Revoke key" }).click();
     await expect(dialog).toBeHidden();
     const row = keyRow(page, "leaked");
@@ -304,12 +321,12 @@ test.describe("accessibility", () => {
       await expectNoSeriousViolations(page, `the new SDK key dialog (${theme})`);
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: /^Edit storefront/ }).click();
+      await rowAction(page, "Edit", "storefront");
       await expect(page.getByRole("dialog", { name: "Edit key storefront" })).toBeVisible();
       await expectNoSeriousViolations(page, `the edit dialog (${theme})`);
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: /^Rotate backend/ }).click();
+      await rowAction(page, "Rotate", "backend");
       await expect(page.getByRole("dialog", { name: "Rotate key backend" })).toBeVisible();
       await expectNoSeriousViolations(page, `the rotate dialog (${theme})`);
       await page.getByRole("dialog").getByRole("button", { name: "Rotate key" }).click();
@@ -317,7 +334,7 @@ test.describe("accessibility", () => {
       await expectNoSeriousViolations(page, `the value dialog (${theme})`);
       await acknowledgeValue(page, "The replacement SDK key", "fn_srv_");
 
-      await page.getByRole("button", { name: /^Revoke storefront/ }).click();
+      await rowAction(page, "Revoke", "storefront");
       await expect(page.getByRole("dialog", { name: "Revoke key storefront" })).toBeVisible();
       await expectNoSeriousViolations(page, `the revoke dialog (${theme})`);
     });
