@@ -203,6 +203,18 @@ In the console, **Stale flags** in the project navigation, also linked from the 
 
 Every list behind a figure needs `project.read`, so every figure is present. The answer costs a bounded number of queries whatever the number of flags. A project also carries `flag_count` (flags not archived) and `environment_count` beside `member_count`, in `GET /projects` and `GET /projects/{project}`, and an environment its `created_at`.
 
+### Environments in the console
+
+**Settings › Environments** lists the project's environments in their order: name, key, protection, the SDK keys accepted now and the day each was created, with a count of the environments and of the protected ones under the table. A row's name opens the environment's page; its menu renames the environment or deletes it, typing its key (a protected one only once unprotected, the menu saying so). **New environment** asks for a key, a name and whether it starts **Protected**, a switch members without `environment.protect` see disabled with what it takes; creating it gives every flag a configuration there, switched off. A protected one is created and then protected; should the protection be refused, the new environment is deleted again and the refusal shown in the dialog, so none is left serving unprotected.
+
+An environment's page has a header with its name, then its key (with a copy button), its protection, the flags on there out of the project's flags not archived, the SDKs seen there in the past 24 hours and when its ruleset last changed, with **Download ruleset** beside it, a dialog saying what the document is before it saves it. The key in the breadcrumb opens a searchable list of the project's environments, to move to another on the same tab. The tabs, each its own address, are:
+
+- **Flags**: the project's flags with their state there, filtered by text, state, type, owner and tag (kept in the address), each opening on its Targeting tab in this environment. In an environment that is not protected each row has a switch, for a member holding `flag_configuration.update`, that switches the flag on or off there under the configuration's version, as the Targeting tab does; a protected environment says that flags are switched through a change request and has no switch.
+- **Experiments**: the experiments a rule there serves, with their status, flag and expected end, an overdue or alerting one marked.
+- **SDKs**: [the SDK inventory](sdks/keys.md#which-sdks-use-an-environment) of the environment.
+- **SDK keys**: [its SDK keys](sdks/keys.md#in-the-console).
+- **Settings**: its name, its [protection](governance.md#protected-environments), its ruleset's version with its download, and its deletion.
+
 ## Trying a configuration
 
 `POST /environments/{environment}/evaluate` evaluates flags for a context as the environment's SDKs would, with the full reason of each result: the served value and variation, the reason, the rule that served, an error code, and for a rollout the unit's bucket and the rollout's salt. It evaluates every flag that is not archived, or those `flags` names. With a `draft` (`{flag, configuration}`) it evaluates that flag's unsaved configuration in place of its saved one, validated as a replace would be and never stored. It answers the environment's `ruleset_version` beside the results (every write that changes a ruleset moves its version to the greater of the previous version plus one and the server clock in milliseconds, so versions only increase and a version is never handed out twice, even after a database failover or restore that lost recent writes), needs only `project.read`, and records no exposure.

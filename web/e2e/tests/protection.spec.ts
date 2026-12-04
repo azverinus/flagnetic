@@ -26,7 +26,7 @@ test.describe("protected environments", () => {
     await expect(row("production")).toContainText("Protected");
     await expect(row("staging")).not.toContainText("Protected");
 
-    await page.goto(`/projects/${project}/environments/staging`);
+    await page.goto(`/projects/${project}/environments/staging/settings`);
     const toggle = page.getByRole("switch", { name: "Protected" });
     await expect(toggle).not.toBeChecked();
     await toggle.click();
@@ -36,7 +36,7 @@ test.describe("protected environments", () => {
     await expect(page.getByText("Staging is protected.")).toBeVisible();
     await expect(toggle).toBeChecked();
 
-    await page.goto(`/projects/${project}/environments/production`);
+    await page.goto(`/projects/${project}/environments/production/settings`);
     await page.getByRole("switch", { name: "Protected" }).click();
     await page
       .getByRole("dialog", { name: "Stop protecting Production" })
@@ -67,7 +67,7 @@ test.describe("protected environments", () => {
 
   test("a viewer sees the switch disabled, with what it takes", async ({ page }) => {
     await signIn(page, viewer);
-    await page.goto(`/projects/${seededProject.key}/environments/production`);
+    await page.goto(`/projects/${seededProject.key}/environments/production/settings`);
 
     const toggle = page.getByRole("switch", { name: "Protected" });
     await expect(toggle).toBeDisabled();
@@ -83,7 +83,7 @@ test.describe("protected environments", () => {
       await useTheme(page, theme);
       const project = await seedProject(`protect-axe-${theme}`);
       await signIn(page);
-      await page.goto(`/projects/${project}/environments/production`);
+      await page.goto(`/projects/${project}/environments/production/settings`);
       await expect(page.getByRole("switch", { name: "Protected" })).toBeChecked();
       await expectNoSeriousViolations(page, `a protected environment (${theme})`);
     });
@@ -121,7 +121,7 @@ test.describe("the kill switch in a protected environment", () => {
     await unprotectProduction(project);
     await writeConfiguration(project, "payments_v2", "production", () => ({ on: true }));
     await signIn(page);
-    await page.goto(`/projects/${project}/environments/production`);
+    await page.goto(`/projects/${project}/environments/production/settings`);
     await page.getByRole("switch", { name: "Protected" }).click();
     await page
       .getByRole("dialog", { name: "Protect Production" })

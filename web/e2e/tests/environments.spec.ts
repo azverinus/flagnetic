@@ -24,6 +24,14 @@ async function openEnvironments(page: Page, projectKey: string, who: Credentials
 const environmentRow = (page: Page, key: string) =>
   page.getByRole("row").filter({ has: page.getByRole("cell", { name: key, exact: true }) });
 
+/** Opens the row's menu of one environment and returns its item named `action key`. */
+async function rowAction(page: Page, action: "Rename" | "Delete", key: string) {
+  await environmentRow(page, key)
+    .getByRole("button", { name: `Actions for ${key}` })
+    .click();
+  return page.getByRole("menuitem", { name: `${action} ${key}` });
+}
+
 test.describe("environments", () => {
   test("renames staging while its key stays", async ({ page }) => {
     const projectKey = await seedProject("environments-rename");
@@ -32,7 +40,7 @@ test.describe("environments", () => {
     const staging = environmentRow(page, "staging");
     await expect(staging).toContainText("Staging");
 
-    await staging.getByRole("button", { name: "Rename staging" }).click();
+    await (await rowAction(page, "Rename", "staging")).click();
     const rename = page.getByRole("dialog", { name: "Rename staging" });
     await rename.getByLabel("Name").fill("Pre-production");
     await rename.getByRole("button", { name: "Save" }).click();
@@ -77,9 +85,7 @@ test.describe("environments", () => {
 
     // Down to one, so the last delete meets the server's refusal.
     for (const doomed of ["development", "staging", "production"]) {
-      await environmentRow(page, doomed)
-        .getByRole("button", { name: `Delete ${doomed}` })
-        .click();
+      await (await rowAction(page, "Delete", doomed)).click();
       const confirm = page.getByRole("dialog", { name: `Delete ${doomed}` });
       // Deleting an environment cannot be taken back, so it asks for the key.
       await expect(confirm.getByRole("button", { name: "Delete environment" })).toBeDisabled();
@@ -89,7 +95,7 @@ test.describe("environments", () => {
       await expect(environmentRow(page, doomed)).toHaveCount(0);
     }
 
-    await environmentRow(page, "sandbox").getByRole("button", { name: "Delete sandbox" }).click();
+    await (await rowAction(page, "Delete", "sandbox")).click();
     const last = page.getByRole("dialog", { name: "Delete sandbox" });
     await last.getByLabel("Type sandbox to confirm").fill("sandbox");
     await last.getByRole("button", { name: "Delete environment" }).click();
@@ -108,12 +114,15 @@ test.describe("environments", () => {
     const projectKey = await seedProject("environments-protected");
     await openEnvironments(page, projectKey);
 
-    const remove = environmentRow(page, "production").getByRole("button", {
-      name: "Delete production",
-    });
+    const remove = await rowAction(page, "Delete", "production");
     await expect(remove).toHaveAttribute("aria-disabled", "true");
+    await expect(remove).toHaveAccessibleDescription(
+      "A protected environment cannot be deleted: stop protecting it first.",
+    );
     await remove.click({ force: true });
     await expect(page.getByRole("dialog", { name: "Delete production" })).toHaveCount(0);
+    // The refused item leaves the menu open; closing it shows the row again.
+    await page.keyboard.press("Escape");
     await expect(environmentRow(page, "production")).toBeVisible();
   });
 });
@@ -139,7 +148,7 @@ test.describe("an environment someone else changed meanwhile", () => {
   test("a rename shows their change in the dialog and reloads it on request", async ({ page }) => {
     const projectKey = await seedProject("environments-conflict");
     await openEnvironments(page, projectKey);
-    await environmentRow(page, "staging").getByRole("button", { name: "Rename staging" }).click();
+    await (await rowAction(page, "Rename", "staging")).click();
     const rename = page.getByRole("dialog", { name: "Rename staging" });
     await rename.getByLabel("Name").fill("Mine");
 
@@ -175,8 +184,7 @@ test.describe("what a role may do with environments", () => {
     await expect(create).toHaveAccessibleDescription(
       "Needs the permission to manage environments, held by Owner and Maintainer.",
     );
-    await expect(staging.getByRole("button", { name: "Rename staging" })).toHaveCount(0);
-    await expect(staging.getByRole("button", { name: "Delete staging" })).toHaveCount(0);
+    await expect(staging.getByRole("button", { name: "Actions for staging" })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Actions" })).toHaveCount(0);
   });
 });
@@ -201,13 +209,16 @@ test.describe("accessibility", () => {
     const projectKey = await seedProject("environments-focus");
     await openEnvironments(page, projectKey);
 
-    const remove = environmentRow(page, "staging").getByRole("button", { name: "Delete staging" });
-    await remove.click();
+    const actions = environmentRow(page, "staging").getByRole("button", {
+      name: "Actions for staging",
+    });
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Delete staging" }).click();
     await expect(page.getByRole("dialog", { name: "Delete staging" })).toBeVisible();
 
     await page.keyboard.press("Escape");
 
     await expect(page.getByRole("dialog", { name: "Delete staging" })).toHaveCount(0);
-    await expect(remove).toBeFocused();
+    await expect(actions).toBeFocused();
   });
 });

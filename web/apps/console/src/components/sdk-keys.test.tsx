@@ -63,6 +63,16 @@ function renderKeys() {
 
 beforeEach(() => activateForTests("en"));
 
+/** Opens a key's row menu and chooses one of its actions. */
+async function chooseRowAction(
+  user: ReturnType<typeof userEvent.setup>,
+  row: string,
+  action: string,
+) {
+  await user.click(await screen.findByRole("button", { name: `Actions for ${row}` }));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
+}
+
 describe("the SDK keys of an environment", () => {
   it("list each key with its kind, key ID, status, use, expiry and origins, and no value", async () => {
     serve(["project.read", "sdk_key.manage"], () => [
@@ -92,8 +102,14 @@ describe("the SDK keys of an environment", () => {
     expect(rotating).toHaveTextContent("Rotating");
     expect(rotating).toHaveTextContent("Any origin");
     // A rotating key is changed or revoked, but not rotated again.
-    expect(within(rotating).queryByRole("button", { name: /^Rotate/ })).toBeNull();
-    expect(within(rotating).getByRole("button", { name: /^Revoke/ })).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(
+        within(rotating).getByRole("button", { name: "Actions for old storefront (zZ9yY8xX)" }),
+      );
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: /^Rotate/ })).toBeNull();
+    expect(within(menu).getByRole("menuitem", { name: /^Revoke/ })).toBeInTheDocument();
   });
 
   it("offer no action on an expired or revoked key", async () => {
@@ -103,7 +119,7 @@ describe("the SDK keys of an environment", () => {
     ]);
     renderKeys();
     await screen.findByRole("row", { name: /checkout backend/ });
-    expect(screen.queryAllByRole("button", { name: /^(Edit|Rotate|Revoke) / })).toHaveLength(0);
+    expect(screen.queryAllByRole("button", { name: /^Actions for / })).toHaveLength(0);
   });
 
   it("show a viewer the keys, with the new key action disabled and the reason", async () => {
@@ -115,7 +131,7 @@ describe("the SDK keys of an environment", () => {
     expect(create).toHaveAccessibleDescription(
       "Needs the permission to manage SDK keys, held by Maintainer.",
     );
-    expect(screen.queryByRole("button", { name: /^Rotate / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Actions for / })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).toBeNull();
   });
 
@@ -134,8 +150,7 @@ describe("the SDK keys of an environment", () => {
 
     // A server key takes no origins.
     expect(within(dialog).queryByLabelText("Allowed origins")).toBeNull();
-    await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    await user.click(await screen.findByRole("option", { name: "Client" }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Client/ }));
     await user.type(within(dialog).getByLabelText("Name"), "storefront");
     await user.type(
       within(dialog).getByLabelText("Allowed origins"),
@@ -178,8 +193,7 @@ describe("the SDK keys of an environment", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "New SDK key" }));
     const dialog = await screen.findByRole("dialog", { name: "New SDK key" });
-    await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    await user.click(await screen.findByRole("option", { name: "Client" }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Client/ }));
     await user.type(within(dialog).getByLabelText("Name"), "storefront");
     await user.type(within(dialog).getByLabelText("Allowed origins"), "shop.example.com{Enter}");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
@@ -196,11 +210,9 @@ describe("the SDK keys of an environment", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "New SDK key" }));
     const dialog = await screen.findByRole("dialog", { name: "New SDK key" });
-    await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    await user.click(await screen.findByRole("option", { name: "Client" }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Client/ }));
     await user.type(within(dialog).getByLabelText("Allowed origins"), "shop.example.com{Enter}");
-    await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    await user.click(await screen.findByRole("option", { name: "Server" }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Server/ }));
     await user.type(within(dialog).getByLabelText("Name"), "checkout backend");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
@@ -262,24 +274,24 @@ describe("the SDK keys of an environment", () => {
     });
     renderKeys();
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Rotate checkout backend (aB3dE5fG)" }),
+    await chooseRowAction(
+      user,
+      "checkout backend (aB3dE5fG)",
+      "Rotate checkout backend (aB3dE5fG)",
     );
     const dialog = await screen.findByRole("dialog", { name: "Rotate key checkout backend" });
-    // Seven days is offered first, as the server's own default.
-    expect(
-      within(dialog).getByRole("combobox", { name: "Keep the old key working for" }),
-    ).toHaveTextContent("7 days");
-    await user.click(
-      within(dialog).getByRole("combobox", { name: "Keep the old key working for" }),
-    );
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "None, end the old key now",
-      "1 hour",
-      "24 hours",
-      "7 days",
+    // Seven days is offered first and chosen, as the server's own default.
+    const overlaps = within(
+      within(dialog).getByRole("group", { name: "Keep the old key working for" }),
+    ).getAllByRole("radio");
+    expect(overlaps.map((radio) => radio.getAttribute("value"))).toEqual([
+      "7d",
+      "24h",
+      "1h",
+      "none",
     ]);
-    await user.click(screen.getByRole("option", { name: "1 hour" }));
+    expect(within(dialog).getByRole("radio", { name: /^7 days/ })).toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /^1 hour/ }));
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "The replacement SDK key" });
@@ -295,7 +307,7 @@ describe("the SDK keys of an environment", () => {
     });
     renderKeys();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Edit storefront (hJ7kL9mN)" }));
+    await chooseRowAction(user, "storefront (hJ7kL9mN)", "Edit storefront (hJ7kL9mN)");
     const dialog = await screen.findByRole("dialog", { name: "Edit key storefront" });
     await user.click(
       within(dialog).getByRole("button", { name: "Remove tag https://shop.example.com" }),
@@ -317,9 +329,7 @@ describe("the SDK keys of an environment", () => {
     });
     renderKeys();
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Edit checkout backend (aB3dE5fG)" }),
-    );
+    await chooseRowAction(user, "checkout backend (aB3dE5fG)", "Edit checkout backend (aB3dE5fG)");
     const dialog = await screen.findByRole("dialog", { name: "Edit key checkout backend" });
     expect(within(dialog).queryByLabelText("Allowed origins")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -344,8 +354,10 @@ describe("the SDK keys of an environment", () => {
     );
     renderKeys();
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Revoke checkout backend (aB3dE5fG)" }),
+    await chooseRowAction(
+      user,
+      "checkout backend (aB3dE5fG)",
+      "Revoke checkout backend (aB3dE5fG)",
     );
     const dialog = await screen.findByRole("dialog", { name: "Revoke key checkout backend" });
     expect(server.requests.some((r) => r.method === "DELETE")).toBe(false);
