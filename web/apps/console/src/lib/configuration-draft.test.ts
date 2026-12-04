@@ -71,6 +71,37 @@ describe("a draft", () => {
     expect(isDraftDirty({ ...state, draft: { ...state.draft, overrides: [] } }, types)).toBe(true);
   });
 
+  it("is clean when its prerequisites and overrides differ only in order, as the change count reads them", () => {
+    const state = start(
+      configuration({
+        prerequisites: [
+          { flag: "a", variation: "on" },
+          { flag: "b", variation: "on" },
+        ],
+        overrides: [
+          {
+            unit_type: "user",
+            unit_id: "qa-7",
+            variation: "treatment",
+            note: null,
+            added_by: null,
+          },
+          { unit_type: "user", unit_id: "qa-8", variation: "control", note: null, added_by: null },
+        ],
+      }),
+    );
+    const reordered = {
+      ...state,
+      draft: {
+        ...state.draft,
+        prerequisites: [...state.draft.prerequisites].reverse(),
+        overrides: [...state.draft.overrides].reverse(),
+      },
+    };
+    expect(changeCount(reordered, types)).toBe(0);
+    expect(isDraftDirty(reordered, types)).toBe(false);
+  });
+
   it("saves the whole configuration as drafted, overrides without their authors", () => {
     const state = start(configuration({ on: true }));
     const put = configurationPutOf(

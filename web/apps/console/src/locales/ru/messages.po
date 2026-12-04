@@ -2406,6 +2406,10 @@ msgstr "Клонировать эксперимент"
 msgid "Close"
 msgstr "Закрыть"
 
+#: src/components/tester-sheet.tsx
+msgid "Close the tester"
+msgstr "Закрыть тестер"
+
 #: src/components/schedule-failure-notice.tsx
 msgid "Code"
 msgstr "Код"
@@ -8743,8 +8747,8 @@ msgid "Targeting below applies to <0>{name}</0> only."
 msgstr "Таргетинг ниже действует только в <0>{name}</0>."
 
 #: src/components/configuration-editor.tsx
-msgid "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved."
-msgstr "Таргетинг скопирован из <0>{copied}</0> и ещё не сохранён; его rollout’ы получат новые соли при сохранении."
+msgid "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved. To keep their salts, use Copy configuration from… in the flag's menu."
+msgstr "Таргетинг скопирован из <0>{copied}</0> и ещё не сохранён; его rollout’ы получат новые соли при сохранении. Чтобы сохранить соли, используйте «Скопировать конфигурацию из…» в меню флага."
 
 #: src/components/scim-tokens.tsx
 msgid "Tell the identity provider"

@@ -608,7 +608,7 @@ describe("the Targeting tab", () => {
 
     expect(await screen.findByRole("region", { name: "Rule 1" })).toBeVisible();
     expect(screen.getByText(/Targeting copied from/)).toHaveTextContent(
-      "Targeting copied from Development, not saved yet; its rollouts get new salts when saved.",
+      "Targeting copied from Development, not saved yet; its rollouts get new salts when saved. To keep their salts, use Copy configuration from… in the flag's menu.",
     );
     expect(writes).toEqual([]);
   });
@@ -630,6 +630,25 @@ describe("the Targeting tab", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe(path("/history")));
     expect(writes).toHaveLength(1);
+  });
+
+  it("shows the other environment's targeting after switching from a clean draft", async () => {
+    // Every configuration here is at version 3: what the page shows after
+    // the switch has to follow the environment, not the version.
+    targeting();
+    const { router } = await renderRoute(path("/targeting?environment=development"));
+    const actor = userEvent.setup();
+
+    expect(await screen.findByRole("region", { name: "Rule 1" })).toBeVisible();
+    await actor.click(screen.getByRole("button", { name: /Staging/ }));
+
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ environment: "staging" }),
+    );
+    expect(
+      await screen.findByRole("switch", { name: "checkout.new-flow on in Staging" }),
+    ).not.toBeChecked();
+    expect(screen.queryByRole("region", { name: "Rule 1" })).toBeNull();
   });
 
   it("asks before switching environment, and stays on Keep editing", async () => {

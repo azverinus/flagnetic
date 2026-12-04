@@ -31,4 +31,15 @@ describe("the sheet", () => {
     expect(sheet).toHaveClass("w-full", "max-w-3xl");
     expect(sheet).not.toHaveClass("max-w-md");
   });
+
+  it("names its close button as asked, else Close", () => {
+    renderWithProviders(
+      <Sheet open onOpenChange={() => {}} title="Tester" closeLabel="Close the tester">
+        <p>Body</p>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole("button", { name: "Close the tester" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
 });

@@ -228,14 +228,21 @@ export function OverridesCard({
             exists={(key) => overrides.some((override) => override.key === key)}
             onCancel={() => setAdding(false)}
             onAdd={(added) => {
+              // An override the same as the saved one for its unit is that
+              // saved override again, with who added it, rather than an
+              // unsaved one written by nobody yet.
+              const before = saved.find((override) => unitKey(override) === added.key);
+              const next =
+                before && pinned(before) === pinned(added) ? overrideDraft(before) : added;
               // A unit holds one override at most: a new one for the same
-              // unit takes the old one's place.
+              // unit takes the old one's place, and one the draft removed
+              // goes back to the place it held.
               const at = overrides.findIndex((override) => override.key === added.key);
-              onChange(
-                at >= 0
-                  ? overrides.map((override, index) => (index === at ? added : override))
-                  : [...overrides, added],
-              );
+              const gone = removed.find(({ override }) => unitKey(override) === added.key);
+              const placed = [...overrides];
+              if (at >= 0) placed[at] = next;
+              else placed.splice(gone ? Math.min(gone.at, placed.length) : placed.length, 0, next);
+              onChange(placed);
               setAdding(false);
             }}
           />

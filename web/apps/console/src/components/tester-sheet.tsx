@@ -138,6 +138,7 @@ export function TesterSheet({ open, onOpenChange, ...props }: TesterSheetProps) 
       onOpenChange={onOpenChange}
       size="wide"
       title={t`Evaluate for context`}
+      closeLabel={t`Close the tester`}
       description={<Trans>In {name}, as the server evaluates the flag.</Trans>}
     >
       {open ? <Tester {...props} /> : null}

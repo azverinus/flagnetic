@@ -90,6 +90,7 @@ function CopyTargetingForm({
 
   return (
     <DialogForm
+      dirty={from !== undefined || overrides}
       onSubmit={submit}
       onCancel={onCancel}
       submitLabel={<Trans>Copy into the draft</Trans>}

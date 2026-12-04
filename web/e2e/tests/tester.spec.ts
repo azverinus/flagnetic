@@ -88,7 +88,7 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
     await expect(tester).toBeVisible();
   };
   const close = async () => {
-    await tester.getByRole("button", { name: "Close", exact: true }).click();
+    await tester.getByRole("button", { name: "Close the tester" }).click();
     await expect(tester).toBeHidden();
   };
 

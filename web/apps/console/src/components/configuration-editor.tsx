@@ -562,7 +562,8 @@ export function ConfigurationEditor({
             {" "}
             <Trans>
               Targeting copied from <span className="font-medium text-foreground">{copied}</span>,
-              not saved yet; its rollouts get new salts when saved.
+              not saved yet; its rollouts get new salts when saved. To keep their salts, use Copy
+              configuration from… in the flag&apos;s menu.
             </Trans>
           </>
         ) : null}

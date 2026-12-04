@@ -91,6 +91,21 @@ describe("the overrides card", () => {
     ]);
   });
 
+  it("puts a removed override added again unchanged back in its place, with who added it", async () => {
+    const removed = { override: saved[0]!, at: 0 };
+    const props = renderCard({ overrides: [overrideDraft(saved[1]!)], removed: [removed] });
+    await userEvent.click(screen.getByRole("button", { name: "Add override" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add override" });
+    await userEvent.type(within(dialog).getByLabelText("Unit ID"), "qa-7");
+    await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "QA lead");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add override" }));
+
+    expect(props.onChange).toHaveBeenCalledWith([
+      overrideDraft(saved[0]!),
+      overrideDraft(saved[1]!),
+    ]);
+  });
+
   it("marks an override not saved yet", () => {
     renderCard({
       overrides: [

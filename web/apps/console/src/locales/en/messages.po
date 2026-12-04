@@ -2406,6 +2406,10 @@ msgstr "Clone experiment"
 msgid "Close"
 msgstr "Close"
 
+#: src/components/tester-sheet.tsx
+msgid "Close the tester"
+msgstr "Close the tester"
+
 #: src/components/schedule-failure-notice.tsx
 msgid "Code"
 msgstr "Code"
@@ -8743,8 +8747,8 @@ msgid "Targeting below applies to <0>{name}</0> only."
 msgstr "Targeting below applies to <0>{name}</0> only."
 
 #: src/components/configuration-editor.tsx
-msgid "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved."
-msgstr "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved."
+msgid "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved. To keep their salts, use Copy configuration from… in the flag's menu."
+msgstr "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved. To keep their salts, use Copy configuration from… in the flag's menu."
 
 #: src/components/scim-tokens.tsx
 msgid "Tell the identity provider"

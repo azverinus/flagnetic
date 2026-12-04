@@ -129,9 +129,32 @@ function differing(a: Owned, b: Owned): Array<keyof Owned> {
   );
 }
 
-/** Whether the draft differs from the configuration it is based on. */
+/**
+ * Whether the draft differs from the configuration it is based on. The
+ * prerequisites and overrides are compared as sets, by the flag and the
+ * unit each names, as the change count and a change request's diff read
+ * them: a removed one added back unchanged lands at the end of its list,
+ * and that alone is no change to save or to warn about.
+ */
 export function isDraftDirty(state: EditorState, types: AttributeTypes): boolean {
-  return fingerprint(owned(state.base, types)) !== fingerprint(ownedOf(state.draft, types));
+  return (
+    fingerprint(unordered(owned(state.base, types))) !==
+    fingerprint(unordered(ownedOf(state.draft, types)))
+  );
+}
+
+function unordered(configuration: Owned): Owned {
+  const by =
+    <T>(key: (item: T) => string) =>
+    (a: T, b: T) =>
+      key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+  return {
+    ...configuration,
+    prerequisites: [...configuration.prerequisites].sort(
+      by((prerequisite: Prerequisite) => prerequisite.flag),
+    ),
+    overrides: [...configuration.overrides].sort(by(unitKey)),
+  };
 }
 
 /** The replace a save sends: the whole configuration as drafted. */
