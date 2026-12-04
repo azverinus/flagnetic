@@ -102,9 +102,11 @@ describe("the SDK keys of an environment", () => {
     expect(rotating).toHaveTextContent("Rotating");
     expect(rotating).toHaveTextContent("Any origin");
     // A rotating key is changed or revoked, but not rotated again.
-    await userEvent.setup().click(
-      within(rotating).getByRole("button", { name: "Actions for old storefront (zZ9yY8xX)" }),
-    );
+    await userEvent
+      .setup()
+      .click(
+        within(rotating).getByRole("button", { name: "Actions for old storefront (zZ9yY8xX)" }),
+      );
     const menu = await screen.findByRole("menu");
     expect(within(menu).queryByRole("menuitem", { name: /^Rotate/ })).toBeNull();
     expect(within(menu).getByRole("menuitem", { name: /^Revoke/ })).toBeInTheDocument();
@@ -272,7 +274,11 @@ describe("the SDK keys of an environment", () => {
     });
     renderKeys();
     const user = userEvent.setup();
-    await chooseRowAction(user, "checkout backend (aB3dE5fG)", "Rotate checkout backend (aB3dE5fG)");
+    await chooseRowAction(
+      user,
+      "checkout backend (aB3dE5fG)",
+      "Rotate checkout backend (aB3dE5fG)",
+    );
     const dialog = await screen.findByRole("dialog", { name: "Rotate key checkout backend" });
     // Seven days is offered first and chosen, as the server's own default.
     const overlaps = within(
@@ -348,7 +354,11 @@ describe("the SDK keys of an environment", () => {
     );
     renderKeys();
     const user = userEvent.setup();
-    await chooseRowAction(user, "checkout backend (aB3dE5fG)", "Revoke checkout backend (aB3dE5fG)");
+    await chooseRowAction(
+      user,
+      "checkout backend (aB3dE5fG)",
+      "Revoke checkout backend (aB3dE5fG)",
+    );
     const dialog = await screen.findByRole("dialog", { name: "Revoke key checkout backend" });
     expect(server.requests.some((r) => r.method === "DELETE")).toBe(false);
     await user.click(within(dialog).getByRole("button", { name: "Revoke key" }));
