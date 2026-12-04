@@ -15,7 +15,7 @@ The production environment of a project created from this release on starts prot
 
 SDKs read the protection from their ruleset and evaluate answers (`environment.protected`), and a server SDK ignores local overrides in a protected environment. Protecting or unprotecting an environment moves its ruleset version, so SDKs learn it at once.
 
-In the console, an environment's page has a **Protected** switch, which asks for confirmation naming what changes; members without `environment.protect` see it disabled with what it takes. A protected environment is marked wherever the console shows it, and a list to choose an environment from names it "Production (protected)".
+In the console, an environment's **Settings** tab has a **Protected** switch, which asks for confirmation naming what changes, and **New environment** can create an environment protected from the start; members without `environment.protect` see both disabled with what it takes. A protected environment is marked wherever the console shows it, and a list to choose an environment from names it "Production (protected)".
 
 ### What protection refuses
 
