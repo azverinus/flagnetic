@@ -6,12 +6,26 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useReturnFocus } from "@/lib/return-focus";
 
+/**
+ * How wide a sheet is: `md` (28rem) for one row's form, `wide` (48rem)
+ * for work that reads as a table beside the page, such as the tester's
+ * answers in every environment or an audit entry's changes. Each stays
+ * inside a phone's width.
+ */
+export type SheetSize = "md" | "wide";
+
+const widths: Record<SheetSize, string> = {
+  md: "max-w-md",
+  wide: "max-w-3xl",
+};
+
 export type SheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The sheet's accessible name, rendered as its heading. */
   title: string;
   description?: ReactNode;
+  size?: SheetSize;
   className?: string;
   children: ReactNode;
 };
@@ -20,7 +34,15 @@ export type SheetProps = {
  * A panel sliding in from the right edge, for work beside the page, such
  * as editing one row of a table: a modal dialog in every other respect.
  */
-export function Sheet({ open, onOpenChange, title, description, className, children }: SheetProps) {
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  size = "md",
+  className,
+  children,
+}: SheetProps) {
   const { t } = useLingui();
   const focus = useReturnFocus();
   return (
@@ -30,7 +52,8 @@ export function Sheet({ open, onOpenChange, title, description, className, child
         <DialogPrimitive.Content
           {...focus}
           className={cn(
-            "fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col gap-4 overflow-y-auto border-l bg-background p-6 text-foreground shadow-lg",
+            "fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col gap-4 overflow-y-auto border-l bg-background p-6 text-foreground shadow-lg",
+            widths[size],
             className,
           )}
         >

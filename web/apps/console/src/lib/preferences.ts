@@ -51,8 +51,9 @@ export function rememberLastProject(project: string): void {
 }
 
 /**
- * The key of the environment this browser showed last in a project's
- * flags list, which the list opens in again; each project keeps its own.
+ * The key of the environment this browser showed last in a project, which
+ * its flags list, flags and environment pages open in again when the
+ * address names none; each project keeps its own.
  */
 export function lastEnvironment(project: string): string | null {
   return readStored(keys.lastEnvironment(project));

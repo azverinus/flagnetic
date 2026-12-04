@@ -78,14 +78,9 @@ export function LeaveGuard({
     if (!onSave || blocker.status !== "blocked") return;
     const { proceed, reset } = blocker;
     setSaving(true);
-    let saved = false;
-    try {
-      saved = await onSave();
-    } catch {
-      saved = false;
-    } finally {
-      setSaving(false);
-    }
+    // A save that throws did not go through, as one that answers false.
+    const saved = await onSave().catch(() => false);
+    setSaving(false);
     if (saved) proceed();
     else reset();
   };
