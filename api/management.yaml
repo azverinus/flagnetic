@@ -3169,7 +3169,8 @@ paths:
       summary: The project's experiments
       description: |
         The project's experiments by key in byte order (capitals before
-        lower case). Every filter given applies; `status`, `flag`, `owner`
+        lower case). Every filter given applies; `q` matches the key or the
+        name; `status`, `flag`, `owner`
         and `tag` each take up to 50 values, repeating the parameter, and
         list the experiments matching any of them. Archived experiments are
         left out unless `include_archived` is true or `status` names
@@ -3179,6 +3180,13 @@ paths:
       x-permission: project.read
       tags: [experiments]
       parameters:
+        - name: q
+          in: query
+          description: |
+            Text the experiment's key or name contains, ignoring case; `%`,
+            `_` and `\` stand for themselves.
+          schema:
+            type: string
         - name: status
           in: query
           description: Lists the experiments in one of these statuses.
@@ -3328,6 +3336,31 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Invalid"
+  /projects/{project}/experiment-tags:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    get:
+      operationId: listExperimentTags
+      summary: The tags the project's experiments carry
+      description: |
+        Every tag an experiment of the project carries, archived ones
+        included, each once, in byte order (capitals before lower case):
+        the values the `tag` filter of the experiments list can take.
+      x-permission: project.read
+      tags: [experiments]
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExperimentTagList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /projects/{project}/experiments/{experiment}:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -10816,6 +10849,15 @@ components:
           type: integer
           minimum: 0
           description: How many experiments the filters list, on every page; the cursor does not change it.
+    ExperimentTagList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+          description: Every tag the project's experiments carry, each once, in byte order.
     ExperimentCreate:
       type: object
       required: [key, name, flag, unit_type, variations]

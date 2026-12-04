@@ -4,50 +4,49 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { activateForTests } from "@/test/render";
 
 import {
-  exposureEnvironment,
+  resultsEnvironment,
+  resultsEnvironments,
   shareText,
   timelineDays,
   unitIdIssue,
-  validateExperimentSearch,
+  validateExperimentResultsSearch,
 } from "./experiment-health";
 
 beforeAll(() => activateForTests("en"));
 
-describe("the environment whose exposures open first", () => {
+describe("the environments the Results tab offers", () => {
   const environments = ["development", "staging", "production"];
 
-  it("is the one asked for when the project has it", () => {
-    expect(exposureEnvironment(environments, ["production"], "staging")).toBe("staging");
-  });
-
-  it("is the first environment holding the experiment otherwise", () => {
-    expect(exposureEnvironment(environments, ["production", "staging"], undefined)).toBe(
+  it("are those holding the experiment, in the project's order", () => {
+    expect(resultsEnvironments(environments, ["production", "development"])).toEqual([
+      "development",
       "production",
-    );
-    expect(exposureEnvironment(environments, ["production"], "gone")).toBe("production");
+    ]);
   });
 
-  it("is the project's first when no environment holds it", () => {
-    expect(exposureEnvironment(environments, [], undefined)).toBe("development");
-    // A holding environment the project no longer lists is passed over.
-    expect(exposureEnvironment(environments, ["gone"], undefined)).toBe("development");
+  it("are every environment when none holds it, or only ones the project lost", () => {
+    expect(resultsEnvironments(environments, [])).toEqual(environments);
+    expect(resultsEnvironments(environments, ["gone"])).toEqual(environments);
   });
 
-  it("is none in a project without environments", () => {
-    expect(exposureEnvironment([], [], "staging")).toBeUndefined();
+  it("open the one asked for among them, else the first", () => {
+    expect(resultsEnvironment(["staging", "production"], "production")).toBe("production");
+    expect(resultsEnvironment(["staging", "production"], "development")).toBe("staging");
+    expect(resultsEnvironment([], "staging")).toBeUndefined();
   });
 });
 
-describe("the address of an experiment's page", () => {
-  it("keeps an environment named", () => {
-    expect(validateExperimentSearch({ environment: " staging " })).toEqual({
+describe("the address of an experiment's results", () => {
+  it("keeps an environment named and a range other than the default", () => {
+    expect(validateExperimentResultsSearch({ environment: " staging ", days: "7" })).toEqual({
       environment: "staging",
+      days: 7,
     });
   });
 
   it("drops anything else", () => {
-    expect(validateExperimentSearch({ environment: "", tab: "x" })).toEqual({});
-    expect(validateExperimentSearch({ environment: 3 })).toEqual({});
+    expect(validateExperimentResultsSearch({ environment: "", tab: "x", days: 30 })).toEqual({});
+    expect(validateExperimentResultsSearch({ environment: 3 })).toEqual({});
   });
 });
 

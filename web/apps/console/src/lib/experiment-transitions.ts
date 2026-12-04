@@ -162,18 +162,20 @@ export function cloneIssues(
 }
 
 /** A transition or write the experiment's header offers. */
-export type ExperimentAction = "start" | "grow" | "stop" | "note" | "archive" | "clone" | "delete";
+export type ExperimentAction =
+  "start" | "grow" | "stop" | "note" | "archive" | "clone" | "delete" | "salts";
 
 /**
  * What an experiment's status lets a member do with it, in the order the
- * header shows them: a draft starts, is archived or deleted; a running one
- * grows its allocation or stops; a stopped one has its decision note
+ * header shows them: a draft starts, is archived or deleted, or has its
+ * salts regenerated, since no unit was assigned from them yet; a running
+ * one grows its allocation or stops; a stopped one has its decision note
  * edited or is archived; any is cloned into a new draft.
  */
 export function experimentActions(status: ExperimentStatus): ReadonlySet<ExperimentAction> {
   switch (status) {
     case "draft":
-      return new Set(["start", "archive", "clone", "delete"]);
+      return new Set(["start", "archive", "clone", "delete", "salts"]);
     case "running":
       return new Set(["grow", "stop", "clone"]);
     case "stopped":

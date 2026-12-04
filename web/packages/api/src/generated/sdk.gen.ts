@@ -337,6 +337,9 @@ import type {
   ListExperimentsData,
   ListExperimentsErrors,
   ListExperimentsResponses,
+  ListExperimentTagsData,
+  ListExperimentTagsErrors,
+  ListExperimentTagsResponses,
   ListFlagsData,
   ListFlagsErrors,
   ListFlagsResponses,
@@ -2993,7 +2996,8 @@ export const getEventVolume = <ThrowOnError extends boolean = false>(
  * The project's experiments
  *
  * The project's experiments by key in byte order (capitals before
- * lower case). Every filter given applies; `status`, `flag`, `owner`
+ * lower case). Every filter given applies; `q` matches the key or the
+ * name; `status`, `flag`, `owner`
  * and `tag` each take up to 50 values, repeating the parameter, and
  * list the experiments matching any of them. Archived experiments are
  * left out unless `include_archived` is true or `status` names
@@ -3050,6 +3054,34 @@ export const createExperiment = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * The tags the project's experiments carry
+ *
+ * Every tag an experiment of the project carries, archived ones
+ * included, each once, in byte order (capitals before lower case):
+ * the values the `tag` filter of the experiments list can take.
+ *
+ */
+export const listExperimentTags = <ThrowOnError extends boolean = false>(
+  options: Options<ListExperimentTagsData, ThrowOnError>,
+): RequestResult<ListExperimentTagsResponses, ListExperimentTagsErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListExperimentTagsResponses,
+    ListExperimentTagsErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/projects/{project}/experiment-tags",
+    ...options,
   });
 
 /**

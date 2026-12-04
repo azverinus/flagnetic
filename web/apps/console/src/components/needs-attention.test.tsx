@@ -97,7 +97,7 @@ describe("the overview's needs attention card", () => {
     );
     expect(
       await screen.findByRole("link", { name: /1 experiment is running past its expected end/ }),
-    ).toHaveAttribute("href", "/projects/checkout/experiments?past_expected_end=true");
+    ).toHaveAttribute("href", "/projects/checkout/experiments?view=attention");
     expect(await screen.findByRole("link", { name: /1 sink needs attention/ })).toHaveAttribute(
       "href",
       "/projects/checkout/sinks",

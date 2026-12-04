@@ -50,6 +50,10 @@ msgstr ""
 msgid "{0, plural, one {The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.} other {The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.}}"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "{alerts, plural, one {# alert} other {# alerts}}"
+msgstr ""
+
 #: src/components/rule-editor.tsx
 msgid "{allocation}% of {unitType} units included"
 msgstr ""
@@ -317,8 +321,13 @@ msgid "{n, plural, one {# change request} other {# change requests}}"
 msgstr ""
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "{n, plural, one {# change} other {# changes}}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "{n, plural, one {# experiment} other {# experiments}}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -560,6 +569,10 @@ msgstr ""
 msgid "{staleCount, plural, one {# stale flag may be ready to remove} other {# stale flags may be ready to remove}}"
 msgstr ""
 
+#: src/components/experiment-transitions.tsx
+msgid "{started} by {startedBy}"
+msgstr ""
+
 #: src/components/project-overview.tsx
 msgid "{temporary} temporary · {stale} stale"
 msgstr ""
@@ -586,10 +599,6 @@ msgstr ""
 
 #: src/components/experiment-exposures.tsx
 msgid "{total, plural, one {# unit first exposed} other {# units first exposed}}"
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "{unacknowledged, plural, one {# alert} other {# alerts}}"
 msgstr ""
 
 #: src/components/identity-list.tsx
@@ -635,6 +644,10 @@ msgstr ""
 
 #: src/lib/experiment-alerts.ts
 msgid "< {bound}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "<0/> by {creator}"
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -766,8 +779,8 @@ msgstr ""
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
 #: src/lib/project-members.ts
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr ""
@@ -786,6 +799,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A new flag is off in every environment until it is switched on."
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "A new inclusion salt and a new variation salt are drawn, so every unit is bucketed afresh once the experiment starts. Analyses that recompute buckets from the old salts stop matching. Only a draft has its salts regenerated."
 msgstr ""
 
 #: src/components/invitation-link-dialog.tsx
@@ -1255,6 +1272,7 @@ msgid "Alert"
 msgstr ""
 
 #: src/components/experiment-alerts.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Alerts"
 msgstr ""
 
@@ -1264,6 +1282,7 @@ msgid "Aliases"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "All"
 msgstr ""
@@ -1315,12 +1334,16 @@ msgstr ""
 msgid "An environment is protected, so the variations and automatic exposure are proposed for review; they apply to every environment once approved. The other fields edited here are saved at once."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "An experiment compares the variations of one flag on a unit type. It starts as a draft and changes nothing until it is started."
+msgstr ""
+
 #: src/lib/experiments.ts
 msgid "An experiment has at most 50 tags."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "An experiment starts as a draft and changes nothing until it is started."
+msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 msgstr ""
 
 #: src/components/sign-in-methods.tsx
@@ -1376,24 +1399,12 @@ msgstr ""
 msgid "Another variation has this key."
 msgstr ""
 
-#: src/components/experiments-panel.tsx
-msgid "Any flag"
-msgstr ""
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Any member who may approve change requests in this project. The author cannot decide their own."
 msgstr ""
 
 #: src/components/sdk-keys.tsx
 msgid "Any origin"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Any owner"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Any status"
 msgstr ""
 
 #: src/lib/webhooks.ts
@@ -1520,6 +1531,7 @@ msgid "archive and delete flags"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Archive experiment"
 msgstr ""
 
@@ -1536,20 +1548,20 @@ msgstr ""
 msgid "Archive the flag first; only an archived flag can be deleted."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Archive this experiment"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Archive this flag"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
-#: src/components/experiments-panel.tsx
 #: src/lib/experiments.ts
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Archived"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Archived experiments included"
 msgstr ""
 
 #: src/components/structural-diff-view.tsx
@@ -1759,10 +1771,6 @@ msgstr ""
 
 #: src/components/change-request-timeline.tsx
 msgid "Awaiting application by hand"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Awaiting code removal"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -2601,7 +2609,7 @@ msgstr ""
 msgid "Copy the change request"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Could not be read"
 msgstr ""
 
@@ -2621,7 +2629,7 @@ msgstr ""
 msgid "Create environment"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "Create experiment"
 msgstr ""
 
@@ -2693,12 +2701,12 @@ msgstr ""
 msgid "Create webhook"
 msgstr ""
 
-#: src/components/experiment-panel.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-list.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Created"
 msgstr ""
 
@@ -2831,7 +2839,7 @@ msgstr ""
 
 #: src/components/flag-definition-card.tsx
 #: src/lib/change-requests.ts
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Definition"
@@ -2888,6 +2896,7 @@ msgid "Delete environment"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Delete experiment"
 msgstr ""
 
@@ -2922,6 +2931,10 @@ msgstr ""
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "delete the project"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Delete this experiment"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
@@ -3004,7 +3017,7 @@ msgstr ""
 msgid "Detail"
 msgstr ""
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Details"
 msgstr ""
@@ -3207,6 +3220,10 @@ msgstr ""
 
 #: src/components/rule-editor.tsx
 msgid "Drag rule {position}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Draws a new inclusion salt and variation salt, so every unit is bucketed afresh. Only a draft has its salts regenerated: past the draft, units have been assigned from them."
 msgstr ""
 
 #: src/components/event-volume.tsx
@@ -3653,7 +3670,6 @@ msgstr ""
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-alerts.tsx
-#: src/components/experiment-exposures.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-history.tsx
 #: src/components/project-audit.tsx
@@ -3664,6 +3680,7 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
@@ -3714,10 +3731,6 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/environments/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Environments"
-msgstr ""
-
-#: src/components/experiment-panel.tsx
-msgid "Environments and details"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -3892,6 +3905,7 @@ msgstr ""
 
 #: src/components/flag-history.tsx
 #: src/lib/sinks.ts
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Every environment"
@@ -3977,6 +3991,10 @@ msgstr ""
 msgid "Expected end"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Expected end {end}"
+msgstr ""
+
 #: src/components/structural-diff-view.tsx
 msgid "Expected end changed from {before} to {after}."
 msgstr ""
@@ -4002,6 +4020,7 @@ msgstr ""
 #: src/components/ui/state-cell.tsx
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Experiment"
@@ -4027,7 +4046,7 @@ msgstr ""
 msgid "Experiment deleted"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Experiment not found"
 msgstr ""
 
@@ -4178,15 +4197,6 @@ msgstr ""
 msgid "Filter the deliveries"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
-msgid "Filter the experiments"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "Filters"
-msgstr ""
-
 #: src/components/ui/toolbar.tsx
 msgid "Filters in force"
 msgstr ""
@@ -4233,7 +4243,7 @@ msgid "Fix what is marked above before proposing."
 msgstr ""
 
 #: src/components/configuration-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Fix what is marked above before saving."
 msgstr ""
@@ -4249,8 +4259,7 @@ msgstr ""
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-fields.tsx
-#: src/components/experiment-panel.tsx
-#: src/components/experiments-panel.tsx
+#: src/components/experiment-transitions.tsx
 #: src/components/firebase-wizard.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
@@ -4273,6 +4282,10 @@ msgstr ""
 
 #: src/components/flag-switcher.tsx
 msgid "Flag {value}: switch flag"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Flag <0>{flag}</0>"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -4311,8 +4324,8 @@ msgstr ""
 msgid "Flag restored"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
-msgid "Flag: {flag}"
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Flag state"
 msgstr ""
 
 #: src/components/area-screens.ts
@@ -4447,7 +4460,7 @@ msgstr ""
 msgid "Go to the environments"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Go to the experiments"
 msgstr ""
 
@@ -4530,11 +4543,16 @@ msgstr ""
 msgid "Groups claim"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Grow"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 msgid "Grow the traffic allocation of {key}"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Grow traffic allocation"
 msgstr ""
 
@@ -4571,10 +4589,16 @@ msgstr ""
 msgid "Healthy"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "History"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+msgid "History of the experiment"
 msgstr ""
 
 #: src/components/flag-history.tsx
@@ -4585,7 +4609,7 @@ msgstr ""
 msgid "History of the segment"
 msgstr ""
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Holding environments"
 msgstr ""
@@ -4616,6 +4640,7 @@ msgid "How the instance knows you; an instance admin can change it"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
+#: src/components/experiment-transitions.tsx
 #: src/lib/experiment-transitions.ts
 msgid "Hypothesis"
 msgstr ""
@@ -4716,15 +4741,11 @@ msgstr ""
 msgid "Include {key}"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
-msgid "Include archived experiments"
-msgstr ""
-
 #: src/components/experiment-assignment.tsx
 msgid "Inclusion bucket"
 msgstr ""
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Inclusion salt"
 msgstr ""
 
@@ -4998,7 +5019,7 @@ msgstr ""
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Keep my edits"
 msgstr ""
@@ -5015,7 +5036,6 @@ msgstr ""
 #: src/components/create-from-document.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/experiment-fields.tsx
-#: src/components/experiment-panel.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
@@ -5041,6 +5061,7 @@ msgstr ""
 msgid "Key ID"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Key or name"
@@ -5444,8 +5465,8 @@ msgstr ""
 msgid "Maximum token lifetime"
 msgstr ""
 
+#: src/components/experiment-create-dialog.tsx
 #: src/components/flag-create-dialog.tsx
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
 msgid "Me ({myName})"
 msgstr ""
 
@@ -5697,7 +5718,6 @@ msgstr ""
 msgid "Names the provider in sign-in addresses, in the ACS URL and in the entity ID; it never changes"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
 #: src/components/needs-attention.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Needs attention"
@@ -5753,7 +5773,7 @@ msgstr ""
 msgid "New environment"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "New experiment"
 msgstr ""
@@ -5784,6 +5804,10 @@ msgstr ""
 
 #: src/components/auth-provider-list.tsx
 msgid "New provider"
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "New salts are drawn for {key}."
 msgstr ""
 
 #: src/components/scim-tokens.tsx
@@ -5820,7 +5844,6 @@ msgid "Newest entries"
 msgstr ""
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Next"
 msgstr ""
 
@@ -5847,6 +5870,10 @@ msgstr ""
 
 #: src/components/experiment-alerts.tsx
 msgid "No alert has been raised."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "No archived experiment."
 msgstr ""
 
 #: src/components/webhook-delivery-sheet.tsx
@@ -5911,6 +5938,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "No experiment matches these filters."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "No experiment needs attention."
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -6040,13 +6071,16 @@ msgstr ""
 msgid "No rule matched: the fallthrough variation is served."
 msgstr ""
 
-#: src/components/experiment-panel.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "No rule serves it"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "No rule serves it yet: it starts, but no SDK receives it until a rule of its flag serves it in an environment."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "No rule serves it: an environment holds the experiment once a rule of its flag serves it there."
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -6144,12 +6178,17 @@ msgstr ""
 #: src/components/firebase-wizard.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "None"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
 msgid "None ticked means every kind the sink exports."
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "None yet"
 msgstr ""
 
 #: src/lib/sdk-keys.ts
@@ -6217,8 +6256,12 @@ msgstr ""
 msgid "Note (optional)"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Nothing about it changes any more. A draft or a stopped experiment can be archived; stop a running one with a decision first."
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
-msgid "Nothing about the experiment changes any more, its decision note included; no ruleset changes. Archived experiments are listed only on request; it can still be cloned."
+msgid "Nothing about the experiment changes any more, its decision note included; no ruleset changes. It is listed in the Archived view, and can still be cloned."
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -6235,6 +6278,10 @@ msgstr ""
 
 #: src/components/webhook-deliveries.tsx
 msgid "Nothing has been sent to this webhook yet."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+msgid "Nothing has changed on this experiment yet."
 msgstr ""
 
 #: src/components/flag-history.tsx
@@ -6368,6 +6415,10 @@ msgstr ""
 msgid "Only {name} creates their tokens. Project tokens they created belong to their projects, not to them."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Only a draft can be deleted. This cannot be taken back; its audit entries stay."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "Only a draft experiment can be changed this way."
 msgstr ""
@@ -6443,6 +6494,7 @@ msgid "Open the {type} delivery"
 msgstr ""
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 msgid "Open the audit entry"
 msgstr ""
 
@@ -6518,6 +6570,7 @@ msgstr ""
 msgid "or"
 msgstr ""
 
+#: src/components/experiment-transitions.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Overdue"
 msgstr ""
@@ -6568,12 +6621,13 @@ msgid "Overrides in this environment"
 msgstr ""
 
 #: src/components/area-screens.ts
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Overview"
 msgstr ""
 
 #. The name of a built-in role.
 #: src/components/experiment-fields.tsx
-#: src/components/experiments-panel.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/lib/access-names.ts
@@ -6588,10 +6642,6 @@ msgstr ""
 
 #: src/lib/stale-flags.ts
 msgid "Owner inactive"
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Owner: {owner}"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -6631,6 +6681,7 @@ msgid "Pages of segments"
 msgstr ""
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "Pages of the history"
 msgstr ""
@@ -6680,7 +6731,6 @@ msgstr ""
 msgid "Passwords"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
 #: src/lib/experiment-alerts.ts
 msgid "Past expected end"
 msgstr ""
@@ -6824,7 +6874,6 @@ msgid "Preview the import"
 msgstr ""
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Previous"
 msgstr ""
 
@@ -6956,6 +7005,10 @@ msgstr ""
 #: src/components/ui/environment-picker.tsx
 #: src/components/ui/panel-parts.tsx
 msgid "Protected"
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "Protected: {guardedNames}"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
@@ -7136,8 +7189,17 @@ msgstr ""
 msgid "Regenerate salt"
 msgstr ""
 
+#: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Regenerate salts"
+msgstr ""
+
 #: src/components/configuration-editor.tsx
 msgid "Regenerate the salt?"
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "Regenerate the salts of {key}?"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -7168,7 +7230,7 @@ msgstr ""
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Reload and lose my edits"
 msgstr ""
@@ -7397,6 +7459,11 @@ msgstr ""
 msgid "Result in every environment"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/results.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Results"
+msgstr ""
+
 #: src/components/tester-sheet.tsx
 msgid "Results in every environment"
 msgstr ""
@@ -7592,6 +7659,7 @@ msgid "Rows lost"
 msgstr ""
 
 #: src/components/tester-sheet.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Rule"
 msgstr ""
@@ -7644,6 +7712,10 @@ msgstr ""
 msgid "Rule {position}, new in the draft"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Rule {positions}"
+msgstr ""
+
 #: src/components/rule-editor.tsx
 msgid "Rule {was}, {label}, removed"
 msgstr ""
@@ -7656,6 +7728,10 @@ msgstr ""
 #: src/components/ui/state-cell.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rules"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Rules {positions}"
 msgstr ""
 
 #: src/components/copy-targeting-dialog.tsx
@@ -7756,7 +7832,7 @@ msgstr ""
 msgid "Save note"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Save or discard your edits before changing the experiment's status."
 msgstr ""
 
@@ -8097,6 +8173,8 @@ msgstr ""
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 #: src/routes/_signed-in/admin/webhooks/$webhook/settings.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/sinks/$sink/settings.tsx
 #: src/routes/_signed-in/projects/$project/webhooks/$webhook/settings.tsx
@@ -8121,10 +8199,6 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "Shipped {winner}: its rules serve it."
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Show"
 msgstr ""
 
 #: src/components/group-mappings.tsx
@@ -8446,7 +8520,6 @@ msgstr ""
 
 #: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
-#: src/components/experiments-panel.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
@@ -8460,10 +8533,6 @@ msgstr ""
 
 #: src/components/structural-diff-view.tsx
 msgid "Status changed from {before} to {after}."
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Status: {status}"
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -8506,6 +8575,10 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 msgid "Stopped by the platform"
+msgstr ""
+
+#: src/components/experiment-transitions.tsx
+msgid "Stopping is proposed as a change request, and takes effect once it is approved and applied."
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -8623,7 +8696,7 @@ msgstr ""
 msgid "Table prefix"
 msgstr ""
 
-#: src/components/experiments-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tag"
 msgstr ""
@@ -8634,10 +8707,6 @@ msgstr ""
 
 #: src/components/structural-diff-view.tsx
 msgid "Tag removed: <0>{tag}</0>."
-msgstr ""
-
-#: src/components/experiments-panel.tsx
-msgid "Tag: {tag}"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -8936,7 +9005,7 @@ msgid "The draft is deleted. This cannot be taken back; its audit entries stay."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
-msgid "The draft never starts and nothing about it changes any more; no ruleset changes. Archived experiments are listed only on request; it can still be cloned."
+msgid "The draft never starts and nothing about it changes any more; no ruleset changes. It is listed in the Archived view, and can still be cloned."
 msgstr ""
 
 #: src/components/copy-targeting-dialog.tsx
@@ -8984,6 +9053,10 @@ msgstr ""
 msgid "The environments serve differently where marked."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "The environments where a rule of the flag serves this experiment."
+msgstr ""
+
 #: src/components/webhook-deliveries.tsx
 msgid "The event is queued to be sent again."
 msgstr ""
@@ -9000,7 +9073,7 @@ msgstr ""
 msgid "The experiment {key} is archived."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "The experiment {key} is created."
 msgstr ""
 
@@ -9025,7 +9098,7 @@ msgstr ""
 msgid "The experiment is archived: nothing about it changes any more."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "The experiment is created as a draft: nothing changes for any unit until a rule serves it and it starts."
 msgstr ""
 
@@ -9037,7 +9110,7 @@ msgstr ""
 msgid "The experiment is running: its flag, unit type and weights stay as they started, so the comparison stays valid. Its traffic allocation only grows, through Grow traffic allocation above, so no included unit ever leaves."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "The experiment is saved."
 msgstr ""
 
@@ -9429,11 +9502,11 @@ msgstr ""
 msgid "The project has no environment with this key. It may have been deleted."
 msgstr ""
 
-#: src/components/experiment-exposures.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/results.tsx
 msgid "The project has no environment."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "The project has no experiment with this key. It may have been deleted."
 msgstr ""
 
@@ -10037,7 +10110,7 @@ msgstr ""
 msgid "This project already has an environment with that key."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "This project already has an experiment with that key."
 msgstr ""
 
@@ -10341,6 +10414,7 @@ msgstr ""
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-fields.tsx
+#: src/components/experiment-transitions.tsx
 #: src/components/overrides-card.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
@@ -10353,6 +10427,10 @@ msgstr ""
 
 #: src/components/tester-sheet.tsx
 msgid "Unit type (unit {n})"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Unit type {unitType}"
 msgstr ""
 
 #: src/components/structural-diff-view.tsx
@@ -10390,6 +10468,7 @@ msgid "Units are included up to the traffic allocation of {allocation}, then spl
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Units first exposed"
 msgstr ""
 
@@ -10575,7 +10654,7 @@ msgstr ""
 msgid "Variation bucket"
 msgstr ""
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Variation salt"
 msgstr ""
 
@@ -10601,6 +10680,7 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "View"

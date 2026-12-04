@@ -25,6 +25,7 @@ const (
 // ListExperiments answers a page of the project's experiments by key.
 func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObject) (ListExperimentsResponseObject, error) {
 	page := appexperiments.ExperimentPage{Limit: defaultExperimentLimit}
+	page.Text = valueOf(req.Params.Q)
 	page.IncludeArchived = valueOr(req.Params.IncludeArchived, false)
 	page.PastExpectedEnd = valueOr(req.Params.PastExpectedEnd, false)
 	page.AwaitingCodeRemoval = valueOr(req.Params.AwaitingCodeRemoval, false)
@@ -69,6 +70,15 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 		out.NextCursor = &cursor
 	}
 	return out, nil
+}
+
+// ListExperimentTags answers every tag the project's experiments carry.
+func (a *api) ListExperimentTags(ctx context.Context, _ ListExperimentTagsRequestObject) (ListExperimentTagsResponseObject, error) {
+	tags, err := a.h.ListExperimentTags.Handle(ctx, projectID(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return ListExperimentTags200JSONResponse{Items: tags}, nil
 }
 
 // encodeKeyCursor returns the cursor of the page starting after the

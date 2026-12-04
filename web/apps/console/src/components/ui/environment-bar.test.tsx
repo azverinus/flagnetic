@@ -119,6 +119,21 @@ describe("the environment bar", () => {
 
     expect(chipNames()).toEqual(["Stand 1", "Stand 2", "More (13)"]);
   });
+
+  it("shows every chip and no More when it wraps, however narrow the bar", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(330);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    renderWithProviders(
+      <EnvironmentBar
+        environments={environments.slice(0, 8)}
+        value="env-1"
+        onChange={() => {}}
+        wrap
+      />,
+    );
+
+    expect(chipNames()).toEqual(environments.slice(0, 8).map(({ name }) => name));
+  });
 });
 
 describe("how many chips fit", () => {

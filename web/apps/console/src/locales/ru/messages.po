@@ -50,6 +50,10 @@ msgstr "{0, plural, one {# вебхук требует внимания} few {# 
 msgid "{0, plural, one {The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.} other {The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.}}"
 msgstr "{0, plural, one {Платформа отключила # вебхук: его получатель раз за разом отвечал ошибкой. На него ничего не отправляется, пока его не включат снова.} few {Платформа отключила # вебхука: их получатели раз за разом отвечали ошибкой. На них ничего не отправляется, пока их не включат снова.} many {Платформа отключила # вебхуков: их получатели раз за разом отвечали ошибкой. На них ничего не отправляется, пока их не включат снова.} other {Платформа отключила # вебхука: их получатели раз за разом отвечали ошибкой. На них ничего не отправляется, пока их не включат снова.}}"
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "{alerts, plural, one {# alert} other {# alerts}}"
+msgstr "{alerts, plural, one {# алерт} few {# алерта} many {# алертов} other {# алерта}}"
+
 #: src/components/rule-editor.tsx
 msgid "{allocation}% of {unitType} units included"
 msgstr "Попадают {allocation}% юнитов {unitType}"
@@ -317,9 +321,14 @@ msgid "{n, plural, one {# change request} other {# change requests}}"
 msgstr "{n, plural, one {# запрос на изменение} few {# запроса на изменение} many {# запросов на изменение} other {# запроса на изменение}}"
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "{n, plural, one {# change} other {# changes}}"
 msgstr "{n, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "{n, plural, one {# experiment} other {# experiments}}"
+msgstr "{n, plural, one {# эксперимент} few {# эксперимента} many {# экспериментов} other {# эксперимента}}"
 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "{n, plural, one {# flag} other {# flags}}"
@@ -560,6 +569,10 @@ msgstr "{sinkCount, plural, one {# приёмник требует вниман�
 msgid "{staleCount, plural, one {# stale flag may be ready to remove} other {# stale flags may be ready to remove}}"
 msgstr "{staleCount, plural, one {# устаревший флаг, возможно, пора удалить} few {# устаревших флага, возможно, пора удалить} many {# устаревших флагов, возможно, пора удалить} other {# устаревшего флага, возможно, пора удалить}}"
 
+#: src/components/experiment-transitions.tsx
+msgid "{started} by {startedBy}"
+msgstr "{started}, запущен: {startedBy}"
+
 #: src/components/project-overview.tsx
 msgid "{temporary} temporary · {stale} stale"
 msgstr "{temporary} временных · {stale} устаревших"
@@ -587,10 +600,6 @@ msgstr "{to} получает правила {source} с их ID и солями
 #: src/components/experiment-exposures.tsx
 msgid "{total, plural, one {# unit first exposed} other {# units first exposed}}"
 msgstr "{total, plural, one {Впервые получил показ # юнит} few {Впервые получили показ # юнита} many {Впервые получили показ # юнитов} other {Впервые получили показ # юнита}}"
-
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "{unacknowledged, plural, one {# alert} other {# alerts}}"
-msgstr "{unacknowledged, plural, one {# алерт} few {# алерта} many {# алертов} other {# алерта}}"
 
 #: src/components/identity-list.tsx
 msgid "{unlinkedName} is unlinked."
@@ -636,6 +645,10 @@ msgstr "Участник {who} сохранил эту конфигурацию 
 #: src/lib/experiment-alerts.ts
 msgid "< {bound}"
 msgstr "< {bound}"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "<0/> by {creator}"
+msgstr "<0/>, создан: {creator}"
 
 #: src/components/firebase-wizard.tsx
 msgid "<0>{name}</0> is skipped for {parameters}."
@@ -766,8 +779,8 @@ msgstr "Ключ, однажды заданный, больше не меняе�
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr "Участник, забывший пароль, запрашивает сброс пароля по почте со страницы входа"
 
-#: src/components/experiments-panel.tsx
 #: src/lib/project-members.ts
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr "Участник без роли в этом проекте"
@@ -787,6 +800,10 @@ msgstr "Новый черновик со всем, кроме солей, реш
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A new flag is off in every environment until it is switched on."
 msgstr "Новый флаг выключен во всех окружениях, пока его не включат."
+
+#: src/components/experiment-transitions.tsx
+msgid "A new inclusion salt and a new variation salt are drawn, so every unit is bucketed afresh once the experiment starts. Analyses that recompute buckets from the old salts stop matching. Only a draft has its salts regenerated."
+msgstr "Выбираются новая соль попадания в эксперимент и новая соль варианта, поэтому после запуска все юниты распределяются по бакетам заново. Анализ, который пересчитывает бакеты по старым солям, перестанет совпадать. Соли меняются только у черновика."
 
 #: src/components/invitation-link-dialog.tsx
 msgid "A new invitation for {name}"
@@ -1255,6 +1272,7 @@ msgid "Alert"
 msgstr "Алерт"
 
 #: src/components/experiment-alerts.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Alerts"
 msgstr "Алерты"
 
@@ -1264,6 +1282,7 @@ msgid "Aliases"
 msgstr "Алиасы"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "All"
 msgstr "Все"
@@ -1315,13 +1334,17 @@ msgstr "Одно из окружений защищено, поэтому усл
 msgid "An environment is protected, so the variations and automatic exposure are proposed for review; they apply to every environment once approved. The other fields edited here are saved at once."
 msgstr "Одно из окружений защищено, поэтому варианты и автоматический показ предлагаются на проверку; после одобрения они действуют во всех окружениях. Остальные изменённые здесь поля сохраняются сразу."
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "An experiment compares the variations of one flag on a unit type. It starts as a draft and changes nothing until it is started."
+msgstr "Эксперимент сравнивает варианты одного флага на юнитах одного типа. Он создаётся черновиком и ничего не меняет, пока его не запустят."
+
 #: src/lib/experiments.ts
 msgid "An experiment has at most 50 tags."
 msgstr "У эксперимента не больше 50 тегов."
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "An experiment starts as a draft and changes nothing until it is started."
-msgstr "Эксперимент создаётся черновиком и ничего не меняет, пока его не запустят."
+msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
+msgstr "Эксперимент требует внимания, когда он идёт дольше ожидаемого окончания, у него есть неподтверждённый алерт или он остановлен, а SDK всё ещё вычисляют его флаг."
 
 #: src/components/sign-in-methods.tsx
 msgid "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
@@ -1376,10 +1399,6 @@ msgstr "Этот вариант уже есть в другой строке."
 msgid "Another variation has this key."
 msgstr "Этот ключ уже есть у другого варианта."
 
-#: src/components/experiments-panel.tsx
-msgid "Any flag"
-msgstr "Любой флаг"
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Any member who may approve change requests in this project. The author cannot decide their own."
 msgstr "Любой участник, который может одобрять запросы на изменение в этом проекте. Автор не решает по своему запросу."
@@ -1387,14 +1406,6 @@ msgstr "Любой участник, который может одобрять 
 #: src/components/sdk-keys.tsx
 msgid "Any origin"
 msgstr "Любой источник"
-
-#: src/components/experiments-panel.tsx
-msgid "Any owner"
-msgstr "Любой владелец"
-
-#: src/components/experiments-panel.tsx
-msgid "Any status"
-msgstr "Любой статус"
 
 #: src/lib/webhooks.ts
 msgid "Any time"
@@ -1520,6 +1531,7 @@ msgid "archive and delete flags"
 msgstr "архивировать и удалять флаги"
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Archive experiment"
 msgstr "Архивировать эксперимент"
 
@@ -1536,21 +1548,21 @@ msgstr "Перед удалением архивируйте флаг."
 msgid "Archive the flag first; only an archived flag can be deleted."
 msgstr "Сначала архивируйте флаг: удалить можно только архивный."
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Archive this experiment"
+msgstr "Архивировать этот эксперимент"
+
 #: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Archive this flag"
 msgstr "Архивировать этот флаг"
 
 #: src/components/experiment-transitions.tsx
-#: src/components/experiments-panel.tsx
 #: src/lib/experiments.ts
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Archived"
 msgstr "В архиве"
-
-#: src/components/experiments-panel.tsx
-msgid "Archived experiments included"
-msgstr "Архивные эксперименты включены"
 
 #: src/components/structural-diff-view.tsx
 msgid "Archived."
@@ -1760,10 +1772,6 @@ msgstr "Ждёт решения"
 #: src/components/change-request-timeline.tsx
 msgid "Awaiting application by hand"
 msgstr "Ждёт ручного применения"
-
-#: src/components/experiments-panel.tsx
-msgid "Awaiting code removal"
-msgstr "Ждут удаления кода"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Awaiting my decision"
@@ -2601,7 +2609,7 @@ msgstr "Копирование таргетинга в {name}"
 msgid "Copy the change request"
 msgstr "Скопировать запрос на изменение"
 
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Could not be read"
 msgstr "Не удалось прочитать"
 
@@ -2621,7 +2629,7 @@ msgstr "Создать атрибут"
 msgid "Create environment"
 msgstr "Создать окружение"
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "Create experiment"
 msgstr "Создать эксперимент"
 
@@ -2693,12 +2701,12 @@ msgstr "Создать тип юнита"
 msgid "Create webhook"
 msgstr "Создать вебхук"
 
-#: src/components/experiment-panel.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-list.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Created"
 msgstr "Создан"
 
@@ -2831,7 +2839,7 @@ msgstr "После объявления {key} его можно использо
 
 #: src/components/flag-definition-card.tsx
 #: src/lib/change-requests.ts
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "Definition"
@@ -2888,6 +2896,7 @@ msgid "Delete environment"
 msgstr "Удалить окружение"
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Delete experiment"
 msgstr "Удалить эксперимент"
 
@@ -2923,6 +2932,10 @@ msgstr "Удалить приёмник"
 #: src/lib/access-names.ts
 msgid "delete the project"
 msgstr "удалять проект"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Delete this experiment"
+msgstr "Удалить этот эксперимент"
 
 #: src/routes/_signed-in/projects/$project/flags/$flag/settings.tsx
 msgid "Delete this flag"
@@ -3004,7 +3017,7 @@ msgstr "Описание изменено."
 msgid "Detail"
 msgstr "Подробности"
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Details"
 msgstr "Сведения"
@@ -3208,6 +3221,10 @@ msgstr "Черновик"
 #: src/components/rule-editor.tsx
 msgid "Drag rule {position}"
 msgstr "Перетащить правило {position}"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Draws a new inclusion salt and variation salt, so every unit is bucketed afresh. Only a draft has its salts regenerated: past the draft, units have been assigned from them."
+msgstr "Выбирает новые соль попадания в эксперимент и соль варианта, поэтому все юниты распределяются по бакетам заново. Соли меняются только у черновика: после запуска по ним уже назначены юниты."
 
 #: src/components/event-volume.tsx
 #: src/components/sink-recovery.tsx
@@ -3653,7 +3670,6 @@ msgstr "Entity ID"
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-alerts.tsx
-#: src/components/experiment-exposures.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-history.tsx
 #: src/components/project-audit.tsx
@@ -3664,6 +3680,7 @@ msgstr "Entity ID"
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
@@ -3715,10 +3732,6 @@ msgstr "Окружение изменено"
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Environments"
 msgstr "Окружения"
-
-#: src/components/experiment-panel.tsx
-msgid "Environments and details"
-msgstr "Окружения и сведения"
 
 #: src/components/experiment-transitions.tsx
 msgid "Environments changed"
@@ -3892,6 +3905,7 @@ msgstr "Прежние ссылки для участника {name} перес�
 
 #: src/components/flag-history.tsx
 #: src/lib/sinks.ts
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Every environment"
@@ -3977,6 +3991,10 @@ msgstr "Развернуть боковую панель"
 msgid "Expected end"
 msgstr "Ожидаемое окончание"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Expected end {end}"
+msgstr "Ожидаемое окончание {end}"
+
 #: src/components/structural-diff-view.tsx
 msgid "Expected end changed from {before} to {after}."
 msgstr "Ожидаемое окончание изменено: было {before}, стало {after}."
@@ -4002,6 +4020,7 @@ msgstr "Ожидаемое окончание — {day}. Остановите э
 #: src/components/ui/state-cell.tsx
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Experiment"
@@ -4027,7 +4046,7 @@ msgstr "Эксперимент создан"
 msgid "Experiment deleted"
 msgstr "Эксперимент удалён"
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Experiment not found"
 msgstr "Эксперимент не найден"
 
@@ -4178,15 +4197,6 @@ msgstr "Поле"
 msgid "Filter the deliveries"
 msgstr "Фильтр доставок"
 
-#: src/components/experiments-panel.tsx
-msgid "Filter the experiments"
-msgstr "Фильтр экспериментов"
-
-#: src/components/experiments-panel.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
-msgid "Filters"
-msgstr "Фильтры"
-
 #: src/components/ui/toolbar.tsx
 msgid "Filters in force"
 msgstr "Действующие фильтры"
@@ -4233,7 +4243,7 @@ msgid "Fix what is marked above before proposing."
 msgstr "Исправьте отмеченное выше, прежде чем предлагать."
 
 #: src/components/configuration-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Fix what is marked above before saving."
 msgstr "Перед сохранением исправьте отмеченное выше."
@@ -4249,8 +4259,7 @@ msgstr "Не меняется после создания проекта: по �
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-fields.tsx
-#: src/components/experiment-panel.tsx
-#: src/components/experiments-panel.tsx
+#: src/components/experiment-transitions.tsx
 #: src/components/firebase-wizard.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
@@ -4274,6 +4283,10 @@ msgstr "Флаг (prerequisite {position})"
 #: src/components/flag-switcher.tsx
 msgid "Flag {value}: switch flag"
 msgstr "Флаг {value}: перейти к другому флагу"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Flag <0>{flag}</0>"
+msgstr "Флаг <0>{flag}</0>"
 
 #: src/lib/audit.ts
 msgid "Flag archived"
@@ -4311,9 +4324,9 @@ msgstr "Флаг не найден"
 msgid "Flag restored"
 msgstr "Флаг восстановлен"
 
-#: src/components/experiments-panel.tsx
-msgid "Flag: {flag}"
-msgstr "Флаг: {flag}"
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Flag state"
+msgstr "Состояние флага"
 
 #: src/components/area-screens.ts
 #: src/components/firebase-wizard.tsx
@@ -4447,7 +4460,7 @@ msgstr "К запросам на изменение"
 msgid "Go to the environments"
 msgstr "К окружениям"
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Go to the experiments"
 msgstr "К экспериментам"
 
@@ -4530,11 +4543,16 @@ msgstr "Атрибут с группами"
 msgid "Groups claim"
 msgstr "Claim с группами"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Grow"
+msgstr "Увеличить"
+
 #: src/components/experiment-transitions.tsx
 msgid "Grow the traffic allocation of {key}"
 msgstr "Увеличить охват {key}"
 
 #: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Grow traffic allocation"
 msgstr "Увеличить охват"
 
@@ -4571,11 +4589,17 @@ msgstr "Состояние"
 msgid "Healthy"
 msgstr "Исправен"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 msgid "History"
 msgstr "История"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+msgid "History of the experiment"
+msgstr "История эксперимента"
 
 #: src/components/flag-history.tsx
 msgid "History of the flag"
@@ -4585,7 +4609,7 @@ msgstr "История флага"
 msgid "History of the segment"
 msgstr "История сегмента"
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Holding environments"
 msgstr "Окружения с правилом"
@@ -4616,6 +4640,7 @@ msgid "How the instance knows you; an instance admin can change it"
 msgstr "Этот адрес идентифицирует вас в инстансе; изменить его может администратор инстанса"
 
 #: src/components/experiment-fields.tsx
+#: src/components/experiment-transitions.tsx
 #: src/lib/experiment-transitions.ts
 msgid "Hypothesis"
 msgstr "Гипотеза"
@@ -4716,15 +4741,11 @@ msgstr "Импортировать"
 msgid "Include {key}"
 msgstr "Импортировать {key}"
 
-#: src/components/experiments-panel.tsx
-msgid "Include archived experiments"
-msgstr "Показывать архивные эксперименты"
-
 #: src/components/experiment-assignment.tsx
 msgid "Inclusion bucket"
 msgstr "Бакет попадания в эксперимент"
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Inclusion salt"
 msgstr "Соль попадания в эксперимент"
 
@@ -4998,7 +5019,7 @@ msgstr "Продолжить редактирование"
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Keep my edits"
 msgstr "Оставить мои правки"
@@ -5015,7 +5036,6 @@ msgstr "Хранится в этом браузере и применяется 
 #: src/components/create-from-document.tsx
 #: src/components/discovered-attributes.tsx
 #: src/components/experiment-fields.tsx
-#: src/components/experiment-panel.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
@@ -5041,6 +5061,7 @@ msgstr "Ключ <0>{key}</0>"
 msgid "Key ID"
 msgstr "ID ключа"
 
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Key or name"
@@ -5444,8 +5465,8 @@ msgstr "соответствует шаблону"
 msgid "Maximum token lifetime"
 msgstr "Максимальный срок действия токена"
 
+#: src/components/experiment-create-dialog.tsx
 #: src/components/flag-create-dialog.tsx
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
 msgid "Me ({myName})"
 msgstr "Я ({myName})"
 
@@ -5697,7 +5718,6 @@ msgstr "Имя провайдера в адресах входа и в URI пе�
 msgid "Names the provider in sign-in addresses, in the ACS URL and in the entity ID; it never changes"
 msgstr "Имя провайдера в адресах входа, в URL ACS и в entity ID; никогда не меняется"
 
-#: src/components/experiments-panel.tsx
 #: src/components/needs-attention.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Needs attention"
@@ -5753,7 +5773,7 @@ msgstr "Новый провайдер входа"
 msgid "New environment"
 msgstr "Новое окружение"
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "New experiment"
 msgstr "Новый эксперимент"
@@ -5785,6 +5805,10 @@ msgstr "Новый токен проекта"
 #: src/components/auth-provider-list.tsx
 msgid "New provider"
 msgstr "Новый провайдер"
+
+#: src/components/experiment-transitions.tsx
+msgid "New salts are drawn for {key}."
+msgstr "Для {key} выбраны новые соли."
 
 #: src/components/scim-tokens.tsx
 msgid "New SCIM token"
@@ -5820,7 +5844,6 @@ msgid "Newest entries"
 msgstr "Самые новые записи"
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Next"
 msgstr "Далее"
 
@@ -5848,6 +5871,10 @@ msgstr "Нет"
 #: src/components/experiment-alerts.tsx
 msgid "No alert has been raised."
 msgstr "Алертов не было."
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "No archived experiment."
+msgstr "В архиве нет экспериментов."
 
 #: src/components/webhook-delivery-sheet.tsx
 msgid "No attempt has been made yet."
@@ -5912,6 +5939,10 @@ msgstr "События не терялись."
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "No experiment matches these filters."
 msgstr "Нет экспериментов, подходящих под эти фильтры."
+
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
+msgid "No experiment needs attention."
+msgstr "Нет экспериментов, требующих внимания."
 
 #: src/components/experiment-exposures.tsx
 msgid "No exposure has been received in this environment yet."
@@ -6040,7 +6071,6 @@ msgstr "Нет ответа"
 msgid "No rule matched: the fallthrough variation is served."
 msgstr "Ни одно правило не совпало: отдаётся вариант для остальных."
 
-#: src/components/experiment-panel.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "No rule serves it"
 msgstr "Ни одно правило его не отдаёт"
@@ -6048,6 +6078,10 @@ msgstr "Ни одно правило его не отдаёт"
 #: src/components/experiment-transitions.tsx
 msgid "No rule serves it yet: it starts, but no SDK receives it until a rule of its flag serves it in an environment."
 msgstr "Ни одно правило его пока не отдаёт: эксперимент запустится, но SDK не получат его, пока правило его флага не начнёт отдавать его в каком-либо окружении."
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "No rule serves it: an environment holds the experiment once a rule of its flag serves it there."
+msgstr "Ни одно правило его не отдаёт: эксперимент идёт в окружении, когда правило его флага отдаёт его там."
 
 #: src/components/change-request-diff.tsx
 #: src/components/experiment-transitions.tsx
@@ -6144,6 +6178,7 @@ msgstr "нет"
 #: src/components/firebase-wizard.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "None"
 msgstr "Нет"
@@ -6151,6 +6186,10 @@ msgstr "Нет"
 #: src/components/sink-recovery.tsx
 msgid "None ticked means every kind the sink exports."
 msgstr "Если ничего не отмечено, берутся все виды, которые экспортирует приёмник."
+
+#: src/components/experiment-transitions.tsx
+msgid "None yet"
+msgstr "Пока нет"
 
 #: src/lib/sdk-keys.ts
 msgid "None, end the old key now"
@@ -6217,9 +6256,13 @@ msgstr "Заметка"
 msgid "Note (optional)"
 msgstr "Заметка (необязательно)"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Nothing about it changes any more. A draft or a stopped experiment can be archived; stop a running one with a decision first."
+msgstr "Больше в нём ничего не меняется. Архивировать можно черновик или остановленный эксперимент; запущенный сначала остановите с решением."
+
 #: src/components/experiment-transitions.tsx
-msgid "Nothing about the experiment changes any more, its decision note included; no ruleset changes. Archived experiments are listed only on request; it can still be cloned."
-msgstr "В эксперименте больше ничего не меняется, включая заметку к решению; rulesets не меняются. Архивные эксперименты показываются в списке только по запросу; клонировать его по-прежнему можно."
+msgid "Nothing about the experiment changes any more, its decision note included; no ruleset changes. It is listed in the Archived view, and can still be cloned."
+msgstr "Больше в эксперименте ничего не меняется, включая заметку о решении; ruleset не меняется. Эксперимент показывается в виде «В архиве», и его по-прежнему можно клонировать."
 
 #: src/components/change-request-diff.tsx
 msgid "Nothing changes."
@@ -6236,6 +6279,10 @@ msgstr "Пока ничего не записано."
 #: src/components/webhook-deliveries.tsx
 msgid "Nothing has been sent to this webhook yet."
 msgstr "Этому вебхуку пока ничего не отправлялось."
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
+msgid "Nothing has changed on this experiment yet."
+msgstr "Этот эксперимент ещё не менялся."
 
 #: src/components/flag-history.tsx
 msgid "Nothing has changed on this flag yet."
@@ -6368,6 +6415,10 @@ msgstr "Объект с таким ключом уже существует."
 msgid "Only {name} creates their tokens. Project tokens they created belong to their projects, not to them."
 msgstr "Свои токены создаёт только сам участник {name}. Созданные им токены проектов принадлежат проектам, а не ему."
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Only a draft can be deleted. This cannot be taken back; its audit entries stay."
+msgstr "Удалить можно только черновик. Это нельзя отменить; записи аудита остаются."
+
 #: src/lib/problem-messages.ts
 msgid "Only a draft experiment can be changed this way."
 msgstr "Так можно изменить только черновик эксперимента."
@@ -6443,6 +6494,7 @@ msgid "Open the {type} delivery"
 msgstr "Открыть доставку {type}"
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 msgid "Open the audit entry"
 msgstr "Открыть запись журнала аудита"
 
@@ -6518,6 +6570,7 @@ msgstr "Необязательно; его увидит автор, и он по
 msgid "or"
 msgstr "или"
 
+#: src/components/experiment-transitions.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Overdue"
 msgstr "Просрочен"
@@ -6568,12 +6621,13 @@ msgid "Overrides in this environment"
 msgstr "Overrides в этом окружении"
 
 #: src/components/area-screens.ts
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Overview"
 msgstr "Обзор"
 
 #. The name of a built-in role.
 #: src/components/experiment-fields.tsx
-#: src/components/experiments-panel.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/lib/access-names.ts
@@ -6589,10 +6643,6 @@ msgstr "Владелец изменён: был {before}, стал {after}."
 #: src/lib/stale-flags.ts
 msgid "Owner inactive"
 msgstr "Владелец неактивен"
-
-#: src/components/experiments-panel.tsx
-msgid "Owner: {owner}"
-msgstr "Владелец: {owner}"
 
 #: src/components/experiment-exposures.tsx
 msgid "p-value"
@@ -6631,6 +6681,7 @@ msgid "Pages of segments"
 msgstr "Страницы сегментов"
 
 #: src/components/flag-history.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 msgid "Pages of the history"
 msgstr "Страницы истории"
@@ -6680,7 +6731,6 @@ msgstr "Минимальная длина пароля"
 msgid "Passwords"
 msgstr "Пароли"
 
-#: src/components/experiments-panel.tsx
 #: src/lib/experiment-alerts.ts
 msgid "Past expected end"
 msgstr "Ожидаемое окончание прошло"
@@ -6824,7 +6874,6 @@ msgid "Preview the import"
 msgstr "Просмотреть импорт"
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Previous"
 msgstr "Назад"
 
@@ -6957,6 +7006,10 @@ msgstr "защищено"
 #: src/components/ui/panel-parts.tsx
 msgid "Protected"
 msgstr "Защищено"
+
+#: src/components/experiment-transitions.tsx
+msgid "Protected: {guardedNames}"
+msgstr "Защищено: {guardedNames}"
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Protection"
@@ -7136,9 +7189,18 @@ msgstr "Отклонённые показы"
 msgid "Regenerate salt"
 msgstr "Сменить соль"
 
+#: src/components/experiment-transitions.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
+msgid "Regenerate salts"
+msgstr "Сменить соли"
+
 #: src/components/configuration-editor.tsx
 msgid "Regenerate the salt?"
 msgstr "Сменить соль?"
+
+#: src/components/experiment-transitions.tsx
+msgid "Regenerate the salts of {key}?"
+msgstr "Сменить соли {key}?"
 
 #: src/components/sink-editor.tsx
 msgid "Region"
@@ -7168,7 +7230,7 @@ msgstr "Отклонено: {name}"
 #: src/components/conflict-banner.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/sink-editor.tsx
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Reload and lose my edits"
 msgstr "Перезагрузить, потеряв мои правки"
@@ -7397,6 +7459,11 @@ msgstr "Восстановлен из архива."
 msgid "Result in every environment"
 msgstr "Результат в каждом окружении"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/results.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Results"
+msgstr "Результаты"
+
 #: src/components/tester-sheet.tsx
 msgid "Results in every environment"
 msgstr "Результаты в каждом окружении"
@@ -7592,6 +7659,7 @@ msgid "Rows lost"
 msgstr "Потеряно строк"
 
 #: src/components/tester-sheet.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Rule"
 msgstr "Правило"
@@ -7644,6 +7712,10 @@ msgstr "Правило {position}, {description}"
 msgid "Rule {position}, new in the draft"
 msgstr "Правило {position}, новое в черновике"
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Rule {positions}"
+msgstr "Правило {positions}"
+
 #: src/components/rule-editor.tsx
 msgid "Rule {was}, {label}, removed"
 msgstr "Правило {was}, {label}, удалено"
@@ -7657,6 +7729,10 @@ msgstr "Правило {was}, удалено"
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rules"
 msgstr "Правила"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "Rules {positions}"
+msgstr "Правила {positions}"
 
 #: src/components/copy-targeting-dialog.tsx
 msgid "Rules are copied as new rules: a rollout gets a new salt when the draft is saved, so it may take other units than in the environment it came from. {name} stays on or off as it is. To keep the rules' salts, use Copy configuration from… in the flag's menu, which writes at once."
@@ -7756,7 +7832,7 @@ msgstr "Сохранить сопоставления"
 msgid "Save note"
 msgstr "Сохранить заметку"
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "Save or discard your edits before changing the experiment's status."
 msgstr "Сохраните или отмените правки, прежде чем менять статус эксперимента."
 
@@ -8097,6 +8173,8 @@ msgstr "Значение настройки"
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 #: src/routes/_signed-in/admin/webhooks/$webhook/settings.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/sinks/$sink/settings.tsx
 #: src/routes/_signed-in/projects/$project/webhooks/$webhook/settings.tsx
@@ -8122,10 +8200,6 @@ msgstr "Выкатить победителя: правила экспериме
 #: src/components/experiment-transitions.tsx
 msgid "Shipped {winner}: its rules serve it."
 msgstr "Выкачен {winner}: его отдают правила эксперимента."
-
-#: src/components/experiments-panel.tsx
-msgid "Show"
-msgstr "Показывать"
 
 #: src/components/group-mappings.tsx
 msgid "Show the current mappings"
@@ -8446,7 +8520,6 @@ msgstr "Состояние в {where}"
 
 #: src/components/auth-provider-list.tsx
 #: src/components/experiment-transitions.tsx
-#: src/components/experiments-panel.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/webhook-deliveries.tsx
@@ -8461,10 +8534,6 @@ msgstr "Статус"
 #: src/components/structural-diff-view.tsx
 msgid "Status changed from {before} to {after}."
 msgstr "Статус изменён: был «{before}», стал «{after}»."
-
-#: src/components/experiments-panel.tsx
-msgid "Status: {status}"
-msgstr "Статус: {status}"
 
 #: src/components/firebase-wizard.tsx
 msgid "Steps"
@@ -8507,6 +8576,10 @@ msgstr "Остановлен"
 #: src/components/sink-recovery.tsx
 msgid "Stopped by the platform"
 msgstr "Остановлен платформой"
+
+#: src/components/experiment-transitions.tsx
+msgid "Stopping is proposed as a change request, and takes effect once it is approved and applied."
+msgstr "Остановка предлагается как запрос на изменение и вступает в силу, когда его одобрят и применят."
 
 #: src/components/change-request-diff.tsx
 msgid "Stops the experiment and removes the rules serving it."
@@ -8623,7 +8696,7 @@ msgstr "Таблица"
 msgid "Table prefix"
 msgstr "Префикс таблиц"
 
-#: src/components/experiments-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tag"
 msgstr "Тег"
@@ -8635,10 +8708,6 @@ msgstr "Добавлен тег <0>{tag}</0>."
 #: src/components/structural-diff-view.tsx
 msgid "Tag removed: <0>{tag}</0>."
 msgstr "Удалён тег <0>{tag}</0>."
-
-#: src/components/experiments-panel.tsx
-msgid "Tag: {tag}"
-msgstr "Тег: {tag}"
 
 #: src/components/experiment-fields.tsx
 #: src/components/firebase-wizard.tsx
@@ -8936,8 +9005,8 @@ msgid "The draft is deleted. This cannot be taken back; its audit entries stay."
 msgstr "Черновик будет удалён. Это нельзя отменить; записи журнала аудита остаются."
 
 #: src/components/experiment-transitions.tsx
-msgid "The draft never starts and nothing about it changes any more; no ruleset changes. Archived experiments are listed only on request; it can still be cloned."
-msgstr "Черновик уже не запустится, и в нём больше ничего не меняется; ни один ruleset не меняется. Архивные эксперименты показываются в списке только по запросу; клонировать его по-прежнему можно."
+msgid "The draft never starts and nothing about it changes any more; no ruleset changes. It is listed in the Archived view, and can still be cloned."
+msgstr "Черновик так и не запускается, и больше в нём ничего не меняется; ruleset не меняется. Он показывается в виде «В архиве», и его по-прежнему можно клонировать."
 
 #: src/components/copy-targeting-dialog.tsx
 msgid "The draft of {name} takes the other environment's off and fallthrough variations, prerequisites and rules. Nothing is saved until you save the draft."
@@ -8984,6 +9053,10 @@ msgstr "Окружение сохраняет защиту; значение и�
 msgid "The environments serve differently where marked."
 msgstr "Окружения отдают разное там, где отмечено."
 
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
+msgid "The environments where a rule of the flag serves this experiment."
+msgstr "Окружения, где правило флага отдаёт этот эксперимент."
+
 #: src/components/webhook-deliveries.tsx
 msgid "The event is queued to be sent again."
 msgstr "Событие поставлено в очередь на повторную отправку."
@@ -9000,7 +9073,7 @@ msgstr "эксперимент {key}"
 msgid "The experiment {key} is archived."
 msgstr "Эксперимент {key} отправлен в архив."
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "The experiment {key} is created."
 msgstr "Эксперимент {key} создан."
 
@@ -9025,7 +9098,7 @@ msgstr "Эксперимент завершён: SDK больше не полу�
 msgid "The experiment is archived: nothing about it changes any more."
 msgstr "Эксперимент в архиве: в нём больше ничего не меняется."
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "The experiment is created as a draft: nothing changes for any unit until a rule serves it and it starts."
 msgstr "Эксперимент создаётся черновиком: ни для одного юнита ничего не меняется, пока его не отдаёт правило и он не запущен."
 
@@ -9037,7 +9110,7 @@ msgstr "Эксперимент не готов к запуску."
 msgid "The experiment is running: its flag, unit type and weights stay as they started, so the comparison stays valid. Its traffic allocation only grows, through Grow traffic allocation above, so no included unit ever leaves."
 msgstr "Эксперимент запущен: флаг, тип юнита и веса остаются такими, какими были при запуске, чтобы сравнение оставалось корректным. Охват только растёт — кнопкой «Увеличить охват» выше, — чтобы ни один юнит, попавший в эксперимент, не выбыл."
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "The experiment is saved."
 msgstr "Эксперимент сохранён."
 
@@ -9429,11 +9502,11 @@ msgstr "В проекте нет окружения с таким ключом."
 msgid "The project has no environment with this key. It may have been deleted."
 msgstr "В проекте нет окружения с таким ключом. Возможно, его удалили."
 
-#: src/components/experiment-exposures.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/results.tsx
 msgid "The project has no environment."
 msgstr "В проекте нет окружений."
 
-#: src/routes/_signed-in/projects/$project/experiments/$experiment.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 msgid "The project has no experiment with this key. It may have been deleted."
 msgstr "В проекте нет эксперимента с таким ключом. Возможно, его удалили."
 
@@ -10037,7 +10110,7 @@ msgstr "В этом проекте уже есть тип юнита или ат
 msgid "This project already has an environment with that key."
 msgstr "В этом проекте уже есть окружение с таким ключом."
 
-#: src/routes/_signed-in/projects/$project/experiments/[-].new.tsx
+#: src/components/experiment-create-dialog.tsx
 msgid "This project already has an experiment with that key."
 msgstr "В проекте уже есть эксперимент с таким ключом."
 
@@ -10341,6 +10414,7 @@ msgstr "Единица времени для тайм-аута бездейст�
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-fields.tsx
+#: src/components/experiment-transitions.tsx
 #: src/components/overrides-card.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
@@ -10354,6 +10428,10 @@ msgstr "Тип юнита (правило {position})"
 #: src/components/tester-sheet.tsx
 msgid "Unit type (unit {n})"
 msgstr "Тип юнита (юнит {n})"
+
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
+msgid "Unit type {unitType}"
+msgstr "Тип юнита {unitType}"
 
 #: src/components/structural-diff-view.tsx
 msgid "Unit type changed from <0>{before}</0> to <1>{after}</1>."
@@ -10390,6 +10468,7 @@ msgid "Units are included up to the traffic allocation of {allocation}, then spl
 msgstr "В эксперимент попадают юниты в пределах охвата {allocation}, затем они делятся по весам."
 
 #: src/components/experiment-exposures.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Units first exposed"
 msgstr "Впервые получили показ"
 
@@ -10575,7 +10654,7 @@ msgstr "Вариант <0>{key}</0> отдаёт <1/> вместо <2/>."
 msgid "Variation bucket"
 msgstr "Бакет варианта"
 
-#: src/components/experiment-panel.tsx
+#: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Variation salt"
 msgstr "Соль варианта"
 
@@ -10601,6 +10680,7 @@ msgstr "Версия {baseVersion}"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
+#: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "View"

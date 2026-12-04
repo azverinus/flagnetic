@@ -1,4 +1,5 @@
 import {
+  type AuditEntry,
   type Experiment,
   type ExperimentPatch,
   type ExperimentStatus,
@@ -12,7 +13,8 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
 import { fitsRule, nameSchema } from "./forms";
-import { withListFilters } from "./list-filters";
+import { valuesOf } from "./search-params";
+import type { ExperimentLike } from "./structural-diff";
 
 /** The basis points of a whole: weights and traffic allocations are written in them. */
 const wholeBasisPoints = 10_000;
@@ -209,63 +211,122 @@ export function experimentStatusName(i18n: I18n, status: ExperimentStatus): stri
 
 export const experimentStatuses: readonly ExperimentStatus[] = zExperimentStatus.options;
 
+/** The experiments list's views: every experiment but the archived, those that need a look, the archived. */
+export type ExperimentsView = "all" | "attention" | "archived";
+
 /**
- * The experiments list's filters as search parameters, as the API takes
- * them, so a filtered view and its page can be shared and survive a
- * reload: `flag` a flag's key, `owner` a member's identifier, `tag` one
- * tag matched exactly, `archived` lists archived experiments beside the
- * others, `cursor` the server's keyset cursor of the page shown.
+ * The experiments list's view and filters as search parameters, as the
+ * API takes them, so a filtered view and its page can be shared and
+ * survive a reload: `q` text of a key or name, `flag` flags' keys,
+ * `owner` members' identifiers, `tag` tags matched exactly, `cursor` the
+ * server's keyset cursor of the page shown. No view is all of them but
+ * the archived. A facet holding several values matches any of them, and
+ * is the parameter repeated in the address. `create` opens the dialog
+ * that creates one.
  */
 export type ExperimentsSearch = {
-  status?: ExperimentStatus;
-  flag?: string;
-  owner?: string;
-  tag?: string;
-  archived?: true;
-  /** Running experiments past their expected end. */
-  past_expected_end?: true;
-  /** Stopped experiments whose flag SDKs still evaluate. */
-  awaiting_code_removal?: true;
+  view?: Exclude<ExperimentsView, "all">;
+  q?: string;
+  status?: ExperimentStatus[];
+  flag?: string[];
+  owner?: string[];
+  tag?: string[];
   cursor?: string;
+  create?: true;
 };
+
+/** The list facets the search holds, each as the parameter of the same name. */
+export const experimentsFacets = ["status", "flag", "owner", "tag"] as const;
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+function nonEmpty<T>(values: T[]): T[] | undefined {
+  return values.length > 0 ? values : undefined;
+}
+
+const truthy = (value: unknown) => value === true || value === "true";
+
 /**
  * Reads the experiments list's search parameters, dropping anything the
  * server would refuse, so a mistyped address opens the list rather than
- * an error.
+ * an error. An address written before the views still opens what it
+ * listed: `archived` or a `status` of archived alone the Archived view,
+ * `past_expected_end` and `awaiting_code_removal` the Needs attention
+ * view, which lists both.
  */
 export function validateExperimentsSearch(search: Record<string, unknown>): ExperimentsSearch {
   const out: ExperimentsSearch = {};
-  for (const name of ["flag", "owner", "tag", "cursor"] as const) {
+  if (search.view === "attention" || search.view === "archived") out.view = search.view;
+  else if (truthy(search.archived)) out.view = "archived";
+  else if (truthy(search.past_expected_end) || truthy(search.awaiting_code_removal)) {
+    out.view = "attention";
+  }
+  for (const name of ["q", "cursor"] as const) {
     const value = text(search[name]);
     if (value !== undefined) out[name] = value;
   }
-  const status = zExperimentStatus.safeParse(search.status);
-  if (status.success) out.status = status.data;
-  for (const name of ["archived", "past_expected_end", "awaiting_code_removal"] as const) {
-    if (search[name] === true || search[name] === "true") out[name] = true;
+  for (const name of ["flag", "owner", "tag"] as const) {
+    const values = nonEmpty(
+      valuesOf(search[name])
+        .map((value) => value.trim())
+        .filter((value) => value !== ""),
+    );
+    if (values) out[name] = values;
   }
+  const named = valuesOf(search.status).filter(
+    (value): value is ExperimentStatus => zExperimentStatus.safeParse(value).success,
+  );
+  // Archived experiments are the Archived view's, which fixes the status:
+  // an address naming only that status opens the view, and elsewhere the
+  // status is dropped, since the facet does not offer it and an archived
+  // experiment would be listed with no filter shown to say why.
+  if (out.view === undefined && named.length > 0 && named.every((value) => value === "archived")) {
+    out.view = "archived";
+  }
+  const statuses = nonEmpty(named.filter((value) => value !== "archived"));
+  if (statuses && out.view !== "archived") out.status = statuses;
+  if (truthy(search.create)) out.create = true;
   return out;
 }
 
-/** Whether any filter is set; the page shown is not one. */
-export function isExperimentsFiltered(search: ExperimentsSearch): boolean {
-  return Object.entries(search).some(([name, value]) => value !== undefined && name !== "cursor");
+/** Whether an address names a parameter the views replaced, so it is rewritten to its view. */
+export function isOldExperimentsAddress(search: Record<string, unknown>): boolean {
+  return ["archived", "past_expected_end", "awaiting_code_removal"].some(
+    (name) => search[name] !== undefined,
+  );
 }
 
-/** The list request of a search. */
+/**
+ * Whether any filter is set: the search or a facet the view leaves in
+ * force. The view, the page shown and the create dialog are not filters.
+ */
+export function isExperimentsFiltered(search: ExperimentsSearch): boolean {
+  const { view: _view, cursor: _cursor, create: _create, ...filters } = effectiveFilters(search);
+  return Object.values(filters).some((value) => value !== undefined);
+}
+
+/** The search without the facet its view fixes: the Archived view lists one status. */
+function effectiveFilters(search: ExperimentsSearch): ExperimentsSearch {
+  if (search.view !== "archived") return search;
+  const { status: _status, ...rest } = search;
+  return rest;
+}
+
+/** The list request of a search, a page of `limit` experiments. */
 export function listExperimentsQueryOf(
   search: ExperimentsSearch,
+  limit?: number,
 ): NonNullable<ListExperimentsData["query"]> {
-  const { archived, ...rest } = search;
-  return {
-    ...withListFilters(rest, ["status", "flag", "owner", "tag"]),
-    ...(archived ? { include_archived: true } : {}),
-  };
+  const { view, create: _create, ...filters } = effectiveFilters(search);
+  const query = Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value !== undefined),
+  ) as NonNullable<ListExperimentsData["query"]>;
+  if (limit !== undefined) query.limit = limit;
+  if (view === "archived") return { ...query, status: ["archived"] };
+  if (view === "attention") return { ...query, needs_attention: true };
+  return query;
 }
 
 /**
@@ -436,5 +497,31 @@ export function experimentIssues(
     fields,
     weights,
     any: fields.size > 0 || weights.rows.length > 0 || weights.total !== undefined,
+  };
+}
+
+function isExperimentLike(value: unknown): value is ExperimentLike {
+  if (typeof value !== "object" || value === null) return false;
+  const experiment = value as Partial<ExperimentLike>;
+  return (
+    typeof experiment.name === "string" &&
+    typeof experiment.status === "string" &&
+    typeof experiment.traffic_allocation === "number" &&
+    Array.isArray(experiment.tags) &&
+    Array.isArray(experiment.variations)
+  );
+}
+
+/**
+ * The experiment on each side of an audit entry, where that side holds
+ * one: none before its creation, none after its deletion.
+ */
+export function experimentSides(entry: AuditEntry): {
+  before?: ExperimentLike;
+  after?: ExperimentLike;
+} {
+  return {
+    before: isExperimentLike(entry.before) ? entry.before : undefined,
+    after: isExperimentLike(entry.after) ? entry.after : undefined,
   };
 }
