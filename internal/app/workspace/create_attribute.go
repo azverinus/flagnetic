@@ -37,7 +37,7 @@ type CreateAttributeCommand struct {
 
 // Handle declares the attribute.
 func (h *CreateAttribute) Handle(ctx context.Context, cmd CreateAttributeCommand) (workspace.Attribute, error) {
-	now := h.rec.clock.Now()
+	now := h.rec.now()
 	attr, err := workspace.NewAttribute(id.New[workspace.Attribute](h.rec.ids), cmd.Project, cmd.Key, cmd.Name, cmd.Description, cmd.Type, now)
 	if err != nil {
 		return workspace.Attribute{}, err

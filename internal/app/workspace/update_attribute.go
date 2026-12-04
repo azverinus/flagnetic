@@ -49,7 +49,7 @@ func (h *UpdateAttribute) Handle(ctx context.Context, cmd UpdateAttributeCommand
 		if _, err := lockProject(ctx, h.store, cmd.Project); err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		before, err := h.store.AttributeByKey(ctx, cmd.Project, cmd.Key, true)
 		if err != nil {
 			return notFound(err, "attribute")

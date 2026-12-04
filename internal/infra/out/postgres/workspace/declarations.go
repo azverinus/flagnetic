@@ -32,6 +32,7 @@ func scanEnvironment(row pgx.Row) (workspace.Environment, error) {
 		return workspace.Environment{}, err
 	}
 	e.ID, e.Project = id.FromBytes[workspace.Environment](ek), id.FromBytes[workspace.Project](pk)
+	e.CreatedAt, e.UpdatedAt = e.CreatedAt.UTC(), e.UpdatedAt.UTC()
 	return e, nil
 }
 

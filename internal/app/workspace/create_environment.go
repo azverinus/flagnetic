@@ -62,7 +62,7 @@ func (h *CreateEnvironment) Handle(ctx context.Context, cmd CreateEnvironmentCom
 		if _, err := lockProject(ctx, h.store, cmd.Project); err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		existing, err := h.store.CountEnvironments(ctx, cmd.Project)
 		if err != nil {
 			return err

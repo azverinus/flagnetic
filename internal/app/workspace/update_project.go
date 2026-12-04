@@ -45,7 +45,7 @@ func (h *UpdateProject) Handle(ctx context.Context, cmd UpdateProjectCommand) (w
 		if err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		after, changed, err := before.Change(cmd.Change, now)
 		if err != nil {
 			return err

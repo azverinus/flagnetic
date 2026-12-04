@@ -83,6 +83,10 @@ func NewRecorder(audit AuditLog, c clock.Clock, ids *id.Source) Recorder {
 	return Recorder{audit: audit, clock: c, ids: ids}
 }
 
+// now returns the instant a change is made at, to the microsecond in UTC as
+// the database keeps it, so what a write answers is what a later read does.
+func (rec Recorder) now() time.Time { return rec.clock.Now().UTC().Truncate(time.Microsecond) }
+
 // record writes the audit entry of r, made at now in req, in the unit of
 // work ctx carries.
 func (rec Recorder) record(ctx context.Context, now time.Time, req governance.Request, r governance.Record) error {

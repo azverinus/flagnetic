@@ -50,7 +50,7 @@ func (h *DeleteProject) Handle(ctx context.Context, cmd DeleteProjectCommand) er
 		if err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		if err = precondition.Check(cmd.Expected, p.Version); err != nil {
 			return err
 		}

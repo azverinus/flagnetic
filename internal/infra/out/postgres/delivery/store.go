@@ -154,7 +154,7 @@ func (s *Store) RulesetStates(ctx context.Context, project workspace.ProjectID) 
 			r           appdelivery.RulesetState
 		)
 		scanErr := row.Scan(&environment, &r.Key, &r.Version, &r.ChangedAt)
-		r.Environment = id.FromBytes[workspace.Environment](environment)
+		r.Environment, r.ChangedAt = id.FromBytes[workspace.Environment](environment), r.ChangedAt.UTC()
 		return r, scanErr
 	})
 	if err != nil {

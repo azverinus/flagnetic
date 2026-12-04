@@ -393,3 +393,19 @@ func TestTheProjectSummaryCostsBoundedQueriesWhateverTheNumberOfFlags(t *testing
 		t.Errorf("a summary of 10 flags costs %d statements, of 500 flags %d", small, large)
 	}
 }
+
+func TestANewEnvironmentAnswersTheCreationTimeItIsReadWith(t *testing.T) {
+	// A clock finer than the database's microseconds, as Linux's is.
+	c := clock.NewFake(time.Date(2026, time.June, 1, 12, 0, 0, 123456789, time.UTC))
+	srv := testkit.StartServer(t, testkit.WithClock(c))
+	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
+	p := createProject(t, admin, projectKey())
+	created := do(admin.CreateEnvironmentWithResponse(t.Context(), p.Key, management.EnvironmentCreate{Key: "qa", Name: "QA"}))
+	if created.JSON201 == nil {
+		t.Fatalf("POST environments = %d: %s", created.StatusCode(), created.Body)
+	}
+	got := do(admin.GetEnvironmentWithResponse(t.Context(), p.Key, "qa")).JSON200
+	if got == nil || *got != *created.JSON201 {
+		t.Errorf("GET = %+v, POST answered %+v", got, created.JSON201)
+	}
+}
