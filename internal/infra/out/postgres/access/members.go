@@ -87,6 +87,32 @@ func (s *Store) MemberByID(ctx context.Context, member access.MemberID) (access.
 	return m(), nil
 }
 
+// MembersByID returns each of members that exists, by identifier.
+func (s *Store) MembersByID(ctx context.Context, members []access.MemberID) (map[access.MemberID]access.Member, error) {
+	ids := make([][16]byte, len(members))
+	for i, m := range members {
+		ids[i] = m.Bytes()
+	}
+	rows, err := s.db(ctx).Query(ctx, `SELECT `+memberColumns+` FROM members m WHERE m.id = ANY ($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading members: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[access.MemberID]access.Member, len(members))
+	for rows.Next() {
+		dest, m := scanMember()
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("reading members: %w", err)
+		}
+		found := m()
+		out[found.ID] = found
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reading members: %w", err)
+	}
+	return out, nil
+}
+
 // MemberByExternalID returns the member the provider with this slug
 // provisioned with externalID as their external ID; ErrNotFound when there is
 // none.

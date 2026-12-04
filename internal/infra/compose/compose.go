@@ -615,8 +615,12 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		DeleteAttribute: appworkspace.NewDeleteAttribute(tx, ws, declarationGuard, rulesets, rec),
 
 		// Flags show when SDKs last evaluated them, which the events
-		// context keeps.
-		ListFlags: appflags.NewListFlags(tx, ws, flagStore, eventStore),
+		// context keeps, and why they are stale, judged from the same
+		// facts the stale-flag list reads.
+		ListFlags: appflags.NewListFlags(appflags.ListFlagsDeps{
+			Snapshots: tx, Environments: ws, Store: flagStore, Evaluations: eventStore, Summaries: eventStore,
+			Experiments: experimentStore, Owners: owners, Clock: d.Clock,
+		}),
 		CreateFlag: appflags.NewCreateFlag(appflags.CreateFlagDeps{
 			Tx: tx, Projects: flagStore, Environments: ws, Store: flagStore, Owners: owners, Rulesets: rulesets, Recorder: flagRec,
 		}),
@@ -676,12 +680,13 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RotateSDKKey: appdelivery.NewRotateSDKKey(sdkKeys),
 		RevokeSDKKey: appdelivery.NewRevokeSDKKey(sdkKeys),
 
-		ListExperiments: appexperiments.NewListExperiments(experimentStore, d.Clock),
+		ListExperiments: appexperiments.NewListExperiments(tx, experimentStore, d.Clock),
 		CreateExperiment: appexperiments.NewCreateExperiment(appexperiments.CreateExperimentDeps{
 			Tx: tx, Projects: experimentStore, Store: experimentStore, Flags: flagStore, UnitTypes: ws, Rollouts: flagStore,
 			Owners: owners, Recorder: experimentRec,
 		}),
 		GetExperiment:    appexperiments.NewGetExperiment(experimentStore),
+		ViewExperiment:   appexperiments.NewViewExperiment(experimentStore),
 		UpdateExperiment: updateExperiment,
 		StartExperiment:  startExperiment,
 		StopExperiment:   stopExperiment,

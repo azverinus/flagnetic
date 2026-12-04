@@ -2464,7 +2464,9 @@ export const updateAttribute = <ThrowOnError extends boolean = false>(
  * same `sort` and filters; a cursor of another sort, `state` without
  * `environment`, or `differs_between` naming other than two
  * different environments is `invalid_request`, and an environment
- * the project does not have is `not_found`.
+ * the project does not have is `not_found`. Every flag carries the
+ * reasons it is stale for, as `listStaleFlags` judges them, and
+ * `total` counts the flags the filters list on every page.
  *
  */
 export const listFlags = <ThrowOnError extends boolean = false>(
@@ -2992,7 +2994,8 @@ export const getEventVolume = <ThrowOnError extends boolean = false>(
  * list the experiments matching any of them. Archived experiments are
  * left out unless `include_archived` is true or `status` names
  * `archived`. Page with `cursor` set to the `next_cursor` of the
- * previous page, under the same filters.
+ * previous page, under the same filters; `total` counts the
+ * experiments the filters list on every page.
  *
  */
 export const listExperiments = <ThrowOnError extends boolean = false>(

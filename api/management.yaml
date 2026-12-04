@@ -2339,7 +2339,9 @@ paths:
         same `sort` and filters; a cursor of another sort, `state` without
         `environment`, or `differs_between` naming other than two
         different environments is `invalid_request`, and an environment
-        the project does not have is `not_found`.
+        the project does not have is `not_found`. Every flag carries the
+        reasons it is stale for, as `listStaleFlags` judges them, and
+        `total` counts the flags the filters list on every page.
       x-permission: project.read
       tags: [flags]
       parameters:
@@ -2425,6 +2427,15 @@ paths:
             maxItems: 2
             items:
               $ref: "#/components/schemas/Key"
+        - name: stale
+          in: query
+          description: |
+            `true` lists only the flags stale for some reason, as
+            `listStaleFlags` judges them; an archived flag never is, so with
+            `archived` it lists nothing. `false` or absent filters nothing.
+          schema:
+            type: boolean
+            default: false
         - name: sort
           in: query
           description: |
@@ -3149,7 +3160,8 @@ paths:
         list the experiments matching any of them. Archived experiments are
         left out unless `include_archived` is true or `status` names
         `archived`. Page with `cursor` set to the `next_cursor` of the
-        previous page, under the same filters.
+        previous page, under the same filters; `total` counts the
+        experiments the filters list on every page.
       x-permission: project.read
       tags: [experiments]
       parameters:
@@ -3217,6 +3229,30 @@ paths:
             the flag on one of the last 7 UTC days, today included, and
             evaluated it after the stop. Remote evaluations the server
             answered do not count. `false` or absent filters nothing.
+          schema:
+            type: boolean
+            default: false
+        - name: environment
+          in: query
+          description: |
+            The key of an environment a rule of the experiment's flag serves
+            the experiment in, whether the flag is on or off there, one of
+            these; an environment the project does not have lists nothing.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              $ref: "#/components/schemas/Key"
+        - name: needs_attention
+          in: query
+          description: |
+            `true` lists only the experiments that need a look: running past
+            their expected end, as `past_expected_end` lists them, with an
+            active alert nobody acknowledged, or awaiting code removal, as
+            `awaiting_code_removal` lists them. `false` or absent filters
+            nothing.
           schema:
             type: boolean
             default: false
@@ -10582,7 +10618,7 @@ components:
       type: object
       required: [id, key, name, hypothesis, owner, tags, flag, unit_type, variations, traffic_allocation,
         inclusion_salt, variation_salt, status, expected_end_at, started_at, stopped_at, archived_at, decision,
-        created_by, created_at, updated_at, version]
+        created_by, created_at, updated_at, version, environments, active_alerts]
       properties:
         id:
           type: string
@@ -10664,9 +10700,21 @@ components:
           format: date-time
         version:
           $ref: "#/components/schemas/Version"
+        environments:
+          type: array
+          description: |
+            The keys of the environments holding the experiment: those where
+            a rule of its flag's configuration serves it, whether the flag is
+            on or off there, by the environments' order.
+          items:
+            $ref: "#/components/schemas/Key"
+        active_alerts:
+          type: integer
+          minimum: 0
+          description: How many of the experiment's alerts are active and not acknowledged.
     ExperimentList:
       type: object
-      required: [items, next_cursor]
+      required: [items, next_cursor, total]
       properties:
         items:
           type: array
@@ -10676,6 +10724,10 @@ components:
           type: string
           nullable: true
           description: Pass as `cursor` for the next page; null on the last.
+        total:
+          type: integer
+          minimum: 0
+          description: How many experiments the filters list, on every page; the cursor does not change it.
     ExperimentCreate:
       type: object
       required: [key, name, flag, unit_type, variations]
@@ -11992,7 +12044,7 @@ components:
           $ref: "#/components/schemas/FlagConfiguration"
     FlagList:
       type: object
-      required: [items, next_cursor]
+      required: [items, next_cursor, total]
       properties:
         items:
           type: array
@@ -12002,17 +12054,31 @@ components:
           type: string
           nullable: true
           description: Pass as `cursor` for the next page; null on the last.
+        total:
+          type: integer
+          minimum: 0
+          description: How many flags the filters list, on every page; the cursor does not change it.
     FlagListItem:
-      description: A flag's definition with its flag state in every environment, by the environments' order.
+      description: |
+        A flag's definition with its flag state in every environment, by the
+        environments' order, and the reasons it is stale for.
       allOf:
         - $ref: "#/components/schemas/FlagDefinition"
         - type: object
-          required: [states]
+          required: [states, stale_reasons]
           properties:
             states:
               type: array
               items:
                 $ref: "#/components/schemas/FlagState"
+            stale_reasons:
+              type: array
+              description: |
+                Every reason the flag is stale for, as `listStaleFlags`
+                judges them and in its order; empty for a flag that is not
+                stale, and for an archived one.
+              items:
+                $ref: "#/components/schemas/StaleReason"
     FlagState:
       type: object
       description: What a flag's configuration in one environment serves at a glance.

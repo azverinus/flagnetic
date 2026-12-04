@@ -46,6 +46,14 @@ type ExperimentFilter struct {
 	// SDK evaluated after the stop, on one of the last
 	// AwaitingCodeRemovalDays UTC days, in some environment.
 	AwaitingCodeRemoval bool
+	// Environments lists the experiments held by one of the environments
+	// with those keys: a rule of the flag's configuration there serves the
+	// experiment, whether the flag is on or off. Empty for any.
+	Environments []string
+	// NeedsAttention lists only the experiments PastExpectedEnd or
+	// AwaitingCodeRemoval would list, and those with an active alert nobody
+	// acknowledged.
+	NeedsAttention bool
 }
 
 // AwaitingCodeRemovalDays is how many UTC days, today included, an SDK's
@@ -63,39 +71,131 @@ type ExperimentPage struct {
 	Limit int
 }
 
+// Holding is where an experiment is served and what about it is active.
+type Holding struct {
+	// Environments are the keys of the environments where a rule of the
+	// flag's configuration serves the experiment, whether the flag is on
+	// or off there, by the environments' order.
+	Environments []string
+	// ActiveAlerts counts the experiment's alerts that are active and not
+	// acknowledged: an acknowledgement hides an alert until it clears.
+	ActiveAlerts int
+}
+
+// ExperimentView is an experiment with what holds it.
+type ExperimentView struct {
+	experiments.Experiment
+	Holding
+}
+
+// HoldingReader reads what holds experiments.
+type HoldingReader interface {
+	// Holdings returns the holding of each of es, in one query whatever
+	// their number; an experiment that does not exist is absent.
+	Holdings(ctx context.Context, es []experiments.ExperimentID) (map[experiments.ExperimentID]Holding, error)
+}
+
 // ExperimentLister lists experiments.
 type ExperimentLister interface {
+	HoldingReader
 	// Experiments returns up to limit experiments of project matching
 	// filter at now, ordered by key in byte order, whose key is greater
 	// than after when it is not "".
 	Experiments(ctx context.Context, project workspace.ProjectID, filter ExperimentFilter, now time.Time, after string, limit int,
 	) ([]experiments.Experiment, error)
+	// CountExperiments returns how many experiments of project match
+	// filter at now.
+	CountExperiments(ctx context.Context, project workspace.ProjectID, filter ExperimentFilter, now time.Time) (int, error)
+}
+
+// Snapshotter runs reads on one consistent view of the database.
+type Snapshotter interface {
+	Snapshot(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// ExperimentListPage is one page of a project's experiments.
+type ExperimentListPage struct {
+	Experiments []ExperimentView
+	// Next is the key the next page starts after, nil on the last page.
+	Next *string
+	// Total counts the experiments the page's filter lists, on every page.
+	Total int
 }
 
 // ListExperiments lists a project's experiments.
 type ListExperiments struct {
-	store ExperimentLister
-	clock clock.Clock
+	snapshots Snapshotter
+	store     ExperimentLister
+	clock     clock.Clock
 }
 
 // NewListExperiments returns the handler.
-func NewListExperiments(store ExperimentLister, c clock.Clock) *ListExperiments {
-	return &ListExperiments{store: store, clock: c}
+func NewListExperiments(snapshots Snapshotter, store ExperimentLister, c clock.Clock) *ListExperiments {
+	return &ListExperiments{snapshots: snapshots, store: store, clock: c}
 }
 
-// Handle returns one page of project's experiments, and the key to start the
-// next page after, nil on the last page.
-func (h *ListExperiments) Handle(ctx context.Context, project workspace.ProjectID, page ExperimentPage) ([]experiments.Experiment, *string, error) {
-	list, err := h.store.Experiments(ctx, project, page.ExperimentFilter, h.clock.Now().UTC(), page.After, page.Limit+1)
+// Handle returns one page of project's experiments with what holds each,
+// the key to start the next page after, and how many experiments the
+// filter lists, read on one view in three queries whatever the page's size.
+func (h *ListExperiments) Handle(ctx context.Context, project workspace.ProjectID, page ExperimentPage) (ExperimentListPage, error) {
+	now := h.clock.Now().UTC()
+	var out ExperimentListPage
+	err := h.snapshots.Snapshot(ctx, func(ctx context.Context) error {
+		list, err := h.store.Experiments(ctx, project, page.ExperimentFilter, now, page.After, page.Limit+1)
+		if err != nil {
+			return err
+		}
+		if len(list) > page.Limit {
+			list = list[:page.Limit]
+			next := list[page.Limit-1].Key
+			out.Next = &next
+		}
+		if out.Total, err = h.store.CountExperiments(ctx, project, page.ExperimentFilter, now); err != nil {
+			return err
+		}
+		out.Experiments, err = viewsOf(ctx, h.store, list)
+		return err
+	})
+	return out, err
+}
+
+// viewsOf returns es with what holds each, read through store in one query.
+func viewsOf(ctx context.Context, store HoldingReader, es []experiments.Experiment) ([]ExperimentView, error) {
+	out := make([]ExperimentView, len(es))
+	if len(es) == 0 {
+		return out, nil
+	}
+	ids := make([]experiments.ExperimentID, len(es))
+	for i, e := range es {
+		ids[i] = e.ID
+	}
+	holdings, err := store.Holdings(ctx, ids)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if len(list) <= page.Limit {
-		return list, nil, nil
+	for i, e := range es {
+		out[i] = ExperimentView{Experiment: e, Holding: holdings[e.ID]}
+		if out[i].Environments == nil {
+			out[i].Environments = []string{}
+		}
 	}
-	list = list[:page.Limit]
-	next := list[page.Limit-1].Key
-	return list, &next, nil
+	return out, nil
+}
+
+// ViewExperiment reads what holds an experiment a command answers, after
+// the command's unit of work.
+type ViewExperiment struct{ store HoldingReader }
+
+// NewViewExperiment returns the handler.
+func NewViewExperiment(store HoldingReader) *ViewExperiment { return &ViewExperiment{store: store} }
+
+// Handle returns e with what holds it, in one query.
+func (h *ViewExperiment) Handle(ctx context.Context, e experiments.Experiment) (ExperimentView, error) {
+	views, err := viewsOf(ctx, h.store, []experiments.Experiment{e})
+	if err != nil {
+		return ExperimentView{}, err
+	}
+	return views[0], nil
 }
 
 // GetAssignment answers how an experiment treats one unit.

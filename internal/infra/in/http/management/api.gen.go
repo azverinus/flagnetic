@@ -2479,14 +2479,21 @@ type EventVolumeDay struct {
 
 // Experiment defines model for Experiment.
 type Experiment struct {
-	ArchivedAt *time.Time `json:"archived_at"`
-	CreatedAt  time.Time  `json:"created_at"`
+	// ActiveAlerts How many of the experiment's alerts are active and not acknowledged.
+	ActiveAlerts int        `json:"active_alerts"`
+	ArchivedAt   *time.Time `json:"archived_at"`
+	CreatedAt    time.Time  `json:"created_at"`
 
 	// CreatedBy The member who created the experiment; null when a project token did.
 	CreatedBy *openapi_types.UUID `json:"created_by"`
 
 	// Decision What the stop decided; null until the experiment stops, and for one archived from its draft.
-	Decision      *ExperimentDecision `json:"decision"`
+	Decision *ExperimentDecision `json:"decision"`
+
+	// Environments The keys of the environments holding the experiment: those where
+	// a rule of its flag's configuration serves it, whether the flag is
+	// on or off there, by the environments' order.
+	Environments  []Key               `json:"environments"`
 	ExpectedEndAt *openapi_types.Date `json:"expected_end_at"`
 
 	// Flag The key of the flag whose variations the experiment compares.
@@ -2677,6 +2684,9 @@ type ExperimentList struct {
 
 	// NextCursor Pass as `cursor` for the next page; null on the last.
 	NextCursor *string `json:"next_cursor"`
+
+	// Total How many experiments the filters list, on every page; the cursor does not change it.
+	Total int `json:"total"`
 }
 
 // ExperimentOutcome `winner` serves the winning variation where the experiment was
@@ -3080,9 +3090,13 @@ type FlagList struct {
 
 	// NextCursor Pass as `cursor` for the next page; null on the last.
 	NextCursor *string `json:"next_cursor"`
+
+	// Total How many flags the filters list, on every page; the cursor does not change it.
+	Total int `json:"total"`
 }
 
-// FlagListItem A flag's definition with its flag state in every environment, by the environments' order.
+// FlagListItem A flag's definition with its flag state in every environment, by the
+// environments' order, and the reasons it is stale for.
 type FlagListItem struct {
 	// ArchivedAt When the flag was archived, hidden from SDKs; null while it is not.
 	ArchivedAt *time.Time `json:"archived_at"`
@@ -3107,12 +3121,17 @@ type FlagListItem struct {
 	Name     Name     `json:"name"`
 
 	// Owner The member accountable for the flag.
-	Owner      openapi_types.UUID `json:"owner"`
-	States     []FlagState        `json:"states"`
-	Tags       []string           `json:"tags"`
-	Type       FlagType           `json:"type"`
-	UpdatedAt  time.Time          `json:"updated_at"`
-	Variations []Variation        `json:"variations"`
+	Owner openapi_types.UUID `json:"owner"`
+
+	// StaleReasons Every reason the flag is stale for, as `listStaleFlags`
+	// judges them and in its order; empty for a flag that is not
+	// stale, and for an archived one.
+	StaleReasons []StaleReason `json:"stale_reasons"`
+	States       []FlagState   `json:"states"`
+	Tags         []string      `json:"tags"`
+	Type         FlagType      `json:"type"`
+	UpdatedAt    time.Time     `json:"updated_at"`
+	Variations   []Variation   `json:"variations"`
 
 	// Version Counts the entity's accepted changes, from 1; send it back in `If-Match` to change the entity.
 	Version Version `json:"version"`
@@ -6187,6 +6206,18 @@ type ListExperimentsParams struct {
 	// answered do not count. `false` or absent filters nothing.
 	AwaitingCodeRemoval *bool `form:"awaiting_code_removal,omitempty" json:"awaiting_code_removal,omitempty"`
 
+	// Environment The key of an environment a rule of the experiment's flag serves
+	// the experiment in, whether the flag is on or off there, one of
+	// these; an environment the project does not have lists nothing.
+	Environment *[]Key `form:"environment,omitempty" json:"environment,omitempty"`
+
+	// NeedsAttention `true` lists only the experiments that need a look: running past
+	// their expected end, as `past_expected_end` lists them, with an
+	// active alert nobody acknowledged, or awaiting code removal, as
+	// `awaiting_code_removal` lists them. `false` or absent filters
+	// nothing.
+	NeedsAttention *bool `form:"needs_attention,omitempty" json:"needs_attention,omitempty"`
+
 	// Cursor The `next_cursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -6372,6 +6403,11 @@ type ListFlagsParams struct {
 	// never in rule descriptions, override notes or authors, or
 	// versions.
 	DiffersBetween *[]Key `form:"differs_between,omitempty" json:"differs_between,omitempty"`
+
+	// Stale `true` lists only the flags stale for some reason, as
+	// `listStaleFlags` judges them; an archived flag never is, so with
+	// `archived` it lists nothing. `false` or absent filters nothing.
+	Stale *bool `form:"stale,omitempty" json:"stale,omitempty"`
 
 	// Sort `key` and `name` in byte order (capitals before lower case),
 	// `updated` by the last change to the flag's definition, the most
@@ -10030,7 +10066,8 @@ type ClientInterface interface {
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
 	// `archived`. Page with `cursor` set to the `next_cursor` of the
-	// previous page, under the same filters.
+	// previous page, under the same filters; `total` counts the
+	// experiments the filters list on every page.
 	//
 	// Corresponds with GET /projects/{project}/experiments (the `ListExperiments` operationId).
 	ListExperiments(ctx context.Context, project ProjectKey, params *ListExperimentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10448,7 +10485,9 @@ type ClientInterface interface {
 	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
 	// different environments is `invalid_request`, and an environment
-	// the project does not have is `not_found`.
+	// the project does not have is `not_found`. Every flag carries the
+	// reasons it is stale for, as `listStaleFlags` judges them, and
+	// `total` counts the flags the filters list on every page.
 	//
 	// Corresponds with GET /projects/{project}/flags (the `ListFlags` operationId).
 	ListFlags(ctx context.Context, project ProjectKey, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15633,7 +15672,8 @@ func (c *Client) GetEventVolume(ctx context.Context, project ProjectKey, params 
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
 // `archived`. Page with `cursor` set to the `next_cursor` of the
-// previous page, under the same filters.
+// previous page, under the same filters; `total` counts the
+// experiments the filters list on every page.
 //
 // Corresponds with GET /projects/{project}/experiments (the `ListExperiments` operationId).
 func (c *Client) ListExperiments(ctx context.Context, project ProjectKey, params *ListExperimentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16281,7 +16321,9 @@ func (c *Client) ExportProject(ctx context.Context, project ProjectKey, params *
 // same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
 // different environments is `invalid_request`, and an environment
-// the project does not have is `not_found`.
+// the project does not have is `not_found`. Every flag carries the
+// reasons it is stale for, as `listStaleFlags` judges them, and
+// `total` counts the flags the filters list on every page.
 //
 // Corresponds with GET /projects/{project}/flags (the `ListFlags` operationId).
 func (c *Client) ListFlags(ctx context.Context, project ProjectKey, params *ListFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24545,6 +24587,30 @@ func NewListExperimentsRequest(server string, project ProjectKey, params *ListEx
 
 		}
 
+		if params.Environment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NeedsAttention != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "needs_attention", *params.NeedsAttention, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -25735,6 +25801,18 @@ func NewListFlagsRequest(server string, project ProjectKey, params *ListFlagsPar
 		if params.DiffersBetween != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "differs_between", *params.DiffersBetween, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Stale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stale", *params.Stale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -32282,7 +32360,8 @@ type ClientWithResponsesInterface interface {
 	// list the experiments matching any of them. Archived experiments are
 	// left out unless `include_archived` is true or `status` names
 	// `archived`. Page with `cursor` set to the `next_cursor` of the
-	// previous page, under the same filters.
+	// previous page, under the same filters; `total` counts the
+	// experiments the filters list on every page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32726,7 +32805,9 @@ type ClientWithResponsesInterface interface {
 	// same `sort` and filters; a cursor of another sort, `state` without
 	// `environment`, or `differs_between` naming other than two
 	// different environments is `invalid_request`, and an environment
-	// the project does not have is `not_found`.
+	// the project does not have is `not_found`. Every flag carries the
+	// reasons it is stale for, as `listStaleFlags` judges them, and
+	// `total` counts the flags the filters list on every page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -54396,7 +54477,8 @@ func (c *ClientWithResponses) GetEventVolumeWithResponse(ctx context.Context, pr
 // list the experiments matching any of them. Archived experiments are
 // left out unless `include_archived` is true or `status` names
 // `archived`. Page with `cursor` set to the `next_cursor` of the
-// previous page, under the same filters.
+// previous page, under the same filters; `total` counts the
+// experiments the filters list on every page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -54978,7 +55060,9 @@ func (c *ClientWithResponses) ExportProjectWithResponse(ctx context.Context, pro
 // same `sort` and filters; a cursor of another sort, `state` without
 // `environment`, or `differs_between` naming other than two
 // different environments is `invalid_request`, and an environment
-// the project does not have is `not_found`.
+// the project does not have is `not_found`. Every flag carries the
+// reasons it is stale for, as `listStaleFlags` judges them, and
+// `total` counts the flags the filters list on every page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -77631,6 +77715,32 @@ func (siw *ServerInterfaceWrapper) ListExperiments(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "environment" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environment"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environment", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "needs_attention" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "needs_attention", r.URL.Query(), &params.NeedsAttention, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "needs_attention"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needs_attention", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -78662,6 +78772,19 @@ func (siw *ServerInterfaceWrapper) ListFlags(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "differs_between"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "differs_between", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "stale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stale", r.URL.Query(), &params.Stale, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stale", Err: err})
 		}
 		return
 	}

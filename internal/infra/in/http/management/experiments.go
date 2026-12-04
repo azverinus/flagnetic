@@ -28,6 +28,7 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 	page.IncludeArchived = valueOr(req.Params.IncludeArchived, false)
 	page.PastExpectedEnd = valueOr(req.Params.PastExpectedEnd, false)
 	page.AwaitingCodeRemoval = valueOr(req.Params.AwaitingCodeRemoval, false)
+	page.NeedsAttention = valueOr(req.Params.NeedsAttention, false)
 	statuses, err := filterValues("status", req.Params.Status, ExperimentStatus.Valid, "draft, running, stopped and archived")
 	if err != nil {
 		return nil, err
@@ -44,6 +45,9 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 	if page.Tags, err = filterValues("tag", req.Params.Tag, nil, ""); err != nil {
 		return nil, err
 	}
+	if page.Environments, err = filterValues("environment", req.Params.Environment, nil, ""); err != nil {
+		return nil, err
+	}
 	if l := req.Params.Limit; l != nil {
 		if *l < 1 || *l > maxExperimentLimit {
 			return nil, flaghttp.InvalidRequest(fmt.Sprintf("limit must be between 1 and %d", maxExperimentLimit))
@@ -55,12 +59,12 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 			return nil, err
 		}
 	}
-	list, next, err := a.h.ListExperiments.Handle(ctx, projectID(ctx), page)
+	listed, err := a.h.ListExperiments.Handle(ctx, projectID(ctx), page)
 	if err != nil {
 		return nil, err
 	}
-	out := ListExperiments200JSONResponse{Items: each(list, experimentOut)}
-	if next != nil {
+	out := ListExperiments200JSONResponse{Items: each(listed.Experiments, experimentOut), Total: listed.Total}
+	if next := listed.Next; next != nil {
 		cursor := encodeKeyCursor(*next)
 		out.NextCursor = &cursor
 	}
@@ -101,7 +105,11 @@ func (a *api) CreateExperiment(ctx context.Context, req CreateExperimentRequestO
 	if err != nil {
 		return nil, err
 	}
-	return CreateExperiment201JSONResponse{Body: experimentOut(e), Headers: CreateExperiment201ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return CreateExperiment201JSONResponse{Body: body, Headers: CreateExperiment201ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // GetExperiment answers an experiment.
@@ -110,7 +118,11 @@ func (a *api) GetExperiment(ctx context.Context, req GetExperimentRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	return GetExperiment200JSONResponse{Body: experimentOut(e), Headers: GetExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return GetExperiment200JSONResponse{Body: body, Headers: GetExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // UpdateExperiment changes a draft experiment.
@@ -140,7 +152,11 @@ func (a *api) UpdateExperiment(ctx context.Context, req UpdateExperimentRequestO
 	if err != nil {
 		return nil, err
 	}
-	return UpdateExperiment200JSONResponse{Body: experimentOut(e), Headers: UpdateExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return UpdateExperiment200JSONResponse{Body: body, Headers: UpdateExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // experimentCommand returns the command naming experiment of the request's
@@ -172,7 +188,11 @@ func (a *api) RegenerateExperimentSalts(ctx context.Context, req RegenerateExper
 	if err != nil {
 		return nil, err
 	}
-	return RegenerateExperimentSalts200JSONResponse{Body: experimentOut(e), Headers: RegenerateExperimentSalts200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return RegenerateExperimentSalts200JSONResponse{Body: body, Headers: RegenerateExperimentSalts200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // StartExperiment starts a draft experiment.
@@ -185,7 +205,11 @@ func (a *api) StartExperiment(ctx context.Context, req StartExperimentRequestObj
 	if err != nil {
 		return nil, err
 	}
-	return StartExperiment200JSONResponse{Body: experimentOut(e), Headers: StartExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return StartExperiment200JSONResponse{Body: body, Headers: StartExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // StopExperiment stops a running experiment with a decision.
@@ -207,7 +231,11 @@ func (a *api) StopExperiment(ctx context.Context, req StopExperimentRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	return StopExperiment200JSONResponse{Body: experimentOut(e), Headers: StopExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return StopExperiment200JSONResponse{Body: body, Headers: StopExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // SetExperimentDecisionNote changes the note of a stopped experiment's
@@ -221,7 +249,11 @@ func (a *api) SetExperimentDecisionNote(ctx context.Context, req SetExperimentDe
 	if err != nil {
 		return nil, err
 	}
-	return SetExperimentDecisionNote200JSONResponse{Body: experimentOut(e), Headers: SetExperimentDecisionNote200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return SetExperimentDecisionNote200JSONResponse{Body: body, Headers: SetExperimentDecisionNote200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // ArchiveExperiment archives a draft or stopped experiment.
@@ -234,7 +266,11 @@ func (a *api) ArchiveExperiment(ctx context.Context, req ArchiveExperimentReques
 	if err != nil {
 		return nil, err
 	}
-	return ArchiveExperiment200JSONResponse{Body: experimentOut(e), Headers: ArchiveExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return ArchiveExperiment200JSONResponse{Body: body, Headers: ArchiveExperiment200ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
 // CloneExperiment copies an experiment into a new draft.
@@ -246,11 +282,27 @@ func (a *api) CloneExperiment(ctx context.Context, req CloneExperimentRequestObj
 	if err != nil {
 		return nil, err
 	}
-	return CloneExperiment201JSONResponse{Body: experimentOut(e), Headers: CloneExperiment201ResponseHeaders{ETag: etag(e.Version)}}, nil
+	body, err := a.viewExperiment(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return CloneExperiment201JSONResponse{Body: body, Headers: CloneExperiment201ResponseHeaders{ETag: etag(e.Version)}}, nil
 }
 
-func experimentOut(e experiments.Experiment) Experiment {
+// viewExperiment returns e as a response carries it, with what holds it read
+// after the command that answers it.
+func (a *api) viewExperiment(ctx context.Context, e experiments.Experiment) (Experiment, error) {
+	v, err := a.h.ViewExperiment.Handle(ctx, e)
+	if err != nil {
+		return Experiment{}, err
+	}
+	return experimentOut(v), nil
+}
+
+func experimentOut(v appexperiments.ExperimentView) Experiment {
+	e := v.Experiment
 	out := Experiment{
+		Environments: v.Environments, ActiveAlerts: v.ActiveAlerts,
 		Id: openapi_types.UUID(e.ID.Bytes()), Key: e.Key, Name: e.Name, Hypothesis: e.Hypothesis,
 		Owner: openapi_types.UUID(e.Owner.Bytes()), Tags: e.Tags, Flag: e.FlagKey, UnitType: e.UnitType,
 		Variations: each(e.Variations, func(w experiments.Weight) ExperimentWeight {

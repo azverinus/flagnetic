@@ -175,6 +175,7 @@ type Handlers struct {
 	ListExperiments            *appexperiments.ListExperiments
 	CreateExperiment           *appexperiments.CreateExperiment
 	GetExperiment              *appexperiments.GetExperiment
+	ViewExperiment             *appexperiments.ViewExperiment
 	UpdateExperiment           *appexperiments.UpdateExperiment
 	DeleteExperiment           *appexperiments.DeleteExperiment
 	RegenerateExperimentSalts  *appexperiments.RegenerateSalts

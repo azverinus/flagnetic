@@ -48,8 +48,8 @@ func NewCountFlagFigures(d StaleDeps, counts FigureCounter) *CountFlagFigures {
 // Handle returns project's flag figures, all read on one view. Staleness is
 // judged as ListStaleFlags judges it, from the same facts, so the count is
 // what the stale-flag list lists; flags are read in batches and each owner
-// is asked about once, so the reads grow with the batches and the distinct
-// owners, never with the flags.
+// of a batch is judged in one read, so the reads grow with the batches,
+// never with the flags.
 func (h *CountFlagFigures) Handle(ctx context.Context, project workspace.ProjectID) (FlagFigures, error) {
 	now := h.d.Clock.Now().UTC()
 	out := FlagFigures{On: map[string]int{}, ExperimentsRunning: map[string]int{}}
@@ -61,7 +61,7 @@ func (h *CountFlagFigures) Handle(ctx context.Context, project workspace.Project
 		if out.Segments, err = h.counts.CountSegments(ctx, project); err != nil {
 			return err
 		}
-		j, err := newStaleJudge(ctx, h.d, project, now)
+		j, err := newStaleJudge(ctx, h.d.readers(), project, now)
 		if err != nil {
 			return err
 		}
@@ -71,14 +71,11 @@ func (h *CountFlagFigures) Handle(ctx context.Context, project workspace.Project
 			if err != nil {
 				return err
 			}
-			if err = j.addEvaluations(ctx, h.d.Evaluations, batch); err != nil {
+			if err = j.addFacts(ctx, batch); err != nil {
 				return err
 			}
 			for _, v := range batch {
-				s, err := j.staleness(ctx, h.d.Owners, v, now)
-				if err != nil {
-					return err
-				}
+				s := j.staleness(v, now)
 				out.add(v, s, j.running, held)
 			}
 			if len(batch) < staleBatch {

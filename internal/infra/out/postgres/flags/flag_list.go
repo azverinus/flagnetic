@@ -3,6 +3,7 @@ package flags
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -92,8 +93,33 @@ func (s *Store) Flags(ctx context.Context, q appflags.FlagQuery, each func(appfl
 	return rows.Err()
 }
 
+// CountListedFlags returns how many flags q lists, its cursor and limit aside, in
+// one query; q compares no environments, since only the caller judges what
+// a comparison lists.
+func (s *Store) CountListedFlags(ctx context.Context, q appflags.FlagQuery) (int, error) {
+	if q.Compared != nil {
+		return 0, errors.New("counting flags: a comparison is judged by the caller")
+	}
+	q.After, q.Limit = nil, 0
+	sql, args, err := flagsSQL(q, true)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	if err = s.db(ctx).QueryRow(ctx, sql, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting flags: %w", err)
+	}
+	return n, nil
+}
+
 // flagsQuery returns the SQL listing what q asks for, and its arguments.
 func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
+	return flagsSQL(q, false)
+}
+
+// flagsSQL returns the SQL listing what q asks for, or counting it when
+// count is set, and its arguments.
+func flagsSQL(q appflags.FlagQuery, count bool) (string, []any, error) {
 	order, ok := flagOrders[q.Sort]
 	if !ok {
 		return "", nil, fmt.Errorf("listing flags: no order for sort %q", q.Sort)
@@ -114,11 +140,15 @@ func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
 		return "$" + strconv.Itoa(len(args))
 	}
 	var sql strings.Builder
-	sql.WriteString(`SELECT ` + prefixed("f.", flagColumns) + `, st.states`)
-	if q.Compared != nil {
-		sql.WriteString(`, a.document, b.document`)
-	}
-	sql.WriteString(`
+	if count {
+		sql.WriteString(`SELECT count(*)
+		FROM flags f`)
+	} else {
+		sql.WriteString(`SELECT ` + prefixed("f.", flagColumns) + `, st.states`)
+		if q.Compared != nil {
+			sql.WriteString(`, a.document, b.document`)
+		}
+		sql.WriteString(`
 		FROM flags f
 		CROSS JOIN LATERAL (
 		    SELECT jsonb_agg(jsonb_build_object(
@@ -130,6 +160,7 @@ func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
 		    FROM flag_configurations c JOIN environments e ON e.id = c.environment_id
 		    WHERE c.flag_id = f.id
 		) st(states)`)
+	}
 	if q.Compared != nil {
 		sql.WriteString(`
 		JOIN flag_configurations a ON a.flag_id = f.id AND a.environment_id = ` + arg(q.Compared[0].Bytes()) + `
@@ -165,6 +196,9 @@ func flagsQuery(q appflags.FlagQuery) (string, []any, error) {
 	}
 	if q.Compared != nil {
 		sql.WriteString(` AND a.document <> b.document`)
+	}
+	if count {
+		return sql.String(), args, nil
 	}
 	if q.After != nil {
 		sql.WriteString(` AND ` + order.after(*q.After, arg))
