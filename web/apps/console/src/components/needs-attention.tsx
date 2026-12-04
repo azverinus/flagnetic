@@ -44,8 +44,8 @@ function Row({ tone, text, link }: { tone: Tone; text: string; link: LinkProps }
 
 /**
  * What waits on the member in the project, each as a row linking to the
- * screen that deals with it: change requests awaiting their decision,
- * stale flags, experiments running past their expected end, sinks that
+ * screen that deals with it: stale flags, change requests awaiting their
+ * decision, experiments running past their expected end, sinks that
  * need attention and webhooks the platform disabled. The first two are
  * figures of the project summary, read by the overview and passed in;
  * the others read the list their own screen reads, and only for a member
@@ -71,6 +71,21 @@ export function NeedsAttention({
 
   const rows: ReactNode[] = [];
 
+  const staleCount = summary?.flags.stale ?? 0;
+  if (staleCount > 0) {
+    rows.push(
+      <Row
+        key="stale"
+        tone="risk"
+        link={{ to: "/projects/$project/stale-flags", params: { project } }}
+        text={t`${plural(staleCount, {
+          one: "# stale flag may be ready to remove",
+          other: "# stale flags may be ready to remove",
+        })}`}
+      />,
+    );
+  }
+
   // Zero for a member who may not decide change requests, as their list is empty.
   const count = summary?.change_requests_awaiting_me ?? 0;
   if (count > 0) {
@@ -86,21 +101,6 @@ export function NeedsAttention({
         text={t`${plural(count, {
           one: "# change request awaits your decision",
           other: "# change requests await your decision",
-        })}`}
-      />,
-    );
-  }
-
-  const staleCount = summary?.flags.stale ?? 0;
-  if (staleCount > 0) {
-    rows.push(
-      <Row
-        key="stale"
-        tone="risk"
-        link={{ to: "/projects/$project/stale-flags", params: { project } }}
-        text={t`${plural(staleCount, {
-          one: "# stale flag may be ready to remove",
-          other: "# stale flags may be ready to remove",
         })}`}
       />,
     );
