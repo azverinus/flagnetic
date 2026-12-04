@@ -57,6 +57,7 @@ import {
   getEventVolume,
   type EventVolume,
   listExperiments,
+  listExperimentTags,
   getExperiment,
   listExperimentAlerts,
   getExperimentAssignment,
@@ -352,6 +353,17 @@ export function experimentsQuery(project: string, search: ExperimentsSearch) {
  * pages came before it.
  */
 export const experimentsPageSize = 50;
+
+/**
+ * Every tag the project's experiments carry, archived ones included, each
+ * once: the values the list's tag facet offers.
+ */
+export function experimentTagsQuery(project: string) {
+  return queryOptions<string[]>({
+    queryKey: [...experimentsQueryKey(project), "tags"],
+    queryFn: async () => (await unwrap(listExperimentTags({ path: { project } }))).items,
+  });
+}
 
 /** The running experiments past their expected end: how many, with the first page of them. */
 export function overdueExperimentsQuery(project: string) {

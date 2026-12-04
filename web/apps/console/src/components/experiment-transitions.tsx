@@ -959,7 +959,7 @@ function CloneForm({
       toast.success(t`The draft ${key} is created.`);
       onDone();
       await navigate({
-        to: "/projects/$project/experiments/$experiment",
+        to: "/projects/$project/experiments/$experiment/overview",
         params: { project, experiment: key },
       });
     },

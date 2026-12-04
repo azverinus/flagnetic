@@ -42,6 +42,7 @@ import {
   environmentsQuery,
   experimentsPageSize,
   experimentsQuery,
+  experimentTagsQuery,
   flagChoicesQuery,
 } from "@/lib/queries";
 import { useKnownMembers } from "@/lib/use-known-members";
@@ -184,8 +185,7 @@ function ExperimentFacets({ project, search }: { project: string; search: Experi
   const ownerOptions = [...(owners ?? new Map<string, string>())]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, i18n.locale));
-  // The list's tags: those of the experiments shown and those the address names.
-  const tags = useQuery({ ...experimentsQuery(project, {}), select: tagsOf });
+  const tags = useQuery(experimentTagsQuery(project));
 
   return (
     <>
@@ -221,11 +221,6 @@ function ExperimentFacets({ project, search }: { project: string; search: Experi
       />
     </>
   );
-}
-
-/** The tags the experiments of a page carry, each once, in order. */
-function tagsOf(list: { items: readonly Experiment[] }): string[] {
-  return [...new Set(list.items.flatMap((experiment) => experiment.tags))].sort();
 }
 
 /**
@@ -363,6 +358,7 @@ function HoldingEnvironments({
   keys: readonly string[];
   nameOf: (key: string) => string;
 }) {
+  const { t } = useLingui();
   if (keys.length === 0) {
     return (
       <span className="text-muted-foreground">
@@ -370,7 +366,13 @@ function HoldingEnvironments({
       </span>
     );
   }
-  return <span>{keys.map(nameOf).join(", ")}</span>;
+  return (
+    <ul aria-label={t`Holding environments`} className="flex flex-wrap gap-x-2">
+      {keys.map((key) => (
+        <li key={key}>{nameOf(key)}</li>
+      ))}
+    </ul>
+  );
 }
 
 function ExperimentsTable({

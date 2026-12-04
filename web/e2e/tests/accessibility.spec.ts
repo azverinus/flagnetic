@@ -206,11 +206,11 @@ const signedIn: Route[] = [
     route: "/projects/$project/environments/$environment",
     path: (s) => `/projects/${s.project}/environments/${sweepEnvironment}?tab=sdks`,
   },
-  {
-    name: "project experiment",
-    route: "/projects/$project/experiments/$experiment",
-    path: (s) => `/projects/${s.project}/experiments/${sweepExperiment}`,
-  },
+  ...["overview", "results", "settings", "history"].map((tab) => ({
+    name: `project experiment: ${tab}`,
+    route: `/projects/$project/experiments/$experiment/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/experiments/${sweepExperiment}/${tab}`,
+  })),
   {
     name: "project change requests: awaiting my decision",
     route: "/projects/$project/change-requests",

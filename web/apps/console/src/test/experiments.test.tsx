@@ -154,6 +154,10 @@ function shell(experiment: Experiment = draft) {
       status: 200,
       body: { items: [experiment], next_cursor: null, total: 1 },
     },
+    "GET /projects/checkout/experiment-tags": {
+      status: 200,
+      body: { items: ["growth", "search"] },
+    },
     "GET /projects/checkout/experiments/new-checkout": { status: 200, body: experiment },
     "GET /projects/checkout/experiments/new-checkout/alerts": empty,
     // The summary of an environment's exposures: units first exposed in production only.
@@ -234,6 +238,19 @@ describe("the experiments list", () => {
     expect(listQuery(requests).getAll("status")).toEqual(["archived"]);
     // The archived view lists only archived experiments, so the status facet has nothing to narrow.
     expect(screen.queryByRole("button", { name: /^Status/ })).toBeNull();
+  });
+
+  it("offers every tag the project's experiments carry, and one the address names", async () => {
+    fakeServer(shell());
+    await renderRoute("/projects/checkout/experiments?tag=legacy");
+    const user = userEvent.setup();
+
+    await screen.findByRole("link", { name: "New checkout" });
+    await user.click(screen.getByRole("button", { name: /^Tag/ }));
+    const options = await screen.findByRole("group", { name: "Tag" });
+    for (const tag of ["legacy", "growth", "search"]) {
+      expect(within(options).getByRole("checkbox", { name: tag })).toBeVisible();
+    }
   });
 
   it("opens the create dialog over the list from the old create address", async () => {
