@@ -57,7 +57,10 @@ function FlagEnvironments() {
         id: "environment",
         header: t`Environment`,
         cell: ({ row }) => (
-          <span className="flex min-w-0 items-center gap-1.5 font-medium">
+          // A table cell grows with its content, so the name gets a width of
+          // its own to truncate within; a long one would otherwise widen the
+          // sticky column over the row's actions.
+          <span className="flex max-w-56 min-w-0 items-center gap-1.5 font-medium">
             <EnvironmentName environment={row.original.environment} />
           </span>
         ),
