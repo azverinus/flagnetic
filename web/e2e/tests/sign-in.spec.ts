@@ -138,8 +138,16 @@ test.describe("an ended session", () => {
     await page.goto("/sign-in");
     await signIn(page);
     await expect(shellHeading(page)).toBeVisible();
+    // The clock moves only once the page has read what it reads on load: a
+    // read refused while it still loads sends it to sign-in on its own,
+    // which the reload below would cut short.
+    const settled = Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/projects/checkout/stream")),
+      page.waitForResponse((response) => response.url().endsWith("/projects/checkout/summary")),
+    ]);
     await page.goto("/projects/checkout");
     await expect(personalMenu(page)).toBeVisible();
+    await settled;
 
     advanceClock("25h");
     await page.reload();
