@@ -484,6 +484,9 @@ import type {
   RevertFlagConfigurationData,
   RevertFlagConfigurationErrors,
   RevertFlagConfigurationResponses,
+  RevokeMemberSessionData,
+  RevokeMemberSessionErrors,
+  RevokeMemberSessionResponses,
   RevokeMemberSessionsData,
   RevokeMemberSessionsErrors,
   RevokeMemberSessionsResponses,
@@ -4234,7 +4237,7 @@ export const updateSegment = <ThrowOnError extends boolean = false>(
 /**
  * Where a segment is used
  *
- * Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+ * Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
  */
 export const listSegmentUsages = <ThrowOnError extends boolean = false>(
   options: Options<ListSegmentUsagesData, ThrowOnError>,
@@ -5045,6 +5048,37 @@ export const listMemberSessions = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/members/{member}/sessions",
+    ...options,
+  });
+
+/**
+ * Sign a member out of one device
+ *
+ * Revokes one live session of the member and records `session.revoked`.
+ * A session of another member, one that has ended or an identifier
+ * that names none is not found. When it is the session this request is
+ * signed in to, its cookie is cleared. An instance admin revokes their
+ * own sessions only from a session; their API token is refused
+ * `session_required`, as on `/me/sessions/{session}`.
+ *
+ */
+export const revokeMemberSession = <ThrowOnError extends boolean = false>(
+  options: Options<RevokeMemberSessionData, ThrowOnError>,
+): RequestResult<RevokeMemberSessionResponses, RevokeMemberSessionErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    RevokeMemberSessionResponses,
+    RevokeMemberSessionErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/members/{member}/sessions/{session}",
     ...options,
   });
 

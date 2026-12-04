@@ -82,6 +82,28 @@ func (a *api) RevokeMemberSessions(ctx context.Context, req RevokeMemberSessions
 	}, nil
 }
 
+// RevokeMemberSession signs a member out of one device.
+func (a *api) RevokeMemberSession(ctx context.Context, req RevokeMemberSessionRequestObject) (RevokeMemberSessionResponseObject, error) {
+	member, err := memberIDOf(req.Member)
+	if err != nil {
+		return nil, err
+	}
+	session, err := id.Parse[access.Session](req.Session)
+	if err != nil {
+		// Not an identifier, so no session has it.
+		return nil, appaccess.ErrSessionNotFound
+	}
+	res, err := a.h.RevokeSessions.Handle(ctx, appaccess.RevokeSessionsCommand{
+		Caller: callerOf(ctx), Member: member, Session: &session, Request: requestOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return RevokeMemberSession204Response{
+		Headers: RevokeMemberSession204ResponseHeaders{SetCookie: clearedIf(ctx, res.CurrentRevoked)},
+	}, nil
+}
+
 // memberIDOf reads a member's identifier from a path; one that is not an
 // identifier names no member, and neither does the zero one, which the use
 // cases read as the caller's own.

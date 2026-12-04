@@ -139,31 +139,40 @@ func (s *Store) Segments(ctx context.Context, project workspace.ProjectID) ([]fl
 	return out, rows.Err()
 }
 
-// SegmentUsages returns one reference per flag and environment of project
-// whose rules have a condition naming the segment key, archived flags
-// included, by flag key and then environment order. Only a segment
-// condition names a segment, so containment of the key alone finds both
-// kinds, through the configurations' GIN index.
+// SegmentUsages returns one reference per flag, environment and rule of
+// project whose conditions name the segment key, archived flags included,
+// by flag key, environment order and rule position, each with its rule.
+// Only a segment condition names a segment, so containment of the key alone
+// finds both kinds, first among configurations through their GIN index and
+// then among the rules of each one found.
 func (s *Store) SegmentUsages(ctx context.Context, project workspace.ProjectID, key string) ([]flags.Reference, error) {
 	rows, err := s.db(ctx).Query(ctx, `
-		SELECT f.key, e.key
+		SELECT f.key, e.key, (r.rule->>'id')::uuid, r.position, coalesce(r.rule->>'description', '')
 		FROM flag_configurations c
 		JOIN flags f ON f.id = c.flag_id
 		JOIN environments e ON e.id = c.environment_id
+		CROSS JOIN LATERAL jsonb_array_elements(c.document->'rules') WITH ORDINALITY AS r(rule, position)
 		WHERE f.project_id = $1
 		  AND c.document @> jsonb_build_object('rules', jsonb_build_array(
 		      jsonb_build_object('conditions', jsonb_build_array(jsonb_build_object('segment', $2::text)))))
-		ORDER BY f.key COLLATE "C", e.sort_order, e.key COLLATE "C"`, project.Bytes(), key)
+		  AND r.rule->'conditions' @> jsonb_build_array(jsonb_build_object('segment', $2::text))
+		ORDER BY f.key COLLATE "C", e.sort_order, e.key COLLATE "C", r.position`, project.Bytes(), key)
 	if err != nil {
 		return nil, fmt.Errorf("finding the usages of a segment: %w", err)
 	}
 	defer rows.Close()
 	out := []flags.Reference{}
 	for rows.Next() {
-		r := flags.Reference{Kind: "flag"}
-		if err := rows.Scan(&r.Key, &r.Environment); err != nil {
+		var (
+			r      = flags.Reference{Kind: "flag"}
+			rule   flags.RuleReference
+			ruleID [16]byte
+		)
+		if err := rows.Scan(&r.Key, &r.Environment, &ruleID, &rule.Position, &rule.Description); err != nil {
 			return nil, err
 		}
+		rule.ID = id.FromBytes[flags.Rule](ruleID)
+		r.Rule = &rule
 		out = append(out, r)
 	}
 	return out, rows.Err()

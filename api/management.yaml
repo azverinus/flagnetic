@@ -4850,7 +4850,7 @@ paths:
     get:
       operationId: listSegmentUsages
       summary: Where a segment is used
-      description: Every flag and environment whose rules name the segment, archived flags included, by flag key and then environment order.
+      description: Every rule naming the segment in a flag's configuration of an environment, archived flags included, one reference per flag, environment and rule, by flag key, environment order and rule position, each with its `rule`.
       x-permission: project.read
       tags: [segments]
       responses:
@@ -5739,6 +5739,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SessionRevocation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /members/{member}/sessions/{session}:
+    parameters:
+      - $ref: "#/components/parameters/MemberID"
+      - $ref: "#/components/parameters/SessionID"
+    delete:
+      operationId: revokeMemberSession
+      summary: Sign a member out of one device
+      description: |
+        Revokes one live session of the member and records `session.revoked`.
+        A session of another member, one that has ended or an identifier
+        that names none is not found. When it is the session this request is
+        signed in to, its cookie is cleared. An instance admin revokes their
+        own sessions only from a session; their API token is refused
+        `session_required`, as on `/me/sessions/{session}`.
+      x-permission: instance_admin
+      tags: [members]
+      responses:
+        "204":
+          description: Revoked.
+          headers:
+            Set-Cookie:
+              description: The session cookie, cleared when the session revoked is the one this request is signed in to.
+              schema:
+                type: string
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -10266,10 +10296,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/UnitType"
         - type: object
-          required: [usage_count]
+          required: [usage_count, usage]
           properties:
             usage_count:
               $ref: "#/components/schemas/DeclarationUsageCount"
+            usage:
+              $ref: "#/components/schemas/DeclarationUsage"
     DeclarationUsageCount:
       type: integer
       minimum: 0
@@ -10279,6 +10311,27 @@ components:
         rollout, an override or a segment's condition, plus the draft and
         running experiments that assign the unit type. Deleting it is
         refused while this is above zero.
+    DeclarationUsage:
+      type: object
+      required: [flags, segments, experiments]
+      description: |
+        What `usage_count` counts, kind by kind; the three add up to it.
+      properties:
+        flags:
+          type: integer
+          minimum: 0
+          description: |
+            The flags, archived ones included, each counted once whatever its
+            environments, naming it in a rule's condition, a rollout or an
+            override.
+        segments:
+          type: integer
+          minimum: 0
+          description: The segments naming it in a condition, each counted once.
+        experiments:
+          type: integer
+          minimum: 0
+          description: The draft and running experiments assigning units of it; always 0 for an attribute.
     UnitTypeCreate:
       type: object
       required: [key, name]
@@ -10335,10 +10388,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/Attribute"
         - type: object
-          required: [usage_count]
+          required: [usage_count, usage]
           properties:
             usage_count:
               $ref: "#/components/schemas/DeclarationUsageCount"
+            usage:
+              $ref: "#/components/schemas/DeclarationUsage"
     DiscoveredAttribute:
       type: object
       required: [key, observed_types, first_seen, last_seen, count]
@@ -10506,6 +10561,25 @@ components:
           type: string
           nullable: true
           description: The key of the environment it is named in; null when it is named in every environment.
+        rule:
+          allOf:
+            - $ref: "#/components/schemas/RuleReference"
+          nullable: true
+          description: The rule of the flag's configuration in `environment` that names it, on a segment's usages and the `in_use` refusal of deleting a segment; null or absent where what names it is not a rule.
+    RuleReference:
+      type: object
+      required: [id, position, description]
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 1
+          description: Where the rule stands in the configuration's rules, from 1, in evaluation order.
+        description:
+          type: string
+          description: The rule's description, empty when it has none.
     Version:
       type: integer
       format: int64

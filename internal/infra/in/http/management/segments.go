@@ -133,5 +133,9 @@ func segmentListItemOut(l appflags.ListedSegment) SegmentListItem {
 }
 
 func referenceOut(r flags.Reference) Reference {
-	return Reference{Kind: r.Kind, Key: r.Key, Environment: optional(r.Environment)}
+	out := Reference{Kind: r.Kind, Key: r.Key, Environment: optional(r.Environment)}
+	if r.Rule != nil {
+		out.Rule = &RuleReference{Id: openapi_types.UUID(r.Rule.ID.Bytes()), Position: r.Rule.Position, Description: r.Rule.Description}
+	}
+	return out
 }

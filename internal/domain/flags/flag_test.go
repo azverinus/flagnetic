@@ -354,6 +354,18 @@ func TestAReferenceNamingEveryEnvironmentCarriesEnvironmentNull(t *testing.T) {
 	}
 }
 
+func TestAReferenceNamingARuleCarriesTheRule(t *testing.T) {
+	rule := id.MustParse[flags.Rule]("01890000-0000-7000-8000-000000000001")
+	e, _ := apperrors.From(flags.ErrInUse([]flags.Reference{
+		{Kind: "flag", Key: "copy", Environment: "staging", Rule: &flags.RuleReference{ID: rule, Position: 2, Description: "Beta"}},
+	}))
+	got, err := json.Marshal(e.Extensions["references"])
+	want := `[{"environment":"staging","key":"copy","kind":"flag","rule":{"description":"Beta","id":"01890000-0000-7000-8000-000000000001","position":2}}]`
+	if err != nil || string(got) != want {
+		t.Errorf("references = %s, %v, want %s", got, err, want)
+	}
+}
+
 // An archived flag is in no ruleset, so nothing judges a change to it
 // against a protected environment. Were its variations changed meanwhile,
 // restoring it would hand every environment values nobody reviewed.

@@ -406,3 +406,17 @@ func StandardAttributeType(key string) (AttributeType, bool) {
 	}
 	return "", false
 }
+
+// Usage is what names a unit type or attribute, kind by kind: the flags,
+// archived ones included, each once whatever its environments, naming it in
+// a rule's condition, a rollout or an override; the segments naming it in
+// a condition; and the draft and running experiments assigning units of it.
+// Deleting it is refused while anything does.
+type Usage struct {
+	Flags       int
+	Segments    int
+	Experiments int
+}
+
+// Total is how many name it, of every kind.
+func (u Usage) Total() int { return u.Flags + u.Segments + u.Experiments }
