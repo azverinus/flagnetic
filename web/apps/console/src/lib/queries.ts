@@ -36,6 +36,7 @@ import {
   getMe,
   getProject,
   getProjectMe,
+  getProjectSummary,
   listProjects,
   listRoles,
   listAttributes,
@@ -84,6 +85,7 @@ import {
   type Me,
   type PasswordReset,
   type Project,
+  type ProjectSummary,
   type ProjectMe,
   type Role,
   type UnitTypeListItem,
@@ -153,6 +155,24 @@ export function projectQuery(project: string) {
     queryFn: () => unwrap(getProject({ path: { project } })),
     staleTime: 30_000,
     retry: false,
+  });
+}
+
+/**
+ * Whether a query key is a project summary's, of any project. Almost every
+ * change counts in some figure of a summary, and a change does not name a
+ * project the same way everywhere, so the query client reads every
+ * summary again once a change succeeds.
+ */
+export function isProjectSummaryKey(queryKey: readonly unknown[]): boolean {
+  return queryKey.length === 3 && queryKey[0] === "projects" && queryKey[2] === "summary";
+}
+
+/** The project summary: the project's figures and each environment's, as the overview shows them. */
+export function projectSummaryQuery(project: string) {
+  return queryOptions<ProjectSummary>({
+    queryKey: ["projects", project, "summary"],
+    queryFn: () => unwrap(getProjectSummary({ path: { project } })),
   });
 }
 

@@ -1,31 +1,29 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { Page } from "@/components/ui/page";
+import { Trans } from "@lingui/react/macro";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { ArrowRightIcon } from "lucide-react";
 
-import { RecentActivity } from "@/components/project-audit";
 import { NeedsAttention } from "@/components/needs-attention";
+import { EnvironmentCards, ProjectStats } from "@/components/project-overview";
 import { QueryError } from "@/components/query-error";
-import { EnvironmentName } from "@/components/protected-mark";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { environmentsQuery, projectQuery } from "@/lib/queries";
+import { environmentsQuery, projectQuery, projectSummaryQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/")({
   component: Overview,
 });
 
 /**
- * The project at a glance: where it serves from, what waits on the member
- * and what changed in it last.
+ * The project at a glance: its figures, what waits on the member, and
+ * each environment with its own figures, from the project summary.
  */
 function Overview() {
-  const { t } = useLingui();
-  const environmentsHeading = useId();
   const { project: key } = Route.useParams();
   const { data: project } = useSuspenseQuery(projectQuery(key));
+  const summary = useQuery(projectSummaryQuery(key));
   const environments = useQuery(environmentsQuery(key));
 
   return (
@@ -39,52 +37,29 @@ function Overview() {
             </Trans>
           )
         }
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/projects/$project/flags" params={{ project: key }}>
+              <Trans>Go to flags</Trans>
+              <ArrowRightIcon aria-hidden />
+            </Link>
+          </Button>
+        }
       />
-      <div className="grid items-start gap-5 xl:has-[>:nth-child(2)]:grid-cols-2">
-        <Card aria-labelledby={environmentsHeading}>
-          <CardHeader
-            title={<Trans>Environments</Trans>}
-            titleId={environmentsHeading}
-            actions={
-              <Link
-                to="/projects/$project/environments"
-                params={{ project: key }}
-                className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-              >
-                <Trans>View all environments</Trans>
-              </Link>
-            }
-          />
-          <CardContent>
-            {environments.isError ? (
-              <QueryError error={environments.error} onRetry={() => void environments.refetch()} />
-            ) : environments.isPending ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <ul aria-label={t`Environments`} className="-mx-3 flex flex-col">
-                {environments.data.map((environment) => (
-                  <li key={environment.id}>
-                    <Link
-                      to="/projects/$project/environments/$environment"
-                      params={{ project: key, environment: environment.key }}
-                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm hover:bg-accent"
-                    >
-                      <span className="font-medium">
-                        <EnvironmentName environment={environment} />
-                      </span>
-                      <code className="font-mono text-xs text-muted-foreground">
-                        {environment.key}
-                      </code>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-        <NeedsAttention project={key} />
-      </div>
-      <RecentActivity project={key} />
+      <ProjectStats
+        project={key}
+        summary={summary.data}
+        error={summary.isError ? summary.error : undefined}
+        onRetry={() => void summary.refetch()}
+      />
+      <NeedsAttention project={key} summary={summary.data} />
+      {environments.isError ? (
+        <QueryError error={environments.error} onRetry={() => void environments.refetch()} />
+      ) : environments.isPending ? (
+        <Skeleton className="h-32 w-full rounded-xl" />
+      ) : (
+        <EnvironmentCards project={key} environments={environments.data} summary={summary.data} />
+      )}
     </Page>
   );
 }

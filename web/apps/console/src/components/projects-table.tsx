@@ -14,7 +14,10 @@ export type ProjectsTableProps = {
   empty?: ReactNode;
 };
 
-/** Projects by name, each opening its overview, with its key and how many members it has. */
+/**
+ * Projects by name, each opening its overview, with its description, its
+ * key, and how many flags, environments and members it has.
+ */
 export function ProjectsTable({ caption, projects, loading, empty }: ProjectsTableProps) {
   const { i18n, t } = useLingui();
   const columns = useMemo<TableColumn<Project>[]>(
@@ -23,19 +26,34 @@ export function ProjectsTable({ caption, projects, loading, empty }: ProjectsTab
         id: "name",
         header: t`Name`,
         cell: ({ row }) => (
-          <Link
-            to="/projects/$project"
-            params={{ project: row.original.key }}
-            className="font-medium hover:underline"
-          >
-            {row.original.name}
-          </Link>
+          <span className="flex flex-col">
+            <Link
+              to="/projects/$project"
+              params={{ project: row.original.key }}
+              className="font-medium hover:underline"
+            >
+              {row.original.name}
+            </Link>
+            {row.original.description ? (
+              <span className="text-xs text-muted-foreground">{row.original.description}</span>
+            ) : null}
+          </span>
         ),
       },
       {
         id: "key",
         header: t`Key`,
         cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
+      },
+      {
+        id: "flags",
+        header: t`Flags`,
+        cell: ({ row }) => formatNumber(i18n, row.original.flag_count),
+      },
+      {
+        id: "environments",
+        header: t`Environments`,
+        cell: ({ row }) => formatNumber(i18n, row.original.environment_count),
       },
       {
         id: "members",

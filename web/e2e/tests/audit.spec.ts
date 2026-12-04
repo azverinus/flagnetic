@@ -266,15 +266,13 @@ test("a viewer reads the project's audit log and filters by whoever acted in it"
   await expect(entries(page).filter({ hasText: "project.created" })).toHaveCount(1);
 });
 
-test("the overview's recent activity shows a change made in the console, without a reload", async ({
-  page,
-}) => {
-  const project = await seedProject("recent-activity");
+test("the overview shows a change made in the console, without a reload", async ({ page }) => {
+  const project = await seedProject("overview-change");
   await signIn(page);
   await page.goto(`/projects/${project}`);
-  const recent = page.getByRole("table", { name: "The most recent changes in this project" });
-  await expect(recent).toContainText("project.created");
-  await expect(recent).not.toContainText("environment.updated");
+  const environments = page.getByRole("list", { name: "Environments" });
+  await expect(environments).toContainText("Staging");
+  await expect(environments).not.toContainText("Pre-production");
   // A reload would drop this mark.
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
 
@@ -292,7 +290,7 @@ test("the overview's recent activity shows a change made in the console, without
     .getByRole("link", { name: "Overview" })
     .click();
 
-  await expect(recent.getByRole("row").nth(1)).toContainText("environment.updated");
+  await expect(environments).toContainText("Pre-production");
   expect(await page.evaluate(() => "sameDocument" in window)).toBe(true);
 });
 
