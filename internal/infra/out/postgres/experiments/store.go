@@ -224,6 +224,24 @@ func (s *Store) Experiments(ctx context.Context, project workspace.ProjectID, fi
 	return out, rows.Err()
 }
 
+// ExperimentTags returns every tag an experiment of project carries,
+// archived ones included, each once, in byte order, in one query.
+func (s *Store) ExperimentTags(ctx context.Context, project workspace.ProjectID) ([]string, error) {
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT DISTINCT tag COLLATE "C" AS tag
+		FROM experiments e, unnest(e.tags) AS tag
+		WHERE e.project_id = $1
+		ORDER BY 1`, project)
+	if err != nil {
+		return nil, fmt.Errorf("listing experiment tags: %w", err)
+	}
+	tags, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("listing experiment tags: %w", err)
+	}
+	return tags, nil
+}
+
 // CountExperiments returns how many experiments of project match filter at
 // now, in one query.
 func (s *Store) CountExperiments(ctx context.Context, project workspace.ProjectID, filter appexperiments.ExperimentFilter,

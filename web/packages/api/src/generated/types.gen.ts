@@ -1928,6 +1928,13 @@ export type ExperimentList = {
   total: number;
 };
 
+export type ExperimentTagList = {
+  /**
+   * Every tag the project's experiments carry, each once, in byte order.
+   */
+  items: Array<string>;
+};
+
 export type ExperimentCreate = {
   /**
    * Names the experiment in rules and in the exposures SDKs report; unique, case sensitively, in the project, and never changes.
@@ -10052,6 +10059,58 @@ export type CreateExperimentResponses = {
 };
 
 export type CreateExperimentResponse = CreateExperimentResponses[keyof CreateExperimentResponses];
+
+export type ListExperimentTagsData = {
+  body?: never;
+  path: {
+    /**
+     * The project's key.
+     */
+    project: string;
+  };
+  query?: never;
+  url: "/projects/{project}/experiment-tags";
+};
+
+export type ListExperimentTagsErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+};
+
+export type ListExperimentTagsError = ListExperimentTagsErrors[keyof ListExperimentTagsErrors];
+
+export type ListExperimentTagsResponses = {
+  /**
+   * OK.
+   */
+  200: ExperimentTagList;
+};
+
+export type ListExperimentTagsResponse =
+  ListExperimentTagsResponses[keyof ListExperimentTagsResponses];
 
 export type DeleteExperimentData = {
   body?: never;

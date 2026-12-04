@@ -588,3 +588,33 @@ func TestListingExperimentsSearchesTheirKeyAndNameIgnoringCase(t *testing.T) {
 		}
 	}
 }
+
+func TestListingExperimentTagsNamesEachOnceInOrderArchivedIncluded(t *testing.T) {
+	f := startExperiments(t)
+	if res := do(f.admin.ListExperimentTagsWithResponse(t.Context(), f.project.Key)); res.JSON200 == nil ||
+		len(res.JSON200.Items) != 0 {
+		t.Fatalf("GET experiment-tags of no experiment = %d: %s, want no tag", res.StatusCode(), res.Body)
+	}
+	for _, e := range []struct {
+		key  string
+		tags []string
+	}{
+		{"a_checkout", []string{"growth", "checkout"}},
+		{"b_banner", []string{"growth", "Banner"}},
+		{"c_ranking", []string{"search"}},
+	} {
+		createExperiment(t, f.admin, f.project.Key, management.ExperimentCreate{
+			Key: e.key, Name: e.key, Flag: "checkout_title", UnitType: "user", Variations: weights("a", 5000, "b", 5000),
+			Tags: &e.tags,
+		})
+	}
+	putInStatus(t, f, "c_ranking", experiments.StatusArchived)
+
+	res := do(f.admin.ListExperimentTagsWithResponse(t.Context(), f.project.Key))
+	if res.JSON200 == nil {
+		t.Fatalf("GET experiment-tags = %d: %s", res.StatusCode(), res.Body)
+	}
+	if want := []string{"Banner", "checkout", "growth", "search"}; !slices.Equal(res.JSON200.Items, want) {
+		t.Errorf("tags = %v, want %v", res.JSON200.Items, want)
+	}
+}

@@ -72,6 +72,15 @@ func (a *api) ListExperiments(ctx context.Context, req ListExperimentsRequestObj
 	return out, nil
 }
 
+// ListExperimentTags answers every tag the project's experiments carry.
+func (a *api) ListExperimentTags(ctx context.Context, _ ListExperimentTagsRequestObject) (ListExperimentTagsResponseObject, error) {
+	tags, err := a.h.ListExperimentTags.Handle(ctx, projectID(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return ListExperimentTags200JSONResponse{Items: tags}, nil
+}
+
 // encodeKeyCursor returns the cursor of the page starting after the
 // entity keyed key, in a list ordered by key. It is opaque, so the order a page follows can change
 // without breaking a client that only passes it back.
