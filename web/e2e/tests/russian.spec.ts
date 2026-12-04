@@ -496,15 +496,20 @@ test.describe("the console in Russian", () => {
     );
     await signIn(page, admin, russian);
 
-    await page.goto(`/projects/${own}/stale-flags`);
-    await expect(page.getByRole("heading", { name: "Устаревшие флаги", level: 1 })).toBeVisible();
+    await page.goto(`/projects/${own}/flags?view=stale`);
+    await expect(
+      page.getByRole("group", { name: "Вид" }).getByRole("button", { name: "Устаревшие" }),
+    ).toHaveAttribute("aria-pressed", "true");
     const row = page
       .getByRole("row")
       .filter({ has: page.getByText("old_cleanup", { exact: true }) });
-    await expect(row).toContainText("Пора удалить");
-    const filter = page.getByRole("group", { name: "Причины устаревания" });
-    await filter.getByRole("checkbox", { name: "Rollout завершён" }).check();
-    await expect(page.getByText("Флагов, устаревших по этим причинам, нет.")).toBeVisible();
+    await expect(row.getByText("Устаревший", { exact: true })).toHaveAccessibleDescription(
+      "Причины устаревания: Пора удалить",
+    );
+    await page.getByRole("button", { name: /^Причины устаревания($|\W)/ }).click();
+    await page.getByRole("checkbox", { name: "Rollout завершён", exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Нет флагов, подходящих под эти фильтры.")).toBeVisible();
     // The checked box settles; axe reads it once it has.
     await page.waitForFunction(() => document.getAnimations().length === 0);
     await expectNoSeriousViolations(page, "the stale flags in Russian");

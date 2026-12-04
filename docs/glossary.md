@@ -518,7 +518,7 @@ The console's one mark for whether a flag serves in an environment: a filled dot
 _Avoid_: status dot, indicator, badge (lifecycle words such as Draft or Running), light
 
 **View**:
-One saved slice of a console list, chosen in the context panel: all flags, stale flags or archived ones; the change requests awaiting the member's decision, the member's own, or all. A view is fixed by the console; facets narrow whatever view is open. Never an exposure.
+One saved slice of a console list, chosen above it: all flags, stale flags or archived ones; the change requests awaiting the member's decision, the member's own, or all. A view is fixed by the console; facets narrow whatever view is open. Never an exposure.
 _Avoid_: preset, tab, saved search, filter (a facet's choice), impression
 _Russian_: представление (never «вид», which is kind)
 

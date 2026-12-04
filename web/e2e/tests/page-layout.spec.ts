@@ -61,7 +61,7 @@ test.describe("the page and its cards", () => {
     await page.goto(`/projects/${empty}/flags`);
 
     await expect(page.getByText("This project has no flag yet.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "New flag" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "New flag" })).toHaveCount(1);
   });
 
   for (const theme of ["light", "dark"] as const) {

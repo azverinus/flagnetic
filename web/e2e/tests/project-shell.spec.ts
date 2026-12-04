@@ -814,14 +814,15 @@ test.describe("the settings areas", () => {
   });
 });
 
+// The experiments list is the screen still holding a context panel.
 test.describe("the context panel", () => {
   const panel = (page: Page) =>
-    page.getByRole("navigation", { name: "Views and filters", exact: true });
+    page.getByRole("navigation", { name: "Filter the experiments", exact: true });
 
   test("folds away by its own toggle, and stays folded after a reload", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/flags`);
+    await page.goto(`/projects/${seededProject.key}/experiments`);
     await expect(panel(page)).toBeVisible();
 
     await page.getByRole("button", { name: "Collapse the panel" }).click();
@@ -839,15 +840,15 @@ test.describe("the context panel", () => {
   }) => {
     await page.setViewportSize({ width: 1000, height: 800 });
     await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/flags`);
-    await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
+    await page.goto(`/projects/${seededProject.key}/experiments`);
+    await expect(page.getByRole("heading", { name: "Experiments", level: 1 })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
 
-    const opener = page.getByRole("banner").getByRole("button", { name: "Views and filters" });
+    const opener = page.getByRole("banner").getByRole("button", { name: "Filter the experiments" });
     await opener.focus();
     await page.keyboard.press("Enter");
 
-    const sheet = page.getByRole("dialog", { name: "Views and filters" });
+    const sheet = page.getByRole("dialog", { name: "Filter the experiments" });
     await expect(sheet).toBeVisible();
     // The sheet takes the focus and keeps it while the keyboard moves on.
     await expect(sheet.locator(":focus")).toHaveCount(1);
@@ -857,10 +858,5 @@ test.describe("the context panel", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(opener).toBeFocused();
-
-    await opener.click();
-    await sheet.getByRole("link", { name: "Stale flags" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/stale-flags`));
-    await expect(sheet).toHaveCount(0);
   });
 });
