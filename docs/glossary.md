@@ -38,7 +38,7 @@ The isolation boundary for flags, experiments, segments, environments and member
 _Avoid_: workspace, tenant, app, organization
 
 **Project summary**:
-The counts a project's overview shows, for the project and each of its environments: flags, experiments by status, segments, change requests awaiting the caller, SDKs seen in the past day, and each environment's flags on, running experiments, SDK keys and ruleset. Always "project summary" in full: a summary alone is the evaluation summary.
+The counts of a project and each of its environments, from which the console's overview draws its figures: flags, experiments by status, segments, change requests awaiting the caller, SDKs seen in the past day, and each environment's flags on, running experiments, SDK keys and ruleset. Always "project summary" in full: a summary alone is the evaluation summary.
 _Avoid_: dashboard, stats, figures (in the API)
 
 **Project document**:

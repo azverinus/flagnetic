@@ -131,8 +131,11 @@ describe("the project overview", () => {
       expect.stringContaining("staging"),
       expect.stringContaining("production"),
     ]);
-    const production = within(cards[1]!).getByRole("link");
-    expect(production).toHaveAttribute("href", "/projects/checkout/environments/production");
+    expect(within(cards[1]!).getByRole("link", { name: /production/ })).toHaveAttribute(
+      "href",
+      "/projects/checkout/environments/production",
+    );
+    const production = cards[1]!;
     await waitFor(() => expect(production).toHaveTextContent("30 of 37"));
     expect(production).toHaveTextContent("Protected");
     expect(production).toHaveTextContent("2 running");

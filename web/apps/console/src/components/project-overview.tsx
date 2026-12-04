@@ -6,6 +6,7 @@ import { useId } from "react";
 import { Moment } from "@/components/moment";
 import { EnvironmentName } from "@/components/protected-mark";
 import { QueryError } from "@/components/query-error";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { formatNumber } from "@/i18n/format";
@@ -104,12 +105,15 @@ export function EnvironmentCards({
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={heading} className="text-base/6 font-medium">
-          <Trans>Environments</Trans>
-          <span className="ml-2 text-xs font-normal text-muted-foreground">
+        {/* The note stays out of the heading, so the section is named by it alone. */}
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h2 id={heading} className="text-base/6 font-medium">
+            <Trans>Environments</Trans>
+          </h2>
+          <span className="text-xs text-muted-foreground">
             <Trans>SDKs seen in the last 24 h</Trans>
           </span>
-        </h2>
+        </div>
         <Link
           to="/projects/$project/environments"
           params={{ project }}
@@ -129,39 +133,44 @@ export function EnvironmentCards({
           const running = n(figure?.experiments_running ?? 0);
           return (
             <li key={environment.id} className="min-w-0">
-              <Link
-                to="/projects/$project/environments/$environment"
-                params={{ project, environment: environment.key }}
-                className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:bg-accent/40"
-              >
-                <span className="min-w-0 font-medium break-words">
-                  <EnvironmentName environment={environment} />
-                </span>
-                {figure ? (
-                  <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 text-xs">
-                    <dt className="text-muted-foreground">
-                      <Trans>Flags on</Trans>
-                    </dt>
-                    <dd className="text-right tabular-nums">{t`${on} of ${total}`}</dd>
-                    <dt className="text-muted-foreground">
-                      <Trans>Experiments</Trans>
-                    </dt>
-                    <dd className="text-right tabular-nums">{t`${running} running`}</dd>
-                    <dt className="text-muted-foreground">
-                      <Trans>SDKs seen</Trans>
-                    </dt>
-                    <dd className="text-right tabular-nums">
-                      {n(figure.sdks_seen_24h.server + figure.sdks_seen_24h.client)}
-                    </dd>
-                    <dt className="text-muted-foreground">
-                      <Trans>Changed</Trans>
-                    </dt>
-                    <dd className="text-right">
-                      <Moment value={figure.last_changed_at} relative />
-                    </dd>
-                  </dl>
-                ) : null}
-              </Link>
+              <Card className="relative h-full transition-colors focus-within:outline-2 focus-within:outline-ring hover:bg-accent/40">
+                <CardContent className="gap-3 p-4">
+                  <h3 className="min-w-0 font-medium break-words">
+                    {/* The whole card is the link's target, its name the environment's. */}
+                    <Link
+                      to="/projects/$project/environments/$environment"
+                      params={{ project, environment: environment.key }}
+                      className="outline-none after:absolute after:inset-0 after:rounded-xl"
+                    >
+                      <EnvironmentName environment={environment} />
+                    </Link>
+                  </h3>
+                  {figure ? (
+                    <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 text-xs">
+                      <dt className="text-muted-foreground">
+                        <Trans>Flags on</Trans>
+                      </dt>
+                      <dd className="text-right tabular-nums">{t`${on} of ${total}`}</dd>
+                      <dt className="text-muted-foreground">
+                        <Trans>Experiments</Trans>
+                      </dt>
+                      <dd className="text-right tabular-nums">{t`${running} running`}</dd>
+                      <dt className="text-muted-foreground">
+                        <Trans>SDKs seen</Trans>
+                      </dt>
+                      <dd className="text-right tabular-nums">
+                        {n(figure.sdks_seen_24h.server + figure.sdks_seen_24h.client)}
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        <Trans>Changed</Trans>
+                      </dt>
+                      <dd className="text-right">
+                        <Moment value={figure.last_changed_at} relative />
+                      </dd>
+                    </dl>
+                  ) : null}
+                </CardContent>
+              </Card>
             </li>
           );
         })}

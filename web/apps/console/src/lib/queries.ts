@@ -159,10 +159,16 @@ export function projectQuery(project: string) {
 }
 
 /**
- * The project summary: the project's figures and each environment's, as
- * the overview shows them. Kept under the project's key, so a write to
- * anything in the project, which invalidates that key, counts again.
+ * Whether a query key is a project summary's, of any project. Almost every
+ * change counts in some figure of a summary, and a change does not name a
+ * project the same way everywhere, so the query client reads every
+ * summary again once a change succeeds.
  */
+export function isProjectSummaryKey(queryKey: readonly unknown[]): boolean {
+  return queryKey.length === 3 && queryKey[0] === "projects" && queryKey[2] === "summary";
+}
+
+/** The project summary: the project's figures and each environment's, as the overview shows them. */
 export function projectSummaryQuery(project: string) {
   return queryOptions<ProjectSummary>({
     queryKey: ["projects", project, "summary"],

@@ -189,7 +189,7 @@ In the console, **Stale flags** in the project navigation, also linked from the 
 
 ## Project figures
 
-`GET /projects/{project}/summary` (`project.read`) answers the counts a project's overview shows, each counted as its own list would list it:
+`GET /projects/{project}/summary` (`project.read`) answers the counts of a project and its environments, each counted as its own list would list it:
 
 | Field | Counts |
 | --- | --- |
