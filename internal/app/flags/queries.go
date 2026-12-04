@@ -231,6 +231,11 @@ func (h *ListFlags) Handle(ctx context.Context, project workspace.ProjectID, p F
 			page []ListedFlag
 			err  error
 		)
+		// An archived flag is never stale, so there is nothing to judge.
+		if p.Stale && p.Archived {
+			out.Flags = []ListedFlag{}
+			return nil
+		}
 		if q.Compared != nil || p.Stale {
 			page, out.Total, err = h.judged(ctx, q, p, now)
 		} else {
