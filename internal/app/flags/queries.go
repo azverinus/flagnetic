@@ -2,11 +2,13 @@ package flags
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/flags"
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
+	"github.com/azverinus/flagnetic/internal/shared/clock"
 )
 
 // GetFlag reads a flag with its configuration in every environment.
@@ -100,7 +102,10 @@ type FlagPage struct {
 	// configurations differ between in what their rulesets carry; nil for
 	// no comparison.
 	DiffersBetween *[2]string
-	Sort           FlagSort
+	// Stale lists only the flags stale for some reason, as ListStaleFlags
+	// judges them.
+	Stale bool
+	Sort  FlagSort
 	// After is where the page starts, nil for the first.
 	After *FlagCursor
 	Limit int
@@ -121,10 +126,20 @@ type FlagState struct {
 }
 
 // ListedFlag is a flag's definition with its flag state in every
-// environment, by the environments' order.
+// environment, by the environments' order, and the reasons it is stale for.
 type ListedFlag struct {
-	Flag   flags.Flag
-	States []FlagState
+	Flag         flags.Flag
+	States       []FlagState
+	StaleReasons []flags.StaleReason
+}
+
+// FlagListPage is one page of a project's flags.
+type FlagListPage struct {
+	Flags []ListedFlag
+	// Next is where the next page starts, nil on the last.
+	Next *FlagCursor
+	// Total counts the flags the page's filters list, on every page.
+	Total int
 }
 
 // FlagQuery is what the store lists: FlagPage with its environments
@@ -160,89 +175,201 @@ type FlagLister interface {
 	// Flags calls each with the flags q lists, in q's order, until each
 	// answers false or the flags run out, all in one query.
 	Flags(ctx context.Context, q FlagQuery, each func(QueriedFlag) bool) error
+	// CountListedFlags returns how many flags q lists, its cursor and limit
+	// aside; q compares no environments.
+	CountListedFlags(ctx context.Context, q FlagQuery) (int, error)
+	// FlagConfigurations returns the configuration of each of fs in every
+	// environment, by the environments' order, in one query.
+	FlagConfigurations(ctx context.Context, fs []flags.FlagID) (map[flags.FlagID][]flags.EnvironmentConfiguration, error)
+}
+
+// ListFlagsDeps are what ListFlags reads: the flags, the environments a
+// page names, and what judging a flag stale reads from other contexts.
+type ListFlagsDeps struct {
+	Snapshots    Snapshotter
+	Environments Environments
+	Store        FlagLister
+	Evaluations  LastEvaluations
+	Summaries    SummaryDays
+	Experiments  RunningExperiments
+	Owners       OwnerJudge
+	Clock        clock.Clock
 }
 
 // ListFlags lists a project's flags a page at a time.
-type ListFlags struct {
-	snapshots    Snapshotter
-	environments Environments
-	store        FlagLister
-	evaluations  LastEvaluations
-}
+type ListFlags struct{ d ListFlagsDeps }
 
-// NewListFlags returns the handler, which finds the environments a page
-// names in environments.
-func NewListFlags(snapshots Snapshotter, environments Environments, store FlagLister, evaluations LastEvaluations) *ListFlags {
-	return &ListFlags{snapshots: snapshots, environments: environments, store: store, evaluations: evaluations}
-}
+// NewListFlags returns the handler.
+func NewListFlags(d ListFlagsDeps) *ListFlags { return &ListFlags{d: d} }
 
-// Handle returns one page of project's flags and the cursor of the next,
-// nil on the last. Paging by the sort's own values, a flag created
-// meanwhile never shifts a page. The environments are found and the flags
-// read in one snapshot, at most two queries whatever the page's size; a
-// comparison reads past the page's end in the same query, skipping the
-// flags whose configurations carry the same ruleset in both environments,
-// since only the domain judges that. When each flag was last evaluated is
-// read in one more query.
-func (h *ListFlags) Handle(ctx context.Context, project workspace.ProjectID, p FlagPage) ([]ListedFlag, *FlagCursor, error) {
+// Handle returns one page of project's flags, the cursor of the next and
+// how many flags the filters list. Paging by the sort's own values, a flag
+// created meanwhile never shifts a page. Everything is read in one
+// snapshot, in a number of queries that grows with neither the page nor
+// the project's flags.
+//
+// The database filters and counts what it can judge; a comparison and the
+// stale filter are judged here, since only the domain knows what a ruleset
+// carries and why a flag is stale, so then every flag the database filters
+// is read, judged and counted, and the page cut from them after the
+// cursor. Every listed flag is judged stale or not as ListStaleFlags
+// judges it, from the same facts.
+func (h *ListFlags) Handle(ctx context.Context, project workspace.ProjectID, p FlagPage) (FlagListPage, error) {
+	now := h.d.Clock.Now().UTC()
 	q := FlagQuery{
 		Project: project, Text: p.Text, Types: p.Types, Tags: p.Tags, Owners: p.Owners, Archived: p.Archived,
-		States: p.States, Sort: p.Sort, After: p.After, Limit: p.Limit + 1,
+		States: p.States, Sort: p.Sort,
 	}
-	var page []ListedFlag
-	err := h.snapshots.Snapshot(ctx, func(ctx context.Context) error {
+	var out FlagListPage
+	err := h.d.Snapshots.Snapshot(ctx, func(ctx context.Context) error {
 		if len(p.States) > 0 || p.Environment != "" || p.DiffersBetween != nil {
 			if err := h.findEnvironments(ctx, project, p, &q); err != nil {
 				return err
 			}
 		}
-		if q.Compared != nil {
-			q.Limit = 0
+		var (
+			page []ListedFlag
+			err  error
+		)
+		// An archived flag is never stale, so there is nothing to judge.
+		if p.Stale && p.Archived {
+			out.Flags = []ListedFlag{}
+			return nil
 		}
-		err := h.store.Flags(ctx, q, func(f QueriedFlag) bool {
-			if q.Compared == nil || !f.Compared[0].SameRuleset(f.Compared[1]) {
-				page = append(page, f.ListedFlag)
-			}
-			return len(page) <= p.Limit
-		})
-		if err != nil {
+		if q.Compared != nil || p.Stale {
+			page, out.Total, err = h.judged(ctx, q, p, now)
+		} else {
+			page, out.Total, err = h.counted(ctx, q, p, now)
+		}
+		if err != nil || len(page) <= p.Limit {
+			out.Flags = page
 			return err
 		}
-		return h.addLastEvaluated(ctx, page[:min(len(page), p.Limit)])
+		out.Flags = page[:p.Limit]
+		next := cursorAfter(out.Flags[p.Limit-1].Flag)
+		out.Next = &next
+		return nil
 	})
-	if err != nil || len(page) <= p.Limit {
-		return page, nil, err
-	}
-	page = page[:p.Limit]
-	next := cursorAfter(page[len(page)-1].Flag)
-	return page, &next, nil
+	return out, err
 }
 
-// addLastEvaluated sets in the states of page when each flag was last
-// evaluated.
-func (h *ListFlags) addLastEvaluated(ctx context.Context, page []ListedFlag) error {
-	ids := make([]flags.FlagID, len(page))
-	for i, f := range page {
+// counted reads up to one more flag than the page holds after its cursor,
+// and counts every flag q lists, the database judging both.
+func (h *ListFlags) counted(ctx context.Context, q FlagQuery, p FlagPage, now time.Time) ([]ListedFlag, int, error) {
+	total, err := h.d.Store.CountListedFlags(ctx, q)
+	if err != nil {
+		return nil, 0, err
+	}
+	q.After, q.Limit = p.After, p.Limit+1
+	page := []ListedFlag{}
+	err = h.d.Store.Flags(ctx, q, func(f QueriedFlag) bool {
+		page = append(page, f.ListedFlag)
+		return true
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return page, total, h.judge(ctx, q.Project, page[:min(len(page), p.Limit)], now)
+}
+
+// judged reads every flag q lists, keeps those whose compared
+// configurations differ in what their rulesets carry and, for a stale page,
+// those stale, and returns their number and up to one more than the page
+// holds after its cursor.
+func (h *ListFlags) judged(ctx context.Context, q FlagQuery, p FlagPage, now time.Time) ([]ListedFlag, int, error) {
+	var all []ListedFlag
+	err := h.d.Store.Flags(ctx, q, func(f QueriedFlag) bool {
+		if q.Compared == nil || !f.Compared[0].SameRuleset(f.Compared[1]) {
+			all = append(all, f.ListedFlag)
+		}
+		return true
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if p.Stale {
+		if err = h.judge(ctx, q.Project, all, now); err != nil {
+			return nil, 0, err
+		}
+		all = slices.DeleteFunc(all, func(f ListedFlag) bool { return len(f.StaleReasons) == 0 })
+	}
+	page := []ListedFlag{}
+	for _, f := range all {
+		if p.After == nil || p.After.precedes(p.Sort, f.Flag) {
+			page = append(page, f)
+			if len(page) > p.Limit {
+				break
+			}
+		}
+	}
+	if !p.Stale {
+		err = h.judge(ctx, q.Project, page[:min(len(page), p.Limit)], now)
+	}
+	return page, len(all), err
+}
+
+// judge sets in each of fs when it was last evaluated in each environment
+// and why it is stale, reading the facts of all of them at once.
+func (h *ListFlags) judge(ctx context.Context, project workspace.ProjectID, fs []ListedFlag, now time.Time) error {
+	if len(fs) == 0 {
+		return nil
+	}
+	ids := make([]flags.FlagID, len(fs))
+	for i, f := range fs {
 		ids[i] = f.Flag.ID
 	}
-	last, err := h.evaluations.LastEvaluated(ctx, ids)
+	configs, err := h.d.Store.FlagConfigurations(ctx, ids)
 	if err != nil {
 		return err
 	}
-	for _, f := range page {
-		for i, s := range f.States {
-			if at, ok := last[f.Flag.ID][s.Environment]; ok {
-				f.States[i].LastEvaluatedAt = &at
+	j, err := newStaleJudge(ctx, judgeReaders{
+		evaluations: h.d.Evaluations, summaries: h.d.Summaries, experiments: h.d.Experiments, owners: h.d.Owners,
+	}, project, now)
+	if err != nil {
+		return err
+	}
+	views := make([]FlagView, len(fs))
+	for i, f := range fs {
+		views[i] = FlagView{Flag: f.Flag, Configurations: configs[f.Flag.ID]}
+	}
+	if err = j.addFacts(ctx, views); err != nil {
+		return err
+	}
+	for i, v := range views {
+		fs[i].StaleReasons = j.staleness(v, now).Reasons
+		for k, st := range fs[i].States {
+			if at, ok := v.LastEvaluated[st.Environment]; ok {
+				fs[i].States[k].LastEvaluatedAt = &at
 			}
 		}
 	}
 	return nil
 }
 
+// precedes reports whether c comes before f in the order of sort, as the
+// database orders a page: keys and names in byte order, the most recent
+// change first, ties by key.
+func (c FlagCursor) precedes(sort FlagSort, f flags.Flag) bool {
+	switch sort {
+	case SortByName:
+		if f.Name != c.Name {
+			return f.Name > c.Name
+		}
+		return f.Key > c.Key
+	case SortByUpdated:
+		if !f.UpdatedAt.Equal(c.UpdatedAt) {
+			return f.UpdatedAt.Before(c.UpdatedAt)
+		}
+		return f.Key < c.Key
+	default:
+		return f.Key > c.Key
+	}
+}
+
 // findEnvironments sets in q the environments p names by key, or answers
 // not_found for one project does not have.
 func (h *ListFlags) findEnvironments(ctx context.Context, project workspace.ProjectID, p FlagPage, q *FlagQuery) error {
-	envs, err := h.environments.Environments(ctx, project)
+	envs, err := h.d.Environments.Environments(ctx, project)
 	if err != nil {
 		return err
 	}

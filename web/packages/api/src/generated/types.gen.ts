@@ -1863,6 +1863,17 @@ export type Experiment = {
   created_at: string;
   updated_at: string;
   version: Version;
+  /**
+   * The keys of the environments holding the experiment: those where
+   * a rule of its flag's configuration serves it, whether the flag is
+   * on or off there, by the environments' order.
+   *
+   */
+  environments: Array<Key>;
+  /**
+   * How many of the experiment's alerts are active and not acknowledged.
+   */
+  active_alerts: number;
 };
 
 export type ExperimentList = {
@@ -1871,6 +1882,10 @@ export type ExperimentList = {
    * Pass as `cursor` for the next page; null on the last.
    */
   next_cursor: string | null;
+  /**
+   * How many experiments the filters list, on every page; the cursor does not change it.
+   */
+  total: number;
 };
 
 export type ExperimentCreate = {
@@ -2913,13 +2928,26 @@ export type FlagList = {
    * Pass as `cursor` for the next page; null on the last.
    */
   next_cursor: string | null;
+  /**
+   * How many flags the filters list, on every page; the cursor does not change it.
+   */
+  total: number;
 };
 
 /**
- * A flag's definition with its flag state in every environment, by the environments' order.
+ * A flag's definition with its flag state in every environment, by the
+ * environments' order, and the reasons it is stale for.
+ *
  */
 export type FlagListItem = FlagDefinition & {
   states: Array<FlagState>;
+  /**
+   * Every reason the flag is stale for, as `listStaleFlags`
+   * judges them and in its order; empty for a flag that is not
+   * stale, and for an archived one.
+   *
+   */
+  stale_reasons: Array<StaleReason>;
 };
 
 /**
@@ -8487,6 +8515,13 @@ export type ListFlagsData = {
      */
     differs_between?: [Key, Key];
     /**
+     * `true` lists only the flags stale for some reason, as
+     * `listStaleFlags` judges them; an archived flag never is, so with
+     * `archived` it lists nothing. `false` or absent filters nothing.
+     *
+     */
+    stale?: boolean;
+    /**
      * `key` and `name` in byte order (capitals before lower case),
      * `updated` by the last change to the flag's definition, the most
      * recent first; ties by key.
@@ -9842,6 +9877,22 @@ export type ListExperimentsData = {
      *
      */
     awaiting_code_removal?: boolean;
+    /**
+     * The key of an environment a rule of the experiment's flag serves
+     * the experiment in, whether the flag is on or off there, one of
+     * these; an environment the project does not have lists nothing.
+     *
+     */
+    environment?: Array<Key>;
+    /**
+     * `true` lists only the experiments that need a look: running past
+     * their expected end, as `past_expected_end` lists them, with an
+     * active alert nobody acknowledged, or awaiting code removal, as
+     * `awaiting_code_removal` lists them. `false` or absent filters
+     * nothing.
+     *
+     */
+    needs_attention?: boolean;
     /**
      * The `next_cursor` of the previous page.
      */

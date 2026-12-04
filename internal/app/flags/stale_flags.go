@@ -54,6 +54,14 @@ type RunningExperiments interface {
 	RunningExperimentsOf(ctx context.Context, project workspace.ProjectID) ([]experiments.Experiment, error)
 }
 
+// OwnerJudge answers for many members at once whether each may own a flag.
+type OwnerJudge interface {
+	// MayOwnEach reports for each of members whether they are an active
+	// member holding a grant in project, or an instance admin, in a number
+	// of reads that does not grow with members.
+	MayOwnEach(ctx context.Context, project workspace.ProjectID, members []access.MemberID) (map[access.MemberID]bool, error)
+}
+
 // StaleDeps are what ListStaleFlags reads.
 type StaleDeps struct {
 	Snapshots   Snapshotter
@@ -61,8 +69,20 @@ type StaleDeps struct {
 	Evaluations LastEvaluations
 	Summaries   SummaryDays
 	Experiments RunningExperiments
-	Owners      Owners
+	Owners      OwnerJudge
 	Clock       clock.Clock
+}
+
+// judgeReaders are what judging flags stale reads beyond the flags.
+type judgeReaders struct {
+	evaluations LastEvaluations
+	summaries   SummaryDays
+	experiments RunningExperiments
+	owners      OwnerJudge
+}
+
+func (d StaleDeps) readers() judgeReaders {
+	return judgeReaders{evaluations: d.Evaluations, summaries: d.Summaries, experiments: d.Experiments, owners: d.Owners}
 }
 
 // ListStaleFlags lists a project's stale flags a page at a time.
@@ -83,7 +103,7 @@ func (h *ListStaleFlags) Handle(ctx context.Context, project workspace.ProjectID
 	now := h.d.Clock.Now().UTC()
 	var page []StaleFlag
 	err := h.d.Snapshots.Snapshot(ctx, func(ctx context.Context) error {
-		j, err := newStaleJudge(ctx, h.d, project, now)
+		j, err := newStaleJudge(ctx, h.d.readers(), project, now)
 		if err != nil {
 			return err
 		}
@@ -92,14 +112,11 @@ func (h *ListStaleFlags) Handle(ctx context.Context, project workspace.ProjectID
 			if err != nil {
 				return err
 			}
-			if err = j.addEvaluations(ctx, h.d.Evaluations, batch); err != nil {
+			if err = j.addFacts(ctx, batch); err != nil {
 				return err
 			}
 			for _, v := range batch {
-				s, err := j.staleness(ctx, h.d.Owners, v, now)
-				if err != nil {
-					return err
-				}
+				s := j.staleness(v, now)
 				if len(s.Reasons) > 0 && (len(p.Reasons) == 0 || slices.ContainsFunc(s.Reasons, func(r flags.StaleReason) bool {
 					return slices.Contains(p.Reasons, r)
 				})) {
@@ -126,6 +143,7 @@ func (h *ListStaleFlags) Handle(ctx context.Context, project workspace.ProjectID
 // staleJudge holds the facts a page of flags is judged from that are the
 // project's rather than one flag's, and the owners judged so far.
 type staleJudge struct {
+	readers        judgeReaders
 	project        workspace.ProjectID
 	lastSummaryDay *time.Time
 	overdue        map[flags.FlagID][]flags.OverdueExperiment
@@ -135,16 +153,16 @@ type staleJudge struct {
 }
 
 // newStaleJudge reads the project's facts at now.
-func newStaleJudge(ctx context.Context, d StaleDeps, project workspace.ProjectID, now time.Time) (*staleJudge, error) {
+func newStaleJudge(ctx context.Context, d judgeReaders, project workspace.ProjectID, now time.Time) (*staleJudge, error) {
 	j := &staleJudge{
-		project: project, overdue: map[flags.FlagID][]flags.OverdueExperiment{}, owners: map[access.MemberID]bool{},
+		readers: d, project: project, overdue: map[flags.FlagID][]flags.OverdueExperiment{}, owners: map[access.MemberID]bool{},
 		running: map[string]bool{},
 	}
 	var err error
-	if j.lastSummaryDay, err = d.Summaries.LastSummaryDay(ctx, project); err != nil {
+	if j.lastSummaryDay, err = d.summaries.LastSummaryDay(ctx, project); err != nil {
 		return nil, err
 	}
-	running, err := d.Experiments.RunningExperimentsOf(ctx, project)
+	running, err := d.experiments.RunningExperimentsOf(ctx, project)
 	if err != nil {
 		return nil, err
 	}
@@ -157,34 +175,41 @@ func newStaleJudge(ctx context.Context, d StaleDeps, project workspace.ProjectID
 	return j, nil
 }
 
-// addEvaluations sets in batch when each flag was last evaluated.
-func (j *staleJudge) addEvaluations(ctx context.Context, evaluations LastEvaluations, batch []FlagView) error {
+// addFacts sets in batch when each flag was last evaluated, and reads
+// whether each owner not judged yet may own a flag, in one read each.
+func (j *staleJudge) addFacts(ctx context.Context, batch []FlagView) error {
 	ids := make([]flags.FlagID, len(batch))
+	var owners []access.MemberID
 	for i, v := range batch {
 		ids[i] = v.Flag.ID
+		if _, ok := j.owners[v.Flag.Owner]; !ok && !slices.Contains(owners, v.Flag.Owner) {
+			owners = append(owners, v.Flag.Owner)
+		}
 	}
-	last, err := evaluations.LastEvaluated(ctx, ids)
+	last, err := j.readers.evaluations.LastEvaluated(ctx, ids)
 	if err != nil {
 		return err
 	}
 	for i := range batch {
 		batch[i].LastEvaluated = last[batch[i].Flag.ID]
 	}
+	if len(owners) == 0 {
+		return nil
+	}
+	may, err := j.readers.owners.MayOwnEach(ctx, j.project, owners)
+	if err != nil {
+		return err
+	}
+	for _, o := range owners {
+		j.owners[o] = may[o]
+	}
 	return nil
 }
 
-// staleness judges v at now, asking owners about an owner not judged yet.
-func (j *staleJudge) staleness(ctx context.Context, owners Owners, v FlagView, now time.Time) (flags.Staleness, error) {
-	active, ok := j.owners[v.Flag.Owner]
-	if !ok {
-		var err error
-		if active, err = owners.MayOwn(ctx, j.project, v.Flag.Owner); err != nil {
-			return flags.Staleness{}, err
-		}
-		j.owners[v.Flag.Owner] = active
-	}
+// staleness judges v at now, its owner judged by addFacts.
+func (j *staleJudge) staleness(v FlagView, now time.Time) flags.Staleness {
 	facts := flags.StaleFacts{
-		Flag: v.Flag, LastSummaryDay: j.lastSummaryDay, OwnerActive: active, OverdueExperiments: j.overdue[v.Flag.ID],
+		Flag: v.Flag, LastSummaryDay: j.lastSummaryDay, OwnerActive: j.owners[v.Flag.Owner], OverdueExperiments: j.overdue[v.Flag.ID],
 		Configurations: make([]flags.Configuration, len(v.Configurations)),
 	}
 	for i, c := range v.Configurations {
@@ -195,5 +220,5 @@ func (j *staleJudge) staleness(ctx context.Context, owners Owners, v FlagView, n
 			facts.LastEvaluatedAt = &at
 		}
 	}
-	return flags.JudgeStale(facts, now), nil
+	return flags.JudgeStale(facts, now)
 }

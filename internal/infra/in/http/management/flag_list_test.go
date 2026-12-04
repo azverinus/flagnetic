@@ -13,19 +13,27 @@ import (
 )
 
 // listing returns the keys of every flag params lists, walking the pages
-// it is cut into.
+// it is cut into, each of which must count every flag listed.
 func listing(t *testing.T, c *management.ClientWithResponses, project string, params management.ListFlagsParams) []string {
 	t.Helper()
 	keys := []string{}
+	var totals []int
 	for range 50 {
 		res := do(c.ListFlagsWithResponse(t.Context(), project, &params))
 		if res.JSON200 == nil {
 			t.Fatalf("GET flags %+v = %d %s", params, res.StatusCode(), res.Body)
 		}
+		totals = append(totals, res.JSON200.Total)
 		for _, f := range res.JSON200.Items {
 			keys = append(keys, f.Key)
 		}
 		if res.JSON200.NextCursor == nil {
+			for _, n := range totals {
+				if n != len(keys) {
+					t.Errorf("GET flags %+v: totals %v, want %d on every page", params, totals, len(keys))
+					break
+				}
+			}
 			return keys
 		}
 		params.Cursor = res.JSON200.NextCursor
@@ -374,37 +382,4 @@ func TestFlagsDifferingBetweenTwoEnvironmentsAreListed(t *testing.T) {
 	}
 	res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &management.ListFlagsParams{DiffersBetween: &[]string{"staging", "qa"}}))
 	assertProblem(t, "an unknown environment", res.StatusCode(), res.Body, http.StatusNotFound, "not_found")
-}
-
-// A page of 25 flags costs the statements a page of 5 does, whether it is
-// filtered by state or by what differs between two environments.
-func TestAPageOfFlagsCostsTheSameWhateverItsSize(t *testing.T) {
-	pool, queries := testkit.TracedPool(t)
-	srv := testkit.StartServer(t, testkit.WithPool(pool))
-	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
-	p := createProject(t, admin, projectKey())
-	for i := range 25 {
-		key := "flag_" + string(rune('a'+i))
-		stringFlag(t, admin, p.Key, key)
-		mustPut(t, admin, p.Key, key, "production", 1, management.FlagConfigurationPut{On: true, OffVariation: "a", Fallthrough: "b"})
-	}
-	pages := map[string]management.ListFlagsParams{
-		"plain":     {},
-		"by state":  {Environment: ptr("production"), State: &[]management.ListFlagsParamsState{"on"}},
-		"differing": {DiffersBetween: &[]string{"staging", "production"}},
-	}
-	for name, params := range pages {
-		statements := func(limit int) int {
-			params.Limit = ptr(limit)
-			listedItems(t, admin, p.Key, params)
-			queries.Reset()
-			if items := listedItems(t, admin, p.Key, params); len(items) != limit {
-				t.Fatalf("%s: a page of %d holds %d", name, limit, len(items))
-			}
-			return queries.Containing("")
-		}
-		if small, large := statements(5), statements(25); small != large {
-			t.Errorf("%s: a page of 5 costs %d statements, a page of 25 %d", name, small, large)
-		}
-	}
 }

@@ -1208,11 +1208,14 @@ export const zExperiment = z.object({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   version: zVersion,
+  environments: z.array(zKey),
+  active_alerts: z.int().gte(0),
 });
 
 export const zExperimentList = z.object({
   items: z.array(zExperiment),
   next_cursor: z.string().nullable(),
+  total: z.int().gte(0),
 });
 
 export const zExperimentCreate = z.object({
@@ -1890,17 +1893,21 @@ export const zFlagState = z.object({
 });
 
 /**
- * A flag's definition with its flag state in every environment, by the environments' order.
+ * A flag's definition with its flag state in every environment, by the
+ * environments' order, and the reasons it is stale for.
+ *
  */
 export const zFlagListItem = zFlagDefinition.and(
   z.object({
     states: z.array(zFlagState),
+    stale_reasons: z.array(zStaleReason),
   }),
 );
 
 export const zFlagList = z.object({
   items: z.array(zFlagListItem),
   next_cursor: z.string().nullable(),
+  total: z.int().gte(0),
 });
 
 export const zFlagLastEvaluated = z.object({
@@ -3957,6 +3964,7 @@ export const zListFlagsQuery = z.object({
     .max(50)
     .optional(),
   differs_between: z.tuple([zKey, zKey]).optional(),
+  stale: z.boolean().optional().default(false),
   sort: z.enum(["key", "name", "updated"]).optional().default("key"),
   cursor: z.string().optional(),
   limit: z.int().gte(1).lte(200).optional().default(50),
@@ -4207,6 +4215,8 @@ export const zListExperimentsQuery = z.object({
   include_archived: z.boolean().optional().default(false),
   past_expected_end: z.boolean().optional().default(false),
   awaiting_code_removal: z.boolean().optional().default(false),
+  environment: z.array(zKey).max(50).optional(),
+  needs_attention: z.boolean().optional().default(false),
   cursor: z.string().optional(),
   limit: z.int().gte(1).lte(200).optional().default(50),
 });

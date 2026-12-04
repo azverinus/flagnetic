@@ -74,6 +74,31 @@ func (s *Store) ProjectGrants(ctx context.Context, project workspace.ProjectID) 
 		SELECT `+grantColumns+` FROM grants g WHERE g.project_id = $1 ORDER BY g.created_at, g.id`, project.Bytes()))
 }
 
+// ProjectGrantees returns the members among members holding a grant in
+// project.
+func (s *Store) ProjectGrantees(ctx context.Context, project workspace.ProjectID, members []access.MemberID,
+) (map[access.MemberID]bool, error) {
+	ids := make([][16]byte, len(members))
+	for i, m := range members {
+		ids[i] = m.Bytes()
+	}
+	rows, err := s.db(ctx).Query(ctx, `SELECT DISTINCT member_id FROM grants WHERE project_id = $1 AND member_id = ANY ($2)`,
+		project.Bytes(), ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading the members granted a project: %w", err)
+	}
+	defer rows.Close()
+	out := map[access.MemberID]bool{}
+	for rows.Next() {
+		var m [16]byte
+		if err := rows.Scan(&m); err != nil {
+			return nil, fmt.Errorf("reading the members granted a project: %w", err)
+		}
+		out[id.FromBytes[access.Member](m)] = true
+	}
+	return out, rows.Err()
+}
+
 // GrantedProjects returns the projects member holds a grant in.
 func (s *Store) GrantedProjects(ctx context.Context, member access.MemberID) ([]workspace.ProjectID, error) {
 	rows, err := s.db(ctx).Query(ctx, `SELECT DISTINCT project_id FROM grants WHERE member_id = $1`, member.Bytes())

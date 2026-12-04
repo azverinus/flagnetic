@@ -199,39 +199,15 @@ func (s *Store) ExperimentByKey(ctx context.Context, project workspace.ProjectID
 
 // Experiments returns up to limit experiments of project matching filter by
 // key in byte order, those whose key is greater than after when it is not "".
-//
-// An experiment is awaiting code removal in an environment where its flag's
-// latest SDK evaluation came after the stop and an SDK reported evaluating
-// it on a recent day: the latest evaluation says the flag outlived the
-// decision, the day says it still does.
 func (s *Store) Experiments(ctx context.Context, project workspace.ProjectID, filter appexperiments.ExperimentFilter,
 	now time.Time, after string, limit int) ([]experiments.Experiment, error) {
-	statuses := make([]string, len(filter.Statuses))
-	for i, st := range filter.Statuses {
-		statuses[i] = string(st)
-	}
-	owners := make([][16]byte, len(filter.Owners))
-	for i, o := range filter.Owners {
-		owners[i] = o.Bytes()
-	}
+	where, args := filterSQL(project, filter, now)
+	args = append(args, after, limit)
 	rows, err := s.db(ctx).Query(ctx, `
 		SELECT `+columns+from+`
-		WHERE e.project_id = $1 AND ($2 = '' OR e.key COLLATE "C" > $2)
-		  AND (coalesce(cardinality($3::text[]), 0) = 0 OR e.status = ANY ($3))
-		  AND ($4 OR 'archived' = ANY ($3) OR e.status <> 'archived')
-		  AND (coalesce(cardinality($5::text[]), 0) = 0 OR f.key = ANY ($5))
-		  AND (coalesce(cardinality($6::uuid[]), 0) = 0 OR e.owner_id = ANY ($6))
-		  AND (coalesce(cardinality($7::text[]), 0) = 0 OR e.tags && $7)
-		  AND (NOT $9 OR (e.status = 'running' AND e.expected_end_at < $11::date))
-		  AND (NOT $10 OR (e.status = 'stopped' AND EXISTS (
-		      SELECT 1 FROM flag_last_evaluated l
-		      WHERE l.flag_id = e.flag_id AND l.last_evaluated_at > e.stopped_at
-		        AND EXISTS (SELECT 1 FROM evaluation_counts_daily c
-		            WHERE c.flag_id = l.flag_id AND c.environment_id = l.environment_id AND c.source = 'sdk'
-		              AND c.day > $11::date - $12::int AND c.day >= (e.stopped_at AT TIME ZONE 'UTC')::date))))
+		WHERE `+where+` AND ($13 = '' OR e.key COLLATE "C" > $13)
 		ORDER BY e.key COLLATE "C"
-		LIMIT $8`, project.Bytes(), after, statuses, filter.IncludeArchived, filter.Flags, owners, filter.Tags, limit,
-		filter.PastExpectedEnd, filter.AwaitingCodeRemoval, now.Format(time.DateOnly), appexperiments.AwaitingCodeRemovalDays)
+		LIMIT $14`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing experiments: %w", err)
 	}
@@ -245,6 +221,111 @@ func (s *Store) Experiments(ctx context.Context, project workspace.ProjectID, fi
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// CountExperiments returns how many experiments of project match filter at
+// now, in one query.
+func (s *Store) CountExperiments(ctx context.Context, project workspace.ProjectID, filter appexperiments.ExperimentFilter,
+	now time.Time) (int, error) {
+	where, args := filterSQL(project, filter, now)
+	var n int
+	if err := s.db(ctx).QueryRow(ctx, `SELECT count(*)`+from+` WHERE `+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting experiments: %w", err)
+	}
+	return n, nil
+}
+
+// servedIn is the containment a configuration c matches when one of its
+// rules serves the experiment e, whether the flag is on or off.
+const servedIn = `c.document @> jsonb_build_object('rules', jsonb_build_array(jsonb_build_object(
+		    'serve', jsonb_build_object('kind', 'experiment', 'experiment', e.key))))`
+
+// pastExpectedEnd holds for a running experiment e from the UTC day after
+// its expected end, today being the date $11.
+const pastExpectedEnd = `(e.status = 'running' AND e.expected_end_at < $11::date)`
+
+// awaitingCodeRemoval holds for a stopped experiment e whose flag outlived
+// the decision in some environment: its latest SDK evaluation there came
+// after the stop, which says the flag outlived the decision, and an SDK
+// reported evaluating it on one of the $12 days up to the date $11, which
+// says it still does.
+const awaitingCodeRemoval = `(e.status = 'stopped' AND EXISTS (
+		      SELECT 1 FROM flag_last_evaluated l
+		      WHERE l.flag_id = e.flag_id AND l.last_evaluated_at > e.stopped_at
+		        AND EXISTS (SELECT 1 FROM evaluation_counts_daily c
+		            WHERE c.flag_id = l.flag_id AND c.environment_id = l.environment_id AND c.source = 'sdk'
+		              AND c.day > $11::date - $12::int AND c.day >= (e.stopped_at AT TIME ZONE 'UTC')::date)))`
+
+// unacknowledgedAlert holds for an experiment e with an alert that is active
+// and not acknowledged.
+const unacknowledgedAlert = `EXISTS (SELECT 1 FROM experiment_alerts a
+		      WHERE a.experiment_id = e.id AND a.cleared_at IS NULL AND a.acknowledged_at IS NULL)`
+
+// filterSQL returns the condition on experiments e of project that filter
+// selects at now, and its twelve arguments.
+func filterSQL(project workspace.ProjectID, filter appexperiments.ExperimentFilter, now time.Time) (string, []any) {
+	statuses := make([]string, len(filter.Statuses))
+	for i, st := range filter.Statuses {
+		statuses[i] = string(st)
+	}
+	owners := make([][16]byte, len(filter.Owners))
+	for i, o := range filter.Owners {
+		owners[i] = o.Bytes()
+	}
+	return `e.project_id = $1
+		  AND (coalesce(cardinality($2::text[]), 0) = 0 OR e.status = ANY ($2))
+		  AND ($3 OR 'archived' = ANY ($2) OR e.status <> 'archived')
+		  AND (coalesce(cardinality($4::text[]), 0) = 0 OR f.key = ANY ($4))
+		  AND (coalesce(cardinality($5::uuid[]), 0) = 0 OR e.owner_id = ANY ($5))
+		  AND (coalesce(cardinality($6::text[]), 0) = 0 OR e.tags && $6)
+		  AND (NOT $7 OR ` + pastExpectedEnd + `)
+		  AND (NOT $8 OR ` + awaitingCodeRemoval + `)
+		  AND (coalesce(cardinality($9::text[]), 0) = 0 OR EXISTS (
+		      SELECT 1 FROM flag_configurations c JOIN environments env ON env.id = c.environment_id
+		      WHERE c.flag_id = e.flag_id AND env.key = ANY ($9) AND ` + servedIn + `))
+		  AND (NOT $10 OR ` + pastExpectedEnd + ` OR ` + awaitingCodeRemoval + ` OR ` + unacknowledgedAlert + `)`,
+		[]any{project.Bytes(), statuses, filter.IncludeArchived, filter.Flags, owners, filter.Tags,
+			filter.PastExpectedEnd, filter.AwaitingCodeRemoval, filter.Environments, filter.NeedsAttention,
+			now.Format(time.DateOnly), appexperiments.AwaitingCodeRemovalDays}
+}
+
+// Holdings returns, for each of es that exists, the keys of the
+// environments where a rule of its flag's configuration serves it, by the
+// environments' order, and how many of its alerts are active and not
+// acknowledged, in one query.
+func (s *Store) Holdings(ctx context.Context, es []experiments.ExperimentID) (map[experiments.ExperimentID]appexperiments.Holding, error) {
+	ids := make([][16]byte, len(es))
+	for i, e := range es {
+		ids[i] = e.Bytes()
+	}
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT e.id,
+		    coalesce((SELECT array_agg(env.key ORDER BY env.sort_order, env.key COLLATE "C")
+		        FROM flag_configurations c JOIN environments env ON env.id = c.environment_id
+		        WHERE c.flag_id = e.flag_id AND `+servedIn+`), '{}'),
+		    (SELECT count(*) FROM experiment_alerts a
+		        WHERE a.experiment_id = e.id AND a.cleared_at IS NULL AND a.acknowledged_at IS NULL)
+		FROM experiments e
+		WHERE e.id = ANY ($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading what holds experiments: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[experiments.ExperimentID]appexperiments.Holding, len(es))
+	for rows.Next() {
+		var (
+			ek [16]byte
+			h  appexperiments.Holding
+		)
+		if err := rows.Scan(&ek, &h.Environments, &h.ActiveAlerts); err != nil {
+			return nil, fmt.Errorf("reading what holds experiments: %w", err)
+		}
+		out[id.FromBytes[experiments.Experiment](ek)] = h
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reading what holds experiments: %w", err)
+	}
+	return out, nil
 }
 
 // ProjectExperiments returns every experiment of project, whatever its

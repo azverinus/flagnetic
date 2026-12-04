@@ -81,6 +81,11 @@ type OwnershipReader interface {
 	GrantReader
 	// MemberByID returns the member, or ErrNotFound.
 	MemberByID(ctx context.Context, member access.MemberID) (access.Member, error)
+	// MembersByID returns each of members that exists, by identifier.
+	MembersByID(ctx context.Context, members []access.MemberID) (map[access.MemberID]access.Member, error)
+	// ProjectGrantees returns the members among members holding a grant in
+	// project.
+	ProjectGrantees(ctx context.Context, project workspace.ProjectID, members []access.MemberID) (map[access.MemberID]bool, error)
 }
 
 // Ownership answers whether a member may be named owner of a flag in a
@@ -105,4 +110,28 @@ func (h *Ownership) MayOwn(ctx context.Context, project workspace.ProjectID, mem
 	}
 	grants, err := h.store.MemberGrants(ctx, member, project)
 	return len(grants) > 0, err
+}
+
+// MayOwnEach reports for each of members whether MayOwn would, reading all
+// of them in two queries whatever their number, so a list judging many
+// owners costs the same as one judging a few.
+func (h *Ownership) MayOwnEach(ctx context.Context, project workspace.ProjectID, members []access.MemberID,
+) (map[access.MemberID]bool, error) {
+	out := make(map[access.MemberID]bool, len(members))
+	if len(members) == 0 {
+		return out, nil
+	}
+	found, err := h.store.MembersByID(ctx, members)
+	if err != nil {
+		return nil, err
+	}
+	granted, err := h.store.ProjectGrantees(ctx, project, members)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range members {
+		m, ok := found[id]
+		out[id] = ok && m.Status == access.MemberActive && (m.InstanceAdmin || granted[id])
+	}
+	return out, nil
 }

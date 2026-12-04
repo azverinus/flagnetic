@@ -219,9 +219,31 @@ func (s *Store) UnarchivedFlags(ctx context.Context, project workspace.ProjectID
 	if err != nil || len(fs) == 0 {
 		return []appflags.FlagView{}, err
 	}
+	ids := make([]flags.FlagID, len(fs))
+	for i, f := range fs {
+		ids[i] = f.ID
+	}
+	configs, err := s.FlagConfigurations(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]appflags.FlagView, len(fs))
+	for i, f := range fs {
+		out[i] = appflags.FlagView{Flag: f, Configurations: configs[f.ID]}
+		if out[i].Configurations == nil {
+			out[i].Configurations = []flags.EnvironmentConfiguration{}
+		}
+	}
+	return out, nil
+}
+
+// FlagConfigurations returns the configuration of each of fs in every
+// environment, by the environments' order, in one query; a flag without
+// configurations, or that does not exist, is absent.
+func (s *Store) FlagConfigurations(ctx context.Context, fs []flags.FlagID) (map[flags.FlagID][]flags.EnvironmentConfiguration, error) {
 	ids := make([][16]byte, len(fs))
 	for i, f := range fs {
-		ids[i] = f.ID.Bytes()
+		ids[i] = f.Bytes()
 	}
 	rows, err := s.db(ctx).Query(ctx, configurationSelect+`
 		WHERE c.flag_id = ANY($1)
@@ -241,14 +263,7 @@ func (s *Store) UnarchivedFlags(ctx context.Context, project workspace.ProjectID
 	if err = rows.Err(); err != nil {
 		return nil, fmt.Errorf("reading configurations: %w", err)
 	}
-	out := make([]appflags.FlagView, len(fs))
-	for i, f := range fs {
-		out[i] = appflags.FlagView{Flag: f, Configurations: configs[f.ID]}
-		if out[i].Configurations == nil {
-			out[i].Configurations = []flags.EnvironmentConfiguration{}
-		}
-	}
-	return out, nil
+	return configs, nil
 }
 
 // CountArchivedFlags returns how many archived flags project has.

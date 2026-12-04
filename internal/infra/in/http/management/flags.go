@@ -32,12 +32,12 @@ func (a *api) ListFlags(ctx context.Context, req ListFlagsRequestObject) (ListFl
 	if err != nil {
 		return nil, err
 	}
-	fs, next, err := a.h.ListFlags.Handle(ctx, projectID(ctx), page)
+	listed, err := a.h.ListFlags.Handle(ctx, projectID(ctx), page)
 	if err != nil {
 		return nil, err
 	}
-	out := ListFlags200JSONResponse{Items: each(fs, flagListItemOut)}
-	if next != nil {
+	out := ListFlags200JSONResponse{Items: each(listed.Flags, flagListItemOut), Total: listed.Total}
+	if next := listed.Next; next != nil {
 		cursor := encodeFlagCursor(page.Sort, *next)
 		out.NextCursor = &cursor
 	}
@@ -50,6 +50,7 @@ func flagPageOf(params ListFlagsParams) (appflags.FlagPage, error) {
 	page := appflags.FlagPage{
 		Limit: defaultFlagLimit, Sort: appflags.SortByKey, Text: valueOf(params.Q),
 		Archived: valueOr(params.Archived, false), Environment: valueOf(params.Environment),
+		Stale: valueOr(params.Stale, false),
 	}
 	if l := params.Limit; l != nil {
 		if *l < 1 || *l > maxFlagLimit {
@@ -286,6 +287,7 @@ func flagListItemOut(l appflags.ListedFlag) FlagListItem {
 				LastEvaluatedAt: s.LastEvaluatedAt,
 			}
 		}),
+		StaleReasons: each(l.StaleReasons, func(r flags.StaleReason) StaleReason { return StaleReason(r) }),
 	}
 }
 

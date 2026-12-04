@@ -36,7 +36,10 @@ func staleFlags(t *testing.T, p project, params management.ListStaleFlagsParams)
 }
 
 // staleReasons returns the reasons of every stale flag of the project, by
-// key, as "reason,reason".
+// key, as "reason,reason", once the flags list has shown the same: every
+// flag carrying the reasons the stale-flag list gives it, the stale filter
+// listing exactly those flags and counting them, an archived flag never
+// stale.
 func staleReasons(t *testing.T, p project) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -46,6 +49,62 @@ func staleReasons(t *testing.T, p project) map[string]string {
 			reasons[i] = string(r)
 		}
 		out[key] = strings.Join(reasons, ",")
+	}
+	for name, params := range map[string]management.ListFlagsParams{
+		"every flag":         {Limit: ptr(2)},
+		"the stale ones":     {Stale: ptr(true), Limit: ptr(1)},
+		"by name":            {Stale: ptr(true), Limit: ptr(2), Sort: ptr(management.ListFlagsParamsSortName)},
+		"by the last change": {Stale: ptr(true), Limit: ptr(2), Sort: ptr(management.ListFlagsParamsSortUpdated)},
+	} {
+		listed := listedReasons(t, p, params)
+		maps.DeleteFunc(listed, func(_, reasons string) bool { return reasons == "" && params.Stale == nil })
+		if !maps.Equal(listed, out) {
+			t.Errorf("flags list, %s: stale reasons %v, the stale-flag list's %v", name, listed, out)
+		}
+	}
+	for name, params := range map[string]management.ListFlagsParams{
+		"archived":           {Archived: ptr(true)},
+		"archived and stale": {Archived: ptr(true), Stale: ptr(true)},
+	} {
+		for key, reasons := range listedReasons(t, p, params) {
+			if reasons != "" || params.Stale != nil {
+				t.Errorf("flags list, %s: %s is stale for %q, want an archived flag never stale", name, key, reasons)
+			}
+		}
+	}
+	return out
+}
+
+// listedReasons reads every page of the project's flags listed under
+// params and returns each flag's stale reasons, by key, as
+// "reason,reason", checking every page counts every flag listed.
+func listedReasons(t *testing.T, p project, params management.ListFlagsParams) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	var totals []int
+	for {
+		res := do(p.admin.ListFlagsWithResponse(t.Context(), p.key, &params))
+		if res.JSON200 == nil {
+			t.Fatalf("GET …/flags = %d: %s", res.StatusCode(), res.Body)
+		}
+		totals = append(totals, res.JSON200.Total)
+		for _, f := range res.JSON200.Items {
+			reasons := make([]string, len(f.StaleReasons))
+			for i, r := range f.StaleReasons {
+				reasons[i] = string(r)
+			}
+			out[f.Key] = strings.Join(reasons, ",")
+		}
+		if res.JSON200.NextCursor == nil {
+			break
+		}
+		params.Cursor = res.JSON200.NextCursor
+	}
+	for _, n := range totals {
+		if n != len(out) {
+			t.Errorf("GET …/flags %+v: totals %v, want %d on every page", params, totals, len(out))
+			break
+		}
 	}
 	return out
 }
