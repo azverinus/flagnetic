@@ -398,3 +398,120 @@ func TestAStoppedExperimentWhoseFlagIsStillEvaluatedAwaitsCodeRemoval(t *testing
 		t.Errorf("awaiting code removal 7 days on = %v, want none", got)
 	}
 }
+
+// An experiment names the environments whose rules serve it, is listed by
+// them, and needs attention while an alert nobody acknowledged is active,
+// while it runs past its expected end, and once stopped while its flag
+// awaits code removal; every page counts what its filters list.
+func TestAnExperimentNeedsAttentionWhileAlertedOverdueOrAwaitingCodeRemoval(t *testing.T) {
+	srv, c := startSampleRatioServer(t)
+	f := startSampleRatio(t, srv, c, 5000, 5000, 10000)
+	page := func(params management.ListExperimentsParams) []management.Experiment {
+		t.Helper()
+		res := do(f.p.admin.ListExperimentsWithResponse(t.Context(), f.p.key, &params))
+		if res.JSON200 == nil {
+			t.Fatalf("GET …/experiments %+v = %d: %s", params, res.StatusCode(), res.Body)
+		}
+		if res.JSON200.Total != len(res.JSON200.Items) {
+			t.Errorf("GET …/experiments %+v: total %d, %d listed", params, res.JSON200.Total, len(res.JSON200.Items))
+		}
+		return res.JSON200.Items
+	}
+	keys := func(params management.ListExperimentsParams) []string {
+		t.Helper()
+		out := []string{}
+		for _, e := range page(params) {
+			out = append(out, e.Key)
+		}
+		return out
+	}
+	attention := func() []string { return keys(management.ListExperimentsParams{NeedsAttention: ptr(true)}) }
+	listed := func() management.Experiment {
+		t.Helper()
+		all := page(management.ListExperimentsParams{})
+		if len(all) != 1 {
+			t.Fatalf("experiments = %+v, want checkout_test alone", all)
+		}
+		return all[0]
+	}
+
+	envs := do(f.p.admin.ListEnvironmentsWithResponse(t.Context(), f.p.key))
+	if envs.JSON200 == nil {
+		t.Fatalf("GET …/environments = %d: %s", envs.StatusCode(), envs.Body)
+	}
+	holding := []string{}
+	for _, e := range envs.JSON200.Items {
+		if e.Key == "staging" || e.Key == "production" {
+			holding = append(holding, e.Key)
+		}
+	}
+	if got := listed().Environments; !slices.Equal(got, holding) {
+		t.Errorf("environments = %v, want %v by the environments' order", got, holding)
+	}
+	if got := f.exp.Environments; !slices.Equal(got, holding) {
+		t.Errorf("environments in the start's answer = %v, want %v", got, holding)
+	}
+	for name, c := range map[string]struct {
+		environments []string
+		want         []string
+	}{
+		"an environment holding it":        {[]string{"staging"}, []string{"checkout_test"}},
+		"one holding it among others":      {[]string{"development", "production"}, []string{"checkout_test"}},
+		"an environment holding no rule":   {[]string{"development"}, []string{}},
+		"an environment the project lacks": {[]string{"absent"}, []string{}},
+	} {
+		if got := keys(management.ListExperimentsParams{Environment: &c.environments}); !slices.Equal(got, c.want) {
+			t.Errorf("%s: listed %v, want %v", name, got, c.want)
+		}
+	}
+	if got := attention(); len(got) != 0 {
+		t.Fatalf("needing attention once started = %v, want none", got)
+	}
+
+	// A day without exposures raises an alert in each holding environment.
+	c.Advance(24 * time.Hour)
+	check(t, srv)
+	active := f.alerts(t, ptr(true))
+	if len(active) == 0 {
+		t.Fatal("no active alert a day without exposures")
+	}
+	if got := listed().ActiveAlerts; got != len(active) {
+		t.Errorf("active_alerts = %d, want the %d active", got, len(active))
+	}
+	if got := attention(); !slices.Equal(got, []string{"checkout_test"}) {
+		t.Errorf("needing attention while alerted = %v, want [checkout_test]", got)
+	}
+	f.acknowledge(t, active[0].Id)
+	if got := listed().ActiveAlerts; got != len(active)-1 {
+		t.Errorf("active_alerts once one is acknowledged = %d, want %d", got, len(active)-1)
+	}
+	for _, a := range active[1:] {
+		f.acknowledge(t, a.Id)
+	}
+	if got := listed().ActiveAlerts; got != 0 {
+		t.Errorf("active_alerts once every one is acknowledged = %d, want 0", got)
+	}
+	if got := attention(); len(got) != 0 {
+		t.Fatalf("needing attention once every alert is acknowledged = %v, want none", got)
+	}
+
+	// Past the expected end from the day after it, before any check alerts.
+	f.patch(t, management.ExperimentPatch{ExpectedEndAt: date(c.Now())})
+	c.Advance(24 * time.Hour)
+	if got := attention(); !slices.Equal(got, []string{"checkout_test"}) {
+		t.Errorf("needing attention past the expected end = %v, want [checkout_test]", got)
+	}
+
+	// Stopped, it needs attention again once an SDK evaluates its flag.
+	f.stop(t, management.ExperimentStop{Outcome: "winner", WinnerVariation: ptr("true")})
+	if got := attention(); len(got) != 0 {
+		t.Fatalf("needing attention right after the stop = %v, want none", got)
+	}
+	c.Advance(time.Second)
+	s := &summaryFixture{srv: srv, clock: c, p: f.p, server: f.keys["staging"]}
+	s.post(t, s.summary(c.Now(), counted("checkout", "true", "experiment", 5)))
+	srv.TickRollup(t, worker.SummaryRollupName)
+	if got := attention(); !slices.Equal(got, []string{"checkout_test"}) {
+		t.Errorf("needing attention while awaiting code removal = %v, want [checkout_test]", got)
+	}
+}
