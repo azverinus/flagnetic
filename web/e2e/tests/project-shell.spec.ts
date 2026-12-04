@@ -433,7 +433,7 @@ test.describe("the overview", () => {
     await expect(environments.getByRole("listitem").first()).toContainText("Development");
     await environments.getByRole("link", { name: /Staging/ }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/projects/${seededProject.key}/environments/staging$`),
+      new RegExp(`/projects/${seededProject.key}/environments/staging/flags$`),
     );
   });
 

@@ -62,6 +62,35 @@ describe("a row's menu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("keeps an item the server always refuses reachable with its reason, and does nothing when it is chosen", async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RowMenu name="production">
+        <RowMenuItem
+          label="Delete production"
+          icon={Trash2Icon}
+          destructive
+          onSelect={onSelect}
+          refused="Stop protecting it first."
+        >
+          Delete
+        </RowMenuItem>
+      </RowMenu>,
+    );
+
+    screen.getByRole("button", { name: "Actions for production" }).focus();
+    await user.keyboard("{Enter}");
+    const item = await screen.findByRole("menuitem", { name: "Delete production" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveAccessibleDescription("Stop protecting it first.");
+    await waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard("{Enter}");
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
   it("gives focus back to its button when the dialog an item opened closes", async () => {
     const user = userEvent.setup();
     function Row() {

@@ -16,10 +16,11 @@ async function openEnvironment(
 ) {
   await signIn(page, who);
   await page.goto(`/projects/${project}/environments/${environment}`);
-  await page.getByRole("tab", { name: tab, exact: true }).click();
-  await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  const tabs = page.getByRole("navigation", { name: "Environment" });
+  await tabs.getByRole("link", { name: tab, exact: true }).click();
+  await expect(tabs.getByRole("link", { name: tab, exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 }
 
@@ -81,7 +82,9 @@ test.describe("the SDKs tab", () => {
     await expect(js).toContainText("Client");
     await expectNoSeriousViolations(page, "the SDKs tab with SDKs");
     // The tab is another environment's too: staging's SDKs are not production's.
+    // An address written before the tabs were routes still opens the tab.
     await page.goto(`/projects/${project}/environments/production?tab=sdks`);
+    await expect(page).toHaveURL(/\/environments\/production\/sdks$/);
     await expect(
       page.getByText("SDKs appear here after their first request", { exact: false }),
     ).toBeVisible();
@@ -98,9 +101,13 @@ test.describe("downloading the ruleset", () => {
     const project = await seedProject("ruleset-download");
     await openEnvironment(page, project, "SDK keys");
 
-    const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download ruleset", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Download ruleset" });
+    await expectNoSeriousViolations(page, "the download ruleset dialog");
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download JSON" }).click();
     const file = await download;
+    await expect(dialog).toBeHidden();
     expect(file.suggestedFilename()).toMatch(
       new RegExp(`^${project}-staging-ruleset-\\d+\\.json$`),
     );
@@ -112,8 +119,9 @@ test.describe("downloading the ruleset", () => {
 
   test("is open to a viewer, who needs only to read the project", async ({ page }) => {
     await openEnvironment(page, seededProject.key, "SDKs", viewer);
-    const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download ruleset", exact: true }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download JSON" }).click();
     expect((await download).suggestedFilename()).toMatch(/^checkout-staging-ruleset-\d+\.json$/);
   });
 });

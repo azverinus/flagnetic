@@ -19,18 +19,18 @@ import { z } from "zod";
 import { Can } from "@/components/can";
 import { Moment } from "@/components/moment";
 import { QueryError } from "@/components/query-error";
-import { RowAction, RowDialog, withRowActions } from "@/components/row-dialogs";
+import { RowDialog, RowMenu, RowMenuItem, withRowActions } from "@/components/row-dialogs";
 import { TagsInput } from "@/components/tags-input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RevealSecretDialog } from "@/components/ui/reveal-secret";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { useCan } from "@/lib/access";
 import { ApiError, unwrap } from "@/lib/errors";
@@ -50,6 +50,7 @@ import {
   overlapChoices,
   overlapName,
   overlapSecondsOf,
+  overlapUse,
   statusName,
 } from "@/lib/sdk-keys";
 
@@ -120,30 +121,40 @@ export function SdkKeys({ project, environment }: SdkKeysProps) {
     ];
     return withRowActions(columns, canManage, (key) => {
       const { name, key_id: keyId } = key;
+      // A revoked or expired key can no longer be changed: its row offers
+      // nothing rather than an empty menu.
+      if (!canChange(key) && !canRotate(key)) return null;
       return (
-        <>
+        <RowMenu name={`${name} (${keyId})`}>
           {canChange(key) ? (
-            <RowAction
+            <RowMenuItem
               label={t`Edit ${name} (${keyId})`}
               icon={PencilIcon}
-              onClick={() => setEditing(key)}
-            />
+              onSelect={() => setEditing(key)}
+            >
+              <Trans>Edit</Trans>
+            </RowMenuItem>
           ) : null}
           {canRotate(key) ? (
-            <RowAction
+            <RowMenuItem
               label={t`Rotate ${name} (${keyId})`}
               icon={RotateCwIcon}
-              onClick={() => setRotating(key)}
-            />
+              onSelect={() => setRotating(key)}
+            >
+              <Trans>Rotate</Trans>
+            </RowMenuItem>
           ) : null}
           {canChange(key) ? (
-            <RowAction
+            <RowMenuItem
               label={t`Revoke ${name} (${keyId})`}
               icon={BanIcon}
-              onClick={() => setRevoking(key)}
-            />
+              destructive
+              onSelect={() => setRevoking(key)}
+            >
+              <Trans>Revoke</Trans>
+            </RowMenuItem>
           ) : null}
-        </>
+        </RowMenu>
       );
     });
   }, [canManage, i18n, t]);
@@ -383,32 +394,37 @@ function CreateKey({
         control={form.control}
         name="kind"
         render={({ field }) => (
-          <Field
+          <ChoiceCards
             label={<Trans>Kind</Trans>}
-            hint={
-              <Trans>
-                A server key is for a backend; a client key is for a browser or an app; it cannot be
-                changed later
-              </Trans>
-            }
-            refusal={create.error}
-            pointer="/kind"
-          >
-            <Select
-              value={field.value}
-              onValueChange={(next) => {
-                field.onChange(next);
-                // A server key takes no origins. The origins field leaves the
-                // screen but keeps its value, which would otherwise still be
-                // checked and block the form with an error nobody can see.
-                if (next === "server") form.setValue("origins", []);
-              }}
-              onBlur={field.onBlur}
-            >
-              <SelectItem value="server">{kindName(i18n, "server")}</SelectItem>
-              <SelectItem value="client">{kindName(i18n, "client")}</SelectItem>
-            </Select>
-          </Field>
+            hint={<Trans>It cannot be changed later</Trans>}
+            columns={2}
+            value={field.value}
+            onChange={(next) => {
+              field.onChange(next);
+              // A server key takes no origins. The origins field leaves the
+              // screen but keeps its value, which would otherwise still be
+              // checked and block the form with an error nobody can see.
+              if (next === "server") form.setValue("origins", []);
+            }}
+            options={[
+              {
+                value: "server",
+                title: kindName(i18n, "server"),
+                description: (
+                  <Trans>For a backend. It downloads the whole ruleset and must stay secret.</Trans>
+                ),
+              },
+              {
+                value: "client",
+                title: kindName(i18n, "client"),
+                description: (
+                  <Trans>
+                    For a browser or an app. It learns only the values served to a context.
+                  </Trans>
+                ),
+              },
+            ]}
+          />
         )}
       />
       <Field
@@ -555,22 +571,18 @@ function RotateKey({
         control={form.control}
         name="overlap"
         render={({ field }) => (
-          <Field
+          <ChoiceCards
             label={<Trans>Keep the old key working for</Trans>}
-            refusal={rotate.error}
-            pointer="/overlap_seconds"
-          >
-            <Select
-              value={field.value}
-              onValueChange={(next) => field.onChange(next as OverlapChoice)}
-            >
-              {overlapChoices.map((choice) => (
-                <SelectItem key={choice} value={choice}>
-                  {overlapName(i18n, choice)}
-                </SelectItem>
-              ))}
-            </Select>
-          </Field>
+            columns={2}
+            value={field.value}
+            onChange={(next) => field.onChange(next as OverlapChoice)}
+            // The longest first, the server's own default, down to none.
+            options={overlapChoices.toReversed().map((choice) => ({
+              value: choice,
+              title: overlapName(i18n, choice),
+              description: overlapUse(i18n, choice),
+            }))}
+          />
         )}
       />
     </DialogForm>

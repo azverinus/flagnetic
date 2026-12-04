@@ -196,16 +196,11 @@ const signedIn: Route[] = [
     route: "/projects/$project/flags/$flag/evaluations",
     path: (s) => `/projects/${s.project}/flags/${sweepFlag}/evaluations?view=table`,
   },
-  {
-    name: "project environment",
-    route: "/projects/$project/environments/$environment",
-    path: (s) => `/projects/${s.project}/environments/${sweepEnvironment}`,
-  },
-  {
-    name: "project environment: SDKs",
-    route: "/projects/$project/environments/$environment",
-    path: (s) => `/projects/${s.project}/environments/${sweepEnvironment}?tab=sdks`,
-  },
+  ...["flags", "experiments", "sdks", "sdk-keys", "settings"].map((tab) => ({
+    name: `project environment: ${tab}`,
+    route: `/projects/$project/environments/$environment/${tab}`,
+    path: (s: Seeded) => `/projects/${s.project}/environments/${sweepEnvironment}/${tab}`,
+  })),
   ...["overview", "results", "settings", "history"].map((tab) => ({
     name: `project experiment: ${tab}`,
     route: `/projects/$project/experiments/$experiment/${tab}`,
@@ -257,8 +252,8 @@ const signedIn: Route[] = [
  * which opens on its overview, a segment's page,
  * which opens on its definition, a member's page,
  * which opens on their sessions, a webhook's and a sink's pages, which open
- * on their settings, and the address of a new sink, which opens the sinks
- * with the create dialog.
+ * on their settings, an environment's page, which opens on its flags, and
+ * the address of a new sink, which opens the sinks with the create dialog.
  */
 const notScreens = [
   "/admin",
@@ -270,6 +265,7 @@ const notScreens = [
   "/admin/members/$member",
   "/admin/webhooks/$webhook",
   "/projects/$project/webhooks/$webhook",
+  "/projects/$project/environments/$environment",
   "/projects/$project/sinks/$sink",
   "/projects/$project/sinks/new",
 ];

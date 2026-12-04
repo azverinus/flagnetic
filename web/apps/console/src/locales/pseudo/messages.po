@@ -50,6 +50,7 @@ msgstr ""
 msgid "{0, plural, one {The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.} other {The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.}}"
 msgstr ""
 
+#: src/components/environment-experiments.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "{alerts, plural, one {# alert} other {# alerts}}"
 msgstr ""
@@ -264,11 +265,17 @@ msgstr ""
 msgid "{inviter} invites you to this instance."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/components/kill-switch-dialog.tsx
 msgid "{key} is off in {name}."
 msgstr ""
 
+#: src/components/environment-flags.tsx
+msgid "{key} is on in {name}."
+msgstr ""
+
 #: src/components/configuration-editor.tsx
+#: src/components/environment-flags.tsx
 msgid "{key} on in {name}"
 msgstr ""
 
@@ -326,10 +333,16 @@ msgstr ""
 msgid "{n, plural, one {# change} other {# changes}}"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "{n, plural, one {# environment} other {# environments}} · {guarded, plural, one {# protected} other {# protected}}"
+msgstr ""
+
+#: src/components/environment-experiments.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "{n, plural, one {# experiment} other {# experiments}}"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "{n, plural, one {# flag} other {# flags}}"
 msgstr ""
@@ -394,8 +407,20 @@ msgstr ""
 msgid "{name} holds no password."
 msgstr ""
 
+#: src/components/environment-flags.tsx
+msgid "{name} is a protected environment."
+msgstr ""
+
 #: src/components/member-actions.tsx
 msgid "{name} is an instance admin."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "{name} is created, but it could not be protected: {reason}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "{name} is created."
 msgstr ""
 
 #: src/components/member-actions.tsx
@@ -477,6 +502,10 @@ msgstr ""
 msgid "{name} will no longer be able to sign in through {provider} with this account. The member and everything they hold stays, and they can link it again."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
+msgid "{on} of {total, plural, one {# flag} other {# flags}} on"
+msgstr ""
+
 #: src/components/project-overview.tsx
 msgid "{on} of {total}"
 msgstr ""
@@ -546,6 +575,10 @@ msgstr ""
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 msgid "{savedName} is saved."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
+msgid "{seen, plural, one {# SDK seen in 24 h} other {# SDKs seen in 24 h}}"
 msgstr ""
 
 #: src/lib/declaration-usage.ts
@@ -779,6 +812,7 @@ msgstr ""
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/lib/project-members.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -797,6 +831,7 @@ msgstr ""
 msgid "A new draft with everything but its salts, decision and owner: new salts, so no unit keeps the assignment it had; you own it. Its rules are not copied."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A new flag is off in every environment until it is switched on."
 msgstr ""
@@ -873,6 +908,7 @@ msgstr ""
 msgid "A project token never approves or rejects change requests."
 msgstr ""
 
+#: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "A protected environment cannot be deleted: stop protecting it first."
 msgstr ""
@@ -971,10 +1007,6 @@ msgstr ""
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr ""
 
-#: src/components/sdk-keys.tsx
-msgid "A server key is for a backend; a client key is for a browser or an app; it cannot be changed later"
-msgstr ""
-
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
 msgstr ""
@@ -1064,10 +1096,6 @@ msgstr ""
 #: src/components/scim-tokens.tsx
 #: src/components/token-create-form.tsx
 msgid "A year"
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
-msgid "About {key}"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -1324,6 +1352,10 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "An environment holding {key} is protected, so it cannot be changed directly. Propose the same change for review instead."
+msgstr ""
+
+#: src/components/environment-experiments.tsx
+msgid "An environment holds an experiment once a rule of its flag serves it there."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
@@ -1850,6 +1882,7 @@ msgid "Can decide"
 msgstr ""
 
 #: src/components/create-from-document.tsx
+#: src/components/download-ruleset.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
 #: src/components/scim-tokens.tsx
@@ -1999,6 +2032,10 @@ msgstr ""
 #: src/components/change-request-diff.tsx
 #: src/components/structural-diff-view.tsx
 msgid "Changes to the segment"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Changes to what its SDKs receive go through a change request"
 msgstr ""
 
 #: src/components/sign-in-methods.tsx
@@ -2325,6 +2362,7 @@ msgid "Clear"
 msgstr ""
 
 #: src/components/audit-log.tsx
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -2706,6 +2744,7 @@ msgstr ""
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/token-list.tsx
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 msgid "Created"
 msgstr ""
@@ -2858,12 +2897,14 @@ msgstr ""
 #: src/components/webhook-detail.tsx
 #: src/components/webhook-list.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete"
 msgstr ""
 
 #: src/components/delete-project.tsx
+#: src/components/environment-settings.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-lifecycle.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
@@ -2891,6 +2932,7 @@ msgstr ""
 msgid "delete draft experiments"
 msgstr ""
 
+#: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Delete environment"
 msgstr ""
@@ -2931,6 +2973,10 @@ msgstr ""
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "delete the project"
+msgstr ""
+
+#: src/components/environment-settings.tsx
+msgid "Delete this environment"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
@@ -3189,6 +3235,10 @@ msgstr ""
 msgid "Download CSV"
 msgstr ""
 
+#: src/components/download-ruleset.tsx
+msgid "Download JSON"
+msgstr ""
+
 #: src/components/download-audit.tsx
 msgid "Download JSON Lines"
 msgstr ""
@@ -3254,6 +3304,7 @@ msgstr ""
 
 #: src/components/change-request-actions.tsx
 #: src/components/member-actions.tsx
+#: src/components/sdk-keys.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
@@ -3669,6 +3720,7 @@ msgid "Entity ID"
 msgstr ""
 
 #. A kind of entity in the audit log.
+#: src/components/environment-settings.tsx
 #: src/components/experiment-alerts.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-history.tsx
@@ -3680,11 +3732,16 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/history.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Environment"
+msgstr ""
+
+#: src/components/environment-switcher.tsx
+msgid "Environment {value}: switch environment"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -3695,7 +3752,7 @@ msgstr ""
 msgid "Environment deleted"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 msgid "Environment not found"
 msgstr ""
 
@@ -3720,6 +3777,7 @@ msgid "Environment updated"
 msgstr ""
 
 #: src/components/area-screens.ts
+#: src/components/environment-switcher.tsx
 #: src/components/import-project.tsx
 #: src/components/project-overview.tsx
 #: src/components/projects-table.tsx
@@ -3924,8 +3982,16 @@ msgstr ""
 msgid "Every event kind"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Every flag gets a configuration in it, switched off."
+msgstr ""
+
 #: src/components/flag-evaluations.tsx
 msgid "Every flag of every remote evaluation the server answered, whether the application reads the flag or not."
+msgstr ""
+
+#: src/components/environment-settings.tsx
+msgid "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
@@ -3984,6 +4050,7 @@ msgstr ""
 msgid "Expand the sidebar"
 msgstr ""
 
+#: src/components/environment-experiments.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/lib/experiment-transitions.ts
@@ -4016,6 +4083,7 @@ msgstr ""
 msgid "Expected to end on {day}. Stop it with a decision, or move its expected end."
 msgstr ""
 
+#: src/components/environment-experiments.tsx
 #: src/components/rule-editor.tsx
 #: src/components/ui/state-cell.tsx
 #: src/lib/change-requests.ts
@@ -4066,9 +4134,14 @@ msgstr ""
 #: src/components/import-project.tsx
 #: src/components/project-overview.tsx
 #: src/lib/webhooks.ts
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/route.tsx
 msgid "Experiments"
+msgstr ""
+
+#: src/components/environment-experiments.tsx
+msgid "Experiments in {name}"
 msgstr ""
 
 #: src/components/project-overview.tsx
@@ -4213,6 +4286,7 @@ msgstr ""
 msgid "Final check, taken at the stop on <0/>; it is never run again."
 msgstr ""
 
+#: src/components/environment-switcher.tsx
 #: src/components/ui/environment-picker.tsx
 msgid "Find environment"
 msgstr ""
@@ -4258,6 +4332,8 @@ msgid "Fixed once the project is created, since SDKs and scripts use it"
 msgstr ""
 
 #. A kind of entity in the audit log.
+#: src/components/environment-experiments.tsx
+#: src/components/environment-flags.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/firebase-wizard.tsx
@@ -4335,6 +4411,7 @@ msgstr ""
 #: src/components/project-overview.tsx
 #: src/components/projects-table.tsx
 #: src/lib/webhooks.ts
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/route.tsx
 msgid "Flags"
@@ -4342,6 +4419,14 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 msgid "Flags and rules"
+msgstr ""
+
+#: src/components/environment-flags.tsx
+msgid "Flags are switched on their own pages, through a change request."
+msgstr ""
+
+#: src/components/environment-flags.tsx
+msgid "Flags in {name}"
 msgstr ""
 
 #: src/components/project-overview.tsx
@@ -4365,12 +4450,24 @@ msgstr ""
 msgid "Following the browser uses the first of its languages the console offers."
 msgstr ""
 
+#: src/components/sdk-keys.tsx
+msgid "For a backend. It downloads the whole ruleset and must stay secret."
+msgstr ""
+
+#: src/components/sdk-keys.tsx
+msgid "For a browser or an app. It learns only the values served to a context."
+msgstr ""
+
 #: src/components/new-auth-provider.tsx
 msgid "For an identity provider or a policy that asks for SAML 2.0. You exchange metadata documents."
 msgstr ""
 
 #: src/components/saml-provider-form.tsx
 msgid "For an identity provider that checks them against the certificate in the SP metadata."
+msgstr ""
+
+#: src/lib/sdk-keys.ts
+msgid "For services that pick up a new key as soon as it is deployed."
 msgstr ""
 
 #: src/components/password-reset-request.tsx
@@ -4456,7 +4553,7 @@ msgstr ""
 msgid "Go to the change requests"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 msgid "Go to the environments"
 msgstr ""
 
@@ -4560,10 +4657,12 @@ msgstr ""
 msgid "Grows the traffic allocation to {allocation} %."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Has a rollout"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Has rules"
 msgstr ""
@@ -4928,6 +5027,10 @@ msgstr ""
 msgid "It can no longer be approved or applied. Copy it to propose it again."
 msgstr ""
 
+#: src/components/sdk-keys.tsx
+msgid "It cannot be changed later"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 msgid "It cannot start until these are fixed:"
 msgstr ""
@@ -5035,6 +5138,7 @@ msgstr ""
 #: src/components/attribute-form.tsx
 #: src/components/create-from-document.tsx
 #: src/components/discovered-attributes.tsx
+#: src/components/environment-settings.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
@@ -5061,6 +5165,7 @@ msgstr ""
 msgid "Key ID"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
@@ -5119,6 +5224,10 @@ msgstr ""
 
 #: src/components/schedule-failure-notice.tsx
 msgid "Last attempt"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
+msgid "Last change <0/>"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -5652,6 +5761,7 @@ msgstr ""
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/create-from-document.tsx
+#: src/components/environment-settings.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
@@ -5718,6 +5828,7 @@ msgstr ""
 msgid "Names the provider in sign-in addresses, in the ACS URL and in the entity ID; it never changes"
 msgstr ""
 
+#: src/components/environment-experiments.tsx
 #: src/components/needs-attention.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Needs attention"
@@ -5920,6 +6031,7 @@ msgstr ""
 msgid "No entry matches these filters."
 msgstr ""
 
+#: src/components/environment-switcher.tsx
 #: src/components/ui/environment-picker.tsx
 msgid "No environment matches."
 msgstr ""
@@ -5942,6 +6054,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "No experiment needs attention."
+msgstr ""
+
+#: src/components/environment-experiments.tsx
+msgid "No experiment runs in {name}."
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -5968,6 +6084,7 @@ msgstr ""
 msgid "No flag is stale."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "No flag matches these filters."
 msgstr ""
@@ -6178,6 +6295,7 @@ msgstr ""
 #: src/components/firebase-wizard.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "None"
@@ -6338,6 +6456,7 @@ msgid "Observed share"
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/components/environment-flags.tsx
 #: src/components/tester-sheet.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
@@ -6373,6 +6492,7 @@ msgid "Older entries"
 msgstr ""
 
 #: src/components/compare-environments.tsx
+#: src/components/environment-flags.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
@@ -6570,6 +6690,7 @@ msgstr ""
 msgid "or"
 msgstr ""
 
+#: src/components/environment-experiments.tsx
 #: src/components/experiment-transitions.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Overdue"
@@ -6627,6 +6748,7 @@ msgid "Overview"
 msgstr ""
 
 #. The name of a built-in role.
+#: src/components/environment-flags.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
@@ -6664,10 +6786,16 @@ msgstr ""
 msgid "Pages of entries"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Pages of environments"
+msgstr ""
+
+#: src/components/environment-experiments.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "Pages of experiments"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Pages of flags"
 msgstr ""
@@ -7004,6 +7132,7 @@ msgstr ""
 #: src/components/protected-mark.tsx
 #: src/components/ui/environment-picker.tsx
 #: src/components/ui/panel-parts.tsx
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Protected"
 msgstr ""
 
@@ -7011,6 +7140,7 @@ msgstr ""
 msgid "Protected: {guardedNames}"
 msgstr ""
 
+#: src/components/environment-protection.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Protection"
 msgstr ""
@@ -7357,6 +7487,10 @@ msgid "Removed: its rules were deleted."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Rename"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Rename {key}"
 msgstr ""
 
@@ -7520,6 +7654,7 @@ msgstr ""
 
 #: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
+#: src/components/sdk-keys.tsx
 msgid "Revoke"
 msgstr ""
 
@@ -7622,6 +7757,10 @@ msgstr ""
 
 #: src/components/rule-editor.tsx
 msgid "Rollout shares (rule {position})"
+msgstr ""
+
+#: src/components/sdk-keys.tsx
+msgid "Rotate"
 msgstr ""
 
 #: src/components/sdk-keys.tsx
@@ -7755,6 +7894,10 @@ msgstr ""
 msgid "Rules rewritten"
 msgstr ""
 
+#: src/components/environment-settings.tsx
+msgid "Ruleset"
+msgstr ""
+
 #: src/lib/experiments.ts
 msgid "Running"
 msgstr ""
@@ -7793,6 +7936,7 @@ msgstr ""
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-settings-form.tsx
 #: src/components/change-request-actions.tsx
+#: src/components/environment-settings.tsx
 #: src/components/mail-settings.tsx
 #: src/components/member-actions.tsx
 #: src/components/profile-form.tsx
@@ -7904,12 +8048,13 @@ msgstr ""
 
 #: src/components/sdk-keys.tsx
 #: src/lib/webhooks.ts
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "SDK keys"
 msgstr ""
 
 #: src/components/sdk-inventory.tsx
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 msgid "SDKs"
 msgstr ""
 
@@ -8106,12 +8251,25 @@ msgstr ""
 msgid "Serves <0>{serves}</0>"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Serves an experiment"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "serves the winner, its conditions kept"
+msgstr ""
+
+#: src/lib/sdk-keys.ts
+msgid "Services have a day to move to the new key."
+msgstr ""
+
+#: src/lib/sdk-keys.ts
+msgid "Services have a week to move to the new key."
+msgstr ""
+
+#: src/lib/sdk-keys.ts
+msgid "Services still using the old key are refused at once, as after a leak."
 msgstr ""
 
 #: src/components/configuration-editor.tsx
@@ -8173,6 +8331,7 @@ msgstr ""
 #: src/components/sink-screen.tsx
 #: src/components/webhook-detail.tsx
 #: src/routes/_signed-in/admin/webhooks/$webhook/settings.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/settings.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
@@ -8357,6 +8516,10 @@ msgstr ""
 msgid "Some text holds a control character. Remove it: text holds visible characters, tabs and line breaks only."
 msgstr ""
 
+#: src/components/environment-flags.tsx
+msgid "Someone changed this configuration a moment ago. It is read again: switch it once more if you still mean to."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "Someone else changed this at the same moment. Try again."
 msgstr ""
@@ -8514,11 +8677,20 @@ msgstr ""
 msgid "State"
 msgstr ""
 
+#: src/components/environment-flags.tsx
+msgid "State in {environment}"
+msgstr ""
+
+#: src/components/environment-flags.tsx
+msgid "State in {name}"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "State in {where}"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
+#: src/components/environment-experiments.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-recovery.tsx
@@ -8696,6 +8868,7 @@ msgstr ""
 msgid "Table prefix"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tag"
@@ -8709,6 +8882,7 @@ msgstr ""
 msgid "Tag removed: <0>{tag}</0>."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-create-dialog.tsx
@@ -9033,6 +9207,11 @@ msgstr ""
 msgid "The entry records no values."
 msgstr ""
 
+#: src/components/environment-settings.tsx
+msgid "The environment {key} is deleted."
+msgstr ""
+
+#: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "The environment {key} is deleted. This cannot be undone."
 msgstr ""
@@ -9045,8 +9224,16 @@ msgstr ""
 msgid "The environment is protected: this change goes live only through an approved change request."
 msgstr ""
 
+#: src/components/environment-settings.tsx
+msgid "The environment is saved."
+msgstr ""
+
 #: src/lib/project-import.ts
 msgid "The environment keeps its protection; the document's value for it is not applied."
+msgstr ""
+
+#: src/components/environment-switcher.tsx
+msgid "The environments could not be read."
 msgstr ""
 
 #: src/components/compare-environments.tsx
@@ -9498,7 +9685,7 @@ msgstr ""
 msgid "The project has no environment with this key."
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
+#: src/routes/_signed-in/projects/$project/environments/$environment/route.tsx
 msgid "The project has no environment with this key. It may have been deleted."
 msgstr ""
 
@@ -9634,6 +9821,10 @@ msgstr ""
 
 #: src/components/saml-provider-detail.tsx
 msgid "The rotation of {name} is complete."
+msgstr ""
+
+#: src/components/download-ruleset.tsx
+msgid "The ruleset is the document a server SDK downloads from this environment: every flag's configuration here and the segments its rules name. Use it to bootstrap an SDK or to see exactly what is served."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -10126,6 +10317,7 @@ msgstr ""
 msgid "This project has no experiment yet."
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "This project has no flag yet."
 msgstr ""
@@ -10326,6 +10518,7 @@ msgstr ""
 
 #: src/components/attribute-form.tsx
 #: src/components/discovered-attributes.tsx
+#: src/components/environment-flags.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
@@ -10517,6 +10710,7 @@ msgstr ""
 msgid "Unspecified: the identity provider chooses"
 msgstr ""
 
+#: src/components/environment-flags.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -10581,6 +10775,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Used by flags"
+msgstr ""
+
+#: src/components/environment-settings.tsx
+msgid "Used in SDK keys and the API; it never changes"
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
@@ -10676,6 +10874,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Version {baseVersion}"
+msgstr ""
+
+#: src/components/environment-settings.tsx
+msgid "Version {version}, changed <0/>"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -10812,6 +11014,10 @@ msgstr ""
 
 #: src/components/flag-evaluations.tsx
 msgid "What SDKs counted evaluating in the application, per UTC day the server received their summaries."
+msgstr ""
+
+#: src/components/environment-settings.tsx
+msgid "What server SDKs download from this environment"
 msgstr ""
 
 #: src/components/experiment-fields.tsx

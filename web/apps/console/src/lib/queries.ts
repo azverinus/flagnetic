@@ -93,6 +93,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { type AuditSearch, auditQueryOf } from "./audit";
 import { type ChangeRequestsSearch, listChangeRequestsQueryOf } from "./change-requests";
+import { type EnvironmentFlagsSearch, environmentFlagsQueryOf } from "./environment-page";
 import { unwrap } from "./errors";
 import { type ExperimentsSearch, listExperimentsQueryOf } from "./experiments";
 import { type FlagsSearch, listFlagsQueryOf } from "./flags";
@@ -213,6 +214,48 @@ export function sdkInventoryQuery(project: string, environment: string) {
   return queryOptions<SdkInventoryItem[]>({
     queryKey: ["projects", project, "environments", environment, "sdk-inventory"],
     queryFn: async () => (await unwrap(listSdkInventory({ path: { project, environment } }))).items,
+  });
+}
+
+/**
+ * One page of the flags of an environment's page, judged in that
+ * environment. It is cached with the project's other reads of flags, so a
+ * change to a flag anywhere reads it again. The page shown stays while the
+ * next one loads, so paging and filtering do not blank the table.
+ */
+export function environmentFlagsQuery(
+  project: string,
+  environment: string,
+  search: EnvironmentFlagsSearch,
+) {
+  return queryOptions<FlagList>({
+    queryKey: [...flagsQueryKey(project), "environment", environment, search],
+    queryFn: () =>
+      unwrap(listFlags({ path: { project }, query: environmentFlagsQueryOf(environment, search) })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * One page of the experiments an environment holds: those a rule of the
+ * environment serves. It is cached with the project's other reads of
+ * experiments, so a change to one reads it again.
+ */
+export function environmentExperimentsQuery(
+  project: string,
+  environment: string,
+  cursor: string | undefined,
+) {
+  return queryOptions<ExperimentList>({
+    queryKey: [...experimentsQueryKey(project), "environment", environment, cursor ?? null],
+    queryFn: () =>
+      unwrap(
+        listExperiments({
+          path: { project },
+          query: { environment: [environment], ...(cursor ? { cursor } : {}) },
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 

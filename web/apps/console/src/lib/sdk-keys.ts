@@ -42,6 +42,20 @@ export function overlapName(i18n: I18n, choice: OverlapChoice): string {
   }
 }
 
+/** What a preset is for, in the member's language, beside its name. */
+export function overlapUse(i18n: I18n, choice: OverlapChoice): string {
+  switch (choice) {
+    case "none":
+      return i18n._(msg`Services still using the old key are refused at once, as after a leak.`);
+    case "1h":
+      return i18n._(msg`For services that pick up a new key as soon as it is deployed.`);
+    case "24h":
+      return i18n._(msg`Services have a day to move to the new key.`);
+    case "7d":
+      return i18n._(msg`Services have a week to move to the new key.`);
+  }
+}
+
 /** The kind's name in the member's language. */
 export function kindName(i18n: I18n, kind: SdkKeyKind): string {
   return kind === "server" ? i18n._(msg`Server`) : i18n._(msg`Client`);

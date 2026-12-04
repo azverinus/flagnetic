@@ -280,7 +280,8 @@ test("the overview shows a change made in the console, without a reload", async 
   const staging = page
     .getByRole("row")
     .filter({ has: page.getByRole("cell", { name: "staging", exact: true }) });
-  await staging.getByRole("button", { name: "Rename staging" }).click();
+  await staging.getByRole("button", { name: "Actions for staging" }).click();
+  await page.getByRole("menuitem", { name: "Rename staging" }).click();
   const rename = page.getByRole("dialog", { name: "Rename staging" });
   await rename.getByLabel("Name").fill("Pre-production");
   await rename.getByRole("button", { name: "Save" }).click();

@@ -200,13 +200,14 @@ test.describe("the console in Russian", () => {
     await seedSdkKey(project, "staging", { kind: "server", name: "бэкенд" });
     await seedSdkKey(project, "staging", { kind: "client", name: "витрина" });
     await signIn(page, olga, russian);
-    await page.goto(`/projects/${project}/environments/staging`);
+    await page.goto(`/projects/${project}/environments/staging/sdk-keys`);
 
     await expect(page.getByRole("heading", { name: "staging", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Скачать ruleset" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "SDK-ключи", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    const tabs = page.getByRole("navigation", { name: "Окружение" });
+    await expect(tabs.getByRole("link", { name: "SDK-ключи", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
     const keys = page.getByRole("table", { name: "SDK-ключи" });
     for (const header of ["Название", "Вид", "ID ключа", "Статус", "Разрешённые источники"]) {
@@ -220,7 +221,7 @@ test.describe("the console in Russian", () => {
     await expect(create).toHaveAccessibleDescription(/Нужно право управлять SDK-ключами/);
     await expectNoSeriousViolations(page, "the SDK keys tab in Russian");
 
-    await page.getByRole("tab", { name: "SDK", exact: true }).click();
+    await tabs.getByRole("link", { name: "SDK", exact: true }).click();
     await expect(
       page.getByText("Пока ни один SDK не обращался к этому окружению.", { exact: false }),
     ).toBeVisible();
@@ -231,7 +232,7 @@ test.describe("the console in Russian", () => {
     page,
   }) => {
     await signIn(page, olga, russian);
-    await page.goto(`/projects/${project}/environments/production`);
+    await page.goto(`/projects/${project}/environments/production/settings`);
 
     await expect(page.getByRole("switch", { name: "Защищено" })).toBeDisabled();
     await expect(page.getByText(/Нужно право защищать окружения/)).toBeVisible();
@@ -264,7 +265,7 @@ test.describe("the console in Russian", () => {
 
   test("reads the keys dialogs in Russian", async ({ page }) => {
     await signIn(page, anna, russian);
-    await page.goto(`/projects/${project}/environments/staging`);
+    await page.goto(`/projects/${project}/environments/staging/sdk-keys`);
 
     await page.getByRole("button", { name: "Новый SDK-ключ" }).click();
     const create = page.getByRole("dialog", { name: "Новый SDK-ключ" });
@@ -272,12 +273,14 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "the new SDK key dialog in Russian");
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^Ротировать ключ бэкенд/ }).click();
+    await page.getByRole("button", { name: /^Действия: бэкенд \(/ }).click();
+    await page.getByRole("menuitem", { name: /^Ротировать ключ бэкенд/ }).click();
     await expect(page.getByRole("dialog", { name: "Ротировать ключ бэкенд" })).toBeVisible();
     await expectNoSeriousViolations(page, "the rotate dialog in Russian");
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^Отозвать ключ витрина/ }).click();
+    await page.getByRole("button", { name: /^Действия: витрина \(/ }).click();
+    await page.getByRole("menuitem", { name: /^Отозвать ключ витрина/ }).click();
     await expect(page.getByRole("dialog", { name: "Отозвать ключ витрина" })).toBeVisible();
     await expectNoSeriousViolations(page, "the revoke dialog in Russian");
   });
