@@ -67,9 +67,7 @@ test.describe("proposing from the editors", () => {
     const dmitri = await memberWith(browser, project, "developer", "Dmitri Developer");
     await dmitri.goto(`/projects/${project}/flags/checkout_copy?environment=production`);
     await expect(
-      dmitri.getByText(
-        "The environment is protected: changes to its configuration are proposed as change requests and go live once approved and applied.",
-      ),
+      dmitri.getByText("It is a protected environment, so changes go through a change request."),
     ).toBeVisible();
     await choose(dmitri, "Fallthrough variation", "treatment");
     const bar = dmitri.getByRole("region", { name: "Unsaved changes" });

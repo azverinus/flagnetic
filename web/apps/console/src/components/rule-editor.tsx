@@ -5,7 +5,6 @@ import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, Trash2Icon } from "lucide
 import {
   type DragEvent,
   type KeyboardEvent,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -13,6 +12,7 @@ import {
 } from "react";
 
 import { ConditionRow } from "@/components/condition-row";
+import { RemovedItem, ScopedTitle } from "@/components/targeting-parts";
 import { ExperimentStatusBadge } from "@/components/experiment-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import {
   newPrerequisiteCondition,
   newSegmentCondition,
 } from "@/lib/conditions";
+import { interleave } from "@/lib/configuration-draft";
 import { percentText } from "@/lib/experiments";
 import {
   maxConditions,
@@ -67,8 +68,12 @@ export type RuleEditorProps = {
   regenerateBlocked?: string;
   /** The identifiers of the saved rules serving a rollout, whose salt can be regenerated. */
   saltedRules: ReadonlySet<string>;
-  /** The card of the rule that served the tester's last result, by its key. */
-  matchedRule?: string;
+  /** The saved rules the draft removed, struck through in the places they held. */
+  removed?: ReadonlyArray<{ rule: RuleDraft; at: number }>;
+  /** Puts a removed rule back where it was. */
+  onRestore?: (removed: { rule: RuleDraft; at: number }) => void;
+  /** The environment the rules apply to, named in the card's title. */
+  environment?: string;
   disabled?: boolean;
 };
 
@@ -93,7 +98,9 @@ export function RuleEditor({
   onRegenerateSalt,
   regenerateBlocked,
   saltedRules,
-  matchedRule,
+  removed = [],
+  onRestore,
+  environment,
   disabled = false,
 }: RuleEditorProps) {
   const { i18n, t } = useLingui();
@@ -149,7 +156,7 @@ export function RuleEditor({
     <Card aria-labelledby={heading}>
       <CardHeader
         titleId={heading}
-        title={<Trans>Rules</Trans>}
+        title={<ScopedTitle title={<Trans>Rules</Trans>} environment={environment} />}
         description={
           <Trans>
             Checked top to bottom; the first whose conditions all hold serves. Reorder by dragging,
@@ -161,49 +168,76 @@ export function RuleEditor({
         <p role="status" aria-live="polite" className="sr-only">
           {announcement}
         </p>
-        {rules.length === 0 ? (
+        {rules.length === 0 && removed.length === 0 ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             <Trans>No rules: every context receives the fallthrough variation.</Trans>
           </p>
         ) : (
           <ol className="flex flex-col gap-3">
-            {rules.map((rule, index) => (
-              <RuleCard
-                key={rule.key}
-                rule={rule}
-                position={index + 1}
-                last={index === rules.length - 1}
-                onChange={(next) => onChange(withRule(rules, rule.key, () => next))}
-                onMove={(to) => move(index, to - 1)}
-                onRemove={() => remove(index)}
-                dragging={dragged === index}
-                onDragStart={() => setDragged(index)}
-                onDragEnd={() => setDragged(undefined)}
-                onDrop={(from) => {
-                  move(from - 1, index);
-                  setDragged(undefined);
-                }}
-                variations={variations}
-                unitTypes={unitTypes}
-                attributes={attributes}
-                segments={segments}
-                flags={flags}
-                project={project}
-                experiments={experiments}
-                errors={errors}
-                onRegenerateSalt={
-                  onRegenerateSalt &&
-                  rule.id &&
-                  saltedRules.has(rule.id) &&
-                  rule.serve.kind === "rollout"
-                    ? () => onRegenerateSalt(rule)
-                    : undefined
-                }
-                regenerateBlocked={regenerateBlocked}
-                matched={matchedRule === rule.key}
-                disabled={disabled}
-              />
-            ))}
+            {interleave(
+              rules,
+              removed.map((item) => ({ item, at: item.at })),
+            ).map((entry) => {
+              if ("removed" in entry) {
+                const gone = entry.item;
+                const was = gone.at + 1;
+                const label = gone.rule.description.trim();
+                return (
+                  <li key={`removed-${gone.rule.key}`}>
+                    <RemovedItem
+                      undoLabel={t`Undo removing rule ${was}`}
+                      onUndo={() => onRestore?.(gone)}
+                      disabled={disabled || onRestore === undefined}
+                    >
+                      {label === "" ? (
+                        <Trans>Rule {was}, removed</Trans>
+                      ) : (
+                        <Trans>
+                          Rule {was}, {label}, removed
+                        </Trans>
+                      )}
+                    </RemovedItem>
+                  </li>
+                );
+              }
+              const { item: rule, index } = entry;
+              return (
+                <RuleCard
+                  key={rule.key}
+                  rule={rule}
+                  position={index + 1}
+                  last={index === rules.length - 1}
+                  onChange={(next) => onChange(withRule(rules, rule.key, () => next))}
+                  onMove={(to) => move(index, to - 1)}
+                  onRemove={() => remove(index)}
+                  dragging={dragged === index}
+                  onDragStart={() => setDragged(index)}
+                  onDragEnd={() => setDragged(undefined)}
+                  onDrop={(from) => {
+                    move(from - 1, index);
+                    setDragged(undefined);
+                  }}
+                  variations={variations}
+                  unitTypes={unitTypes}
+                  attributes={attributes}
+                  segments={segments}
+                  flags={flags}
+                  project={project}
+                  experiments={experiments}
+                  errors={errors}
+                  onRegenerateSalt={
+                    onRegenerateSalt &&
+                    rule.id &&
+                    saltedRules.has(rule.id) &&
+                    rule.serve.kind === "rollout"
+                      ? () => onRegenerateSalt(rule)
+                      : undefined
+                  }
+                  regenerateBlocked={regenerateBlocked}
+                  disabled={disabled}
+                />
+              );
+            })}
           </ol>
         )}
         {disabled ? null : (
@@ -238,10 +272,14 @@ const dragType = "application/x-flagnetic-rule";
 
 type RuleCardProps = Omit<
   RuleEditorProps,
-  "rules" | "onChange" | "onRegenerateSalt" | "saltedRules" | "matchedRule"
+  | "rules"
+  | "onChange"
+  | "onRegenerateSalt"
+  | "saltedRules"
+  | "removed"
+  | "onRestore"
+  | "environment"
 > & {
-  /** Whether this rule served the tester's last result. */
-  matched: boolean;
   rule: RuleDraft;
   position: number;
   last: boolean;
@@ -278,7 +316,6 @@ function RuleCard({
   errors,
   onRegenerateSalt,
   regenerateBlocked,
-  matched,
   disabled = false,
 }: RuleCardProps) {
   const { i18n, t } = useLingui();
@@ -288,14 +325,6 @@ function RuleCard({
   const ruleError = errors.get(rule.key) ?? errors.get(`${rule.key}/conditions`);
   const full = rule.conditions.length >= maxConditions;
   const [over, setOver] = useState(false);
-  const card = useRef<HTMLElement>(null);
-  // The rule that served the tester's result is brought into view, so a
-  // long configuration shows which rule decided without a search.
-  useEffect(() => {
-    if (!matched) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    card.current?.scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
-  }, [matched]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
     if (disabled || !event.altKey) return;
@@ -327,11 +356,10 @@ function RuleCard({
   return (
     <li onKeyDown={onKeyDown} {...dropTarget}>
       <section
-        ref={card}
         aria-labelledby={heading}
         className={cn(
           "flex flex-col gap-4 rounded-lg border bg-background p-4",
-          (rule.reapplied || matched) && "border-primary ring-1 ring-primary",
+          rule.reapplied && "border-primary ring-1 ring-primary",
           dragging && "opacity-50",
           over && "border-primary",
         )}
@@ -365,11 +393,6 @@ function RuleCard({
           {rule.reapplied ? (
             <Badge>
               <Trans>Reapplied after a conflict: saves as a new rule</Trans>
-            </Badge>
-          ) : null}
-          {matched ? (
-            <Badge>
-              <Trans>Matched in the tester</Trans>
             </Badge>
           ) : null}
           {disabled ? null : (

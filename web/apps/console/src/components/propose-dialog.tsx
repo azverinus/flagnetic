@@ -46,6 +46,12 @@ export type ProposeDialogProps = {
    */
   onProposed: () => void;
   /**
+   * Whether the console opens the change request once created; false
+   * where the member is on the way elsewhere, as when leaving a page
+   * proposes its draft and goes on.
+   */
+  opens?: boolean;
+  /**
    * Shows refusals of what is proposed where the editor shows a direct
    * write's, with their pointers as a direct write's: the dialog closes
    * so the member corrects the draft. Without it, the dialog says them.
@@ -66,6 +72,7 @@ export function ProposeDialog({
   onOpenChange,
   before,
   onProposed,
+  opens = true,
   onRefusedProposal,
   children,
 }: ProposeDialogProps) {
@@ -108,6 +115,7 @@ export function ProposeDialog({
       // The draft goes into the change request, so leaving does not ask about it.
       flushSync(() => onProposed());
       prepared.current = undefined;
+      if (!opens) return;
       await navigate({
         to: "/projects/$project/change-requests/$changeRequest",
         params: { project, changeRequest: created.id },
