@@ -177,6 +177,16 @@ describe("the experiments list's search", () => {
     expect(isOldExperimentsAddress({ view: "archived" })).toBe(false);
   });
 
+  it("leaves the archived status to the Archived view", () => {
+    expect(validateExperimentsSearch({ status: "archived" })).toEqual({ view: "archived" });
+    expect(validateExperimentsSearch({ status: ["archived", "running"] })).toEqual({
+      status: ["running"],
+    });
+    expect(validateExperimentsSearch({ view: "attention", status: "archived" })).toEqual({
+      view: "attention",
+    });
+  });
+
   it("asks for a view by the API's filters, the page size with it", () => {
     expect(listExperimentsQueryOf({ view: "attention", tag: ["web"] }, 50)).toEqual({
       needs_attention: true,

@@ -252,8 +252,9 @@ const truthy = (value: unknown) => value === true || value === "true";
  * Reads the experiments list's search parameters, dropping anything the
  * server would refuse, so a mistyped address opens the list rather than
  * an error. An address written before the views still opens what it
- * listed: `archived` the Archived view, `past_expected_end` and
- * `awaiting_code_removal` the Needs attention view, which lists both.
+ * listed: `archived` or a `status` of archived alone the Archived view,
+ * `past_expected_end` and `awaiting_code_removal` the Needs attention
+ * view, which lists both.
  */
 export function validateExperimentsSearch(search: Record<string, unknown>): ExperimentsSearch {
   const out: ExperimentsSearch = {};
@@ -274,12 +275,18 @@ export function validateExperimentsSearch(search: Record<string, unknown>): Expe
     );
     if (values) out[name] = values;
   }
-  const statuses = nonEmpty(
-    valuesOf(search.status).filter(
-      (value): value is ExperimentStatus => zExperimentStatus.safeParse(value).success,
-    ),
+  const named = valuesOf(search.status).filter(
+    (value): value is ExperimentStatus => zExperimentStatus.safeParse(value).success,
   );
-  if (statuses) out.status = statuses;
+  // Archived experiments are the Archived view's, which fixes the status:
+  // an address naming only that status opens the view, and elsewhere the
+  // status is dropped, since the facet does not offer it and an archived
+  // experiment would be listed with no filter shown to say why.
+  if (out.view === undefined && named.length > 0 && named.every((value) => value === "archived")) {
+    out.view = "archived";
+  }
+  const statuses = nonEmpty(named.filter((value) => value !== "archived"));
+  if (statuses && out.view !== "archived") out.status = statuses;
   if (truthy(search.create)) out.create = true;
   return out;
 }

@@ -334,15 +334,12 @@ export function experimentsQueryKey(project: string) {
  * while the next one loads, so paging and filtering do not blank the table.
  */
 export function experimentsQuery(project: string, search: ExperimentsSearch) {
+  // Keyed by the request rather than the address, so opening the create
+  // dialog, which the address also holds, does not read the page again.
+  const query = listExperimentsQueryOf(search, experimentsPageSize);
   return queryOptions<ExperimentList>({
-    queryKey: [...experimentsQueryKey(project), "list", search],
-    queryFn: () =>
-      unwrap(
-        listExperiments({
-          path: { project },
-          query: listExperimentsQueryOf(search, experimentsPageSize),
-        }),
-      ),
+    queryKey: [...experimentsQueryKey(project), "list", query],
+    queryFn: () => unwrap(listExperiments({ path: { project }, query })),
     placeholderData: keepPreviousData,
   });
 }

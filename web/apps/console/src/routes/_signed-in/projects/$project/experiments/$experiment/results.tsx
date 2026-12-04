@@ -75,6 +75,10 @@ function ExperimentResultsTab() {
         <div className="min-w-0 flex-1">
           <EnvironmentBar
             environments={environments.data.filter(({ key }) => offered.includes(key))}
+            // The environments holding the experiment are all shown; only
+            // every environment of the project, offered when none holds
+            // it, keeps the rest under More.
+            wrap={offered.some((key) => experiment.environments.includes(key))}
             value={open}
             onChange={(environment) =>
               void navigate({

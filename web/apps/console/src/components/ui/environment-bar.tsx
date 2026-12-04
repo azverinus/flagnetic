@@ -22,6 +22,12 @@ export type EnvironmentBarProps = {
   states?: readonly EnvironmentServing[];
   /** The most chips shown before "More", however wide the bar is. */
   max?: number;
+  /**
+   * Shows every chip, wrapping onto more rows, and never "More": for a
+   * short list the page has already narrowed, every one of which is to be
+   * seen at once.
+   */
+  wrap?: boolean;
 };
 
 /** The space between two chips, in pixels: Tailwind's `gap-2`. */
@@ -70,6 +76,7 @@ export function EnvironmentBar({
   onChange,
   states,
   max = 6,
+  wrap = false,
 }: EnvironmentBarProps) {
   const { t } = useLingui();
   const bar = useRef<HTMLDivElement>(null);
@@ -101,7 +108,9 @@ export function EnvironmentBar({
     return () => observer?.disconnect();
   }, [environments, states, value]);
 
-  const count = Math.max(1, Math.min(max, fits ?? max, environments.length));
+  const count = wrap
+    ? environments.length
+    : Math.max(1, Math.min(max, fits ?? max, environments.length));
   let shown = environments.slice(0, count);
   const current = environments.find((environment) => environment.key === value);
   if (current && !shown.includes(current)) shown = [...shown.slice(0, count - 1), current];

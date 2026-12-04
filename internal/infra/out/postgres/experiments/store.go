@@ -231,7 +231,7 @@ func (s *Store) ExperimentTags(ctx context.Context, project workspace.ProjectID)
 		SELECT DISTINCT tag COLLATE "C" AS tag
 		FROM experiments e, unnest(e.tags) AS tag
 		WHERE e.project_id = $1
-		ORDER BY 1`, project)
+		ORDER BY 1`, project.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("listing experiment tags: %w", err)
 	}

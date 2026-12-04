@@ -242,15 +242,42 @@ describe("the experiments list", () => {
 
   it("offers every tag the project's experiments carry, and one the address names", async () => {
     fakeServer(shell());
-    await renderRoute("/projects/checkout/experiments?tag=legacy");
+    await renderRoute("/projects/checkout/experiments?tag=retired");
     const user = userEvent.setup();
 
     await screen.findByRole("link", { name: "New checkout" });
     await user.click(screen.getByRole("button", { name: /^Tag/ }));
     const options = await screen.findByRole("group", { name: "Tag" });
-    for (const tag of ["legacy", "growth", "search"]) {
+    for (const tag of ["retired", "growth", "search"]) {
       expect(within(options).getByRole("checkbox", { name: tag })).toBeVisible();
     }
+  });
+
+  it("opens the create dialog over the list without reading the list again", async () => {
+    const { requests } = fakeServer(shell());
+    await renderRoute("/projects/checkout/experiments");
+    const user = userEvent.setup();
+    const listed = () =>
+      requests.filter(
+        (request) => new URL(request.url).pathname === "/api/v1/projects/checkout/experiments",
+      ).length;
+
+    await screen.findByRole("link", { name: "New checkout" });
+    const before = listed();
+    await user.click(screen.getByRole("button", { name: "New experiment" }));
+    expect(await screen.findByRole("dialog", { name: "New experiment" })).toBeVisible();
+    expect(listed()).toBe(before);
+  });
+
+  it("asks before discarding what the create dialog holds", async () => {
+    fakeServer(shell());
+    await renderRoute("/projects/checkout/experiments?create=true");
+    const user = userEvent.setup();
+
+    const dialog = await screen.findByRole("dialog", { name: "New experiment" });
+    await user.type(await within(dialog).findByRole("textbox", { name: "Key" }), "faster-checkout");
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("dialog", { name: "Discard changes?" })).toBeVisible();
   });
 
   it("opens the create dialog over the list from the old create address", async () => {
@@ -315,6 +342,42 @@ describe("an experiment's page", () => {
     const chips = await screen.findByRole("group", { name: "Environment" });
     expect(within(chips).getByRole("button", { name: /Development/ })).toBeVisible();
     expect(within(chips).getByRole("button", { name: /Production/ })).toBeVisible();
+  });
+
+  it("sets only the Per day card's days by its range", async () => {
+    const { requests } = fakeServer(shell(running));
+    await renderRoute("/projects/checkout/experiments/new-checkout/results?days=7");
+
+    await screen.findByRole("group", { name: "Environment" });
+    const read = (path: string) =>
+      waitFor(() => {
+        const found = requests.find(
+          (request) =>
+            new URL(request.url).pathname ===
+            `/api/v1/projects/checkout/experiments/new-checkout/${path}`,
+        );
+        expect(found).toBeDefined();
+        return new URL(found!.url).searchParams;
+      });
+    const timeline = await read("exposures/timeline");
+    const days =
+      (Date.parse(timeline.get("to")!) - Date.parse(timeline.get("from")!)) / 86_400_000 + 1;
+    expect(days).toBe(7);
+    for (const path of ["exposures", "conflicts"]) {
+      const query = await read(path);
+      expect(query.get("from")).toBeNull();
+      expect(query.get("to")).toBeNull();
+    }
+  });
+
+  it("warns in the stop dialog that a protected environment holding it gets a change request", async () => {
+    fakeServer(shell(running));
+    await renderRoute("/projects/checkout/experiments/new-checkout/overview");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Stop/ });
+    expect(await within(dialog).findByText("Protected: Production")).toBeVisible();
   });
 
   it("shows its salts on its settings and asks before regenerating them", async () => {
