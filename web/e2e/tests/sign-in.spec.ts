@@ -188,11 +188,15 @@ test.describe("a request from another origin", () => {
     const problem = (await refused.json()) as { code: string };
     expect(problem.code).toBe("cross_origin");
 
-    // The console, given that refusal, explains it once and sends nothing more.
+    // The console, given that refusal, explains it once and asks the
+    // server nothing more about signing in. Reads a pointer resting on a
+    // project's card preloads are not about it, so only auth calls count.
     const sent: string[] = [];
     page.on("request", (request) => {
       const url = new URL(request.url());
-      if (url.pathname.startsWith("/api/v1/")) sent.push(`${request.method()} ${url.pathname}`);
+      if (url.pathname.startsWith("/api/v1/auth/")) {
+        sent.push(`${request.method()} ${url.pathname}`);
+      }
     });
     await page.route("**/api/v1/auth/sign-out", (route) =>
       route.fulfill({

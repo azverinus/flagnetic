@@ -422,7 +422,8 @@ test.describe("the overview", () => {
     await expect(page.getByText("SDKs seen, 24 h")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Recent activity" })).toHaveCount(0);
     await page.getByRole("link", { name: /^Flags\s*\d+/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/flags$`));
+    // The flags list adds the environment it opens in.
+    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/flags(\\?|$)`));
   });
 
   test("lists the environments as cards, each linking to the environment", async ({ page }) => {
