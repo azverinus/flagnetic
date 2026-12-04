@@ -141,7 +141,7 @@ func auditWhere(f appgovernance.AuditFilter, after governance.EntryID) (string, 
 	case len(projects) == 0:
 		conds = append(conds, "project_id IS NULL")
 	default:
-		// The index on the project answers both arms.
+		// Either arm can read the index on the project.
 		where("(project_id = ANY($?::uuid[]) OR project_id IS NULL)", projects)
 	}
 	whereIDs("actor_member_id", idBytes(f.Actors))

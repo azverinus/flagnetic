@@ -45,8 +45,9 @@ export type AuditSearch = {
 
 /**
  * The value of the Project facet that stands for the entries of no project
- * (instance settings, members, sign-ins), which the server is asked for
- * apart from the projects. No project's identifier reads so.
+ * (instance settings, members, sign-ins, project deletions), which the server
+ * is asked for apart from the projects. A project's identifier is a UUID, so
+ * it never equals this value.
  */
 export const noProject = "instance";
 
