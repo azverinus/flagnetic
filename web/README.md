@@ -12,15 +12,15 @@ Every signed-in screen has the same frame:
 
 ## Where a second-level choice goes
 
-| The choice                                                                          | Goes to                                                                                               |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                                       |
-| Which part of one page (personal settings; a webhook's Settings and Deliveries)     | Page-level tabs in the address (`TabLinks`)                                                           |
-| Which object-wide dimension (a flag's or experiment's environment)                  | Context panel, rows with the state lamp (`PanelEnvironment`)                                          |
-| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's toolbar row (a "Views" group on a panel not yet removed)           |
-| Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet (`PanelFacet` and its kin on a panel not yet removed) |
-| Search and sort                                                                     | Always the list's `Toolbar`                                                                           |
-| Two to four views of one card's content (an environment's SDK keys and SDKs)        | Tabs inside the page                                                                                  |
+| The choice                                                                          | Goes to                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                                                           |
+| Which part of one page (personal settings; a webhook's Settings and Deliveries)     | Page-level tabs in the address (`TabLinks`)                                                                               |
+| Which object-wide dimension (a flag's or experiment's environment)                  | `EnvironmentPicker` above a list, `EnvironmentBar` under an object's tabs (`PanelEnvironment` on a panel not yet removed) |
+| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's toolbar row (a "Views" group on a panel not yet removed)                               |
+| Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet (`PanelFacet` and its kin on a panel not yet removed)                     |
+| Search and sort                                                                     | Always the list's `Toolbar`                                                                                               |
+| Two to four views of one card's content (an environment's SDK keys and SDKs)        | Tabs inside the page                                                                                                      |
 
 Facets apply at once and write the same search parameter as before. A list's saved slices are _views_; the word never names an exposure.
 
@@ -92,6 +92,36 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
     …
   </DialogForm>
 </Dialog>
+```
+
+**`Sheet`** slides in from the right, `size` `md` (28rem, the default) for one row's form or `wide` (48rem) for a table beside the page, such as the tester's answers or an audit entry.
+
+**`LeaveGuard`** asks before unsaved work is left behind: any navigation in the console (a route, a tab, the environment in the address) opens a question with **Discard changes** and **Keep editing**, plus **Save and continue** (or a `saveLabel` such as "Propose and continue") where the page passes `onSave`, a save that answers whether it saved; a save that does not go through keeps the member on the page. Closing or reloading the browser's tab asks the browser's own question. `keeps` lets through a navigation that leaves the page on screen. **`UnsavedChangesBar`** is the bottom bar of a form with unsaved changes, saying how many when given `count`; it asks through a `LeaveGuard`, configured by `leave`.
+
+```tsx
+<UnsavedChangesBar
+  dirty={dirty}
+  count={changes}
+  onDiscard={discard}
+  onSave={save}
+  leave={{ onSave: saveAndAnswer, saveLabel: t`Propose and continue` }}
+/>
+```
+
+**`EnvironmentPicker`**: a button naming the environment a page shows ("Environment: Production", a lock when protected, the lamp when `states` are given) that opens a searchable list of every environment. `useEnvironmentInAddress(project, environments)` (`lib/`) holds the choice in the `environment` search parameter: the one the address names, else the one this browser showed last in the project, else the first in the project's order; it writes that to the address and remembers it, and `choose` drops the page's `cursor`.
+
+```tsx
+const { environment, choose } = useEnvironmentInAddress(project, environments);
+<EnvironmentPicker environments={environments} value={environment} onChange={choose} />;
+```
+
+**`EnvironmentBar`**: an object's environments as chips in the project's order, as many as fit (at most `max`, 6), each with its lock and lamp; the rest under "More (N)" with a search. The environment in force is pressed and never hidden: beyond the row, it takes the last chip's place. Apply a choice through the address, so a `LeaveGuard` sees it.
+
+**`StateCell`**: a flag's state in one environment, the lamp over "Rules · Rollout · Experiment", or "No rules" when only the fallthrough serves. **`EnvironmentStrip`**: one dot per environment in the project's order, filled where the flag serves and hollow where it does not, each naming its environment and state in a tooltip and to a screen reader; it stands for every environment in one narrow column.
+
+```tsx
+<StateCell state={flag.states.find((state) => state.environment === environment)} />
+<EnvironmentStrip environments={environments} states={flag.states} />
 ```
 
 **`Banner`**: a notice in the tone `info`, `warning` or `error`, with a title, text and an `action`. `role="alert"` for one that follows the member's action, `role="status"` for one that comes and goes; without a role it is a region named by its title.
