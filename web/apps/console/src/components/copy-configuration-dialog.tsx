@@ -150,8 +150,18 @@ function CopyForm({
       refusal={copy.error}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        {choice(t`From`, source, setSource, same ? problem : undefined)}
-        {choice(t`Into`, target, setTarget, protectedTarget ? problem : undefined)}
+        {choice(
+          t({ message: "From", context: "the environment a configuration is copied from" }),
+          source,
+          setSource,
+          same ? problem : undefined,
+        )}
+        {choice(
+          t({ message: "Into", context: "the environment a configuration is copied into" }),
+          target,
+          setTarget,
+          protectedTarget ? problem : undefined,
+        )}
       </div>
       {configuration && !same ? (
         <p className="text-sm text-muted-foreground">

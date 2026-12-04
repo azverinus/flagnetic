@@ -166,7 +166,7 @@ function FlagEnvironments() {
                   search={{ environment: environment.key }}
                   aria-label={t`Open ${name}`}
                 >
-                  <Trans>Open</Trans>
+                  <Trans context="verb on a button">Open</Trans>
                 </Link>
               </Button>
               {!several ? null : archived ? (

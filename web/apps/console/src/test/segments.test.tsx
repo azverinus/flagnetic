@@ -255,7 +255,7 @@ describe("a segment's page", () => {
     ).toEqual(["checkout-flowDevelopment", "checkout-flowProduction", "searchDevelopment"]);
     expect(screen.getByRole("link", { name: "search" })).toHaveAttribute(
       "href",
-      "/projects/checkout/flags/search?environment=development",
+      "/projects/checkout/flags/search/targeting?environment=development",
     );
     expect(screen.getByText("3 uses in 2 flags")).toBeVisible();
   });
