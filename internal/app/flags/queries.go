@@ -105,7 +105,10 @@ type FlagPage struct {
 	// Stale lists only the flags stale for some reason, as ListStaleFlags
 	// judges them.
 	Stale bool
-	Sort  FlagSort
+	// StaleReasons lists only the flags stale for any of these reasons,
+	// Stale or not; none filters nothing.
+	StaleReasons []flags.StaleReason
+	Sort         FlagSort
 	// After is where the page starts, nil for the first.
 	After *FlagCursor
 	Limit int
@@ -216,6 +219,9 @@ func NewListFlags(d ListFlagsDeps) *ListFlags { return &ListFlags{d: d} }
 // judges it, from the same facts.
 func (h *ListFlags) Handle(ctx context.Context, project workspace.ProjectID, p FlagPage) (FlagListPage, error) {
 	now := h.d.Clock.Now().UTC()
+	if len(p.StaleReasons) > 0 {
+		p.Stale = true
+	}
 	q := FlagQuery{
 		Project: project, Text: p.Text, Types: p.Types, Tags: p.Tags, Owners: p.Owners, Archived: p.Archived,
 		States: p.States, Sort: p.Sort,
@@ -291,7 +297,7 @@ func (h *ListFlags) judged(ctx context.Context, q FlagQuery, p FlagPage, now tim
 		if err = h.judge(ctx, q.Project, all, now); err != nil {
 			return nil, 0, err
 		}
-		all = slices.DeleteFunc(all, func(f ListedFlag) bool { return len(f.StaleReasons) == 0 })
+		all = slices.DeleteFunc(all, func(f ListedFlag) bool { return !p.listsStale(f.StaleReasons) })
 	}
 	page := []ListedFlag{}
 	for _, f := range all {
@@ -344,6 +350,16 @@ func (h *ListFlags) judge(ctx context.Context, project workspace.ProjectID, fs [
 		}
 	}
 	return nil
+}
+
+// listsStale reports whether a flag stale for reasons is one p's stale
+// filter lists: stale for some reason and, when p names reasons, for one of
+// them.
+func (p FlagPage) listsStale(reasons []flags.StaleReason) bool {
+	if len(p.StaleReasons) == 0 {
+		return len(reasons) > 0
+	}
+	return slices.ContainsFunc(reasons, func(r flags.StaleReason) bool { return slices.Contains(p.StaleReasons, r) })
 }
 
 // precedes reports whether c comes before f in the order of sort, as the

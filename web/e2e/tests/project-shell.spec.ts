@@ -522,7 +522,7 @@ test.describe("the environment search parameter", () => {
   test("preselects the environment this project showed last", async ({ page }) => {
     await openProject(page, seededProject);
     await page.goto(`/projects/${seededProject.key}/flags?environment=staging`);
-    await expect(page.getByRole("radio", { name: "Staging", exact: true })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Environment: Staging" })).toBeVisible();
 
     await page.goto(`/projects/${seededProject.key}/flags`);
 
@@ -811,56 +811,5 @@ test.describe("the settings areas", () => {
     await page.goto(`/projects/${seededProject.key}`);
     await expect(page.getByRole("heading", { name: seededProject.name, level: 1 })).toBeVisible();
     await expect(panelToggle(page)).toHaveCount(0);
-  });
-});
-
-test.describe("the context panel", () => {
-  const panel = (page: Page) =>
-    page.getByRole("navigation", { name: "Views and filters", exact: true });
-
-  test("folds away by its own toggle, and stays folded after a reload", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/flags`);
-    await expect(panel(page)).toBeVisible();
-
-    await page.getByRole("button", { name: "Collapse the panel" }).click();
-    await expect(panel(page)).toHaveCount(0);
-    await page.reload();
-
-    await expect(page.getByRole("button", { name: "Expand the panel" })).toBeVisible();
-    await expect(panel(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Expand the panel" }).click();
-    await expect(panel(page)).toBeVisible();
-  });
-
-  test("is a sheet at 1024 px that the keyboard reaches, and it is accessible", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1000, height: 800 });
-    await signIn(page, admin);
-    await page.goto(`/projects/${seededProject.key}/flags`);
-    await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
-    await expect(panel(page)).toHaveCount(0);
-
-    const opener = page.getByRole("banner").getByRole("button", { name: "Views and filters" });
-    await opener.focus();
-    await page.keyboard.press("Enter");
-
-    const sheet = page.getByRole("dialog", { name: "Views and filters" });
-    await expect(sheet).toBeVisible();
-    // The sheet takes the focus and keeps it while the keyboard moves on.
-    await expect(sheet.locator(":focus")).toHaveCount(1);
-    await page.keyboard.press("Tab");
-    await expect(sheet.locator(":focus")).toHaveCount(1);
-    await expectNoSeriousViolations(page, "the context panel as a sheet");
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(opener).toBeFocused();
-
-    await opener.click();
-    await sheet.getByRole("link", { name: "Stale flags" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/stale-flags`));
-    await expect(sheet).toHaveCount(0);
   });
 });

@@ -2464,8 +2464,9 @@ export const updateAttribute = <ThrowOnError extends boolean = false>(
  *
  * The project's flags, each with its flag state in every environment,
  * in the order `sort` names. Every filter given applies; `type`,
- * `tag`, `owner` and `state` each take up to 50 values, repeating the
- * parameter, and list the flags matching any of them. Page with
+ * `tag`, `owner`, `state` and `stale_reason` each take up to 50
+ * values, repeating the parameter, and list the flags matching any of
+ * them. Page with
  * `cursor` set to the `next_cursor` of the previous page, under the
  * same `sort` and filters; a cursor of another sort, `state` without
  * `environment`, or `differs_between` naming other than two

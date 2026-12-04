@@ -8569,6 +8569,13 @@ export type ListFlagsData = {
      */
     stale?: boolean;
     /**
+     * Lists only the flags stale for any of these reasons, as
+     * `listStaleFlags` judges them, whether `stale` is given or not;
+     * each flag still carries every reason it is stale for.
+     *
+     */
+    stale_reason?: Array<StaleReason>;
+    /**
      * `key` and `name` in byte order (capitals before lower case),
      * `updated` by the last change to the flag's definition, the most
      * recent first; ties by key.

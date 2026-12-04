@@ -20,10 +20,16 @@ async function openFlags(page: Page, projectKey: string, who: Credentials = admi
   await expect(page.getByRole("heading", { name: "Flags", level: 1 })).toBeVisible();
 }
 
+/** Opens the dialog creating a flag over the project's flags list, as a link to it does. */
 async function openNewFlag(page: Page, projectKey: string) {
   await signIn(page);
-  await page.goto(`/projects/${projectKey}/flags/-/new`);
-  await expect(page.getByRole("heading", { name: "New flag", level: 1 })).toBeVisible();
+  await page.goto(`/projects/${projectKey}/flags?create=true`);
+  await expect(page.getByRole("dialog", { name: "New flag" })).toBeVisible();
+}
+
+/** Chooses the new flag's type. */
+async function chooseType(page: Page, type: string) {
+  await page.getByRole("group", { name: "Type" }).getByRole("button", { name: type }).click();
 }
 
 /** The console has opened the page of the flag it just created. */
@@ -40,16 +46,23 @@ async function choose(page: Page, field: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-/** Picks a choice of a facet in the context panel, a radio list for up to five options. */
-async function pick(page: Page, option: string) {
-  await page.getByRole("radio", { name: option, exact: true }).check();
+/** A facet's button in the list's toolbar, named by the facet and, once set, what it holds. */
+const facet = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^${name}($|\\W)`) });
+
+/** Checks or unchecks options of a facet of the list's toolbar, then puts its options away. */
+async function toggle(page: Page, name: string, ...options: string[]) {
+  await facet(page, name).click();
+  for (const option of options) {
+    await page.getByRole("checkbox", { name: option, exact: true }).click();
+  }
+  await page.keyboard.press("Escape");
 }
 
-/** Picks an owner: a radio up to five members, a select beyond, as many as the instance has. */
-async function pickOwner(page: Page, name: string) {
-  const select = page.getByRole("combobox", { name: "Owner" });
-  if ((await select.count()) > 0) await choose(page, "Owner", name);
-  else await pick(page, name);
+/** Chooses the environment the flags list shows. */
+async function showEnvironment(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Environment:/ }).click();
+  await page.getByRole("radio", { name, exact: true }).click();
 }
 
 const variation = (page: Page, n: number) => page.getByRole("group", { name: `Variation ${n}` });
@@ -84,7 +97,7 @@ test.describe("creating a flag", () => {
     await openNewFlag(page, projectKey);
 
     await page.getByLabel("Key").fill("checkout.limits");
-    await choose(page, "Type", "JSON");
+    await chooseType(page, "JSON");
     await page.getByLabel("Name", { exact: true }).first().fill("Checkout limits");
     await expect(variation(page, 1)).toBeVisible();
     await expect(variation(page, 2)).toBeVisible();
@@ -142,7 +155,7 @@ test.describe("creating a flag", () => {
     const projectKey = await seedProject("flags-format");
     await openNewFlag(page, projectKey);
 
-    await choose(page, "Type", "JSON");
+    await chooseType(page, "JSON");
     await variation(page, 1).getByLabel("Value").fill('{"a":1,"b":[2]}');
     await variation(page, 1).getByRole("button", { name: "Format variation 1" }).click();
     await expect(variation(page, 1).getByLabel("Value")).toHaveValue(
@@ -154,7 +167,7 @@ test.describe("creating a flag", () => {
     const projectKey = await seedProject("flags-rows");
     await openNewFlag(page, projectKey);
 
-    await choose(page, "Type", "String");
+    await chooseType(page, "String");
     const rows = page.getByRole("group", { name: /^Variation \d+$/ });
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Add variation" }).click();
@@ -208,7 +221,7 @@ test.describe("creating a flag", () => {
     expect(flag.expected_removal_at).toBeNull();
   });
 
-  test("opens a flag keyed new at flags/new, the new flag page being at flags/-/new", async ({
+  test("opens a flag keyed new at flags/new, the old create address opening the dialog", async ({
     page,
   }) => {
     const projectKey = await seedProject("flags-key-new");
@@ -218,10 +231,16 @@ test.describe("creating a flag", () => {
     await page.goto(`/projects/${projectKey}/flags/new`);
     await expectFlagPage(page, projectKey, "new", "New checkout");
 
+    await page.goto(`/projects/${projectKey}/flags/-/new`);
+    await expect(page.getByRole("dialog", { name: "New flag" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectKey}/flags\\?.*create=true`));
+
+    // The dialog is in the address: Back from the list closes it.
     await page.goto(`/projects/${projectKey}/flags`);
-    await page.getByRole("link", { name: "New flag" }).first().click();
-    await expect(page.getByRole("heading", { name: "New flag", level: 1 })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectKey}/flags/-/new$`));
+    await page.getByRole("button", { name: "New flag", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "New flag" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog", { name: "New flag" })).toHaveCount(0);
   });
 
   test("shows a key the project already has on the key field", async ({ page }) => {
@@ -240,7 +259,9 @@ test.describe("creating a flag", () => {
 });
 
 test.describe("the flags list", () => {
-  test("filters by text, type, tag, owner and archived through the address", async ({ page }) => {
+  test("filters by text, type, tag and owner from the toolbar, through the address", async ({
+    page,
+  }) => {
     const projectKey = await seedProject("flags-filters");
     const linus = await seedMember("linus-flags", "Linus Flags", "harness-penguin-flags-1991");
     must(
@@ -284,54 +305,54 @@ test.describe("the flags list", () => {
     const keys = flagsTable(page).locator("tbody code");
 
     await expect(keys).toHaveText(["checkout.button", "checkout.copy", "search.limit"]);
+    await expect(page.getByText("1–3 of 3 flags")).toBeVisible();
+    // The facets are in the toolbar; no panel holds them.
+    await expect(page.getByRole("navigation", { name: "Views and filters" })).toHaveCount(0);
 
     await page.getByRole("searchbox", { name: "Search" }).fill("checkout");
     await expect(page).toHaveURL(/q=checkout/);
     await expect(keys).toHaveText(["checkout.button", "checkout.copy"]);
 
-    await pick(page, "String");
+    await toggle(page, "Type", "String");
     await expect(page).toHaveURL(/type=string/);
     await expect(keys).toHaveText(["checkout.copy"]);
-    const chips = page.getByRole("list", { name: "Filters in force" });
-    await expect(chips).toContainText("Type: String");
+    await expect(facet(page, "Type")).toContainText("String");
 
-    await pick(page, "Any type");
-    await expect(chips).toHaveCount(0);
-    await page.getByRole("searchbox", { name: "Tag" }).fill("web");
+    // A facet takes several values, any of them listing a flag.
+    await toggle(page, "Type", "Boolean");
+    await expect(keys).toHaveText(["checkout.button", "checkout.copy"]);
+    await expect(facet(page, "Type")).toContainText("2 selected");
+    await toggle(page, "Type", "Boolean", "String");
+    await expect(page).not.toHaveURL(/type=/);
+
+    await toggle(page, "Tag", "web");
     await expect(page).toHaveURL(/tag=web/);
-    await pickOwner(page, linus.name);
+    await toggle(page, "Owner", linus.name);
     await expect(keys).toHaveText(["checkout.copy"]);
-    await expect(chips).toContainText("Tag: web");
-    await expect(chips).toContainText(`Owner: ${linus.name}`);
 
-    // The address holds the whole view: opening it again shows the same,
-    // the panel's facets and the toolbar's chips included.
+    // The address holds the whole view: opening it again shows the same.
     await page.reload();
     await expect(keys).toHaveText(["checkout.copy"]);
-    await expect(page.getByRole("searchbox", { name: "Tag" })).toHaveValue("web");
-    await expect(page.getByRole("navigation", { name: "Views and filters" })).toContainText(
-      linus.name,
-    );
-    await expect(chips).toContainText("Tag: web");
+    await expect(facet(page, "Tag")).toContainText("web");
+    await expect(facet(page, "Owner")).toContainText(linus.name);
 
-    // A chip removes its facet alone; Reset removes the rest.
-    await page.getByRole("button", { name: "Remove the filter Tag: web" }).click();
-    await expect(page).not.toHaveURL(/tag=/);
-    await expect(page.getByRole("searchbox", { name: "Tag" })).toHaveValue("");
     await page.getByRole("button", { name: "Reset" }).click();
-    await expect(chips).toHaveCount(0);
+    await expect(page).not.toHaveURL(/tag=|owner=/);
+    await expect(keys).toHaveText(["checkout.button", "checkout.copy"]);
+    await page.getByRole("searchbox", { name: "Search" }).fill("");
     await expect(keys).toHaveText(["checkout.button", "checkout.copy", "search.limit"]);
 
-    // The views are links: the archived flags, and back to all of them.
-    await page.getByRole("link", { name: "Archived", exact: true }).click();
-    await expect(page).toHaveURL(/archived=true/);
-    await expect(page.getByRole("link", { name: "Archived", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
+    // The views: the archived flags, and back to all of them.
+    const views = page.getByRole("group", { name: "View" });
+    await views.getByRole("button", { name: "Archived" }).click();
+    await expect(page).toHaveURL(/view=archived/);
+    await expect(views.getByRole("button", { name: "Archived" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
     await expect(keys).toHaveText(["retired.banner"]);
-    await page.getByRole("link", { name: "All flags" }).click();
-    await expect(page).not.toHaveURL(/archived=/);
+    await views.getByRole("button", { name: "All" }).click();
+    await expect(page).not.toHaveURL(/view=/);
     await expect(keys).toHaveText(["checkout.button", "checkout.copy", "search.limit"]);
   });
 
@@ -341,7 +362,7 @@ test.describe("the flags list", () => {
 
     await expect(page.getByText("This project has no flag yet.")).toBeVisible();
     // The empty state carries the create action; the header has none.
-    await expect(page.getByRole("link", { name: "New flag" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "New flag" })).toHaveCount(1);
 
     await page.goto(`/projects/${projectKey}/flags?type=json`);
     await expect(page.getByText("No flag matches these filters.")).toBeVisible();
@@ -349,12 +370,13 @@ test.describe("the flags list", () => {
     await expect(page.getByText("This project has no flag yet.")).toBeVisible();
     await expect(page).not.toHaveURL(/type=/);
 
-    // The archived flags are a view: clearing the filters keeps it.
+    // The archived flags are a view: clearing the filters keeps it, and an
+    // address written before the views still opens it.
     await page.goto(`/projects/${projectKey}/flags?archived=true&type=json`);
     await expect(page.getByText("No flag matches these filters.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page.getByText("No flag is archived.")).toBeVisible();
-    await expect(page).toHaveURL(/archived=true/);
+    await expect(page).toHaveURL(/view=archived/);
     await expect(page).not.toHaveURL(/type=/);
   });
 
@@ -375,12 +397,14 @@ test.describe("the flags list", () => {
 
     await expect(keys).toHaveCount(50);
     await expect(keys.first()).toHaveText("flag00");
+    await expect(page.getByText("1–50 of 60 flags")).toBeVisible();
     await expect(previous).toBeDisabled();
 
     await next.click();
     await expect(page).toHaveURL(/cursor=/);
     await expect(keys).toHaveCount(10);
     await expect(keys.first()).toHaveText("flag50");
+    await expect(page.getByText("51–60 of 60 flags")).toBeVisible();
     await expect(next).toBeDisabled();
 
     await previous.click();
@@ -390,7 +414,7 @@ test.describe("the flags list", () => {
     await expect(previous).toBeDisabled();
   });
 
-  test("shows each flag's state per environment, filters by state and drift, and sorts", async ({
+  test("shows each flag's state in the current environment and in all, filters by state and drift, and sorts", async ({
     page,
   }) => {
     const projectKey = await seedProject("flags-states");
@@ -421,56 +445,138 @@ test.describe("the flags list", () => {
     await writeConfiguration(projectKey, "gamma", "production", () => ({ on: true }));
     await openFlags(page, projectKey);
     const keys = flagsTable(page).locator("tbody code");
-    // Flag, type, then Development, Staging and Production.
-    const staging = (key: string) => rowFor(page, key).getByRole("cell").nth(3);
+    // Flag, type, then the state in the environment shown.
+    const shown = (key: string) => rowFor(page, key).getByRole("cell").nth(2);
 
     await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
-    await expect(flagsTable(page).getByRole("columnheader", { name: "Staging" })).toBeVisible();
-    await expect(staging("beta")).toContainText("On");
-    await expect(staging("beta")).toContainText("Rules");
-    await expect(staging("beta")).toContainText("Rollout");
-    await expect(staging("alpha")).toContainText("Off");
+    await showEnvironment(page, "Staging");
+    await expect(page).toHaveURL(/environment=staging/);
+    await expect(
+      flagsTable(page).getByRole("columnheader", { name: "State in Staging" }),
+    ).toBeVisible();
+    await expect(shown("beta")).toContainText("On");
+    await expect(shown("beta")).toContainText("Rules · Rollout");
+    await expect(shown("alpha")).toContainText("Off");
+    await expect(shown("alpha")).toContainText("No rules");
+    // Every environment's state on one line, in the project's order.
+    const strip = rowFor(page, "gamma").getByRole("list", { name: "All environments" });
+    await expect(strip.getByRole("img")).toHaveCount(3);
+    await expect(strip.getByRole("img").last()).toHaveAccessibleName(/^Production.* · On$/);
     await expect(rowFor(page, "alpha").getByRole("cell").last().locator("time")).toBeVisible();
 
-    await pick(page, "Staging");
-    await expect(page).toHaveURL(/environment=staging/);
-    await pick(page, "Has a rollout");
+    await toggle(page, "State", "Has a rollout");
     await expect(page).toHaveURL(/state=rollout/);
     await expect(keys).toHaveText(["beta"]);
-    await pick(page, "Off");
+    await toggle(page, "State", "Has a rollout", "Off");
     await expect(keys).toHaveText(["alpha", "gamma"]);
 
     // The same state judged in another environment.
-    await pick(page, "Production");
+    await showEnvironment(page, "Production");
     await expect(keys).toHaveText(["alpha", "beta"]);
-    await pick(page, "Any state");
-
-    await pick(page, "Staging and Production");
-    await expect(page).toHaveURL(
-      /differs_between=staging%2Cproduction|differs_between=staging,production/,
-    );
-    await expect(keys).toHaveText(["beta", "gamma"]);
-    await pick(page, "Development and Staging");
-    await expect(keys).toHaveText(["beta"]);
-    await pick(page, "Any environments");
+    await toggle(page, "State", "Off");
     await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
 
-    await choose(page, "Sort by", "Name");
+    // Configurations differing from the environment shown.
+    await facet(page, "Differs from").click();
+    await page.getByRole("radio", { name: "Staging", exact: true }).click();
+    await expect(page).toHaveURL(
+      /differs_between=production%2Cstaging|differs_between=production,staging/,
+    );
+    await expect(keys).toHaveText(["beta", "gamma"]);
+    // Another environment shown drops the comparison, which was with the one before.
+    await showEnvironment(page, "Development");
+    await expect(page).not.toHaveURL(/differs_between=/);
+    await facet(page, "Differs from").click();
+    await page.getByRole("radio", { name: "Staging", exact: true }).click();
+    await expect(keys).toHaveText(["beta"]);
+    await page.getByRole("button", { name: "Reset" }).click();
+    await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
+
+    // The order is chosen from the column headers.
+    await flagsTable(page).getByRole("button", { name: "Flag" }).click();
+    await page.getByRole("menuitemradio", { name: "Name" }).click();
     await expect(page).toHaveURL(/sort=name/);
     await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
     // The latest change to a definition first: the flags were created in key order.
-    await choose(page, "Sort by", "Last updated");
+    await flagsTable(page).getByRole("button", { name: "Updated" }).click();
+    await expect(page).toHaveURL(/sort=updated/);
     await expect(keys).toHaveText(["gamma", "beta", "alpha"]);
+    await expect(flagsTable(page).getByRole("columnheader", { name: /Updated/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
 
     // A flag opens in the environment the list shows.
     await rowFor(page, "beta").getByRole("link").click();
-    await expect(page).toHaveURL(new RegExp(`/flags/beta/targeting\\?environment=production$`));
+    await expect(page).toHaveURL(new RegExp(`/flags/beta/targeting\\?environment=development$`));
   });
 
-  test("starts the panel folded away under 1280 px, keeping the chips and a Filters button", async ({
+  test("keeps the environment chosen across a reload and a visit to another project", async ({
     page,
   }) => {
-    const projectKey = await seedProject("flags-panel");
+    const projectKey = await seedProject("flags-remembered");
+    const otherKey = await seedProject("flags-remembered-other");
+    await seedFlags(projectKey, [{ key: "checkout.enabled", type: "boolean", name: "Checkout" }]);
+    await openFlags(page, projectKey);
+    const picker = page.getByRole("button", { name: /^Environment:/ });
+
+    await expect(picker).toContainText("Development");
+    await showEnvironment(page, "Staging");
+    await expect(page).toHaveURL(/environment=staging/);
+
+    await page.reload();
+    await expect(picker).toContainText("Staging");
+
+    // Another project has its own environment; this one's is remembered.
+    await page.goto(`/projects/${otherKey}/flags`);
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${otherKey}/flags\\?environment=development`),
+    );
+    await expect(picker).toContainText("Development");
+    await page.goto(`/projects/${projectKey}/flags`);
+    await expect(page).toHaveURL(/environment=staging/);
+    await expect(picker).toContainText("Staging");
+  });
+
+  test("lists the stale flags in their view, and the old stale flags address opens it", async ({
+    page,
+  }) => {
+    const projectKey = await seedProject("flags-stale-view");
+    const past = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    await seedFlags(projectKey, [
+      { key: "fresh", type: "boolean", name: "Fresh", lifetime: "permanent" },
+      {
+        key: "overdue",
+        type: "boolean",
+        name: "Overdue",
+        lifetime: "temporary",
+        expected_removal_at: past,
+      },
+    ]);
+    await openFlags(page, projectKey);
+    const keys = flagsTable(page).locator("tbody code");
+
+    await expect(keys).toHaveText(["fresh", "overdue"]);
+    const badge = rowFor(page, "overdue").getByText("Stale", { exact: true });
+    await expect(badge).toHaveAccessibleDescription("Stale for: Past expected removal");
+    await expect(rowFor(page, "fresh").getByText("Stale", { exact: true })).toHaveCount(0);
+
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Stale" }).click();
+    await expect(page).toHaveURL(/view=stale/);
+    await expect(keys).toHaveText(["overdue"]);
+    await toggle(page, "Stale for", "Owner inactive");
+    await expect(page.getByText("No flag matches these filters.")).toBeVisible();
+
+    await page.goto(`/projects/${projectKey}/stale-flags?reason=lifetime_exceeded`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectKey}/flags\\?`));
+    await expect(page).toHaveURL(/view=stale/);
+    await expect(page).toHaveURL(/stale_reason=lifetime_exceeded/);
+    await expect(keys).toHaveText(["overdue"]);
+    await expect(facet(page, "Stale for")).toContainText("Past expected removal");
+  });
+
+  test("fits the toolbar and the list at 1100 px with no serious violation", async ({ page }) => {
+    const projectKey = await seedProject("flags-toolbar");
     await seedFlags(projectKey, [
       {
         key: "checkout.copy",
@@ -478,53 +584,28 @@ test.describe("the flags list", () => {
         name: "Checkout copy",
         variations: [{ key: "a", value: "a" }],
       },
-      { key: "checkout.enabled", type: "boolean", name: "Checkout enabled" },
+      { key: "checkout.enabled", type: "boolean", name: "Checkout enabled", tags: ["web"] },
     ]);
     await page.setViewportSize({ width: 1100, height: 800 });
     await signIn(page);
     await page.goto(`/projects/${projectKey}/flags?type=string`);
-    const panel = page.getByRole("navigation", { name: "Views and filters" });
     const keys = flagsTable(page).locator("tbody code");
 
-    // A filtered address opened directly restores the chips and the list.
+    // A filtered address opened directly restores the facet and the list.
     await expect(keys).toHaveText(["checkout.copy"]);
-    await expect(panel).toHaveCount(0);
-    await expect(
-      page.getByRole("list", { name: "Filters in force" }).getByText("Type: String"),
-    ).toBeVisible();
-
-    // The Filters button brings the panel back with the facet in force.
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await expect(panel).toBeVisible();
-    await expect(panel.getByRole("radio", { name: "String" })).toBeChecked();
-    await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
-  });
-
-  test("starts the panel open from 1280 px with the views and facets", async ({ page }) => {
-    const projectKey = await seedProject("flags-panel-wide");
-    await seedFlags(projectKey, [{ key: "checkout.enabled", type: "boolean", name: "Checkout" }]);
-    await signIn(page);
-    await page.goto(`/projects/${projectKey}/flags?tag=web`);
-    const panel = page.getByRole("navigation", { name: "Views and filters" });
-
-    await expect(panel).toBeVisible();
-    await expect(panel.getByRole("link", { name: "All flags" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(panel.getByRole("link", { name: "Stale flags" })).toBeVisible();
-    await expect(panel.getByRole("searchbox", { name: "Tag" })).toHaveValue("web");
-    await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
-    await expectNoSeriousViolations(page, "the flags list with its panel");
+    await expect(facet(page, "Type")).toContainText("String");
+    await expect(page.getByRole("navigation", { name: "Views and filters" })).toHaveCount(0);
+    await expectNoSeriousViolations(page, "the flags list with its toolbar");
   });
 
   test("shows a viewer the list with creating a flag disabled and why", async ({ page }) => {
     await openFlags(page, seededProject.key, viewer);
 
-    const create = page.getByRole("link", { name: "New flag" }).first();
+    const create = page.getByRole("button", { name: "New flag" }).first();
     await expect(create).toHaveAttribute("aria-disabled", "true");
     await expect(create).toHaveAccessibleDescription(/Needs the permission to edit flags/);
     await create.click({ force: true });
+    await expect(page.getByRole("dialog", { name: "New flag" })).toHaveCount(0);
     await expect(page).toHaveURL(
       new RegExp(`/projects/${seededProject.key}/flags\\?environment=development$`),
     );
@@ -537,7 +618,7 @@ test.describe("accessibility", () => {
       await useTheme(page, theme);
       const projectKey = await seedProject(`flags-axe-${theme}`);
       await openNewFlag(page, projectKey);
-      await choose(page, "Type", "String");
+      await chooseType(page, "String");
       await page.getByRole("button", { name: "Create flag" }).click();
       await expect(page.getByLabel("Name", { exact: true }).first()).toHaveAttribute(
         "aria-invalid",

@@ -51,9 +51,7 @@ import {
   listFlags,
   getFlag,
   getFlagEvaluations,
-  listStaleFlags,
   type FlagEvaluations,
-  type StaleFlagList,
   getEventVolume,
   type EventVolume,
   listExperiments,
@@ -99,7 +97,6 @@ import { type EnvironmentFlagsSearch, environmentFlagsQueryOf } from "./environm
 import { unwrap } from "./errors";
 import { type ExperimentsSearch, listExperimentsQueryOf } from "./experiments";
 import { type FlagsSearch, listFlagsQueryOf } from "./flags";
-import { listStaleFlagsQueryOf, type StaleFlagsSearch } from "./stale-flags";
 
 /** The caller: who is signed in, and with which credential. */
 export const meQuery = queryOptions<Me>({
@@ -318,20 +315,6 @@ export function flagEvaluationsQuery(
     queryKey: [...flagsQueryKey(project), "evaluations", flag, environment, range.from, range.to],
     queryFn: () =>
       unwrap(getFlagEvaluations({ path: { project, flag, environment }, query: range })),
-    placeholderData: keepPreviousData,
-  });
-}
-
-/**
- * One page of a project's stale flags for a search. Kept under the flags'
- * key, since a write to a flag can make it stale or not; the page shown
- * stays while the next one loads.
- */
-export function staleFlagsQuery(project: string, search: StaleFlagsSearch) {
-  return queryOptions<StaleFlagList>({
-    queryKey: [...flagsQueryKey(project), "stale", search],
-    queryFn: () =>
-      unwrap(listStaleFlags({ path: { project }, query: listStaleFlagsQueryOf(search) })),
     placeholderData: keepPreviousData,
   });
 }

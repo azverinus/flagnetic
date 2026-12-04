@@ -38,8 +38,9 @@ func staleFlags(t *testing.T, p project, params management.ListStaleFlagsParams)
 // staleReasons returns the reasons of every stale flag of the project, by
 // key, as "reason,reason", once the flags list has shown the same: every
 // flag carrying the reasons the stale-flag list gives it, the stale filter
-// listing exactly those flags and counting them, an archived flag never
-// stale.
+// listing exactly those flags and counting them, the stale reason filter
+// listing the flags the stale-flag list's reason filter lists, an archived
+// flag never stale.
 func staleReasons(t *testing.T, p project) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -62,12 +63,28 @@ func staleReasons(t *testing.T, p project) map[string]string {
 			t.Errorf("flags list, %s: stale reasons %v, the stale-flag list's %v", name, listed, out)
 		}
 	}
+	asked := [][]management.StaleReason{
+		{management.StaleReasonLifetimeExceeded}, {management.StaleReasonNotEvaluated}, {management.StaleReasonOwnerInactive},
+		{management.StaleReasonFinishedRollout}, {management.StaleReasonExperimentOverdue},
+		{management.StaleReasonLifetimeExceeded, management.StaleReasonNotEvaluated},
+	}
+	for _, reasons := range asked {
+		want := map[string]string{}
+		for key := range staleFlags(t, p, management.ListStaleFlagsParams{Reason: &reasons}) {
+			want[key] = out[key]
+		}
+		listed := listedReasons(t, p, management.ListFlagsParams{StaleReason: &reasons, Limit: ptr(1)})
+		if !maps.Equal(listed, want) {
+			t.Errorf("flags list, stale for any of %v: %v, the stale-flag list's %v", reasons, listed, want)
+		}
+	}
 	for name, params := range map[string]management.ListFlagsParams{
-		"archived":           {Archived: ptr(true)},
-		"archived and stale": {Archived: ptr(true), Stale: ptr(true)},
+		"archived":                  {Archived: ptr(true)},
+		"archived and stale":        {Archived: ptr(true), Stale: ptr(true)},
+		"archived and stale reason": {Archived: ptr(true), StaleReason: &asked[5]},
 	} {
 		for key, reasons := range listedReasons(t, p, params) {
-			if reasons != "" || params.Stale != nil {
+			if reasons != "" || params.Stale != nil || params.StaleReason != nil {
 				t.Errorf("flags list, %s: %s is stale for %q, want an archived flag never stale", name, key, reasons)
 			}
 		}

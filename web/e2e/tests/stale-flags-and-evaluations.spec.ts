@@ -18,7 +18,7 @@ function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** The stale flags' row of one flag, by its key. */
+/** The flags list's row of one flag, by its key. */
 const rowFor = (page: Page, key: string) =>
   page.getByRole("row").filter({ has: page.getByText(key, { exact: true }) });
 
@@ -59,7 +59,7 @@ async function seedOverdueExperiment(project: string, flag: string, key: string)
 }
 
 test.describe("stale flags", () => {
-  test("lists each stale flag with its reasons, filters them by reason and links to the flag", async ({
+  test("lists each stale flag with its reasons in the Stale view, filters them by reason and links to the flag", async ({
     page,
   }) => {
     const project = await seedProject("stale-flags");
@@ -82,46 +82,41 @@ test.describe("stale flags", () => {
 
     await signIn(page, admin);
     await page.goto(`/projects/${project}/flags`);
-    await page.getByRole("link", { name: "Stale flags" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Stale flags" })).toBeVisible();
+    const views = page.getByRole("group", { name: "View" });
+    await views.getByRole("button", { name: "Stale" }).click();
+    await expect(page).toHaveURL(/view=stale/);
 
-    await expect(rowFor(page, "old_cleanup")).toContainText("Past expected removal");
-    await expect(rowFor(page, "everyone_on")).toContainText("Finished rollout");
-    const overdue = rowFor(page, "checkout_cta");
-    await expect(overdue).toContainText("Experiment overdue");
-    await expect(overdue.getByRole("link", { name: "cta_copy" })).toHaveAttribute(
-      "href",
-      `/projects/${project}/experiments/cta_copy`,
+    const reasons = (key: string) => rowFor(page, key).getByText("Stale", { exact: true });
+    await expect(reasons("old_cleanup")).toHaveAccessibleDescription(
+      "Stale for: Past expected removal",
+    );
+    await expect(reasons("everyone_on")).toHaveAccessibleDescription("Stale for: Finished rollout");
+    await expect(reasons("checkout_cta")).toHaveAccessibleDescription(
+      "Stale for: Experiment overdue",
     );
     await expect(rowFor(page, "fresh_flag")).toHaveCount(0);
     await expectNoSeriousViolations(page, "the stale flags");
 
-    // Checking a reason lists only the flags stale for it, the address keeps
-    // it, and a chip in the toolbar names it.
-    const filter = page.getByRole("group", { name: "Stale for" });
-    await filter.getByRole("checkbox", { name: "Finished rollout" }).check();
-    await expect(filter.getByRole("checkbox", { name: "Finished rollout" })).toBeChecked();
-    await expect(
-      page.getByRole("list", { name: "Filters in force" }).getByText("Stale for: Finished rollout"),
-    ).toBeVisible();
+    // Checking a reason lists only the flags stale for it, and the address keeps it.
+    const staleFor = page.getByRole("button", { name: /^Stale for($|\W)/ });
+    await staleFor.click();
+    await page.getByRole("checkbox", { name: "Finished rollout", exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/stale_reason=finished_rollout/);
+    await expect(staleFor).toContainText("Finished rollout");
     await expect(rowFor(page, "old_cleanup")).toHaveCount(0);
     await expect(rowFor(page, "everyone_on")).toBeVisible();
     await page.reload();
-    await expect(filter.getByRole("checkbox", { name: "Finished rollout" })).toBeChecked();
+    await expect(staleFor).toContainText("Finished rollout");
     await expect(rowFor(page, "everyone_on")).toBeVisible();
     await expect(rowFor(page, "checkout_cta")).toHaveCount(0);
 
-    // Removing the chip lists every stale flag again.
-    await page
-      .getByRole("button", { name: "Remove the filter Stale for: Finished rollout" })
-      .click();
+    // Reset lists every stale flag again, in the same view.
+    await page.getByRole("button", { name: "Reset" }).click();
     await expect(rowFor(page, "old_cleanup")).toBeVisible();
-    await filter.getByRole("checkbox", { name: "Finished rollout" }).check();
-    await expect(rowFor(page, "old_cleanup")).toHaveCount(0);
+    await expect(page).toHaveURL(/view=stale/);
 
-    await rowFor(page, "everyone_on")
-      .getByRole("link", { name: /everyone_on/ })
-      .click();
+    await rowFor(page, "everyone_on").getByRole("link", { name: "everyone_on" }).click();
     await expect(page).toHaveURL(
       new RegExp(`/projects/${project}/flags/everyone_on/targeting(\\?|$)`),
     );
@@ -132,7 +127,9 @@ test.describe("stale flags", () => {
     const project = await seedProject("stale-none");
     await seedFlag(project, stringFlag("fresh_flag"));
     await signIn(page, admin);
+    // The stale flags' old address opens the Stale view.
     await page.goto(`/projects/${project}/stale-flags`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/flags\\?.*view=stale`));
     await expect(page.getByText("No flag is stale.")).toBeVisible();
   });
 });

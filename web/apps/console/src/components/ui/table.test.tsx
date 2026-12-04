@@ -81,6 +81,11 @@ describe("a table", () => {
     expect(screen.getByRole("columnheader", { name: "Key" })).toHaveClass("sticky", "left-0");
     expect(screen.getByRole("cell", { name: "checkout" })).toHaveClass("sticky");
     expect(screen.getByRole("cell", { name: "Checkout" })).not.toHaveClass("sticky");
+    // Held in view, the column is bounded, so a long name cannot cover the rest.
+    expect(screen.getByRole("cell", { name: "checkout" }).firstElementChild).toHaveClass(
+      "max-w-28",
+    );
+    expect(screen.getByRole("cell", { name: "Checkout" }).firstElementChild).toBeNull();
   });
 
   it("says what would be here when there are no rows", () => {
@@ -122,5 +127,24 @@ describe("a table", () => {
   it("leaves a table of four columns or fewer unpinned", () => {
     renderWithProviders(<Table caption="Narrow" columns={columns} data={rows} />);
     expect(screen.getByRole("columnheader", { name: "Key" })).not.toHaveClass("max-sm:sticky");
+  });
+});
+
+describe("a sorted table", () => {
+  it("marks the header of the column the rows are ordered by, and no other", () => {
+    renderWithProviders(
+      <Table
+        caption="Projects"
+        columns={columns}
+        data={rows}
+        sorted={{ column: "name", direction: "descending" }}
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Name" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(screen.getByRole("columnheader", { name: "Key" })).not.toHaveAttribute("aria-sort");
   });
 });

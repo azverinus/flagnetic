@@ -204,10 +204,6 @@ msgstr "{exposures, plural, one {# показ} few {# показа} many {# по
 msgid "{failures, plural, one {# failure in a row} other {# failures in a row}}"
 msgstr "{failures, plural, one {# сбой подряд} few {# сбоя подряд} many {# сбоев подряд} other {# сбоя подряд}}"
 
-#: src/components/flags-panel.tsx
-msgid "{first} and {second}"
-msgstr "{first} и {second}"
-
 #: src/components/experiment-exposures.tsx
 msgid "{firstExposed}, counted up to <0/>."
 msgstr "{firstExposed}; подсчитано до <0/>."
@@ -315,10 +311,6 @@ msgstr "{latency} мс"
 msgid "{left} and {right} side by side"
 msgstr "{left} и {right} рядом"
 
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "{link}, expected to end {end}"
-msgstr "{link}, ожидаемое окончание {end}"
-
 #: src/components/member-credentials.tsx
 msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr "{live, plural, one {Отозвать # сессию} few {Отозвать # сессии} many {Отозвать # сессий} other {Отозвать # сессии}}"
@@ -326,6 +318,10 @@ msgstr "{live, plural, one {Отозвать # сессию} few {Отозват
 #: src/components/project-cards.tsx
 msgid "{members, plural, one {# member} other {# members}}"
 msgstr "{members, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
+
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "{more, plural, one {# more tag} other {# more tags}}"
+msgstr "{more, plural, one {ещё # тег} few {ещё # тега} many {ещё # тегов} other {ещё # тега}}"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "{n, plural, one {# change request} other {# change requests}}"
@@ -347,6 +343,7 @@ msgid "{n, plural, one {# experiment} other {# experiments}}"
 msgstr "{n, plural, one {# эксперимент} few {# эксперимента} many {# экспериментов} other {# эксперимента}}"
 
 #: src/components/environment-flags.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "{n, plural, one {# flag} other {# flags}}"
 msgstr "{n, plural, one {# флаг} few {# флага} many {# флагов} other {# флага}}"
 
@@ -787,7 +784,7 @@ msgstr "Флаг не может требовать сам себя."
 msgid "A flag has at most 50 tags."
 msgstr "У флага не более 50 тегов."
 
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 msgstr "Флаг появится здесь, когда переживёт ожидаемую дату удаления, перестанет вычисляться, лишится владельца, завершит rollout или останется с просроченным экспериментом."
 
@@ -816,9 +813,9 @@ msgid "A member who forgot their password asks for a password reset by mail from
 msgstr "Участник, забывший пароль, запрашивает сброс пароля по почте со страницы входа"
 
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
 #: src/lib/project-members.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr "Участник без роли в этом проекте"
 
@@ -1043,13 +1040,9 @@ msgstr "Поддомены не входят. Привязка и создани
 msgid "A tag has at most 64 characters."
 msgstr "Тег — не более 64 символов."
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "Временный флаг удаляют, когда изменение выпущено; постоянный остаётся"
-
-#: src/lib/stale-flags.ts
-msgid "A temporary flag past the date it was expected to be removed by."
-msgstr "Временный флаг, у которого прошла ожидаемая дата удаления."
 
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
@@ -1318,16 +1311,14 @@ msgstr "Алиасы"
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "All"
 msgstr "Все"
 
 #: src/components/ui/state-cell.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "All environments"
 msgstr "Все окружения"
-
-#: src/components/flags-panel.tsx
-msgid "All flags"
-msgstr "Все флаги"
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "All must hold. A segment compares declared attributes only; one without conditions holds every context."
@@ -1387,10 +1378,6 @@ msgstr "У эксперимента не больше 50 тегов."
 msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 msgstr "Эксперимент требует внимания, когда он идёт дольше ожидаемого окончания, у него есть неподтверждённый алерт или он остановлен, а SDK всё ещё вычисляют его флаг."
 
-#: src/lib/stale-flags.ts
-msgid "An experiment on it is still running past its expected end."
-msgstr "Эксперимент на нём всё ещё идёт, хотя ожидаемый срок окончания прошёл."
-
 #: src/components/sign-in-methods.tsx
 msgid "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
 msgstr "Привязанная учётная запись — это учётная запись, под которой вас знает провайдер идентификации. Вход через привязанного провайдера открывает ваш аккаунт здесь; учётная запись у отключённого провайдера не позволяет войти, пока провайдера не включат снова."
@@ -1444,10 +1431,6 @@ msgstr "Этот вариант уже есть в другой строке."
 msgid "Another variation has this key."
 msgstr "Этот ключ уже есть у другого варианта."
 
-#: src/components/flags-panel.tsx
-msgid "Any environments"
-msgstr "Любые окружения"
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Any member who may approve change requests in this project. The author cannot decide their own."
 msgstr "Любой участник, который может одобрять запросы на изменение в этом проекте. Автор не решает по своему запросу."
@@ -1456,21 +1439,9 @@ msgstr "Любой участник, который может одобрять 
 msgid "Any origin"
 msgstr "Любой источник"
 
-#: src/components/flags-panel.tsx
-msgid "Any owner"
-msgstr "Любой владелец"
-
-#: src/components/flags-panel.tsx
-msgid "Any state"
-msgstr "Любое состояние"
-
 #: src/lib/webhooks.ts
 msgid "Any time"
 msgstr "За всё время"
-
-#: src/components/flags-panel.tsx
-msgid "Any type"
-msgstr "Любой тип"
 
 #: src/components/environment-protection.tsx
 msgid "Anyone allowed to edit flags can change what SDKs receive from {name} directly, with no review. SDKs honour local overrides there again."
@@ -1618,16 +1589,12 @@ msgid "Archive this flag"
 msgstr "Архивировать этот флаг"
 
 #: src/components/experiment-transitions.tsx
-#: src/components/flags-panel.tsx
 #: src/lib/experiments.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Archived"
 msgstr "В архиве"
-
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "Archived flags are never listed."
-msgstr "Флаги в архиве здесь не показываются."
 
 #: src/components/structural-diff-view.tsx
 msgid "Archived."
@@ -2400,7 +2367,6 @@ msgstr "Сбросить"
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Clear filters"
 msgstr "Сбросить фильтры"
 
@@ -2705,7 +2671,7 @@ msgstr "Создать окружение"
 msgid "Create experiment"
 msgstr "Создать эксперимент"
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "Create flag"
 msgstr "Создать флаг"
 
@@ -3067,6 +3033,7 @@ msgstr "Эту настройку доставка задаёт сама."
 
 #: src/components/attribute-form.tsx
 #: src/components/change-request-actions.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/propose-dialog.tsx
@@ -3075,7 +3042,6 @@ msgstr "Эту настройку доставка задаёт сама."
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Description"
@@ -3120,13 +3086,9 @@ msgstr "Устройство"
 msgid "Differs"
 msgstr "Отличается"
 
-#: src/components/flags-panel.tsx
-msgid "Differs between"
-msgstr "Различается в"
-
-#: src/components/flags-panel.tsx
-msgid "Differs between {first} and {second}"
-msgstr "Различается между {first} и {second}"
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "Differs from"
+msgstr "Отличается от"
 
 #: src/components/group-mappings.tsx
 msgid "Directory group"
@@ -3762,7 +3724,6 @@ msgstr "Entity ID"
 #: src/components/experiment-alerts.tsx
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-history.tsx
-#: src/components/flags-panel.tsx
 #: src/components/project-audit.tsx
 #: src/components/tester-sheet.tsx
 #: src/components/ui/environment-bar.tsx
@@ -4008,10 +3969,6 @@ msgstr "Прежние ссылки для участника {name} перес�
 msgid "Every environment"
 msgstr "Все окружения"
 
-#: src/lib/stale-flags.ts
-msgid "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
-msgstr "Во всех окружениях флаг включён и отдаёт всем один и тот же вариант: в коде можно оставить только его."
-
 #: src/components/webhook-editor.tsx
 #: src/lib/webhooks.ts
 msgid "Every event"
@@ -4109,8 +4066,8 @@ msgstr "Ожидаемое окончание {end}"
 msgid "Expected end changed from {before} to {after}."
 msgstr "Ожидаемое окончание изменено: было {before}, стало {after}."
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Expected removal"
 msgstr "Ожидаемое удаление"
 
@@ -4313,12 +4270,6 @@ msgstr "Поле"
 msgid "Filter the deliveries"
 msgstr "Фильтр доставок"
 
-#: src/components/flags-panel.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "Filters"
-msgstr "Фильтры"
-
 #: src/components/ui/toolbar.tsx
 msgid "Filters in force"
 msgstr "Действующие фильтры"
@@ -4394,7 +4345,6 @@ msgstr "Не меняется после создания проекта: по �
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Flag"
 msgstr "Флаг"
 
@@ -4708,12 +4658,12 @@ msgid "Grows the traffic allocation to {allocation} %."
 msgstr "Увеличивает охват до {allocation} %."
 
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Has a rollout"
 msgstr "Есть rollout"
 
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Has rules"
 msgstr "Есть правила"
 
@@ -4767,7 +4717,7 @@ msgstr "Окружения с правилом"
 msgid "Host"
 msgstr "Хост"
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "How code names the flag, such as checkout.newFlow: letters, digits, ., - and _; it never changes"
 msgstr "Имя флага в коде, например checkout.newFlow: буквы, цифры, ., - и _; никогда не меняется"
 
@@ -4873,10 +4823,6 @@ msgstr "В окружении {name} — так, как флаг вычисля�
 #: src/lib/conditions.ts
 msgid "in the segment {segment}"
 msgstr "в сегменте {segment}"
-
-#: src/components/flags-panel.tsx
-msgid "In what SDKs receive"
-msgstr "По тому, что получают SDK"
 
 #: src/components/sink-recovery.tsx
 msgid "In your time zone, within the retention window"
@@ -5148,10 +5094,6 @@ msgstr "Его условия не покидают сервер: его исп�
 msgid "Its directory decides their email, name and whether they are active, so those cannot be edited here."
 msgstr "Его каталог определяет почту, имя участника и то, активен ли он, поэтому изменить их здесь нельзя."
 
-#: src/lib/stale-flags.ts
-msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
-msgstr "Его владелец деактивирован либо не является администратором инстанса и не имеет роли в проекте."
-
 #: src/components/sink-recovery.tsx
 msgid "Its rows are not sent to the target. They can still reach it by a replay while retention holds them. This cannot be undone."
 msgstr "Его строки не будут отправлены получателю. Они ещё могут дойти до него повторной отправкой, пока не истёк срок их хранения. Это нельзя отменить."
@@ -5199,6 +5141,7 @@ msgstr "Хранится в этом браузере и применяется 
 #: src/components/environment-settings.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/projects-table.tsx
@@ -5208,7 +5151,6 @@ msgstr "Хранится в этом браузере и применяется 
 #: src/components/variations-editor.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
@@ -5302,7 +5244,6 @@ msgid "Last delivery <0/>"
 msgstr "Последняя доставка <0/>"
 
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Last evaluated"
 msgstr "Последнее вычисление"
 
@@ -5350,10 +5291,6 @@ msgstr "Последний успех"
 msgid "Last success <0/>"
 msgstr "Последний успех <0/>"
 
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
-msgid "Last updated"
-msgstr "Последнее изменение"
-
 #: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/sdk-keys.tsx
@@ -5389,8 +5326,8 @@ msgstr "Оставьте пустым, если сервер принимает 
 msgid "Leave without saving?"
 msgstr "Уйти без сохранения?"
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Left empty, 90 days from today"
 msgstr "Если оставить пустым — через 90 дней"
 
@@ -5418,9 +5355,8 @@ msgstr "Пока ничего не позволяет."
 msgid "Letters, digits, ., - and _, at most 64."
 msgstr "Буквы, цифры, ., - и _, не более 64."
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Lifetime"
 msgstr "Срок жизни"
 
@@ -5639,7 +5575,7 @@ msgid "Maximum token lifetime"
 msgstr "Максимальный срок действия токена"
 
 #: src/components/experiment-create-dialog.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "Me ({myName})"
 msgstr "Я ({myName})"
 
@@ -5828,6 +5764,7 @@ msgstr "Перемещено из {from} в {path}"
 #: src/components/environment-settings.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/experiment-transitions.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
@@ -5848,7 +5785,6 @@ msgstr "Перемещено из {from} в {path}"
 #: src/lib/webhooks.ts
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
@@ -5953,7 +5889,7 @@ msgstr "Новое окружение"
 msgid "New experiment"
 msgstr "Новый эксперимент"
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "New flag"
 msgstr "Новый флаг"
@@ -6019,8 +5955,6 @@ msgid "Newest entries"
 msgstr "Самые новые записи"
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Next"
 msgstr "Далее"
 
@@ -6146,11 +6080,7 @@ msgstr "Нет показов"
 msgid "No flag is archived."
 msgstr "Архивных флагов нет."
 
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "No flag is stale for these reasons."
-msgstr "Флагов, устаревших по этим причинам, нет."
-
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "No flag is stale."
 msgstr "Устаревших флагов нет."
 
@@ -6294,10 +6224,6 @@ msgstr "Правил нет: каждый контекст получает ва
 #: src/components/scim-tokens.tsx
 msgid "No SCIM token yet."
 msgstr "Токенов SCIM пока нет."
-
-#: src/lib/stale-flags.ts
-msgid "No SDK evaluated it or recorded an exposure of it in any environment for 30 days, while SDKs reported evaluations of the project. Only flags created more than 30 days ago are judged; remote evaluations do not count."
-msgstr "Ни один SDK не вычислял его и не записывал его показов ни в одном окружении 30 дней, хотя SDK присылали вычисления проекта. Проверяются только флаги, созданные больше 30 дней назад; вычисления на сервере не учитываются."
 
 #: src/components/sdk-inventory.tsx
 msgid "No SDK has used this environment yet. SDKs appear here after their first request, made with one of its SDK keys."
@@ -6531,10 +6457,10 @@ msgstr "Наблюдаемая доля"
 
 #: src/components/compare-environments.tsx
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
 #: src/components/tester-sheet.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Off"
 msgstr "Выключен"
 
@@ -6567,9 +6493,9 @@ msgstr "Более старые записи"
 
 #: src/components/compare-environments.tsx
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "On"
 msgstr "Включён"
 
@@ -6824,13 +6750,11 @@ msgstr "Обзор"
 #. The name of a built-in role.
 #: src/components/environment-flags.tsx
 #: src/components/experiment-fields.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/components/flags-panel.tsx
 #: src/lib/access-names.ts
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Owner"
 msgstr "Владелец"
 
@@ -6841,10 +6765,6 @@ msgstr "Владелец изменён: был {before}, стал {after}."
 #: src/lib/stale-flags.ts
 msgid "Owner inactive"
 msgstr "Владелец неактивен"
-
-#: src/components/flags-panel.tsx
-msgid "Owner: {owner}"
-msgstr "Владелец: {owner}"
 
 #: src/components/experiment-exposures.tsx
 msgid "p-value"
@@ -6887,10 +6807,6 @@ msgstr "Страницы участников"
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "Pages of segments"
 msgstr "Страницы сегментов"
-
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "Pages of stale flags"
-msgstr "Страницы устаревших флагов"
 
 #: src/components/flag-history.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/history.tsx
@@ -6996,10 +6912,9 @@ msgstr "Процент (правило {position})"
 msgid "permanent"
 msgstr "постоянный"
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Permanent"
 msgstr "Постоянный"
 
@@ -7069,8 +6984,8 @@ msgid "Prerequisites"
 msgstr "Prerequisites"
 
 #: src/components/experiment-fields.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "Press Enter after each tag"
 msgstr "Нажимайте Enter после каждого тега"
 
@@ -7087,8 +7002,6 @@ msgid "Preview the import"
 msgstr "Просмотреть импорт"
 
 #: src/components/ui/list-footer.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Previous"
 msgstr "Назад"
 
@@ -7338,10 +7251,6 @@ msgstr "Перенесено после конфликта: сохранится
 #: src/components/schedule-failure-notice.tsx
 msgid "Reason"
 msgstr "Причина"
-
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "Reasons"
-msgstr "Причины"
 
 #: src/components/change-request-actions.tsx
 msgid "Rebase"
@@ -8343,7 +8252,7 @@ msgid "Serves <0>{serves}</0>"
 msgstr "Отдаёт <0>{serves}</0>"
 
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Serves an experiment"
 msgstr "Есть эксперимент"
 
@@ -8450,10 +8359,6 @@ msgstr "Выкатить победителя: правила экспериме
 #: src/components/experiment-transitions.tsx
 msgid "Shipped {winner}: its rules serve it."
 msgstr "Выкачен {winner}: его отдают правила эксперимента."
-
-#: src/components/flags-panel.tsx
-msgid "Show flags stale for any of these reasons; none checked shows every stale flag"
-msgstr "Показать флаги, устаревшие по любой из этих причин; если ни одна не отмечена, показываются все устаревшие флаги"
 
 #: src/components/group-mappings.tsx
 msgid "Show the current mappings"
@@ -8643,6 +8548,7 @@ msgstr "Тот, кто ещё не участник инстанса, присо
 msgid "Something went wrong on the server."
 msgstr "На сервере что-то пошло не так."
 
+#: src/components/ui/sort-header.tsx
 #: src/components/ui/toolbar.tsx
 msgid "Sort by"
 msgstr "Сортировка"
@@ -8671,19 +8577,22 @@ msgstr "SSO: {provider}"
 msgid "Stacked by type of event; a day with a gap is marked."
 msgstr "По типам событий; дни с пропуском отмечены."
 
-#: src/components/flags-panel.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "Stale flags"
-msgstr "Устаревшие флаги"
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "Stale"
+msgstr "Устаревшие"
 
-#: src/components/flags-panel.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgctxt "A mark beside one flag's name"
+msgid "Stale"
+msgstr "Устаревший"
+
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Stale for"
 msgstr "Причины устаревания"
 
-#: src/components/flags-panel.tsx
-msgid "Stale for: {name}"
-msgstr "Причина устаревания: {name}"
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "Stale for: {names}"
+msgstr "Причины устаревания: {names}"
 
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "Standard"
@@ -8759,18 +8668,14 @@ msgstr "STARTTLS и TLS проверяют сертификат сервера �
 msgid "STARTTLS, usually port 587"
 msgstr "STARTTLS, обычно порт 587"
 
-#: src/components/flags-panel.tsx
 #: src/components/project-token-list.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/token-list.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "State"
 msgstr "Состояние"
-
-#: src/components/flags-panel.tsx
-msgid "State in"
-msgstr "Состояние в"
 
 #: src/components/environment-flags.tsx
 msgid "State in {environment}"
@@ -8780,9 +8685,9 @@ msgstr "Состояние в {environment}"
 msgid "State in {name}"
 msgstr "Состояние в {name}"
 
-#: src/components/flags-panel.tsx
-msgid "State in {where}: {state}"
-msgstr "Состояние в {where}: {state}"
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "State in {where}"
+msgstr "Состояние в {where}"
 
 #: src/components/auth-provider-list.tsx
 #: src/components/environment-experiments.tsx
@@ -8964,8 +8869,8 @@ msgid "Table prefix"
 msgstr "Префикс таблиц"
 
 #: src/components/environment-flags.tsx
-#: src/components/flags-panel.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tag"
 msgstr "Тег"
 
@@ -8977,16 +8882,12 @@ msgstr "Добавлен тег <0>{tag}</0>."
 msgid "Tag removed: <0>{tag}</0>."
 msgstr "Удалён тег <0>{tag}</0>."
 
-#: src/components/flags-panel.tsx
-msgid "Tag: {tag}"
-msgstr "Тег: {tag}"
-
 #: src/components/environment-flags.tsx
 #: src/components/experiment-fields.tsx
 #: src/components/firebase-wizard.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tags"
 msgstr "Теги"
@@ -9016,10 +8917,9 @@ msgstr "Что сообщить провайдеру идентификации"
 msgid "temporary"
 msgstr "временный"
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
 msgid "Temporary"
 msgstr "Временный"
 
@@ -9434,7 +9334,7 @@ msgstr "флаг {key}"
 msgid "The flag {key} is archived."
 msgstr "Флаг {key} отправлен в архив."
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "The flag {key} is created."
 msgstr "Флаг {key} создан."
 
@@ -9483,9 +9383,9 @@ msgstr "Флаг в архиве; выберите неархивный."
 msgid "The flag is archived. Restore it to change its configurations."
 msgstr "Флаг в архиве. Восстановите его, чтобы менять конфигурации."
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
-msgid "The flag is created off in every environment, serving its off variation until it is switched on."
-msgstr "Флаг создаётся выключенным во всех окружениях и отдаёт вариант при выключении, пока его не включат."
+#: src/components/flag-create-dialog.tsx
+msgid "The flag is created off in every environment, serving its off variation until it is switched on. Its targeting is set up on its page."
+msgstr "Флаг создаётся выключенным во всех окружениях и отдаёт вариант при выключении, пока его не включат. Таргетинг настраивается на его странице."
 
 #: src/components/tester-sheet.tsx
 msgid "The flag is off here: the off variation is served."
@@ -9627,8 +9527,8 @@ msgstr "Настройки почты сохранены."
 msgid "The member accountable for the experiment"
 msgstr "Участник, отвечающий за эксперимент"
 
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 msgid "The member accountable for the flag"
 msgstr "Участник, отвечающий за флаг"
 
@@ -10138,7 +10038,7 @@ msgstr "Токен отозван."
 msgid "The traffic allocation of {key} grew."
 msgstr "Охват {key} увеличен."
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "The type of every value the flag serves; it never changes"
 msgstr "Тип всех значений, которые отдаёт флаг; никогда не меняется"
 
@@ -10384,7 +10284,7 @@ msgstr "Эта ссылка для сброса пароля больше не �
 msgid "This password reset link no longer works: it was used, ended by a password change, or it expired."
 msgstr "Эта ссылка для сброса пароля больше не действует: ею уже воспользовались, пароль с тех пор сменили или срок её действия истёк."
 
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
+#: src/components/flag-create-dialog.tsx
 msgid "This project already has a flag with that key."
 msgstr "В этом проекте уже есть флаг с таким ключом."
 
@@ -10511,10 +10411,6 @@ msgstr "TLS с первого байта, обычно порт 465"
 msgid "To"
 msgstr "По"
 
-#: src/routes/_signed-in/projects/$project/stale-flags.tsx
-msgid "to be removed by {by}"
-msgstr "удалить до {by}"
-
 #: src/components/scim-tokens.tsx
 msgid "Token"
 msgstr "Токен"
@@ -10624,10 +10520,9 @@ msgstr "Два ID объявлены одним и тем же юнитом."
 #: src/components/discovered-attributes.tsx
 #: src/components/environment-flags.tsx
 #: src/components/firebase-wizard.tsx
+#: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
-#: src/components/flags-panel.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
-#: src/routes/_signed-in/projects/$project/flags/[-].new.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Type"
 msgstr "Тип"
@@ -10647,10 +10542,6 @@ msgstr "Введите новый, чтобы заменить. После см�
 #: src/components/auth-provider-form.tsx
 msgid "Type a new one to replace it. Changing the issuer or the client ID needs it again."
 msgstr "Введите новый, чтобы заменить. После смены issuer или ID клиента его нужно ввести снова."
-
-#: src/components/flags-panel.tsx
-msgid "Type: {type}"
-msgstr "Тип: {type}"
 
 #: src/components/discovered-attributes.tsx
 msgid "Types seen"
@@ -10993,6 +10884,7 @@ msgstr "Версия {version}, изменена <0/>"
 #: src/routes/_signed-in/projects/$project/event-volume.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/evaluations.tsx
+#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "View"
 msgstr "Вид"
 
@@ -11005,14 +10897,6 @@ msgstr "просматривать проект"
 #: src/lib/access-names.ts
 msgid "Viewer"
 msgstr "Наблюдатель"
-
-#: src/components/flags-panel.tsx
-msgid "Views"
-msgstr "Представления"
-
-#: src/components/flags-panel.tsx
-msgid "Views and filters"
-msgstr "Представления и фильтры"
 
 #: src/components/sink-editor.tsx
 msgid "Wait between deliveries once caught up, from {flushFrom} to {flushTo}; empty for the default"

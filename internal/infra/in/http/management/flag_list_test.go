@@ -135,6 +135,8 @@ func TestListingFlagsFiltersAndPaginates(t *testing.T) {
 		"51 tags": {management.ListFlagsParams{Tag: ptr(slices.Repeat([]string{"payments"}, 51))}, "tag takes at most 50 values"},
 		"51 owners": {management.ListFlagsParams{Owner: ptr(slices.Repeat([]openapi_types.UUID{unknown}, 51))},
 			"owner takes at most 50 values"},
+		"an unknown stale reason": {management.ListFlagsParams{StaleReason: &[]management.StaleReason{"forgotten"}},
+			`stale_reason must be one of lifetime_exceeded, not_evaluated, owner_inactive, finished_rollout and experiment_overdue, not "forgotten"`},
 	}
 	for name, tc := range refusals {
 		res := do(admin.ListFlagsWithResponse(t.Context(), p.Key, &tc.params))
