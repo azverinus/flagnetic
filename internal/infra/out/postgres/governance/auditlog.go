@@ -135,7 +135,15 @@ func auditWhere(f appgovernance.AuditFilter, after governance.EntryID) (string, 
 			where(column+" = ANY($?::text[])", values)
 		}
 	}
-	whereIDs("project_id", idBytes(f.Projects))
+	switch projects := idBytes(f.Projects); {
+	case !f.NoProject:
+		whereIDs("project_id", projects)
+	case len(projects) == 0:
+		conds = append(conds, "project_id IS NULL")
+	default:
+		// Either arm can read the index on the project.
+		where("(project_id = ANY($?::uuid[]) OR project_id IS NULL)", projects)
+	}
 	whereIDs("actor_member_id", idBytes(f.Actors))
 	whereTexts("actor_kind", texts(f.ActorKinds))
 	whereTexts("action", f.Actions)

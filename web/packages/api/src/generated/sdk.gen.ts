@@ -5802,7 +5802,9 @@ export const sendTestMail = <ThrowOnError extends boolean = false>(
  *
  * Every entry of the instance, of every project and of none (members,
  * sign-ins, settings), newest first, filtered by every parameter given.
- * `project` narrows it to the entries of those projects. `project`,
+ * `project` narrows it to the entries of those projects, and
+ * `no_project=true` to the entries that name no project; given
+ * together, they list both. `project`,
  * `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
  * take up to 50 values, repeating the parameter, and list the entries
  * matching any of them.
@@ -5845,7 +5847,9 @@ export const listAuditEntries = <ThrowOnError extends boolean = false>(
  * `too_many_exports` with `Retry-After`. A client that stops taking the
  * download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
  *
- * `project` narrows it to the entries of those projects.
+ * `project` narrows it to the entries of those projects, and
+ * `no_project=true` to the entries that name no project; given
+ * together, they download both.
  *
  */
 export const exportAuditEntries = <ThrowOnError extends boolean = false>(

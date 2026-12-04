@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { noProject } from "@/lib/audit";
 import { fakeServer, problem } from "@/test/fake-server";
 import { activateForTests, renderWithProviders } from "@/test/render";
 
@@ -74,6 +75,24 @@ describe("downloading the audit log", () => {
     const url = new URL(server.requests[0]!.url);
     expect(url.searchParams.get("format")).toBe("jsonl");
     expect(url.searchParams.get("project")).toBe("0192a0");
+  });
+
+  it("downloads the instance log's entries of no project beside a project", async () => {
+    const server = fakeServer({
+      "GET /audit/export": { status: 200, headers: { "Content-Type": "application/x-ndjson" } },
+    });
+    const clicked = saved();
+    renderWithProviders(
+      <DownloadAudit scope="instance" search={{ project: ["0192a0", noProject] }} />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Download JSON Lines" }));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    const url = new URL(server.requests[0]!.url);
+    expect(url.searchParams.getAll("project")).toEqual(["0192a0"]);
+    expect(url.searchParams.get("no_project")).toBe("true");
   });
 
   it("saves nothing when the filters match more than the server will send", async () => {

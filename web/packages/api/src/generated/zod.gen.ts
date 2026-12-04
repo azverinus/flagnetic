@@ -3146,6 +3146,15 @@ export const zAuditTo = z.iso.datetime();
 export const zAuditKillSwitch = z.boolean();
 
 /**
+ * When true, also selects the entries that name no project (instance
+ * settings, members, sign-ins, project deletions): alone, those only;
+ * beside `project`, those and the entries of the projects named. False
+ * selects as if it were not given.
+ *
+ */
+export const zAuditNoProject = z.boolean();
+
+/**
  * A change request's identifier; lists the entries its application wrote.
  */
 export const zAuditChangeRequest = z.uuid();
@@ -5163,6 +5172,7 @@ export const zSendTestMailResponse = z.void();
 
 export const zListAuditEntriesQuery = z.object({
   project: z.array(z.uuid()).max(50).optional(),
+  no_project: z.boolean().optional(),
   actor: z.array(z.uuid()).max(50).optional(),
   actor_kind: z.array(zActorKind).max(50).optional(),
   action: z.array(z.string()).max(50).optional(),
@@ -5185,6 +5195,7 @@ export const zListAuditEntriesResponse = zAuditEntryList;
 
 export const zExportAuditEntriesQuery = z.object({
   project: z.array(z.uuid()).max(50).optional(),
+  no_project: z.boolean().optional(),
   actor: z.array(z.uuid()).max(50).optional(),
   actor_kind: z.array(zActorKind).max(50).optional(),
   action: z.array(z.string()).max(50).optional(),

@@ -4599,6 +4599,15 @@ export type AuditTo = string;
 export type AuditKillSwitch = boolean;
 
 /**
+ * When true, also selects the entries that name no project (instance
+ * settings, members, sign-ins, project deletions): alone, those only;
+ * beside `project`, those and the entries of the projects named. False
+ * selects as if it were not given.
+ *
+ */
+export type AuditNoProject = boolean;
+
+/**
  * A change request's identifier; lists the entries its application wrote.
  */
 export type AuditChangeRequest = string;
@@ -15380,6 +15389,14 @@ export type ListAuditEntriesData = {
      */
     project?: Array<string>;
     /**
+     * When true, also selects the entries that name no project (instance
+     * settings, members, sign-ins, project deletions): alone, those only;
+     * beside `project`, those and the entries of the projects named. False
+     * selects as if it were not given.
+     *
+     */
+    no_project?: boolean;
+    /**
      * A member's identifier; their own changes and those of their personal
      * access tokens. Up to 50, repeating the parameter, for the entries of
      * any of them.
@@ -15492,6 +15509,14 @@ export type ExportAuditEntriesData = {
      * The identifier of a project whose entries to download, kept by its entries after the project is gone; any of these.
      */
     project?: Array<string>;
+    /**
+     * When true, also selects the entries that name no project (instance
+     * settings, members, sign-ins, project deletions): alone, those only;
+     * beside `project`, those and the entries of the projects named. False
+     * selects as if it were not given.
+     *
+     */
+    no_project?: boolean;
     /**
      * A member's identifier; their own changes and those of their personal
      * access tokens. Up to 50, repeating the parameter, for the entries of

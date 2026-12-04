@@ -6445,7 +6445,9 @@ paths:
       description: |
         Every entry of the instance, of every project and of none (members,
         sign-ins, settings), newest first, filtered by every parameter given.
-        `project` narrows it to the entries of those projects. `project`,
+        `project` narrows it to the entries of those projects, and
+        `no_project=true` to the entries that name no project; given
+        together, they list both. `project`,
         `actor`, `actor_kind`, `action`, `entity_kind` and `environment` each
         take up to 50 values, repeating the parameter, and list the entries
         matching any of them.
@@ -6463,6 +6465,7 @@ paths:
             items:
               type: string
               format: uuid
+        - $ref: "#/components/parameters/AuditNoProject"
         - $ref: "#/components/parameters/AuditActor"
         - $ref: "#/components/parameters/AuditActorKind"
         - $ref: "#/components/parameters/AuditAction"
@@ -6514,7 +6517,9 @@ paths:
         `too_many_exports` with `Retry-After`. A client that stops taking the
         download is dropped after `FLAGNETIC_HTTP_WRITE_TIMEOUT`.
 
-        `project` narrows it to the entries of those projects.
+        `project` narrows it to the entries of those projects, and
+        `no_project=true` to the entries that name no project; given
+        together, they download both.
       x-permission: instance_admin
       tags: [audit]
       parameters:
@@ -6529,6 +6534,7 @@ paths:
             items:
               type: string
               format: uuid
+        - $ref: "#/components/parameters/AuditNoProject"
         - $ref: "#/components/parameters/AuditActor"
         - $ref: "#/components/parameters/AuditActorKind"
         - $ref: "#/components/parameters/AuditAction"
@@ -8056,6 +8062,16 @@ components:
       name: kill_switch
       in: query
       description: Lists only the entries of kill switches when true, only the others when false.
+      schema:
+        type: boolean
+    AuditNoProject:
+      name: no_project
+      in: query
+      description: |
+        When true, also selects the entries that name no project (instance
+        settings, members, sign-ins, project deletions): alone, those only;
+        beside `project`, those and the entries of the projects named. False
+        selects as if it were not given.
       schema:
         type: boolean
     AuditChangeRequest:

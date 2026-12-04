@@ -245,6 +245,28 @@ func TestTheInstanceAuditLogDownloadsForAnInstanceAdminAlone(t *testing.T) {
 	if n := bytes.Count(all.Body, []byte("\n")); n != len(instance) || n <= 5 {
 		t.Errorf("the instance's export holds %d lines, want the %d entries of the instance, those of no project too", n, len(instance))
 	}
+	beside := do(l.admin.ExportAuditEntriesWithResponse(ctx, &management.ExportAuditEntriesParams{Project: &[]openapi_types.UUID{l.web.Id}, NoProject: ptr(true)}))
+	if beside.StatusCode() != http.StatusOK {
+		t.Fatalf("web's and no project's export: status = %d, body %s", beside.StatusCode(), beside.Body)
+	}
+	listed := do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{Project: &[]openapi_types.UUID{l.web.Id}, NoProject: ptr(true), Limit: ptr(200)})).JSON200.Items
+	var want, got []openapi_types.UUID
+	for _, e := range listed {
+		want = append(want, e.Id)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(string(beside.Body), "\n"), "\n") {
+		var e management.AuditEntry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatalf("line %q: %v", line, err)
+		}
+		if e.ProjectId != nil && *e.ProjectId != l.web.Id {
+			t.Errorf("web's and no project's export holds an entry of project %s", e.ProjectId)
+		}
+		got = append(got, e.Id)
+	}
+	if !slices.Equal(got, want) || len(got) < 3 {
+		t.Errorf("web's and no project's export holds %v, want the entries the list reads, %v", got, want)
+	}
 }
 
 // seededDownload is an instance download of an audit log of a few thousand

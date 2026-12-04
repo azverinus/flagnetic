@@ -10,6 +10,7 @@ import {
   actorOptions,
   type AuditSearch,
   type FilterOption,
+  noProject,
   validateAuditSearch,
   validateProjectAuditSearch,
 } from "@/lib/audit";
@@ -162,7 +163,11 @@ export function useInstanceAuditFilters(): AuditFilters {
     return {
       filter: "project",
       label: t`Project`,
-      options: (projects.data ?? []).map((project) => ({ value: project.id, label: project.name })),
+      // The entries of no project come last, after every project's.
+      options: [
+        ...(projects.data ?? []).map((project) => ({ value: project.id, label: project.name })),
+        { value: noProject, label: instance },
+      ],
       // A deleted project's entries stay; they show its identifier.
       of: (entry) =>
         entry.project_id ? (names.get(entry.project_id) ?? entry.project_id) : instance,

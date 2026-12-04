@@ -340,6 +340,61 @@ func TestInstanceAuditLogSpansEveryProjectAndTheEntriesWithNone(t *testing.T) {
 	}
 }
 
+func TestTheEntriesOfNoProjectAreListedAloneOrBesideProjects(t *testing.T) {
+	l := writeAuditLog(t)
+	ctx := t.Context()
+	projectsOf := func(name string, res *management.ListAuditEntriesResponse) map[string]int {
+		t.Helper()
+		if res.JSON200 == nil {
+			t.Fatalf("%s: GET /audit = %d %s", name, res.StatusCode(), res.Body)
+		}
+		out := map[string]int{}
+		for _, e := range res.JSON200.Items {
+			key := "none"
+			if e.ProjectId != nil {
+				key = e.ProjectId.String()
+			}
+			out[key]++
+		}
+		return out
+	}
+
+	alone := projectsOf("no project", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{NoProject: ptr(true)})))
+	if len(alone) != 1 || alone["none"] != 2 {
+		t.Errorf("entries of no project = %v, want the two of none alone", alone)
+	}
+	beside := projectsOf("web and no project", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{
+		Project: &[]openapi_types.UUID{l.web.Id}, NoProject: ptr(true),
+	})))
+	if len(beside) != 2 || beside["none"] != 2 || beside[l.web.Id.String()] != 1 {
+		t.Errorf("web's entries and those of no project = %v, want web's one and the two of none", beside)
+	}
+	two := projectsOf("two projects and no project", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{
+		Project: &[]openapi_types.UUID{l.web.Id, l.mobile.Id}, NoProject: ptr(true),
+	})))
+	if len(two) != 3 || two["none"] != 2 || two[l.web.Id.String()] != 1 || two[l.mobile.Id.String()] != 5 {
+		t.Errorf("two projects' entries and those of no project = %v, want every entry", two)
+	}
+	// Other filters still narrow the union.
+	cli := projectsOf("command line entries of web or no project", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{
+		Project: &[]openapi_types.UUID{l.web.Id}, NoProject: ptr(true), ActorKind: &management.AuditActorKind{management.ActorKind("cli")},
+	})))
+	if len(cli) != 1 || cli["none"] != 2 {
+		t.Errorf("command line entries of web or no project = %v, want the two of none", cli)
+	}
+	// False selects as if the parameter were not given.
+	whole := projectsOf("no_project=false", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{NoProject: ptr(false)})))
+	if len(whole) != 3 || whole["none"] != 2 {
+		t.Errorf("no_project=false = %v, want the whole log", whole)
+	}
+	onlyWeb := projectsOf("web, no_project=false", do(l.admin.ListAuditEntriesWithResponse(ctx, &management.ListAuditEntriesParams{
+		Project: &[]openapi_types.UUID{l.web.Id}, NoProject: ptr(false),
+	})))
+	if len(onlyWeb) != 1 || onlyWeb[l.web.Id.String()] != 1 {
+		t.Errorf("web with no_project=false = %v, want web's one", onlyWeb)
+	}
+}
+
 func TestInstanceAuditLogIsForInstanceAdminsAlone(t *testing.T) {
 	l := writeAuditLog(t)
 	pool := l.pool
