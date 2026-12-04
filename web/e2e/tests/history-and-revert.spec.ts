@@ -3,12 +3,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { seedProject } from "../support/console";
 import {
+  chooseFromMore,
+  flagTab,
   openFlag,
   readConfiguration,
   seedFlag,
   stringFlag,
   writeConfiguration,
-  flagPanel,
 } from "../support/flags";
 import { seededProject, viewer } from "../support/instance";
 
@@ -39,12 +40,26 @@ async function seed(project: string, key = flagKey) {
 }
 
 const history = (page: Page) => page.getByRole("table", { name: "History of the flag" });
-const drawer = (page: Page) => page.getByRole("dialog", { name: "Audit entry" });
 
 async function openHistory(page: Page) {
-  await flagPanel(page).getByRole("link", { name: "History" }).click();
-  await expect(page).toHaveURL(/tab=history/);
+  await flagTab(page, "History").click();
+  await expect(page).toHaveURL(/\/flags\/[^/]+\/history$/);
   await expect(history(page).getByRole("row")).toHaveCount(4);
+}
+
+/**
+ * Opens the changes of the history's row at the index, counting the
+ * header, and returns the row under it that shows them.
+ */
+async function expandEntry(page: Page, row: number) {
+  const toggle = history(page)
+    .getByRole("row")
+    .nth(row)
+    .getByRole("button", { name: /^Changes of / });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = await toggle.getAttribute("aria-controls");
+  return page.locator(`[id="${panel}"]`);
 }
 
 test.describe("a flag's history", () => {
@@ -59,21 +74,21 @@ test.describe("a flag's history", () => {
     await expect(rows.nth(1)).toContainText("Staging");
     await expect(rows.nth(3)).toContainText("Flag created");
 
-    await rows.nth(1).getByRole("link").click();
-    await expect(page).toHaveURL(/entry=/);
-    const changes = drawer(page).getByRole("list", { name: "Changes to the configuration" });
+    const entry = await expandEntry(page, 1);
+    const changes = entry.getByRole("list", { name: "Changes to the configuration" });
     await expect(changes).toContainText("treatment");
     await expect(changes).toContainText("A quarter of users");
-    await expect(drawer(page)).toContainText(
-      "The configuration in Staging is at this version now.",
-    );
+    await expect(entry).toContainText("The configuration in Staging is at this version now.");
 
-    // The drawer opens from the address too, as a shared link does.
-    await page.reload();
-    await expect(changes).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer(page)).toBeHidden();
-    await expect(page).not.toHaveURL(/entry=/);
+    // Each entry opens in the project's audit log, as a shared link does.
+    const audit = rows.nth(1).getByRole("link", { name: "Open the audit entry" });
+    const href = await audit.getAttribute("href");
+    await audit.click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/audit/[^/?]+$`));
+    // An address of the entry from before the history had a tab of its own opens it there too.
+    const id = href?.split("/").at(-1) ?? "";
+    await page.goto(`/projects/${project}/flags/${flagKey}?tab=history&entry=${id}`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${project}/audit/${id}$`));
   });
 
   test("reverts a configuration to an earlier version with its rule identifiers and salts", async ({
@@ -82,10 +97,16 @@ test.describe("a flag's history", () => {
     const project = await seedProject("revert");
     const rolledOut = await seed(project);
     await openFlag(page, project, flagKey);
-    await openHistory(page);
+    // Revert… opens the history narrowed to the changes of configurations.
+    await chooseFromMore(page, "Revert…");
+    await expect(page).toHaveURL(/\/history\?.*action=/);
+    await expect(history(page).getByRole("row")).toHaveCount(3);
 
-    await history(page).getByRole("row").nth(2).getByRole("link").click();
-    await drawer(page).getByRole("button", { name: "Revert to this version" }).click();
+    await (
+      await expandEntry(page, 2)
+    )
+      .getByRole("button", { name: "Revert to this version" })
+      .click();
     const confirm = page.getByRole("dialog", { name: "Revert to version 2" });
     await expect(confirm).toContainText("now at version 3");
     await confirm.getByRole("button", { name: "Revert", exact: true }).click();
@@ -99,8 +120,6 @@ test.describe("a flag's history", () => {
     expect(reverted.rules).toHaveLength(1);
     expect(reverted.rules[0]?.id).toBe(rolledOut.rules[0]?.id);
     expect(reverted.rules[0]?.serve.salt).toBe(rolledOut.rules[0]?.serve.salt);
-
-    await page.keyboard.press("Escape");
     await expect(history(page).getByRole("row").nth(1)).toContainText("Configuration reverted");
   });
 
@@ -110,8 +129,11 @@ test.describe("a flag's history", () => {
     await openFlag(page, project, flagKey);
     await openHistory(page);
 
-    await history(page).getByRole("row").nth(2).getByRole("link").click();
-    await drawer(page).getByRole("button", { name: "Revert to the version before" }).click();
+    await (
+      await expandEntry(page, 2)
+    )
+      .getByRole("button", { name: "Revert to the version before" })
+      .click();
     await page
       .getByRole("dialog", { name: "Revert to version 1" })
       .getByRole("button", { name: "Revert", exact: true })
@@ -135,8 +157,11 @@ test.describe("a flag's history", () => {
     await page.route("**/projects/*/stream", (route) => route.abort());
     await openFlag(page, project, flagKey);
     await openHistory(page);
-    await history(page).getByRole("row").nth(2).getByRole("link").click();
-    await drawer(page).getByRole("button", { name: "Revert to this version" }).click();
+    await (
+      await expandEntry(page, 2)
+    )
+      .getByRole("button", { name: "Revert to this version" })
+      .click();
 
     await writeConfiguration(project, flagKey, "staging", () => ({ off_variation: "treatment" }));
     const confirm = page.getByRole("dialog", { name: "Revert to version 2" });
@@ -157,8 +182,9 @@ test.describe("a flag's history", () => {
     await openFlag(page, seededProject.key, key, { who: viewer });
     await openHistory(page);
 
-    await history(page).getByRole("row").nth(2).getByRole("link").click();
-    const revert = drawer(page).getByRole("button", { name: "Revert to this version" });
+    const revert = (await expandEntry(page, 2)).getByRole("button", {
+      name: "Revert to this version",
+    });
     await expect(revert).toHaveAttribute("aria-disabled", "true");
     await expect(revert).toHaveAccessibleDescription(
       /Needs the permission to revert flag configurations to earlier versions/,
@@ -168,7 +194,7 @@ test.describe("a flag's history", () => {
 
 test.describe("accessibility", () => {
   for (const theme of ["light", "dark"] as const) {
-    test(`the history and an entry's drawer have no serious violation in the ${theme} theme`, async ({
+    test(`the history and an entry's changes have no serious violation in the ${theme} theme`, async ({
       page,
     }) => {
       const project = await seedProject(`history-axe-${theme}`);
@@ -178,9 +204,8 @@ test.describe("accessibility", () => {
       await openHistory(page);
       await expectNoSeriousViolations(page, `the flag's history (${theme})`);
 
-      await history(page).getByRole("row").nth(2).getByRole("link").click();
       await expect(
-        drawer(page).getByRole("button", { name: "Revert to this version" }),
+        (await expandEntry(page, 2)).getByRole("button", { name: "Revert to this version" }),
       ).toBeVisible();
       await expectNoSeriousViolations(page, `a history entry (${theme})`);
     });

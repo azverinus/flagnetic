@@ -22,7 +22,14 @@ import {
   submitSignIn,
   unprotectProduction,
 } from "../support/console";
-import { choose, flagPanel, seedFlag, stringFlag, writeConfiguration } from "../support/flags";
+import {
+  choose,
+  environmentPicker,
+  flagTab,
+  seedFlag,
+  stringFlag,
+  writeConfiguration,
+} from "../support/flags";
 import { admin } from "../support/instance";
 import { runningExperimentInProduction } from "../support/experiments";
 import { readKeycloak } from "../support/keycloak";
@@ -170,18 +177,17 @@ test.describe("the console in Russian", () => {
 
     await expect(page.getByRole("heading", { name: "Промобаннер", level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-    const edit = page.getByRole("button", { name: "Изменить определение" });
-    await expect(edit).toHaveAttribute("aria-disabled", "true");
-    await expect(edit).toHaveAccessibleDescription(/Нужно право изменять флаги/);
     await expect(page.getByRole("combobox", { name: "Вариант для остальных" })).toBeDisabled();
     await expect(page.getByRole("region", { name: "Правило 1", exact: true })).toBeVisible();
     await expectNoSeriousViolations(page, "the flag's page in Russian");
 
-    await flagPanel(page).getByRole("link", { name: "История" }).click();
-    await expect(flagPanel(page).getByRole("link", { name: "История" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await flagTab(page, "Настройки").click();
+    const definition = page.getByRole("region", { name: "Определение" });
+    await expect(definition.getByRole("status")).toContainText("Нужно право изменять флаги");
+    await expect(definition.getByRole("button", { name: "Сохранить определение" })).toBeDisabled();
+
+    await flagTab(page, "История").click();
+    await expect(flagTab(page, "История")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("table", { name: "История флага" })).toContainText(
       "Конфигурация изменена",
     );
@@ -243,9 +249,7 @@ test.describe("the console in Russian", () => {
 
     await signIn(page, anna, russian);
     await page.goto(`/projects/${project}/flags/${flag}?environment=production`);
-    await expect(
-      flagPanel(page).getByRole("link", { name: /Production\s*Защищено/ }),
-    ).toBeVisible();
+    await expect(environmentPicker(page)).toHaveAccessibleName(/Production\s*Защищено/);
     await page.getByRole("button", { name: "Kill switch" }).click();
     const dialog = page.getByRole("dialog", {
       name: `Kill switch: ${flag} в окружении Production`,
@@ -505,9 +509,9 @@ test.describe("the console in Russian", () => {
     await page.waitForFunction(() => document.getAnimations().length === 0);
     await expectNoSeriousViolations(page, "the stale flags in Russian");
 
-    await page.goto(`/projects/${own}/flags/old_cleanup?environment=staging`);
-    const evaluations = page.getByRole("region", { name: "Вычисления" });
-    await expect(evaluations.getByText(/^Последнее вычисление в SDK:/)).toContainText("Никогда");
+    await page.goto(`/projects/${own}/flags/old_cleanup/evaluations?environment=staging`);
+    const evaluations = page.getByRole("region", { name: "По данным SDK · Staging" });
+    await expect(evaluations.getByText(/Последнее вычисление в SDK:/)).toContainText("Никогда");
     await expect(
       evaluations.getByText(
         "За эти дни ни один SDK не сообщил о вычислении флага в этом окружении.",

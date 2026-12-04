@@ -91,7 +91,7 @@ export async function writeConfiguration(
   );
 }
 
-/** Signs in and opens a flag's page, in an environment's tab when one is named. */
+/** Signs in and opens a flag's page on its targeting, in the environment named when one is. */
 export async function openFlag(
   page: Page,
   project: string,
@@ -110,13 +110,26 @@ export async function choose(page: Page, field: string, option: string): Promise
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-/** The flag's context panel: its environments with their lamps, the flag's pages and its details. */
-export const flagPanel = (page: Page) =>
-  page.getByRole("navigation", { name: /^(Environments and details|Окружения и сведения)$/ });
+/** The tabs of a flag's page: Targeting, Environments, Evaluations, History and Settings. */
+export const flagTabs = (page: Page) => page.getByRole("navigation", { name: /^(Flag|Флаг)$/ });
 
-/** An environment's link in the flag's panel, by its name. */
-export const environmentLink = (page: Page, name: string) =>
-  flagPanel(page).getByRole("link", { name: new RegExp(`^${name}(\\s|$)`) });
+/** One tab of a flag's page, by its name. */
+export const flagTab = (page: Page, name: string) =>
+  flagTabs(page).getByRole("link", { name, exact: true });
+
+/** The button above the targeting that names the environment shown and opens the others. */
+export const environmentPicker = (page: Page) =>
+  page.getByRole("button", { name: /^(Environment|Окружение):/ });
+
+/** An environment's choice in the open environment picker, by its name. */
+export const environmentChoice = (page: Page, name: string) =>
+  page.getByRole("radio", { name: new RegExp(`^${name}(\\s|$)`) });
+
+/** Shows the targeting of another environment, chosen from the picker above it. */
+export async function chooseEnvironment(page: Page, name: string): Promise<void> {
+  await environmentPicker(page).click();
+  await environmentChoice(page, name).click();
+}
 
 /** Opens the page header's menu of rarer actions and picks one of its items. */
 export async function chooseFromMore(page: Page, item: string): Promise<void> {

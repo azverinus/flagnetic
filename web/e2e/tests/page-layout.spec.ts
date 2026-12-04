@@ -49,6 +49,10 @@ test.describe("the page and its cards", () => {
     await page.goto(`/projects/${project}/flags/checkout-copy`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await left(page)).toBe(listLeft);
+    // Each tab keeps the header where it is.
+    await page.goto(`/projects/${project}/flags/checkout-copy/settings`);
+    await expect(page.getByRole("region", { name: "Definition" })).toBeVisible();
+    expect(await left(page)).toBe(listLeft);
   });
 
   test("an empty list shows its create action in the empty state only", async ({ page }) => {
@@ -66,7 +70,12 @@ test.describe("the page and its cards", () => {
       await useTheme(page, theme);
       await signIn(page);
 
-      for (const path of ["flags", "flags/checkout-copy", "settings"]) {
+      const flagTabs = ["targeting", "environments", "evaluations", "history", "settings"];
+      for (const path of [
+        "flags",
+        ...flagTabs.map((tab) => `flags/checkout-copy/${tab}`),
+        "settings",
+      ]) {
         await page.goto(`/projects/${project}/${path}`);
         await expect(page.locator("main h1").first()).toBeVisible();
         await expectNoSeriousViolations(page, `${path} in ${theme}`);
