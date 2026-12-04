@@ -106,9 +106,9 @@ test.describe("overrides in a protected environment", () => {
     const editing = page.getByRole("region", { name: "Editing Production" });
     await expect(editing).toContainText("1 unsaved change");
     await expect(editing.getByRole("button", { name: "Propose changes" })).toBeEnabled();
-    expect(
-      (await readConfiguration(project, "checkout_variant", "production")).overrides,
-    ).toEqual([]);
+    expect((await readConfiguration(project, "checkout_variant", "production")).overrides).toEqual(
+      [],
+    );
   });
 });
 

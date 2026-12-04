@@ -315,9 +315,7 @@ function AddOverrideForm({
           label={<Trans>Unit ID</Trans>}
           error={checked ? issues.unitId : undefined}
           hint={
-            replaces ? (
-              <Trans>The unit has an override: this one takes its place</Trans>
-            ) : undefined
+            replaces ? <Trans>The unit has an override: this one takes its place</Trans> : undefined
           }
         >
           <Input

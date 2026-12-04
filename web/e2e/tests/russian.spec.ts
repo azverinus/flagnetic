@@ -360,7 +360,9 @@ test.describe("the console in Russian", () => {
     await seedFlag(project, stringFlag("checkout_promo"));
     await signIn(page, anna, russian);
     await page.goto(`/projects/${project}/flags/checkout_promo?environment=production`);
-    await expect(page.getByText(/Окружение защищено, поэтому изменения проходят через change request/)).toBeVisible();
+    await expect(
+      page.getByText(/Окружение защищено, поэтому изменения проходят через change request/),
+    ).toBeVisible();
 
     await choose(page, "Вариант для остальных", "treatment");
     await page.getByRole("button", { name: "Предложить", exact: true }).click();

@@ -138,7 +138,9 @@ export async function chooseEnvironment(page: Page, name: string): Promise<void>
     await chip.click();
     return;
   }
-  await environmentBar(page).getByRole("button", { name: /^(More|Ещё)/ }).click();
+  await environmentBar(page)
+    .getByRole("button", { name: /^(More|Ещё)/ })
+    .click();
   await page.getByRole("radio", { name: new RegExp(`^${name}(\\s|$)`) }).click();
 }
 

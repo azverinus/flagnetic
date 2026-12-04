@@ -335,9 +335,9 @@ test.describe("the configuration draft", () => {
     await expect(leave).toContainText("Not saved yet: 1 change");
     await leave.getByRole("button", { name: "Save and continue" }).click();
     await expect(page).toHaveURL(/\/flags\/checkout_variant\/history$/);
-    expect(
-      (await readConfiguration(project, "checkout_variant", "development")).fallthrough,
-    ).toBe("treatment");
+    expect((await readConfiguration(project, "checkout_variant", "development")).fallthrough).toBe(
+      "treatment",
+    );
   });
 
   test("shows who saved meanwhile with their change, and reapplies the draft onto it", async ({
