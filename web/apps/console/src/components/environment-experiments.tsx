@@ -148,16 +148,14 @@ function EnvironmentExperimentsTable({
         id: "experiment",
         header: t`Experiment`,
         cell: ({ row }) => (
-          <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex flex-col gap-1">
             <Link
               to="/projects/$project/experiments/$experiment"
               params={{ project, experiment: row.original.key }}
-              className="flex min-w-0 flex-col hover:underline"
+              className="flex flex-col hover:underline"
             >
-              <span className="truncate font-medium">{row.original.name}</span>
-              <code className="truncate font-mono text-xs text-muted-foreground">
-                {row.original.key}
-              </code>
+              <span className="font-medium">{row.original.name}</span>
+              <code className="font-mono text-xs text-muted-foreground">{row.original.key}</code>
             </Link>
             <AttentionMarkers experiment={row.original} now={now} />
           </span>

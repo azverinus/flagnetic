@@ -309,12 +309,10 @@ function EnvironmentFlagsTable({
             to="/projects/$project/flags/$flag/targeting"
             params={{ project, flag: row.original.key }}
             search={{ environment: key }}
-            className="flex min-w-0 flex-col hover:underline"
+            className="flex flex-col hover:underline"
           >
-            <span className="truncate font-medium">{row.original.name}</span>
-            <code className="truncate font-mono text-xs text-muted-foreground">
-              {row.original.key}
-            </code>
+            <span className="font-medium">{row.original.name}</span>
+            <code className="font-mono text-xs text-muted-foreground">{row.original.key}</code>
           </Link>
         ),
       },
