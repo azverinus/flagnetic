@@ -1237,6 +1237,10 @@ export const zExperimentList = z.object({
   total: z.int().gte(0),
 });
 
+export const zExperimentTagList = z.object({
+  items: z.array(z.string()),
+});
+
 export const zExperimentCreate = z.object({
   key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/),
   name: zName,
@@ -4227,6 +4231,7 @@ export const zListExperimentsPath = z.object({
 });
 
 export const zListExperimentsQuery = z.object({
+  q: z.string().optional(),
   status: z.array(zExperimentStatus).max(50).optional(),
   flag: z.array(z.string()).max(50).optional(),
   owner: z.array(z.uuid()).max(50).optional(),
@@ -4255,6 +4260,15 @@ export const zCreateExperimentPath = z.object({
  * Created.
  */
 export const zCreateExperimentResponse = zExperiment;
+
+export const zListExperimentTagsPath = z.object({
+  project: z.string(),
+});
+
+/**
+ * OK.
+ */
+export const zListExperimentTagsResponse = zExperimentTagList;
 
 export const zDeleteExperimentHeaders = z.object({
   "If-Match": z.string().optional(),

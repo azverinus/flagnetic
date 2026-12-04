@@ -176,7 +176,9 @@ describe("an experiment's page", () => {
           ? problem(500, "internal")
           : { status: 200, body: { items: [{ key: "user", name: "User" }] } },
     });
-    const { queryClient } = await renderRoute("/projects/checkout/experiments/new-checkout");
+    const { queryClient } = await renderRoute(
+      "/projects/checkout/experiments/new-checkout/settings",
+    );
     const user = userEvent.setup();
 
     const name = await screen.findByLabelText("Name");

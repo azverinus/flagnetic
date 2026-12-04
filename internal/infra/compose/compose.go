@@ -680,7 +680,8 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RotateSDKKey: appdelivery.NewRotateSDKKey(sdkKeys),
 		RevokeSDKKey: appdelivery.NewRevokeSDKKey(sdkKeys),
 
-		ListExperiments: appexperiments.NewListExperiments(tx, experimentStore, d.Clock),
+		ListExperiments:    appexperiments.NewListExperiments(tx, experimentStore, d.Clock),
+		ListExperimentTags: appexperiments.NewListExperimentTags(experimentStore),
 		CreateExperiment: appexperiments.NewCreateExperiment(appexperiments.CreateExperimentDeps{
 			Tx: tx, Projects: experimentStore, Store: experimentStore, Flags: flagStore, UnitTypes: ws, Rollouts: flagStore,
 			Owners: owners, Recorder: experimentRec,

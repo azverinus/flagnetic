@@ -24,6 +24,9 @@ func (h *GetExperiment) Handle(ctx context.Context, project workspace.ProjectID,
 
 // ExperimentFilter narrows a list of experiments; every field given applies.
 type ExperimentFilter struct {
+	// Text lists the experiments whose key or name contains it, ignoring
+	// case; "" for any.
+	Text string
 	// Statuses lists the experiments in one of those statuses; empty for
 	// any.
 	Statuses []experiments.Status
@@ -106,6 +109,35 @@ type ExperimentLister interface {
 	// CountExperiments returns how many experiments of project match
 	// filter at now.
 	CountExperiments(ctx context.Context, project workspace.ProjectID, filter ExperimentFilter, now time.Time) (int, error)
+}
+
+// TagLister lists the tags experiments carry.
+type TagLister interface {
+	// ExperimentTags returns every tag an experiment of project carries,
+	// archived ones included, each once, in byte order.
+	ExperimentTags(ctx context.Context, project workspace.ProjectID) ([]string, error)
+}
+
+// ListExperimentTags lists the tags a project's experiments carry, the
+// values the experiments list's tag filter can take.
+type ListExperimentTags struct{ store TagLister }
+
+// NewListExperimentTags returns the handler.
+func NewListExperimentTags(store TagLister) *ListExperimentTags {
+	return &ListExperimentTags{store: store}
+}
+
+// Handle returns every tag an experiment of project carries, each once, in
+// byte order; none is an empty list.
+func (h *ListExperimentTags) Handle(ctx context.Context, project workspace.ProjectID) ([]string, error) {
+	tags, err := h.store.ExperimentTags(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	if tags == nil {
+		tags = []string{}
+	}
+	return tags, nil
 }
 
 // Snapshotter runs reads on one consistent view of the database.

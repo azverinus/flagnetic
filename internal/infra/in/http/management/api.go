@@ -173,6 +173,7 @@ type Handlers struct {
 	RevokeSDKKey *appdelivery.RevokeSDKKey
 
 	ListExperiments            *appexperiments.ListExperiments
+	ListExperimentTags         *appexperiments.ListExperimentTags
 	CreateExperiment           *appexperiments.CreateExperiment
 	GetExperiment              *appexperiments.GetExperiment
 	ViewExperiment             *appexperiments.ViewExperiment
