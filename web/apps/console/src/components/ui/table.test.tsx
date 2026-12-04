@@ -81,6 +81,11 @@ describe("a table", () => {
     expect(screen.getByRole("columnheader", { name: "Key" })).toHaveClass("sticky", "left-0");
     expect(screen.getByRole("cell", { name: "checkout" })).toHaveClass("sticky");
     expect(screen.getByRole("cell", { name: "Checkout" })).not.toHaveClass("sticky");
+    // Held in view, the column is bounded, so a long name cannot cover the rest.
+    expect(screen.getByRole("cell", { name: "checkout" }).firstElementChild).toHaveClass(
+      "max-w-28",
+    );
+    expect(screen.getByRole("cell", { name: "Checkout" }).firstElementChild).toBeNull();
   });
 
   it("says what would be here when there are no rows", () => {

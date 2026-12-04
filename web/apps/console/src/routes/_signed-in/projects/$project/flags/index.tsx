@@ -550,13 +550,16 @@ function FlagsTable({
           />
         ),
         cell: ({ row }) => (
+          // The table holds this column in view at a bounded width, so a long
+          // name or key is cut short rather than covering the other columns.
           <span className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2">
               <Link
                 to="/projects/$project/flags/$flag/targeting"
                 params={{ project, flag: row.original.key }}
                 search={{ environment }}
-                className="font-medium underline-offset-4 hover:underline"
+                title={row.original.name}
+                className="truncate font-medium underline-offset-4 hover:underline"
               >
                 {row.original.name}
               </Link>
@@ -564,7 +567,9 @@ function FlagsTable({
                 <StaleBadge reasons={row.original.stale_reasons} />
               ) : null}
             </span>
-            <code className="font-mono text-xs text-muted-foreground">{row.original.key}</code>
+            <code className="truncate font-mono text-xs text-muted-foreground">
+              {row.original.key}
+            </code>
           </span>
         ),
       },

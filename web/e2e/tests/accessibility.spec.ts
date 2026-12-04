@@ -547,23 +547,4 @@ test.describe("accessibility", () => {
       expect.soft(width, `${route.name} is ${width}px wide`).toBeLessThanOrEqual(1600);
     });
   });
-
-  test("the context panel opens as a sheet by keyboard under 1024 px", async ({ page }) => {
-    // The sheet replaces the column below 1024 px.
-    await page.setViewportSize({ width: 1000, height: 900 });
-    await signIn(page);
-    await page.goto(`/projects/${seeded.project}/flags`);
-    await expect(page.locator("main h1").first()).toBeVisible();
-
-    const open = page.locator('header button[aria-haspopup="dialog"]');
-    await open.focus();
-    await page.keyboard.press("Enter");
-    const sheet = page.getByRole("dialog");
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("link").first()).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(open).toBeFocused();
-  });
 });

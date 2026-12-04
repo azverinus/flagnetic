@@ -52,6 +52,18 @@ const stickyClassName = "sticky left-0 z-[1] bg-inherit";
 /** The same, only on a phone, where a table of many columns has to scroll. */
 const stickyNarrowClassName = "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit";
 
+/**
+ * How wide the held first column's cells may grow: held in view, a long
+ * name would otherwise cover the columns scrolling under it. It stays
+ * under half the table's narrowest width at each breakpoint, so a column
+ * scrolled to the middle is never under it. The cell's content cuts what
+ * does not fit (`truncate`).
+ */
+const heldWidthClassName = "max-w-28 md:max-w-40 lg:max-w-64 xl:max-w-80";
+
+/** The same, only on a phone. */
+const heldNarrowWidthClassName = "max-sm:max-w-28";
+
 /** A table with more columns than this keeps its first column in view under 640 px. */
 const wideTable = 4;
 
@@ -89,6 +101,11 @@ export function Table<T extends RowData>({
     if (index !== 0) return undefined;
     if (stickyFirstColumn) return stickyClassName;
     return width > wideTable ? stickyNarrowClassName : undefined;
+  };
+  const heldWidth = (index: number) => {
+    if (index !== 0) return undefined;
+    if (stickyFirstColumn) return heldWidthClassName;
+    return width > wideTable ? heldNarrowWidthClassName : undefined;
   };
 
   const wrapper = useRef<HTMLDivElement>(null);
@@ -165,7 +182,13 @@ export function Table<T extends RowData>({
               <tr key={row.id} className="group/row border-b bg-card hover:bg-raised">
                 {row.getAllCells().map((cell, index) => (
                   <td key={cell.id} className={cn("h-11 px-3 py-2 align-middle", sticky(index))}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {heldWidth(index) ? (
+                      <div className={cn("min-w-0", heldWidth(index))}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </div>
+                    ) : (
+                      flexRender(cell.column.columnDef.cell, cell.getContext())
+                    )}
                   </td>
                 ))}
               </tr>
