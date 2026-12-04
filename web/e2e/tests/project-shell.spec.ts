@@ -21,6 +21,14 @@ async function openProject(page: Page, project = seededProject, who: Credentials
   await expect(page.getByRole("heading", { name: project.name, level: 1 })).toBeVisible();
 }
 
+/** Opens the instance's projects screen and its New project dialog. */
+async function newProjectDialog(page: Page) {
+  await page.goto("/admin/projects");
+  await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "New project" }).click();
+  return page.getByRole("dialog", { name: "New project" });
+}
+
 const switcher = (page: Page) => page.getByRole("button", { name: /^Project:/ });
 const projectNavigation = (page: Page) => page.getByRole("navigation", { name: "Project" });
 const settingsNavigation = (page: Page) =>
@@ -48,34 +56,33 @@ test.describe("the instance projects screen", () => {
   test("creates a project that opens with its three environments", async ({ page }) => {
     const key = `warehouse-${Date.now().toString(36)}`;
     await signIn(page);
-    await page.goto("/admin/projects");
+    const dialog = await newProjectDialog(page);
 
-    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
-    await page.getByLabel("Key").fill(key);
-    await page.getByLabel("Name").fill("Warehouse");
-    await page.getByRole("button", { name: "Create project" }).click();
+    await dialog.getByLabel("Key").fill(key);
+    await dialog.getByLabel("Name").fill("Warehouse");
+    await dialog.getByRole("button", { name: "Create project" }).click();
 
     await expect(page).toHaveURL(new RegExp(`/projects/${key}$`));
     await expect(page.getByRole("heading", { name: "Warehouse", level: 1 })).toBeVisible();
     const environments = page.getByRole("list", { name: "Environments" }).getByRole("listitem");
     await expect(environments).toHaveCount(3);
-    await expect(environments.nth(0)).toContainText("development");
-    await expect(environments.nth(1)).toContainText("staging");
-    await expect(environments.nth(2)).toContainText("production");
+    await expect(environments.nth(0)).toContainText("Development");
+    await expect(environments.nth(1)).toContainText("Staging");
+    await expect(environments.nth(2)).toContainText("Production");
   });
 
   test("refuses a key the instance already uses, on the field", async ({ page }) => {
     await signIn(page);
-    await page.goto("/admin/projects");
+    const dialog = await newProjectDialog(page);
 
-    await page.getByLabel("Key").fill(seededProject.key);
-    await page.getByLabel("Name").fill("Checkout again");
-    await page.getByRole("button", { name: "Create project" }).click();
+    await dialog.getByLabel("Key").fill(seededProject.key);
+    await dialog.getByLabel("Name").fill("Checkout again");
+    await dialog.getByRole("button", { name: "Create project" }).click();
 
-    await expect(page.getByLabel("Key")).toHaveAccessibleDescription(
+    await expect(dialog.getByLabel("Key")).toHaveAccessibleDescription(
       /This instance already has a project with that key\./,
     );
-    await expect(page.getByLabel("Key")).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog.getByLabel("Key")).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/admin\/projects$/);
   });
 
@@ -83,7 +90,7 @@ test.describe("the instance projects screen", () => {
     page,
   }) => {
     await signIn(page);
-    await page.goto("/admin/projects");
+    const dialog = await newProjectDialog(page);
     const creations: string[] = [];
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().endsWith("/api/v1/projects")) {
@@ -91,15 +98,15 @@ test.describe("the instance projects screen", () => {
       }
     });
 
-    await page.getByLabel("Key").fill("Not A Key");
-    await page.getByLabel("Name").fill("Nope");
-    await page.getByRole("button", { name: "Create project" }).click();
+    await dialog.getByLabel("Key").fill("Not A Key");
+    await dialog.getByLabel("Name").fill("Nope");
+    await dialog.getByRole("button", { name: "Create project" }).click();
 
-    await expect(page.getByLabel("Key")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel("Key")).toHaveAccessibleDescription(
+    await expect(dialog.getByLabel("Key")).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog.getByLabel("Key")).toHaveAccessibleDescription(
       /Start with a lowercase letter/,
     );
-    await expect(page.getByRole("button", { name: "Create project" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Create project" })).toBeEnabled();
     expect(creations).toEqual([]);
   });
 
@@ -409,57 +416,29 @@ test.describe("what a role may do", () => {
 });
 
 test.describe("the overview", () => {
-  const recentActivity = (page: Page) =>
-    page.getByRole("table", { name: "The most recent changes in this project" });
-
-  test("lists what has changed in the project", async ({ page }) => {
+  test("shows the project's figures, each opening the list it counts", async ({ page }) => {
     await openProject(page, seededProject);
 
-    await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
-    await expect(recentActivity(page)).toContainText("project.created");
-    // The harness seeded the project through the bootstrap token.
-    await expect(recentActivity(page)).toContainText("bootstrap");
-
-    await recentActivity(page)
-      .getByRole("link", { name: /project\.created/ })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/audit/[0-9a-f-]{36}`));
-    await expect(page.getByRole("dialog", { name: "Audit entry" })).toContainText(
-      "Project created",
-    );
-
-    // Closing it goes back to where it was opened.
-    await page.getByRole("button", { name: "Close" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}$`));
-    await expect(recentActivity(page)).toContainText("project.created");
+    await expect(page.getByText("SDKs seen, 24 h")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recent activity" })).toHaveCount(0);
+    await page.getByRole("link", { name: /^Flags\s*\d+/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/flags$`));
   });
 
-  test("lists the environments with their keys, each linking to the environment", async ({
-    page,
-  }) => {
+  test("lists the environments as cards, each linking to the environment", async ({ page }) => {
     await openProject(page, seededProject);
 
     const environments = page.getByRole("list", { name: "Environments" });
-    await expect(environments.getByRole("listitem").first()).toContainText("development");
-    await environments.getByRole("link", { name: /staging/ }).click();
+    await expect(environments.getByRole("listitem").first()).toContainText("Development");
+    await environments.getByRole("link", { name: /Staging/ }).click();
     await expect(page).toHaveURL(
       new RegExp(`/projects/${seededProject.key}/environments/staging$`),
     );
   });
 
-  test("shows eight recent entries at most, as how long ago", async ({ page }) => {
-    await openProject(page, seededProject);
-
-    await expect(recentActivity(page)).toContainText("project.created");
-    expect(await recentActivity(page).getByRole("row").count()).toBeLessThanOrEqual(9);
-    await expect(recentActivity(page).locator("time[title]").first()).toBeVisible();
-    await page.getByRole("link", { name: "View the audit log" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/audit$`));
-  });
-
   test("renders a failed query where it belongs, with a way to ask again", async ({ page }) => {
     let refuse = true;
-    await page.route(`**/api/v1/projects/${seededProject.key}/audit*`, async (route) => {
+    await page.route(`**/api/v1/projects/${seededProject.key}/summary`, async (route) => {
       if (!refuse) return route.continue();
       return route.fulfill({
         status: 500,
@@ -478,14 +457,13 @@ test.describe("the overview", () => {
     // Only the failed part of the screen says so; the rest is still there.
     const failure = page.getByRole("alert").filter({ hasText: "req-e2e-1" });
     await expect(failure).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Environments" })).toBeVisible();
-    await expect(recentActivity(page)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Flags\s*\d+/ })).toHaveCount(0);
 
     refuse = false;
     await failure.getByRole("button", { name: "Try again" }).click();
 
-    await expect(recentActivity(page)).toContainText("project.created");
+    await expect(page.getByRole("link", { name: /^Flags\s*\d+/ })).toBeVisible();
     await expect(failure).toHaveCount(0);
   });
 });
@@ -617,6 +595,10 @@ test.describe("accessibility", () => {
       await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
 
       await expectNoSeriousViolations(page, `instance projects (${theme})`);
+
+      await page.getByRole("button", { name: "New project" }).click();
+      await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
+      await expectNoSeriousViolations(page, `the new project dialog (${theme})`);
     });
 
     test(`the project settings have no serious violation in the ${theme} theme`, async ({
@@ -676,10 +658,10 @@ test.describe("renaming a project", () => {
   test("renames it while its key stays", async ({ page }) => {
     const key = `rename-${Date.now().toString(36)}`;
     await signIn(page);
-    await page.goto("/admin/projects");
-    await page.getByLabel("Key").fill(key);
-    await page.getByLabel("Name").fill("Before");
-    await page.getByRole("button", { name: "Create project" }).click();
+    const dialog = await newProjectDialog(page);
+    await dialog.getByLabel("Key").fill(key);
+    await dialog.getByLabel("Name").fill("Before");
+    await dialog.getByRole("button", { name: "Create project" }).click();
     await expect(page.getByRole("heading", { name: "Before", level: 1 })).toBeVisible();
 
     await openProjectSetting(page, "General");

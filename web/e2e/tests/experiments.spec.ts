@@ -533,7 +533,7 @@ test.describe("experiments", () => {
 
   test("tells a viewer which roles may create and edit experiments", async ({ page }) => {
     // A project of the test's own, so its writes stay out of the seeded
-    // project's recent activity, which other specs read.
+    // project's audit log, which other specs read.
     const project = await seedProject("exp-viewer");
     const client = managementClient();
     const members = must(

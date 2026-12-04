@@ -15,12 +15,15 @@ test.describe("creating a project from a document", () => {
     const copy = `${source}-copy`;
     await signIn(page);
     await page.goto("/admin/projects");
-    await expect(page.getByRole("heading", { name: "Create from a document" })).toBeVisible();
-    await expectNoSeriousViolations(page, "the instance projects page");
+    await page.getByRole("button", { name: "Create from a document" }).click();
+    const section = page.getByRole("dialog", { name: "Create from a document" });
+    await expect(section).toBeVisible();
+    await expectNoSeriousViolations(page, "the create from a document dialog");
 
-    await page.getByLabel("Project document").setInputFiles(documentFile(document, "export.json"));
+    await section
+      .getByLabel("Project document")
+      .setInputFiles(documentFile(document, "export.json"));
     // The key and name default to the document's.
-    const section = page.getByRole("region", { name: "Create from a document" });
     await expect(section.getByLabel("Key")).toHaveValue(source);
     await section.getByLabel("Key").fill(copy);
     await section.getByRole("button", { name: "Check what it would create" }).click();
@@ -40,8 +43,9 @@ test.describe("creating a project from a document", () => {
     const document = await exportedObject(source);
     await signIn(page);
     await page.goto("/admin/projects");
+    await page.getByRole("button", { name: "Create from a document" }).click();
 
-    const section = page.getByRole("region", { name: "Create from a document" });
+    const section = page.getByRole("dialog", { name: "Create from a document" });
     await section
       .getByLabel("Project document")
       .setInputFiles(documentFile(document, "export.json"));
