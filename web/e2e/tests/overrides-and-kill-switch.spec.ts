@@ -5,8 +5,9 @@ import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { managementClient, must, seedProject, unprotectProduction } from "../support/console";
 import {
   choose,
+  editingBar,
   openFlag,
-  readFlag,
+  saveTargeting,
   seedFlag,
   stringFlag,
   writeConfiguration,
@@ -30,7 +31,7 @@ const overrides = (page: Page) =>
   page.getByRole("table", { name: "Overrides in this environment" });
 
 test.describe("overrides", () => {
-  test("gives a unit ID an override with a note, evaluates to it, and removes it", async ({
+  test("gives a unit ID an override with a note in the draft, evaluates to it once saved, and removes it", async ({
     page,
   }) => {
     const project = await seedProject("overrides");
@@ -39,44 +40,53 @@ test.describe("overrides", () => {
     await openFlag(page, project, "checkout_variant", { environment: "development" });
 
     await expect(page.getByText("No overrides in this environment.")).toBeVisible();
-    const form = page.getByRole("form", { name: "Add an override" });
+    await page.getByRole("button", { name: "Add override" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add override" });
     await choose(page, "Unit type", "user");
-    await form.getByLabel("Unit ID").fill("qa-7");
+    await dialog.getByLabel("Unit ID").fill("qa-7");
     await choose(page, "Variation", "treatment");
-    await form.getByLabel("Note (optional)").fill("Checkout QA account");
-    await form.getByRole("button", { name: "Add override" }).click();
+    await dialog.getByLabel("Note (optional)").fill("Checkout QA account");
+    await dialog.getByRole("button", { name: "Add override" }).click();
 
     const row = overrides(page).getByRole("row").filter({ hasText: "qa-7" });
     await expect(row).toContainText("treatment");
     await expect(row).toContainText("Checkout QA account");
+    await expect(row).toContainText("Not saved yet");
+    await expect(editingBar(page, "Development")).toContainText("1 unsaved change");
+    expect(await servedTo(project, "checkout_variant", "development", "qa-7")).toMatchObject({
+      reason: "fallthrough",
+    });
+
+    await saveTargeting(page, "Development");
     await expect(row).toContainText(admin.name);
-    await expect(form.getByLabel("Unit ID")).toHaveValue("");
-    await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
     expect(await servedTo(project, "checkout_variant", "development", "qa-7")).toMatchObject({
       variation: "treatment",
       reason: "override",
     });
 
     await page.getByRole("button", { name: "Remove the override of user qa-7" }).click();
+    await expect(row).toContainText("Removed, not saved yet");
+    await saveTargeting(page, "Development");
     await expect(page.getByText("No overrides in this environment.")).toBeVisible();
     expect(await servedTo(project, "checkout_variant", "development", "qa-7")).toMatchObject({
       reason: "fallthrough",
     });
   });
 
-  test("refuses a note over 200 characters before asking the server", async ({ page }) => {
+  test("refuses a note over 200 characters before it joins the draft", async ({ page }) => {
     const project = await seedProject("override-note");
     await seedFlag(project, stringFlag("checkout_variant"));
     await openFlag(page, project, "checkout_variant");
 
-    const form = page.getByRole("form", { name: "Add an override" });
-    await form.getByLabel("Unit ID").fill("qa-7");
-    await form.getByLabel("Note (optional)").fill("x".repeat(201));
-    await form.getByRole("button", { name: "Add override" }).click();
-    await expect(form.getByLabel("Note (optional)")).toHaveAccessibleDescription(
+    await page.getByRole("button", { name: "Add override" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add override" });
+    await dialog.getByLabel("Unit ID").fill("qa-7");
+    await dialog.getByLabel("Note (optional)").fill("x".repeat(201));
+    await dialog.getByRole("button", { name: "Add override" }).click();
+    await expect(dialog.getByLabel("Note (optional)")).toHaveAccessibleDescription(
       /At most 200 characters\./,
     );
-    expect((await readFlag(project, "checkout_variant")).environments[0]?.overrides).toEqual([]);
+    await expect(page.getByText("No overrides in this environment.")).toBeVisible();
   });
 });
 
@@ -117,7 +127,7 @@ test.describe("the kill switch", () => {
     expect(entries.items[0]?.after).toMatchObject({ reason: "Payments failing at the provider" });
 
     await page.getByRole("switch", { name: "payments_v2 on in Production" }).click();
-    await expect(page.getByText("payments_v2 is on in Production.")).toBeVisible();
+    await saveTargeting(page, "Production");
     await page.getByRole("button", { name: "Kill switch" }).click();
     await expect(page.getByRole("dialog")).toContainText(`Last used by ${admin.name} on`);
     await expect(page.getByRole("dialog")).toContainText("“Payments failing at the provider”");
@@ -164,15 +174,10 @@ test.describe("the kill switch", () => {
     );
     await kill.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: `${key} on in Development` })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(page.getByRole("form", { name: "Add an override" })).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: `${key} on in Development` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add override" })).toHaveCount(0);
     await expect(
-      page
-        .getByRole("region", { name: "Overrides" })
-        .getByText(/Needs the permission to change flag configurations/),
+      page.getByText(/Needs the permission to change flag configurations/).first(),
     ).toBeVisible();
   });
 });

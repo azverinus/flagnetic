@@ -4,8 +4,8 @@ import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { seedProject, signIn, unprotectProduction } from "../support/console";
 import {
   environmentChoice,
-  environmentPicker,
   openFlag,
+  readConfiguration,
   seedFlag,
   stringFlag,
   writeConfiguration,
@@ -55,12 +55,10 @@ test.describe("protected environments", () => {
     await seedFlag(project, stringFlag("checkout_variant"));
     await openFlag(page, project, "checkout_variant");
 
-    await environmentPicker(page).click();
     await expect(environmentChoice(page, "Production")).toHaveAccessibleName(
       /^Production\s*Protected/,
     );
     await expect(environmentChoice(page, "Staging")).not.toHaveAccessibleName(/Protected/);
-    await page.keyboard.press("Escape");
 
     await page.goto(`/projects/${project}/flags`);
     await expect(page.getByRole("radio", { name: "Production (protected)" })).toBeVisible();
@@ -92,23 +90,25 @@ test.describe("protected environments", () => {
   }
 });
 
-test.describe("what a protected environment always refuses", () => {
-  test("reads overrides with the reason, and offers them where it is not protected", async ({
-    page,
-  }) => {
+test.describe("overrides in a protected environment", () => {
+  test("go into the draft and are proposed, never written at once", async ({ page }) => {
     const project = await seedProject("protect-overrides");
     await seedFlag(project, stringFlag("checkout_variant"));
     await signIn(page);
 
-    // A new project's production starts protected, staging does not.
+    // A new project's production starts protected.
     await page.goto(`/projects/${project}/flags/checkout_variant?environment=production`);
-    await expect(
-      page.getByText(/The environment is protected, so overrides are not added or removed here/),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add override" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Add override" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add override" });
+    await dialog.getByLabel("Unit ID").fill("qa-7");
+    await dialog.getByRole("button", { name: "Add override" }).click();
 
-    await page.goto(`/projects/${project}/flags/checkout_variant?environment=staging`);
-    await expect(page.getByRole("button", { name: "Add override" })).toBeVisible();
+    const editing = page.getByRole("region", { name: "Editing Production" });
+    await expect(editing).toContainText("1 unsaved change");
+    await expect(editing.getByRole("button", { name: "Propose changes" })).toBeEnabled();
+    expect(
+      (await readConfiguration(project, "checkout_variant", "production")).overrides,
+    ).toEqual([]);
   });
 });
 

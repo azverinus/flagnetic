@@ -15,6 +15,10 @@ msgstr ""
 msgid "“{bad}” is not an origin. Use a scheme, a host and an optional port, such as https://app.example.com."
 msgstr ""
 
+#: src/components/tester-sheet.tsx
+msgid "(open)"
+msgstr ""
+
 #. placeholder {0}: exposure_conflicts.conflicts
 #. placeholder {1}: exposure_conflicts.conflicting_units
 #: src/components/experiment-alerts.tsx
@@ -62,8 +66,12 @@ msgstr ""
 msgid "{browser} on {os}"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "{bucket} of {total}"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "{changes} to the targeting of {key} in {name}. You cannot approve your own change request."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/route.tsx
@@ -79,6 +87,10 @@ msgstr ""
 msgid "{count, plural, one {# change request awaits your decision} other {# change requests await your decision}}"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr ""
+
 #: src/components/audit-log.tsx
 msgid "{count, plural, one {# entry on this page} other {# entries on this page}}"
 msgstr ""
@@ -91,6 +103,7 @@ msgstr ""
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr ""
 
+#: src/components/editing-bar.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
 msgstr ""
@@ -198,6 +211,10 @@ msgstr ""
 msgid "{flag} serves {variation}"
 msgstr ""
 
+#: src/components/prerequisites-section.tsx
+msgid "{flag} serves {variation}, removed"
+msgstr ""
+
 #: src/components/project-cards.tsx
 #: src/lib/declaration-usage.ts
 msgid "{flags, plural, one {# flag} other {# flags}}"
@@ -247,16 +264,11 @@ msgstr ""
 msgid "{inviter} invites you to this instance."
 msgstr ""
 
-#: src/components/flag-on-off.tsx
 #: src/components/kill-switch-dialog.tsx
 msgid "{key} is off in {name}."
 msgstr ""
 
-#: src/components/flag-on-off.tsx
-msgid "{key} is on in {name}."
-msgstr ""
-
-#: src/components/flag-on-off.tsx
+#: src/components/configuration-editor.tsx
 msgid "{key} on in {name}"
 msgstr ""
 
@@ -426,14 +438,6 @@ msgstr ""
 
 #: src/components/kill-switch-dialog.tsx
 msgid "{name} is protected; the kill switch skips the change request it would need"
-msgstr ""
-
-#: src/components/flag-on-off.tsx
-msgid "{name} is protected: switching {key} off there goes through a change request."
-msgstr ""
-
-#: src/components/flag-on-off.tsx
-msgid "{name} is protected: switching {key} on there goes through a change request."
 msgstr ""
 
 #: src/components/environment-protection.tsx
@@ -836,7 +840,7 @@ msgstr ""
 msgid "A project owner or an instance admin can grant you a role in it."
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "A project token"
 msgstr ""
 
@@ -873,7 +877,7 @@ msgstr ""
 msgid "A replacement key is created with the same kind, name and allowed origins. The old key keeps working for the overlap, so services can move to the new one without an outage; then it is refused."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "A required flag does not serve the variation required: the off variation is served."
 msgstr ""
 
@@ -906,7 +910,7 @@ msgstr ""
 msgid "A rule that serves an experiment would change. Change it from the experiment instead."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "A rule's rollout served: the unit's bucket is below its percentage."
 msgstr ""
 
@@ -1040,8 +1044,8 @@ msgstr ""
 msgid "A value, then Enter"
 msgstr ""
 
-#: src/components/overrides-section.tsx
-msgid "A variation pinned for one unit, checked before any rule. An override is saved as soon as it is added or removed."
+#: src/components/overrides-card.tsx
+msgid "A variation pinned for one unit, checked before any rule. Overrides are saved with the rest of the targeting."
 msgstr ""
 
 #: src/components/scim-tokens.tsx
@@ -1101,7 +1105,7 @@ msgid "Action, key or actor"
 msgstr ""
 
 #: src/components/expandable-history.tsx
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 #: src/components/row-dialogs.tsx
 #: src/components/sink-recovery.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
@@ -1156,15 +1160,11 @@ msgstr ""
 msgid "Add a setting"
 msgstr ""
 
-#: src/components/overrides-section.tsx
-msgid "Add an override"
-msgstr ""
-
 #: src/lib/conditions.ts
 msgid "Add at least one value."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Add attribute"
 msgstr ""
 
@@ -1184,7 +1184,7 @@ msgstr ""
 msgid "Add one to let members sign in through your company's identity provider. Members keep signing in with their password until you do."
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Add override"
 msgstr ""
 
@@ -1213,7 +1213,7 @@ msgstr ""
 msgid "Add this as an allowed redirect (callback) URI of the client, with the client ID and secret below."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Add unit"
 msgstr ""
 
@@ -1230,7 +1230,7 @@ msgstr ""
 msgid "Added {path}: {value}"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Added by"
 msgstr ""
 
@@ -1353,15 +1353,15 @@ msgstr ""
 msgid "An invitation link works once, for seven days, and only until a newer one replaces it. Ask an instance admin for a new link, or sign in if you have already joined."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "An override of a required flag decided this result."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "An override serves the unit its variation."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "An override serves this unit ID; rules are not consulted."
 msgstr ""
 
@@ -1671,7 +1671,7 @@ msgstr ""
 msgid "Attribute (condition {position})"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Attribute {n}"
 msgstr ""
 
@@ -1694,7 +1694,7 @@ msgstr ""
 #: src/components/area-screens.ts
 #: src/components/import-project.tsx
 #: src/components/saml-provider-form.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/attributes/route.tsx
 msgid "Attributes"
@@ -1847,7 +1847,7 @@ msgid "Breadcrumb"
 msgstr ""
 
 #: src/components/sink-editor.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Bucket"
 msgstr ""
 
@@ -2216,7 +2216,7 @@ msgid "Choose a variation."
 msgstr ""
 
 #: src/components/condition-row.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Choose an attribute"
 msgstr ""
 
@@ -2290,6 +2290,10 @@ msgstr ""
 
 #: src/lib/experiments.ts
 msgid "Choose the day the experiment is expected to end: it starts only with one."
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Choose the environment to copy from."
 msgstr ""
 
 #: src/components/webhook-editor.tsx
@@ -2402,10 +2406,6 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: src/components/tester-panel.tsx
-msgid "Close the tester"
-msgstr ""
-
 #: src/components/schedule-failure-notice.tsx
 msgid "Code"
 msgstr ""
@@ -2442,6 +2442,10 @@ msgstr ""
 #: src/components/compare-environments.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Compare environments"
+msgstr ""
+
+#: src/components/editing-bar.tsx
+msgid "Compare with another environment"
 msgstr ""
 
 #: src/components/saml-provider-detail.tsx
@@ -2542,7 +2546,7 @@ msgstr ""
 msgid "contains any of"
 msgstr ""
 
-#: src/components/flag-on-off.tsx
+#: src/components/configuration-editor.tsx
 msgid "Contexts are served by the overrides, rules and fallthrough below."
 msgstr ""
 
@@ -2589,8 +2593,16 @@ msgstr ""
 msgid "Copy configuration from…"
 msgstr ""
 
+#: src/components/copy-targeting-dialog.tsx
+msgid "Copy from"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Copy from…"
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Copy into the draft"
 msgstr ""
 
 #: src/components/copy-key.tsx
@@ -2599,6 +2611,14 @@ msgstr ""
 
 #: src/components/experiment-assignment.tsx
 msgid "Copy query"
+msgstr ""
+
+#: src/components/editing-bar.tsx
+msgid "Copy targeting from…"
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Copy targeting into {name}"
 msgstr ""
 
 #: src/components/change-request-actions.tsx
@@ -3075,6 +3095,7 @@ msgstr ""
 msgid "Disabled by the platform"
 msgstr ""
 
+#: src/components/editing-bar.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/ui/dialog.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
@@ -3295,6 +3316,14 @@ msgstr ""
 msgid "edit the project"
 msgstr ""
 
+#: src/components/editing-bar.tsx
+msgid "Editing"
+msgstr ""
+
+#: src/components/editing-bar.tsx
+msgid "Editing {name}"
+msgstr ""
+
 #: src/components/invite-form.tsx
 #: src/components/member-form.tsx
 #: src/components/password-reset-request.tsx
@@ -3323,7 +3352,7 @@ msgstr ""
 msgid "Empty clears it"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Empty context"
 msgstr ""
 
@@ -3657,6 +3686,7 @@ msgstr ""
 #: src/components/flag-history.tsx
 #: src/components/flags-panel.tsx
 #: src/components/project-audit.tsx
+#: src/components/tester-sheet.tsx
 #: src/components/ui/environment-bar.tsx
 #: src/components/ui/environment-picker.tsx
 #: src/lib/audit.ts
@@ -3683,6 +3713,14 @@ msgstr ""
 
 #: src/lib/audit.ts
 msgid "Environment protected"
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Environment to copy from"
+msgstr ""
+
+#: src/components/editing-bar.tsx
+msgid "Environment to edit"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -3719,31 +3757,35 @@ msgstr ""
 msgid "equals"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Error"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Evaluate"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Evaluate for context"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
+msgid "Evaluate in all environments"
+msgstr ""
+
+#: src/components/tester-sheet.tsx
 msgid "Evaluated with the saved configuration."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Evaluated with the unsaved draft."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Evaluation reason"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Evaluation result"
 msgstr ""
 
@@ -3853,7 +3895,7 @@ msgstr ""
 msgid "Every context is in the segment: it has no condition."
 msgstr ""
 
-#: src/components/flag-on-off.tsx
+#: src/components/configuration-editor.tsx
 msgid "Every context receives the off variation."
 msgstr ""
 
@@ -4135,7 +4177,7 @@ msgstr ""
 msgid "Failures in a row"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Fallthrough"
 msgstr ""
 
@@ -4683,7 +4725,11 @@ msgstr ""
 msgid "in {environment}"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
+msgid "In {environment}"
+msgstr ""
+
+#: src/components/tester-sheet.tsx
 msgid "In {name}, as the server evaluates the flag."
 msgstr ""
 
@@ -4928,6 +4974,10 @@ msgstr ""
 msgid "It has not started: nothing about it is served yet."
 msgstr ""
 
+#: src/components/configuration-editor.tsx
+msgid "It is a protected environment, so changes go through a change request."
+msgstr ""
+
 #: src/components/propose-dialog.tsx
 msgid "It is opened for review at once. Once a member who may approve change requests approves it, it is applied by hand or at the time given."
 msgstr ""
@@ -5045,7 +5095,7 @@ msgstr ""
 msgid "Keys"
 msgstr ""
 
-#: src/components/flag-on-off.tsx
+#: src/components/configuration-editor.tsx
 msgid "Kill switch"
 msgstr ""
 
@@ -5433,11 +5483,7 @@ msgstr ""
 msgid "Matched exactly as the provider claims it, case included"
 msgstr ""
 
-#: src/components/rule-editor.tsx
-msgid "Matched in the tester"
-msgstr ""
-
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Matched rule"
 msgstr ""
 
@@ -5596,6 +5642,10 @@ msgstr ""
 msgid "More actions"
 msgstr ""
 
+#: src/components/editing-bar.tsx
+msgid "More actions for {name}"
+msgstr ""
+
 #: src/components/ui/environment-bar.tsx
 msgid "More environments"
 msgstr ""
@@ -5680,6 +5730,10 @@ msgstr ""
 #: src/components/search-field.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Name or email"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Name, variations and owner are shared by every environment; edit them in <0>Settings</0>."
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -5989,7 +6043,7 @@ msgstr ""
 msgid "No option matches."
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "No overrides in this environment."
 msgstr ""
 
@@ -6039,7 +6093,7 @@ msgstr ""
 msgid "No response"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "No rule matched: the fallthrough variation is served."
 msgstr ""
 
@@ -6117,7 +6171,7 @@ msgstr ""
 msgid "No unit was exposed to a variation other than its first."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "No value"
 msgstr ""
 
@@ -6195,8 +6249,20 @@ msgstr ""
 msgid "Not private"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
+msgid "Not proposed yet: {changes} to the targeting of {key} in {name}."
+msgstr ""
+
 #: src/lib/project-members.ts
 msgid "Not recorded"
+msgstr ""
+
+#: src/components/overrides-card.tsx
+msgid "Not saved yet"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Not saved yet: {changes} to the targeting of {key} in {name}."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -6204,11 +6270,11 @@ msgid "Not scheduled"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Note"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Note (optional)"
 msgstr ""
 
@@ -6286,12 +6352,15 @@ msgid "Observed share"
 msgstr ""
 
 #: src/components/compare-environments.tsx
-#: src/components/flag-on-off.tsx
 #: src/components/flags-panel.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
 msgid "Off"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Off in {name}"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -6318,11 +6387,14 @@ msgid "Older entries"
 msgstr ""
 
 #: src/components/compare-environments.tsx
-#: src/components/flag-on-off.tsx
 #: src/components/flags-panel.tsx
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
 msgid "On"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "On in {name}"
 msgstr ""
 
 #: src/components/compare-environments.tsx
@@ -6515,7 +6587,7 @@ msgstr ""
 msgid "Overridden"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Override"
 msgstr ""
 
@@ -6543,16 +6615,16 @@ msgstr ""
 msgid "Override set"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Override."
 msgstr ""
 
 #: src/components/compare-environments.tsx
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Overrides"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Overrides in this environment"
 msgstr ""
 
@@ -6772,7 +6844,7 @@ msgstr ""
 msgid "Prefix"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Prerequisite"
 msgstr ""
 
@@ -6789,7 +6861,7 @@ msgstr ""
 msgid "Prerequisite added: <0>{flag}</0> serves <1>{after}</1>."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Prerequisite failed"
 msgstr ""
 
@@ -6907,6 +6979,11 @@ msgstr ""
 msgid "Propose"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
+msgid "Propose and continue"
+msgstr ""
+
+#: src/components/editing-bar.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Propose changes"
 msgstr ""
@@ -7084,7 +7161,7 @@ msgstr ""
 msgid "Received"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Recent contexts"
 msgstr ""
 
@@ -7195,7 +7272,7 @@ msgstr ""
 msgid "Remove {role} from {holder}"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Remove attribute {n}"
 msgstr ""
 
@@ -7247,7 +7324,7 @@ msgstr ""
 msgid "Remove the header {name}"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Remove the override of {unit}"
 msgstr ""
 
@@ -7259,7 +7336,7 @@ msgstr ""
 msgid "Remove the SMTP server"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Remove unit {n}"
 msgstr ""
 
@@ -7284,6 +7361,10 @@ msgstr ""
 msgid "Removed {path}"
 msgstr ""
 
+#: src/components/overrides-card.tsx
+msgid "Removed, not saved yet"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 msgid "Removed: its rules were deleted."
 msgstr ""
@@ -7302,6 +7383,10 @@ msgstr ""
 
 #: src/components/copy-configuration-dialog.tsx
 msgid "Replace the overrides of the target with those of the source"
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Replace the overrides with those of the other environment"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -7383,6 +7468,14 @@ msgstr ""
 msgid "Restored."
 msgstr ""
 
+#: src/components/tester-sheet.tsx
+msgid "Result in every environment"
+msgstr ""
+
+#: src/components/tester-sheet.tsx
+msgid "Results in every environment"
+msgstr ""
+
 #: src/components/sink-recovery.tsx
 msgid "Resume"
 msgstr ""
@@ -7424,6 +7517,7 @@ msgstr ""
 msgid "Revert to version {version}"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Revert…"
 msgstr ""
@@ -7524,7 +7618,7 @@ msgid "Role on acceptance"
 msgstr ""
 
 #: src/components/rule-editor.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/components/ui/state-cell.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rollout"
@@ -7572,7 +7666,7 @@ msgstr ""
 msgid "Rows lost"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Rule"
 msgstr ""
@@ -7584,7 +7678,7 @@ msgstr ""
 #: src/components/change-request-diff.tsx
 #: src/components/compare-environments.tsx
 #: src/components/rule-editor.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/lib/segments.ts
 msgid "Rule {position}"
 msgstr ""
@@ -7621,14 +7715,26 @@ msgstr ""
 msgid "Rule {position}, {description}"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Rule {position}, new in the draft"
+msgstr ""
+
+#: src/components/rule-editor.tsx
+msgid "Rule {was}, {label}, removed"
+msgstr ""
+
+#: src/components/rule-editor.tsx
+msgid "Rule {was}, removed"
 msgstr ""
 
 #: src/components/rule-editor.tsx
 #: src/components/ui/state-cell.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "Rules"
+msgstr ""
+
+#: src/components/copy-targeting-dialog.tsx
+msgid "Rules are copied as new rules: a rollout gets a new salt when the draft is saved, so it may take other units than in the environment it came from. {name} stays on or off as it is. To keep the rules' salts, use Copy configuration from… in the flag's menu, which writes at once."
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -7652,7 +7758,7 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Salt"
 msgstr ""
 
@@ -7700,12 +7806,17 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
 #: src/components/ui/leave-guard.tsx
 msgid "Save and continue"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Save anyway"
+msgstr ""
+
+#: src/components/editing-bar.tsx
+msgid "Save changes"
 msgstr ""
 
 #: src/components/flag-definition-card.tsx
@@ -8003,7 +8114,6 @@ msgid "serves the winner, its conditions kept"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
-#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
 msgid "Serving"
 msgstr ""
 
@@ -8250,10 +8360,6 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Some text holds a control character. Remove it: text holds visible characters, tabs and line breaks only."
-msgstr ""
-
-#: src/components/flag-on-off.tsx
-msgid "Someone changed this configuration a moment ago. It is read again: switch it once more if you still mean to."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -8533,6 +8639,10 @@ msgstr ""
 msgid "Superseded: what it was based on changed"
 msgstr ""
 
+#: src/components/editing-bar.tsx
+msgid "Switch environment"
+msgstr ""
+
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "switch flags off with the kill switch"
@@ -8626,6 +8736,14 @@ msgstr ""
 #: src/components/change-request-diff.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Targeting"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Targeting below applies to <0>{name}</0> only."
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Targeting copied from <0>{copied}</0>, not saved yet; its rollouts get new salts when saved."
 msgstr ""
 
 #: src/components/scim-tokens.tsx
@@ -8802,7 +8920,7 @@ msgstr ""
 msgid "The configuration changed after this change request was based on it. Rebase or copy it onto the current one."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "The configuration has no unsaved changes."
 msgstr ""
 
@@ -8816,10 +8934,6 @@ msgstr ""
 
 #: src/components/configuration-editor.tsx
 msgid "The configuration in {name} is saved."
-msgstr ""
-
-#: src/components/configuration-editor.tsx
-msgid "The configuration in {name}, as drafted here, is proposed whole."
 msgstr ""
 
 #: src/components/flag-history.tsx
@@ -8906,6 +9020,10 @@ msgstr ""
 msgid "The draft never starts and nothing about it changes any more; no ruleset changes. Archived experiments are listed only on request; it can still be cloned."
 msgstr ""
 
+#: src/components/copy-targeting-dialog.tsx
+msgid "The draft of {name} takes the other environment's off and fallthrough variations, prerequisites and rules. Nothing is saved until you save the draft."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The email address's domain signs in through this provider only, so its identity there cannot be unlinked."
 msgstr ""
@@ -8933,14 +9051,6 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "The environment already has 10 active keys of this kind. Revoke one, or wait for a rotated one to end, first."
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
-msgid "The environment is protected, so overrides are not added or removed here: each would change what its SDKs receive without a review."
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/flags/$flag/targeting.tsx
-msgid "The environment is protected: changes to its configuration are proposed as change requests and go live once approved and applied."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -9032,7 +9142,7 @@ msgstr ""
 msgid "The file is not JSON. Firebase writes the template as JSON."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "The first rule whose conditions all hold served."
 msgstr ""
 
@@ -9061,7 +9171,7 @@ msgstr ""
 msgid "The flag and its configuration in every environment are deleted. This cannot be taken back; its audit entries stay."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "The flag could not be evaluated."
 msgstr ""
 
@@ -9098,7 +9208,7 @@ msgstr ""
 msgid "The flag is created off in every environment, serving its off variation until it is switched on."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "The flag is off here: the off variation is served."
 msgstr ""
 
@@ -9319,12 +9429,12 @@ msgstr ""
 msgid "The next certificate of {name} is generated."
 msgstr ""
 
-#: src/components/overrides-section.tsx
-msgid "The override of {unit} is removed."
+#: src/components/overrides-card.tsx
+msgid "The override joins the draft of {environment}: it takes effect once the targeting is saved."
 msgstr ""
 
-#: src/components/overrides-section.tsx
-msgid "The override of {unit} is saved."
+#: src/components/overrides-card.tsx
+msgid "The override of {unit}: {message}"
 msgstr ""
 
 #: src/lib/project-import.ts
@@ -9513,7 +9623,7 @@ msgid "The request was not sent as JSON."
 msgstr ""
 
 #: src/components/configuration-editor.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/lib/problem-messages.ts
 msgid "The request was refused."
 msgstr ""
@@ -9753,6 +9863,10 @@ msgstr ""
 msgid "The typed values a context carries, which rules and segments compare."
 msgstr ""
 
+#: src/components/overrides-card.tsx
+msgid "The unit has an override: this one takes its place"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "The unit type {key} is no longer declared, and its key can be declared again."
 msgstr ""
@@ -9765,7 +9879,7 @@ msgstr ""
 msgid "The units first exposed match the weights."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "The unsaved draft cannot be evaluated as it is:"
 msgstr ""
 
@@ -10270,11 +10384,28 @@ msgstr ""
 msgid "Unchanged. The project already matches this template."
 msgstr ""
 
+#: src/components/overrides-card.tsx
+#: src/components/targeting-parts.tsx
+msgid "Undo"
+msgstr ""
+
+#: src/components/rule-editor.tsx
+msgid "Undo removing rule {was}"
+msgstr ""
+
+#: src/components/overrides-card.tsx
+msgid "Undo removing the override of {unit}"
+msgstr ""
+
+#: src/components/prerequisites-section.tsx
+msgid "Undo removing the prerequisite {flag}"
+msgstr ""
+
 #: src/components/experiment-exposures.tsx
 msgid "Unit"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Unit ID"
 msgstr ""
 
@@ -10282,7 +10413,7 @@ msgstr ""
 msgid "Unit ID ({unitType})"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Unit ID (unit {n})"
 msgstr ""
 
@@ -10300,7 +10431,7 @@ msgstr ""
 
 #. A kind of entity in the audit log.
 #: src/components/experiment-fields.tsx
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 #: src/lib/audit.ts
 #: src/lib/experiment-transitions.ts
 msgid "Unit type"
@@ -10310,7 +10441,7 @@ msgstr ""
 msgid "Unit type (rule {position})"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Unit type (unit {n})"
 msgstr ""
 
@@ -10340,7 +10471,7 @@ msgstr ""
 msgid "Unit types"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Units"
 msgstr ""
 
@@ -10387,6 +10518,10 @@ msgstr ""
 
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "Unsaved changes"
+msgstr ""
+
+#: src/components/configuration-editor.tsx
+msgid "Unsaved changes in {name}"
 msgstr ""
 
 #: src/components/saml-provider-form.tsx
@@ -10439,7 +10574,7 @@ msgstr ""
 msgid "Use letters, digits, dots, hyphens and underscores."
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Use unsaved draft"
 msgstr ""
 
@@ -10468,12 +10603,12 @@ msgstr ""
 msgid "Username"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 #: src/components/variations-editor.tsx
 msgid "Value"
 msgstr ""
 
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Value (attribute {n})"
 msgstr ""
 
@@ -10491,9 +10626,9 @@ msgstr ""
 
 #: src/components/experiment-exposures.tsx
 #: src/components/flag-evaluations.tsx
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 #: src/components/rule-editor.tsx
-#: src/components/tester-panel.tsx
+#: src/components/tester-sheet.tsx
 msgid "Variation"
 msgstr ""
 
@@ -10659,6 +10794,10 @@ msgstr ""
 msgid "What {name} holds"
 msgstr ""
 
+#: src/components/configuration-editor.tsx
+msgid "What {name} serves before any rule is checked, and when none matches"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "What applying it changes in the configuration of {environmentShown}. Nothing else moves."
 msgstr ""
@@ -10815,7 +10954,7 @@ msgstr ""
 msgid "Why the change is needed, for whoever reviews it; optional"
 msgstr ""
 
-#: src/components/overrides-section.tsx
+#: src/components/overrides-card.tsx
 msgid "Why the unit has this override, such as the test it is for; never sent to SDKs"
 msgstr ""
 

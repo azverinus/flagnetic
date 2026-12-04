@@ -755,7 +755,7 @@ export function ConfigurationEditor({
         count={count}
         onDiscard={discard}
         onSave={submit}
-        saveLabel={proposes ? <Trans>Propose changes</Trans> : <Trans>Save changes</Trans>}
+        saveLabel={proposes ? <Trans>Propose</Trans> : undefined}
         pending={save.isPending}
         keeps={onlyViewChanged}
         leave={{

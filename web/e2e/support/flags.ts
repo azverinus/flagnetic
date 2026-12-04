@@ -117,22 +117,43 @@ export const flagTabs = (page: Page) => page.getByRole("navigation", { name: /^(
 export const flagTab = (page: Page, name: string) =>
   flagTabs(page).getByRole("link", { name, exact: true });
 
-/** The button above the targeting that names the environment shown and opens the others. */
+/** The environment bar above the targeting and the evaluations: one chip per environment, and More. */
+export const environmentBar = (page: Page) =>
+  page.getByRole("group", { name: /^(Environment|Окружение)$/ });
+
+/** The chip of the environment shown, pressed in the environment bar. */
 export const environmentPicker = (page: Page) =>
-  page.getByRole("button", { name: /^(Environment|Окружение):/ });
+  environmentBar(page).getByRole("button", { pressed: true });
 
-/** An environment's choice in the open environment picker, by its name. */
+/** An environment's chip in the bar, or its choice in the bar's More list once open, by its name. */
 export const environmentChoice = (page: Page, name: string) =>
-  page.getByRole("radio", { name: new RegExp(`^${name}(\\s|$)`) });
+  page
+    .getByRole("radio", { name: new RegExp(`^${name}(\\s|$)`) })
+    .or(environmentBar(page).getByRole("button", { name: new RegExp(`^${name}(\\s|$)`) }));
 
-/** Shows the targeting of another environment, chosen from the picker above it. */
+/** Shows the targeting of another environment: its chip in the bar, or its choice under More. */
 export async function chooseEnvironment(page: Page, name: string): Promise<void> {
-  await environmentPicker(page).click();
-  await environmentChoice(page, name).click();
+  const chip = environmentBar(page).getByRole("button", { name: new RegExp(`^${name}(\\s|$)`) });
+  if (await chip.isVisible()) {
+    await chip.click();
+    return;
+  }
+  await environmentBar(page).getByRole("button", { name: /^(More|Ещё)/ }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${name}(\\s|$)`) }).click();
+}
+
+/** The bar pinned above the targeting, naming the environment edited. */
+export const editingBar = (page: Page, environment: string) =>
+  page.getByRole("region", { name: `Editing ${environment}` });
+
+/** Saves the targeting drafted in an environment, from the pinned bar. */
+export async function saveTargeting(page: Page, environment: string): Promise<void> {
+  await editingBar(page, environment).getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(`The configuration in ${environment} is saved.`)).toBeVisible();
 }
 
 /** Opens the page header's menu of rarer actions and picks one of its items. */
 export async function chooseFromMore(page: Page, item: string): Promise<void> {
-  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 }

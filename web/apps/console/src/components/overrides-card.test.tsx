@@ -76,7 +76,7 @@ describe("the overrides card", () => {
     );
 
     await userEvent.type(within(dialog).getByLabelText("Unit ID"), "qa-8");
-    expect(dialog).toHaveTextContent("The unit has an override: this one takes its place.");
+    expect(dialog).toHaveTextContent("The unit has an override: this one takes its place");
     await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "Pinned for a demo");
     await userEvent.click(within(dialog).getByRole("button", { name: "Add override" }));
 

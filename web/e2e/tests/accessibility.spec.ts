@@ -64,8 +64,6 @@ type Seeded = {
 
 /** The key of the flag the sweep creates in its project. */
 const sweepFlag = "sweep_flag";
-/** The sweep's name for the flag's targeting with the tester open beside it. */
-const testerOpen = "project flag: targeting with the tester";
 
 /** The key of the segment the sweep creates in its project. */
 const sweepSegment = "sweep_segment";
@@ -189,7 +187,7 @@ const signedIn: Route[] = [
     path: (s: Seeded) => `/projects/${s.project}/flags/${sweepFlag}/${tab}`,
   })),
   {
-    name: testerOpen,
+    name: "project flag: targeting with the tester",
     route: "/projects/$project/flags/$flag/targeting",
     path: (s) => `/projects/${s.project}/flags/${sweepFlag}/targeting?tester=true`,
   },
@@ -525,12 +523,6 @@ test.describe("accessibility", () => {
     test(`no control covers another at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await walk(page, seeded, async (route) => {
-        // The tester is laid over the page: a sheet along the bottom below
-        // the wide layout, covering what it was opened over, and beside it
-        // the rule editor's rows outgrow the width left to them up to about
-        // 1280 px. Its screen is still swept for violations and sideways
-        // scroll; the overlap is the targeting layout's to solve.
-        if (route.name === testerOpen) return;
         expect.soft(await overlappingControls(page), `${route.name} at ${width} px`).toEqual([]);
       });
     });

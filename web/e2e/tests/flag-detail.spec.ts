@@ -7,11 +7,13 @@ import {
   choose,
   chooseEnvironment,
   chooseFromMore,
+  editingBar,
   environmentPicker,
   flagTab,
   openFlag,
   readConfiguration,
   readFlag,
+  saveTargeting,
   seedFlag,
   stringFlag,
   writeConfiguration,
@@ -205,7 +207,7 @@ test.describe("a member who may only read", () => {
     await seedFlag(seededProject.key, stringFlag(key));
     await openFlag(page, seededProject.key, key, { who: viewer });
 
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
     const archive = page.getByRole("menuitem", { name: "Archive", exact: true });
     await expect(archive).toHaveAttribute("aria-disabled", "true");
     await expect(archive).toHaveAccessibleDescription(
@@ -234,8 +236,17 @@ test.describe("a member who may only read", () => {
 
 const bar = (page: Page) => page.getByRole("region", { name: "Unsaved changes" });
 
+/** Adds an override of a user to the draft, from the Overrides card's dialog. */
+async function addOverride(page: Page, unit: string) {
+  await page.getByRole("button", { name: "Add override" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add override" });
+  await dialog.getByLabel("Unit ID").fill(unit);
+  await dialog.getByRole("button", { name: "Add override" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 test.describe("the configuration draft", () => {
-  test("switches a flag on at once, then saves a new fallthrough from the draft", async ({
+  test("switches a flag on and sets a new fallthrough in one draft, saved together", async ({
     page,
   }) => {
     const project = await seedProject("draft-save");
@@ -243,12 +254,13 @@ test.describe("the configuration draft", () => {
     await openFlag(page, project, "checkout_variant", { environment: "development" });
 
     await page.getByRole("switch", { name: "checkout_variant on in Development" }).click();
-    await expect(page.getByText("checkout_variant is on in Development.")).toBeVisible();
-    expect((await readConfiguration(project, "checkout_variant", "development")).on).toBe(true);
-
     await choose(page, "Fallthrough variation", "treatment");
     await expect(bar(page)).toBeVisible();
-    await bar(page).getByRole("button", { name: "Save" }).click();
+    await expect(editingBar(page, "Development")).toContainText("2 unsaved changes");
+    // Nothing is written before the draft is saved.
+    expect((await readConfiguration(project, "checkout_variant", "development")).on).toBe(false);
+
+    await saveTargeting(page, "Development");
     await expect(bar(page)).toHaveCount(0);
     const saved = await readConfiguration(project, "checkout_variant", "development");
     expect(saved).toMatchObject({ on: true, fallthrough: "treatment" });
@@ -287,12 +299,45 @@ test.describe("the configuration draft", () => {
 
     await choose(page, "Fallthrough variation", "treatment");
     await chooseEnvironment(page, "Staging");
-    const leave = page.getByRole("dialog", { name: "Leave without saving?" });
+    const leave = page.getByRole("dialog", { name: /^Unsaved changes in / });
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "Discard changes" }).click();
     await expect(environmentPicker(page)).toContainText("Staging");
     await expect(page).toHaveURL(/environment=staging/);
     await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("asks before a tab, a link or a reload leaves a draft, and Save and continue saves it", async ({
+    page,
+  }) => {
+    const project = await seedProject("draft-leave-routes");
+    await seedFlag(project, stringFlag("checkout_variant"));
+    await openFlag(page, project, "checkout_variant", { environment: "development" });
+    await choose(page, "Fallthrough variation", "treatment");
+    const leave = page.getByRole("dialog", { name: "Unsaved changes in Development" });
+
+    // A reload or a closed tab asks through the browser.
+    const unloading = await page.evaluate(() =>
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+    expect(unloading, "the browser is asked to stay").toBe(false);
+
+    await page
+      .getByRole("navigation", { name: "Project" })
+      .getByRole("link", { name: "Flags", exact: true })
+      .click();
+    await expect(leave).toBeVisible();
+    await leave.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/targeting/);
+    await expect(bar(page)).toBeVisible();
+
+    await flagTab(page, "History").click();
+    await expect(leave).toContainText("Not saved yet: 1 change");
+    await leave.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page).toHaveURL(/\/flags\/checkout_variant\/history$/);
+    expect(
+      (await readConfiguration(project, "checkout_variant", "development")).fallthrough,
+    ).toBe("treatment");
   });
 
   test("shows who saved meanwhile with their change, and reapplies the draft onto it", async ({
@@ -344,9 +389,7 @@ test.describe("the configuration draft", () => {
       rules: [{ description: "theirs", serve: { kind: "variation", variation: "treatment" } }],
     }));
 
-    const form = page.getByRole("form", { name: "Add an override" });
-    await form.getByLabel("Unit ID").fill("qa-7");
-    await form.getByRole("button", { name: "Add override" }).click();
+    await addOverride(page, "qa-7");
     await expect(page.getByRole("table", { name: "Overrides in this environment" })).toContainText(
       "qa-7",
     );
@@ -376,9 +419,7 @@ test.describe("the configuration draft", () => {
     await openFlag(page, project, "checkout_variant", { environment: "development" });
     await choose(page, "Fallthrough variation", "treatment");
 
-    const form = page.getByRole("form", { name: "Add an override" });
-    await form.getByLabel("Unit ID").fill("qa-7");
-    await form.getByRole("button", { name: "Add override" }).click();
+    await addOverride(page, "qa-7");
     await expect(page.getByRole("table", { name: "Overrides in this environment" })).toContainText(
       "qa-7",
     );
