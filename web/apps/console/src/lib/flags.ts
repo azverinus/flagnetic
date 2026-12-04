@@ -1,9 +1,11 @@
 import {
   type FlagType,
   type ListFlagsData,
+  type StaleReason,
   type Violation,
   zFlagCreate,
   zFlagType,
+  zStaleReason,
 } from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
@@ -11,8 +13,8 @@ import { z } from "zod";
 
 import { ApiError } from "./errors";
 import { fitsRule } from "./forms";
-import { withListFilters } from "./list-filters";
 import { violationAt, violationMessage } from "./problem-messages";
+import { valuesOf } from "./search-params";
 
 /** What a flag's configuration in the list's environment is filtered by. */
 export type FlagStateFilter = "on" | "off" | "rules" | "rollout" | "experiment";
@@ -31,26 +33,54 @@ export type FlagsSort = "key" | "name" | "updated";
 export const flagsSorts: readonly FlagsSort[] = ["key", "name", "updated"];
 
 /**
- * The flags list's filters as search parameters, so a filtered view and
- * its page can be shared and survive a reload. `environment` is the
- * environment `state` is judged in, by key; `tag` is one tag matched
- * exactly; `owner` a member's identifier; `archived` lists the archived
- * flags instead of the others; `differs_between` two environment keys,
- * comma separated, listing the flags whose configurations differ between
- * them; `cursor` is the server's keyset cursor of the page shown.
+ * The flags the list shows besides every flag not archived: the stale ones
+ * only, or the archived ones instead. A view is how the list is read, not
+ * a filter, so clearing the filters keeps it.
+ */
+export type FlagsView = "stale" | "archived";
+
+export const flagsViews: readonly FlagsView[] = ["stale", "archived"];
+
+/** How many flags a page of the list holds. */
+export const flagsPageSize = 50;
+
+/**
+ * The flags list's view, filters and page as search parameters, so a
+ * filtered view and its page can be shared and survive a reload. A filter
+ * that takes several values holds them as the parameter repeated, any of
+ * them listing a flag. `environment` is the environment the list shows and
+ * `state` is judged in, by key; `tag` matches exactly; `owner` is a
+ * member's identifier; `stale_reason` narrows the stale view to the flags
+ * stale for any of those reasons; `differs_between` is two environment
+ * keys, comma separated, the first the environment shown, listing the
+ * flags whose configurations differ between them; `cursor` is the
+ * server's keyset cursor of the page shown; `create` opens the dialog
+ * creating a flag, so a link can open it and Back closes it.
  */
 export type FlagsSearch = {
   environment?: string;
+  view?: FlagsView;
   q?: string;
-  type?: FlagType;
-  tag?: string;
-  owner?: string;
-  state?: FlagStateFilter;
-  archived?: true;
+  type?: FlagType[];
+  tag?: string[];
+  owner?: string[];
+  state?: FlagStateFilter[];
+  stale_reason?: StaleReason[];
   differs_between?: string;
   sort?: FlagsSort;
   cursor?: string;
+  create?: true;
 };
+
+/** The search parameters the toolbar's facets write, which its Reset clears. */
+export const flagsFacets = [
+  "state",
+  "type",
+  "owner",
+  "tag",
+  "stale_reason",
+  "differs_between",
+] as const satisfies readonly (keyof FlagsSearch)[];
 
 /** Every type a flag can have, in the order a member chooses among them. */
 export const flagTypes: readonly FlagType[] = zFlagType.options;
@@ -66,6 +96,19 @@ function oneOf<T extends string>(options: readonly T[], value: unknown): T | und
   return options.find((option) => option === value);
 }
 
+/** The values a parameter holds, trimmed, once each, in the order given; none as no list. */
+function textValues(value: unknown): string[] | undefined {
+  const out = [...new Set(valuesOf(value).map((item) => item.trim()))].filter(Boolean);
+  return out.length > 0 ? out : undefined;
+}
+
+/** The values among options a parameter holds, in the options' order; none as no list. */
+function optionValues<T extends string>(options: readonly T[], value: unknown): T[] | undefined {
+  const given = valuesOf(value);
+  const out = options.filter((option) => given.includes(option));
+  return out.length > 0 ? out : undefined;
+}
+
 /** Two different environment keys, comma separated, as the address holds a comparison. */
 function environmentPair(value: unknown): [string, string] | undefined {
   const parts = text(value)?.split(",");
@@ -77,57 +120,93 @@ function environmentPair(value: unknown): [string, string] | undefined {
 /**
  * Reads the flags list's search parameters, dropping anything the server
  * would refuse, so a mistyped address opens the list rather than an error.
+ * An address of before the views, `archived=true`, opens the archived
+ * view. A comparison is always with the environment shown: one that leaves
+ * out the environment the address names shows the comparison's first.
  */
 export function validateFlagsSearch(search: Record<string, unknown>): FlagsSearch {
   const out: FlagsSearch = {};
-  for (const name of ["environment", "q", "tag", "owner", "cursor"] as const) {
+  for (const name of ["environment", "q", "cursor"] as const) {
     const value = text(search[name]);
     if (value !== undefined) out[name] = value;
   }
-  const type = zFlagType.safeParse(search.type);
-  if (type.success) out.type = type.data;
-  const state = oneOf(flagStateFilters, search.state);
+  const view =
+    oneOf(flagsViews, search.view) ??
+    (search.archived === true || search.archived === "true" ? "archived" : undefined);
+  if (view) out.view = view;
+  const type = optionValues(flagTypes, search.type);
+  if (type) out.type = type;
+  const tag = textValues(search.tag);
+  if (tag) out.tag = tag;
+  const owner = textValues(search.owner);
+  if (owner) out.owner = owner;
+  const state = optionValues(flagStateFilters, search.state);
   if (state) out.state = state;
-  if (search.archived === true || search.archived === "true") out.archived = true;
+  const reasons = optionValues(zStaleReason.options, search.stale_reason);
+  if (reasons && view === "stale") out.stale_reason = reasons;
   const pair = environmentPair(search.differs_between);
-  if (pair) out.differs_between = pair.join(",");
+  if (pair) {
+    const [first, second] = pair;
+    if (out.environment === second) {
+      out.differs_between = `${second},${first}`;
+    } else {
+      out.environment = first;
+      out.differs_between = `${first},${second}`;
+    }
+  }
   const sort = oneOf(flagsSorts, search.sort);
   if (sort) out.sort = sort;
+  if (search.create === true || search.create === "true") out.create = true;
   return out;
 }
 
 /**
- * Whether any filter is set. The environment alone filters nothing, and
- * the order and the page choose how the flags are shown, so none of them
- * counts.
+ * Whether any filter is set: the search or a facet. The environment, the
+ * view, the order, the page and the create dialog choose how the flags are
+ * shown, so none of them counts.
  */
 export function isFlagsFiltered(search: FlagsSearch): boolean {
-  return Object.entries(search).some(
-    ([name, value]) =>
-      value !== undefined &&
-      !["cursor", "environment", "sort"].includes(name) &&
-      (name !== "state" || search.environment !== undefined),
+  return (
+    search.q !== undefined ||
+    flagsFacets.some(
+      (name) =>
+        search[name] !== undefined && (name !== "state" || search.environment !== undefined),
+    )
   );
 }
 
 /**
  * The list request of a search: the state only with the environment it is
- * judged in, which the server requires, and the comparison as the pair of
- * keys it takes.
+ * judged in, which the server requires, the view as the filter it is, the
+ * comparison as the pair of keys it takes, and a page of `flagsPageSize`.
  */
 export function listFlagsQueryOf(search: FlagsSearch): NonNullable<ListFlagsData["query"]> {
-  const { state, differs_between, ...rest } = search;
-  const pair = environmentPair(differs_between);
+  const pair = environmentPair(search.differs_between);
   return {
-    ...withListFilters(rest, ["type", "tag", "owner"]),
-    ...(state && search.environment ? { state: [state] } : {}),
+    limit: flagsPageSize,
+    ...(search.q ? { q: search.q } : {}),
+    ...(search.environment ? { environment: search.environment } : {}),
+    ...(search.type ? { type: search.type } : {}),
+    ...(search.tag ? { tag: search.tag } : {}),
+    ...(search.owner ? { owner: search.owner } : {}),
+    ...(search.state && search.environment ? { state: search.state } : {}),
+    ...(search.view === "archived" ? { archived: true } : {}),
+    ...(search.view === "stale" ? { stale: true } : {}),
+    ...(search.view === "stale" && search.stale_reason
+      ? { stale_reason: search.stale_reason }
+      : {}),
     ...(pair ? { differs_between: pair } : {}),
+    ...(search.sort ? { sort: search.sort } : {}),
+    ...(search.cursor ? { cursor: search.cursor } : {}),
   };
 }
 
-/** The two environments a comparison in the address names. */
-export function comparedEnvironments(search: FlagsSearch): [string, string] | undefined {
-  return environmentPair(search.differs_between);
+/**
+ * The environment a comparison in the address sets beside the one shown,
+ * which the "Differs from" facet holds.
+ */
+export function comparedWith(search: FlagsSearch): string | undefined {
+  return environmentPair(search.differs_between)?.[1];
 }
 
 /**

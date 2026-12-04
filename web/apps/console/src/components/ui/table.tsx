@@ -34,6 +34,12 @@ export type TableProps<T extends RowData> = {
   /** Shown in place of the rows when there are none. */
   empty?: ReactNode;
   getRowId?: (row: T, index: number) => string;
+  /**
+   * The column the rows are ordered by, by its id, and which way: its
+   * header is marked as sorted for a screen reader. The order itself is
+   * the API's; a header offers to change it through `SortHeader`.
+   */
+  sorted?: { column: string; direction: "ascending" | "descending" };
   className?: string;
 };
 
@@ -69,6 +75,7 @@ export function Table<T extends RowData>({
   loading = false,
   empty,
   getRowId,
+  sorted,
   className,
 }: TableProps<T>) {
   const table = useTable({
@@ -122,6 +129,7 @@ export function Table<T extends RowData>({
                 <th
                   key={header.id}
                   scope="col"
+                  aria-sort={sorted?.column === header.column.id ? sorted.direction : undefined}
                   className={cn(
                     "h-9 px-3 text-left align-middle text-[13px] font-medium whitespace-nowrap text-muted-foreground",
                     sticky(index),

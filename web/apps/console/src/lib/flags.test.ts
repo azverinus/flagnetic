@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { activateForTests } from "@/test/render";
 
 import {
+  comparedWith,
+  flagsPageSize,
   isFlagsFiltered,
   listFlagsQueryOf,
   resolveEnvironment,
@@ -14,45 +16,90 @@ import {
 beforeAll(() => activateForTests("en"));
 
 describe("the flags list's search", () => {
-  it("keeps every filter it can use, trimmed", () => {
+  it("keeps every filter it can use, trimmed, a single value as a list of one", () => {
     expect(
       validateFlagsSearch({
         q: "  checkout ",
         type: "json",
         tag: " web ",
         owner: "0190a3c1-0000-7000-8000-000000000001",
-        archived: true,
+        view: "archived",
         cursor: "abc",
       }),
     ).toEqual({
       q: "checkout",
-      type: "json",
-      tag: "web",
-      owner: "0190a3c1-0000-7000-8000-000000000001",
-      archived: true,
+      type: ["json"],
+      tag: ["web"],
+      owner: ["0190a3c1-0000-7000-8000-000000000001"],
+      view: "archived",
       cursor: "abc",
     });
   });
 
+  it("reads a repeated parameter as every value, once each", () => {
+    expect(
+      validateFlagsSearch({
+        type: ["string", "boolean", "string"],
+        tag: ["web", "mobile", "web"],
+        state: ["rules", "on"],
+      }),
+    ).toEqual({ type: ["boolean", "string"], tag: ["web", "mobile"], state: ["on", "rules"] });
+  });
+
   it("drops what the server would refuse rather than refusing the address", () => {
     expect(
-      validateFlagsSearch({ q: "   ", type: "colour", tag: "", archived: "yes", sort: 3 }),
+      validateFlagsSearch({
+        q: "   ",
+        type: "colour",
+        tag: "",
+        view: "mine",
+        archived: "yes",
+        sort: 3,
+        create: "no",
+      }),
     ).toEqual({});
   });
 
-  it("reads archived only when it is set, as the address writes a boolean", () => {
-    expect(validateFlagsSearch({ archived: "true" })).toEqual({ archived: true });
+  it("opens the archived view from an address written before the views", () => {
+    expect(validateFlagsSearch({ archived: "true" })).toEqual({ view: "archived" });
+    expect(validateFlagsSearch({ archived: true })).toEqual({ view: "archived" });
     expect(validateFlagsSearch({ archived: false })).toEqual({});
   });
 
-  it("counts every filter but the page", () => {
-    expect(isFlagsFiltered({})).toBe(false);
-    expect(isFlagsFiltered({ cursor: "abc" })).toBe(false);
-    expect(isFlagsFiltered({ tag: "web" })).toBe(true);
-    expect(isFlagsFiltered({ archived: true })).toBe(true);
+  it("keeps the stale reasons in the stale view only", () => {
+    expect(
+      validateFlagsSearch({ view: "stale", stale_reason: ["owner_inactive", "lifetime_exceeded"] }),
+    ).toEqual({ view: "stale", stale_reason: ["lifetime_exceeded", "owner_inactive"] });
+    expect(validateFlagsSearch({ stale_reason: "owner_inactive" })).toEqual({});
+    expect(validateFlagsSearch({ view: "stale", stale_reason: "forgotten" })).toEqual({
+      view: "stale",
+    });
   });
 
-  it("keeps the environment, its state, the environments to compare and the order", () => {
+  it("opens the create dialog when the address asks", () => {
+    expect(validateFlagsSearch({ create: true })).toEqual({ create: true });
+    expect(validateFlagsSearch({ create: "true" })).toEqual({ create: true });
+  });
+
+  it("counts the search and the facets as filters, not the view, order, page or dialog", () => {
+    expect(isFlagsFiltered({})).toBe(false);
+    expect(
+      isFlagsFiltered({
+        cursor: "abc",
+        view: "archived",
+        sort: "name",
+        environment: "staging",
+        create: true,
+      }),
+    ).toBe(false);
+    expect(isFlagsFiltered({ q: "checkout" })).toBe(true);
+    expect(isFlagsFiltered({ tag: ["web"] })).toBe(true);
+    expect(isFlagsFiltered({ view: "stale", stale_reason: ["not_evaluated"] })).toBe(true);
+    expect(isFlagsFiltered({ environment: "staging", state: ["on"] })).toBe(true);
+    expect(isFlagsFiltered({ differs_between: "staging,production" })).toBe(true);
+  });
+
+  it("keeps the environment, its states, the comparison with it and the order", () => {
     expect(
       validateFlagsSearch({
         environment: "staging",
@@ -62,16 +109,25 @@ describe("the flags list's search", () => {
       }),
     ).toEqual({
       environment: "staging",
-      state: "rollout",
+      state: ["rollout"],
       differs_between: "staging,production",
       sort: "updated",
     });
   });
 
-  it("keeps the experiment state, which lists flags with a rule serving an experiment", () => {
-    expect(validateFlagsSearch({ environment: "staging", state: "experiment" })).toEqual({
+  it("writes a comparison with the environment shown first", () => {
+    expect(
+      validateFlagsSearch({ environment: "production", differs_between: "staging,production" }),
+    ).toEqual({ environment: "production", differs_between: "production,staging" });
+  });
+
+  it("shows the first of a comparison that leaves out the environment named, or names none", () => {
+    expect(
+      validateFlagsSearch({ environment: "qa", differs_between: "staging,production" }),
+    ).toEqual({ environment: "staging", differs_between: "staging,production" });
+    expect(validateFlagsSearch({ differs_between: "staging,production" })).toEqual({
       environment: "staging",
-      state: "experiment",
+      differs_between: "staging,production",
     });
   });
 
@@ -87,32 +143,63 @@ describe("the flags list's search", () => {
     expect(validateFlagsSearch({ differs_between: "staging,production,qa" })).toEqual({});
     expect(validateFlagsSearch({ differs_between: "Staging,production" })).toEqual({});
   });
-
-  it("counts neither the environment nor the order as a filter, but the state and comparison", () => {
-    expect(isFlagsFiltered({ environment: "staging", sort: "name" })).toBe(false);
-    expect(isFlagsFiltered({ environment: "staging", state: "on" })).toBe(true);
-    expect(isFlagsFiltered({ differs_between: "staging,production" })).toBe(true);
-  });
 });
 
 describe("the flags list's request", () => {
-  it("sends the state with the environment it is judged in", () => {
-    expect(listFlagsQueryOf({ environment: "staging", state: "off", q: "checkout" })).toEqual({
+  it("sends the states with the environment they are judged in, a page at a time", () => {
+    expect(
+      listFlagsQueryOf({ environment: "staging", state: ["off", "rules"], q: "checkout" }),
+    ).toEqual({
+      limit: flagsPageSize,
       environment: "staging",
-      state: ["off"],
+      state: ["off", "rules"],
       q: "checkout",
+    });
+  });
+
+  it("sends each facet's values as the list the API takes", () => {
+    expect(
+      listFlagsQueryOf({ type: ["string", "json"], tag: ["web"], owner: ["m1", "m2"] }),
+    ).toEqual({
+      limit: flagsPageSize,
+      type: ["string", "json"],
+      tag: ["web"],
+      owner: ["m1", "m2"],
+    });
+  });
+
+  it("sends the view as the filter it is, and the reasons only in the stale view", () => {
+    expect(listFlagsQueryOf({ view: "archived" })).toEqual({
+      limit: flagsPageSize,
+      archived: true,
+    });
+    expect(listFlagsQueryOf({ view: "stale", stale_reason: ["owner_inactive"] })).toEqual({
+      limit: flagsPageSize,
+      stale: true,
+      stale_reason: ["owner_inactive"],
+    });
+    expect(listFlagsQueryOf({ stale_reason: ["owner_inactive"] })).toEqual({
+      limit: flagsPageSize,
     });
   });
 
   it("sends the two environments to compare as the pair the API takes", () => {
     expect(listFlagsQueryOf({ differs_between: "staging,production", sort: "key" })).toEqual({
+      limit: flagsPageSize,
       differs_between: ["staging", "production"],
       sort: "key",
     });
   });
 
-  it("leaves out a state with no environment to judge it in", () => {
-    expect(listFlagsQueryOf({ state: "on" })).toEqual({});
+  it("leaves out states with no environment to judge them in, and the dialog", () => {
+    expect(listFlagsQueryOf({ state: ["on"], create: true })).toEqual({ limit: flagsPageSize });
+  });
+});
+
+describe("the comparison's other environment", () => {
+  it("is the second of the pair, the first being the one shown", () => {
+    expect(comparedWith({ differs_between: "staging,production" })).toBe("production");
+    expect(comparedWith({})).toBeUndefined();
   });
 });
 

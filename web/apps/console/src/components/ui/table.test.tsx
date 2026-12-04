@@ -124,3 +124,22 @@ describe("a table", () => {
     expect(screen.getByRole("columnheader", { name: "Key" })).not.toHaveClass("max-sm:sticky");
   });
 });
+
+describe("a sorted table", () => {
+  it("marks the header of the column the rows are ordered by, and no other", () => {
+    renderWithProviders(
+      <Table
+        caption="Projects"
+        columns={columns}
+        data={rows}
+        sorted={{ column: "name", direction: "descending" }}
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Name" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(screen.getByRole("columnheader", { name: "Key" })).not.toHaveAttribute("aria-sort");
+  });
+});

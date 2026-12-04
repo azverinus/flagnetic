@@ -1,4 +1,4 @@
-import { type ListStaleFlagsData, type StaleReason, zStaleReason } from "@flagnetic/api";
+import { type StaleReason, zStaleReason } from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
@@ -30,7 +30,7 @@ export function staleReasonDescription(i18n: I18n, reason: StaleReason): string 
   return i18n._(staleReasonDescriptions[reason]);
 }
 
-/** The stale flags' search parameters: the reasons asked for, any of which lists a flag, and the page. */
+/** The search parameters of the address the stale flags once had: the reasons asked for, and the page. */
 export type StaleFlagsSearch = {
   reason?: StaleReason[];
   cursor?: string;
@@ -61,14 +61,4 @@ export function validateStaleFlagsSearch(search: Record<string, unknown>): Stale
     out.cursor = search.cursor.trim();
   }
   return out;
-}
-
-/** The list request of a search. */
-export function listStaleFlagsQueryOf(
-  search: StaleFlagsSearch,
-): NonNullable<ListStaleFlagsData["query"]> {
-  return {
-    ...(search.reason ? { reason: search.reason } : {}),
-    ...(search.cursor ? { cursor: search.cursor } : {}),
-  };
 }

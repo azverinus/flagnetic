@@ -77,7 +77,7 @@ export function NeedsAttention({
       <Row
         key="stale"
         tone="risk"
-        link={{ to: "/projects/$project/stale-flags", params: { project } }}
+        link={{ to: "/projects/$project/flags", params: { project }, search: { view: "stale" } }}
         text={t`${plural(staleCount, {
           one: "# stale flag may be ready to remove",
           other: "# stale flags may be ready to remove",

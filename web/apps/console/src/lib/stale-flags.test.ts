@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { activateForTests } from "@/test/render";
 
 import {
-  listStaleFlagsQueryOf,
   staleReasonName,
   staleReasons,
   reasonsInOrder,
@@ -47,16 +46,6 @@ describe("the reasons asked for", () => {
 
   it("leave no list when none is asked for", () => {
     expect(reasonsInOrder([])).toBeUndefined();
-  });
-});
-
-describe("the list request of a search", () => {
-  it("asks for the reasons and the page", () => {
-    expect(listStaleFlagsQueryOf({ reason: ["not_evaluated"], cursor: "b" })).toEqual({
-      reason: ["not_evaluated"],
-      cursor: "b",
-    });
-    expect(listStaleFlagsQueryOf({})).toEqual({});
   });
 });
 

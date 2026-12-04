@@ -93,7 +93,7 @@ describe("the overview's needs attention card", () => {
     ).toHaveAttribute("href", "/projects/checkout/change-requests?tab=awaiting");
     expect(screen.getByRole("link", { name: /1 stale flag/ })).toHaveAttribute(
       "href",
-      "/projects/checkout/stale-flags",
+      "/projects/checkout/flags?view=stale",
     );
     expect(
       await screen.findByRole("link", { name: /1 experiment is running past its expected end/ }),
