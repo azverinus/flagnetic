@@ -91,6 +91,10 @@ msgstr "{count, plural, one {# event type} other {# event types}}"
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# selected} other {# selected}}"
 
+#: src/components/ui/unsaved-changes-bar.tsx
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+
 #: src/components/import-project.tsx
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# warning} other {# warnings}}"
@@ -1204,6 +1208,10 @@ msgstr "Aliases"
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "All"
 msgstr "All"
+
+#: src/components/ui/state-cell.tsx
+msgid "All environments"
+msgstr "All environments"
 
 #: src/components/flags-panel.tsx
 msgid "All flags"
@@ -2974,6 +2982,10 @@ msgstr "Disabled by the platform"
 msgid "Discard"
 msgstr "Discard"
 
+#: src/components/ui/leave-guard.tsx
+msgid "Discard changes"
+msgstr "Discard changes"
+
 #: src/components/ui/dialog.tsx
 msgid "Discard changes?"
 msgstr "Discard changes?"
@@ -3550,6 +3562,8 @@ msgstr "Entity ID"
 #: src/components/flag-history.tsx
 #: src/components/flags-panel.tsx
 #: src/components/project-audit.tsx
+#: src/components/ui/environment-bar.tsx
+#: src/components/ui/environment-picker.tsx
 #: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/audit.$entry.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
@@ -3871,10 +3885,10 @@ msgid "Expected to end on {day}. Stop it with a decision, or move its expected e
 msgstr "Expected to end on {day}. Stop it with a decision, or move its expected end."
 
 #: src/components/rule-editor.tsx
+#: src/components/ui/state-cell.tsx
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Experiment"
 msgstr "Experiment"
 
@@ -4071,6 +4085,10 @@ msgstr "Final check, taken <0/>, over every exposure received before the stop; i
 #: src/components/experiment-exposures.tsx
 msgid "Final check, taken at the stop on <0/>; it is never run again."
 msgstr "Final check, taken at the stop on <0/>; it is never run again."
+
+#: src/components/ui/environment-picker.tsx
+msgid "Find environment"
+msgstr "Find environment"
 
 #: src/lib/stale-flags.ts
 msgid "Finished rollout"
@@ -4825,6 +4843,7 @@ msgid "JSON lines"
 msgstr "JSON lines"
 
 #: src/components/ui/dialog.tsx
+#: src/components/ui/leave-guard.tsx
 msgid "Keep editing"
 msgstr "Keep editing"
 
@@ -5018,10 +5037,6 @@ msgstr "Last used by {who} on {when}: “{lastReason}”"
 msgid "Latest response"
 msgstr "Latest response"
 
-#: src/components/ui/unsaved-changes-bar.tsx
-msgid "Leave"
-msgstr "Leave"
-
 #: src/components/sink-editor.tsx
 msgid "Leave empty to ask the bucket"
 msgstr "Leave empty to ask the bucket"
@@ -5034,7 +5049,7 @@ msgstr "Leave empty to replay on into the live stream"
 msgid "Leave empty when the server takes mail without signing in"
 msgstr "Leave empty when the server takes mail without signing in"
 
-#: src/components/ui/unsaved-changes-bar.tsx
+#: src/components/ui/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
 
@@ -5426,10 +5441,18 @@ msgstr "Missing to start"
 msgid "Mode"
 msgstr "Mode"
 
+#: src/components/ui/environment-bar.tsx
+msgid "More ({hidden})"
+msgstr "More ({hidden})"
+
 #: src/components/experiment-transitions.tsx
 #: src/components/ui/page-header.tsx
 msgid "More actions"
 msgstr "More actions"
+
+#: src/components/ui/environment-bar.tsx
+msgid "More environments"
+msgstr "More environments"
 
 #: src/components/navigation.tsx
 #: src/components/needs-attention.tsx
@@ -5720,6 +5743,10 @@ msgstr "No domain is enforced."
 msgid "No entry matches these filters."
 msgstr "No entry matches these filters."
 
+#: src/components/ui/environment-picker.tsx
+msgid "No environment matches."
+msgstr "No environment matches."
+
 #: src/components/flag-evaluations.tsx
 msgid "No evaluation in these days."
 msgstr "No evaluation in these days."
@@ -5876,6 +5903,10 @@ msgstr "No rule serves it: no configuration or ruleset changes."
 #: src/components/experiment-transitions.tsx
 msgid "No rule serves it: no ruleset changes."
 msgstr "No rule serves it: no ruleset changes."
+
+#: src/components/ui/state-cell.tsx
+msgid "No rules"
+msgstr "No rules"
 
 #: src/components/firebase-wizard.tsx
 msgid "No rules; everyone gets {fallthrough}."
@@ -6102,6 +6133,7 @@ msgstr "Observed share"
 #: src/components/flags-panel.tsx
 #: src/components/tester-panel.tsx
 #: src/components/ui/lamp.tsx
+#: src/components/ui/state-cell.tsx
 msgid "Off"
 msgstr "Off"
 
@@ -6132,6 +6164,7 @@ msgstr "Older entries"
 #: src/components/flag-on-off.tsx
 #: src/components/flags-panel.tsx
 #: src/components/ui/lamp.tsx
+#: src/components/ui/state-cell.tsx
 msgid "On"
 msgstr "On"
 
@@ -6745,6 +6778,7 @@ msgstr "protected"
 
 #: src/components/environment-protection.tsx
 #: src/components/protected-mark.tsx
+#: src/components/ui/environment-picker.tsx
 #: src/components/ui/panel-parts.tsx
 msgid "Protected"
 msgstr "Protected"
@@ -7310,7 +7344,7 @@ msgstr "Role on acceptance"
 
 #: src/components/rule-editor.tsx
 #: src/components/tester-panel.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/components/ui/state-cell.tsx
 msgid "Rollout"
 msgstr "Rollout"
 
@@ -7404,7 +7438,7 @@ msgid "Rule {position}, new in the draft"
 msgstr "Rule {position}, new in the draft"
 
 #: src/components/rule-editor.tsx
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/components/ui/state-cell.tsx
 msgid "Rules"
 msgstr "Rules"
 
@@ -7476,6 +7510,10 @@ msgstr "Sample-ratio mismatch"
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Save"
 msgstr "Save"
+
+#: src/components/ui/leave-guard.tsx
+msgid "Save and continue"
+msgstr "Save and continue"
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
 msgid "Save anyway"
@@ -10710,7 +10748,7 @@ msgstr "You will sign in only through the providers you linked. Any invitation l
 msgid "Your API tokens"
 msgstr "Your API tokens"
 
-#: src/components/ui/unsaved-changes-bar.tsx
+#: src/components/ui/leave-guard.tsx
 msgid "Your changes on this page will be lost."
 msgstr "Your changes on this page will be lost."
 

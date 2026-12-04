@@ -47,7 +47,7 @@ export function AuditEntrySheet({
 }: AuditEntrySheetProps) {
   const { t } = useLingui();
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()} title={t`Audit entry`}>
+    <Sheet open onOpenChange={(open) => !open && onClose()} title={t`Audit entry`} size="wide">
       {error ? (
         <QueryError error={error} onRetry={onRetry} />
       ) : pending || !entry ? (

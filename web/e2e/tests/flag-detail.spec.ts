@@ -240,7 +240,7 @@ test.describe("the configuration draft", () => {
     await environmentLink(page, "Staging").click();
     const leave = page.getByRole("dialog", { name: "Leave without saving?" });
     await expect(leave).toBeVisible();
-    await leave.getByRole("button", { name: "Leave" }).click();
+    await leave.getByRole("button", { name: "Discard changes" }).click();
     await expect(environmentLink(page, "Staging")).toHaveAttribute("aria-current", "page");
     await expect(bar(page)).toHaveCount(0);
   });

@@ -1,18 +1,26 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithRouter } from "@/test/render";
 
-import { UnsavedChangesBar } from "./unsaved-changes-bar";
+import { UnsavedChangesBar, type UnsavedChangesBarProps } from "./unsaved-changes-bar";
 
-function Form({ onSave = vi.fn() }: { onSave?: () => void }) {
+function Form({
+  onSave = vi.fn(),
+  ...props
+}: { onSave?: () => void } & Partial<UnsavedChangesBarProps>) {
   const [dirty, setDirty] = useState(false);
   return (
     <main className="relative">
       <button onClick={() => setDirty(true)}>Edit</button>
-      <UnsavedChangesBar dirty={dirty} onDiscard={() => setDirty(false)} onSave={onSave} />
+      <UnsavedChangesBar
+        dirty={dirty}
+        onDiscard={() => setDirty(false)}
+        onSave={onSave}
+        {...props}
+      />
     </main>
   );
 }
@@ -63,7 +71,17 @@ describe("the unsaved-changes bar", () => {
     expect(onSave).toHaveBeenCalledOnce();
   });
 
-  it("asks before leaving the page, staying when the member cancels", async () => {
+  it("says how many changes the form holds when it knows", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(() => <Form count={3} />);
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("region", { name: "Unsaved changes" })).toHaveTextContent(
+      "3 unsaved changes",
+    );
+  });
+
+  it("asks before leaving the page, staying when the member keeps editing", async () => {
     const user = userEvent.setup();
     const { router } = await renderWithRouter(() => <Form />);
     await user.click(screen.getByRole("button", { name: "Edit" }));
@@ -72,20 +90,36 @@ describe("the unsaved-changes bar", () => {
     const dialog = await screen.findByRole("dialog", { name: "Leave without saving?" });
     expect(dialog).toHaveTextContent("Your changes on this page will be lost.");
 
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByRole("region", { name: "Unsaved changes" })).toBeInTheDocument();
   });
 
-  it("leaves when the member confirms", async () => {
+  it("discards and leaves when the member discards", async () => {
     const user = userEvent.setup();
     const { router } = await renderWithRouter(() => <Form />);
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
     act(() => router.history.push("/elsewhere"));
-    await user.click(await screen.findByRole("button", { name: "Leave" }));
+    await user.click(await screen.findByRole("button", { name: "Discard changes" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/elsewhere"));
+  });
+
+  it("offers to save and continue where the form's save answers whether it saved", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn(() => Promise.resolve(true));
+    const { router } = await renderWithRouter(() => (
+      <Form leave={{ onSave: save, saveLabel: "Propose and continue" }} />
+    ));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+
+    act(() => router.history.push("/elsewhere"));
+    await user.click(await screen.findByRole("button", { name: "Propose and continue" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/elsewhere"));
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("lets the member leave freely without changes", async () => {

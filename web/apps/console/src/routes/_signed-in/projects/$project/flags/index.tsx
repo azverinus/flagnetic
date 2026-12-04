@@ -1,4 +1,4 @@
-import { type Environment, type FlagListItem, type FlagState } from "@flagnetic/api";
+import { type Environment, type FlagListItem } from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -15,9 +15,9 @@ import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Lamp } from "@/components/ui/lamp";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { StateCell } from "@/components/ui/state-cell";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { environmentLabel } from "@/lib/environments";
@@ -270,29 +270,6 @@ function FlagsPages({
         </Button>
       </nav>
     </>
-  );
-}
-
-/**
- * What a flag serves in one environment at a glance: the state lamp, then
- * in muted words what the list's answer carries of how: rules, a rollout,
- * an experiment.
- */
-function StateCell({ state }: { state: FlagState | undefined }) {
-  const { t } = useLingui();
-  if (!state) return <span className="text-muted-foreground">—</span>;
-  const how = [
-    state.has_rules ? t`Rules` : null,
-    state.has_rollout ? t`Rollout` : null,
-    state.has_experiment ? t`Experiment` : null,
-  ].filter((word) => word !== null);
-  return (
-    <span className="flex flex-col gap-0.5">
-      <Lamp on={state.on} />
-      {how.length > 0 ? (
-        <span className="text-xs text-muted-foreground">{how.join(" · ")}</span>
-      ) : null}
-    </span>
   );
 }
 

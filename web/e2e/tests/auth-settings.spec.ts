@@ -124,7 +124,7 @@ test.describe("instance auth settings", () => {
       .click();
     const leave = page.getByRole("dialog", { name: "Leave without saving?" });
     await expect(leave).toBeVisible();
-    await leave.getByRole("button", { name: "Cancel" }).click();
+    await leave.getByRole("button", { name: "Keep editing" }).click();
     await expect(page).toHaveURL(/\/admin\/auth-settings$/);
     await expect(page.getByLabel("Password minimum length")).toHaveValue("14");
 
@@ -134,7 +134,7 @@ test.describe("instance auth settings", () => {
       .click();
     await page
       .getByRole("dialog", { name: "Leave without saving?" })
-      .getByRole("button", { name: "Leave" })
+      .getByRole("button", { name: "Discard changes" })
       .click();
     await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
   });
