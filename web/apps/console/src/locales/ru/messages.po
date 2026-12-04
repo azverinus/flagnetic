@@ -991,10 +991,6 @@ msgstr "Тег — не более 64 символов."
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "Временный флаг удаляют, когда изменение выпущено; постоянный остаётся"
 
-#: src/lib/stale-flags.ts
-msgid "A temporary flag past the date it was expected to be removed by."
-msgstr "Временный флаг, у которого прошла ожидаемая дата удаления."
-
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
 msgstr "Токен принадлежит одному провайдеру входа навсегда и даёт доступ только к участникам и группам этого провайдера."
@@ -1322,10 +1318,6 @@ msgstr "Одно из окружений защищено, поэтому вар
 #: src/lib/experiments.ts
 msgid "An experiment has at most 50 tags."
 msgstr "У эксперимента не больше 50 тегов."
-
-#: src/lib/stale-flags.ts
-msgid "An experiment on it is still running past its expected end."
-msgstr "Эксперимент на нём всё ещё идёт, хотя ожидаемый срок окончания прошёл."
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "An experiment starts as a draft and changes nothing until it is started."
@@ -3859,10 +3851,6 @@ msgstr "Прежние ссылки для участника {name} перес�
 msgid "Every environment"
 msgstr "Все окружения"
 
-#: src/lib/stale-flags.ts
-msgid "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
-msgstr "Во всех окружениях флаг включён и отдаёт всем один и тот же вариант: в коде можно оставить только его."
-
 #: src/components/webhook-editor.tsx
 #: src/lib/webhooks.ts
 msgid "Every event"
@@ -4927,10 +4915,6 @@ msgstr "Его условия не покидают сервер: его исп�
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Its directory decides their email, name and whether they are active, so those cannot be edited here."
 msgstr "Его каталог определяет почту, имя участника и то, активен ли он, поэтому изменить их здесь нельзя."
-
-#: src/lib/stale-flags.ts
-msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
-msgstr "Его владелец деактивирован либо не является администратором инстанса и не имеет роли в проекте."
 
 #: src/components/sink-recovery.tsx
 msgid "Its rows are not sent to the target. They can still reach it by a replay while retention holds them. This cannot be undone."
@@ -6031,10 +6015,6 @@ msgstr "Правил нет: каждый контекст получает ва
 #: src/components/scim-tokens.tsx
 msgid "No SCIM token yet."
 msgstr "Токенов SCIM пока нет."
-
-#: src/lib/stale-flags.ts
-msgid "No SDK evaluated it or recorded an exposure of it in any environment for 30 days, while SDKs reported evaluations of the project. Only flags created more than 30 days ago are judged; remote evaluations do not count."
-msgstr "Ни один SDK не вычислял его и не записывал его показов ни в одном окружении 30 дней, хотя SDK присылали вычисления проекта. Проверяются только флаги, созданные больше 30 дней назад; вычисления на сервере не учитываются."
 
 #: src/components/sdk-inventory.tsx
 msgid "No SDK has used this environment yet. SDKs appear here after their first request, made with one of its SDK keys."

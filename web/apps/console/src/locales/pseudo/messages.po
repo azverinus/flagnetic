@@ -991,10 +991,6 @@ msgstr ""
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr ""
 
-#: src/lib/stale-flags.ts
-msgid "A temporary flag past the date it was expected to be removed by."
-msgstr ""
-
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
 msgstr ""
@@ -1321,10 +1317,6 @@ msgstr ""
 
 #: src/lib/experiments.ts
 msgid "An experiment has at most 50 tags."
-msgstr ""
-
-#: src/lib/stale-flags.ts
-msgid "An experiment on it is still running past its expected end."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
@@ -3859,10 +3851,6 @@ msgstr ""
 msgid "Every environment"
 msgstr ""
 
-#: src/lib/stale-flags.ts
-msgid "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
-msgstr ""
-
 #: src/components/webhook-editor.tsx
 #: src/lib/webhooks.ts
 msgid "Every event"
@@ -4926,10 +4914,6 @@ msgstr ""
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Its directory decides their email, name and whether they are active, so those cannot be edited here."
-msgstr ""
-
-#: src/lib/stale-flags.ts
-msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -6030,10 +6014,6 @@ msgstr ""
 
 #: src/components/scim-tokens.tsx
 msgid "No SCIM token yet."
-msgstr ""
-
-#: src/lib/stale-flags.ts
-msgid "No SDK evaluated it or recorded an exposure of it in any environment for 30 days, while SDKs reported evaluations of the project. Only flags created more than 30 days ago are judged; remote evaluations do not count."
 msgstr ""
 
 #: src/components/sdk-inventory.tsx

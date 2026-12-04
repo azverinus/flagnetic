@@ -991,10 +991,6 @@ msgstr "A tag has at most 64 characters."
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 
-#: src/lib/stale-flags.ts
-msgid "A temporary flag past the date it was expected to be removed by."
-msgstr "A temporary flag past the date it was expected to be removed by."
-
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
 msgstr "A token belongs to one auth provider for life and reaches only that provider's members and groups."
@@ -1322,10 +1318,6 @@ msgstr "An environment is protected, so the variations and automatic exposure ar
 #: src/lib/experiments.ts
 msgid "An experiment has at most 50 tags."
 msgstr "An experiment has at most 50 tags."
-
-#: src/lib/stale-flags.ts
-msgid "An experiment on it is still running past its expected end."
-msgstr "An experiment on it is still running past its expected end."
 
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 msgid "An experiment starts as a draft and changes nothing until it is started."
@@ -3859,10 +3851,6 @@ msgstr "Every earlier link for {name} stops working. The new one is shown once."
 msgid "Every environment"
 msgstr "Every environment"
 
-#: src/lib/stale-flags.ts
-msgid "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
-msgstr "Every environment is on and serves the same variation to everyone: the code can keep that variation alone."
-
 #: src/components/webhook-editor.tsx
 #: src/lib/webhooks.ts
 msgid "Every event"
@@ -4927,10 +4915,6 @@ msgstr "Its conditions never leave the server: only server-side evaluation uses 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Its directory decides their email, name and whether they are active, so those cannot be edited here."
 msgstr "Its directory decides their email, name and whether they are active, so those cannot be edited here."
-
-#: src/lib/stale-flags.ts
-msgid "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
-msgstr "Its owner is deactivated, or is neither an instance admin nor holding a grant in the project."
 
 #: src/components/sink-recovery.tsx
 msgid "Its rows are not sent to the target. They can still reach it by a replay while retention holds them. This cannot be undone."
@@ -6031,10 +6015,6 @@ msgstr "No rules: every context receives the fallthrough variation."
 #: src/components/scim-tokens.tsx
 msgid "No SCIM token yet."
 msgstr "No SCIM token yet."
-
-#: src/lib/stale-flags.ts
-msgid "No SDK evaluated it or recorded an exposure of it in any environment for 30 days, while SDKs reported evaluations of the project. Only flags created more than 30 days ago are judged; remote evaluations do not count."
-msgstr "No SDK evaluated it or recorded an exposure of it in any environment for 30 days, while SDKs reported evaluations of the project. Only flags created more than 30 days ago are judged; remote evaluations do not count."
 
 #: src/components/sdk-inventory.tsx
 msgid "No SDK has used this environment yet. SDKs appear here after their first request, made with one of its SDK keys."
