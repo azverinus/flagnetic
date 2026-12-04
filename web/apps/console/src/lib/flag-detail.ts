@@ -124,7 +124,7 @@ export const flagActions = [
 ];
 
 /**
- * Whether a navigation only opens or closes the tester, which sits beside
+ * Whether a navigation only opens or closes the tester, a sheet over
  * the editor, or changes the days the evaluations under it cover: the
  * draft stays on screen, so leaving it is not asked about.
  */

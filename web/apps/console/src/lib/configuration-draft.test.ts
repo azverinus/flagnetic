@@ -6,13 +6,20 @@ import { activateForTests } from "@/test/render";
 
 import {
   arrive,
+  changeCount,
   configurationDraft,
   configurationPutOf,
+  copiedDraft,
   type EditorState,
+  interleave,
   isDraftDirty,
+  overrideDraft,
   placeRefusal,
   prerequisiteIssues,
   reapply,
+  removedOverrides,
+  removedPrerequisites,
+  removedRules,
 } from "./configuration-draft";
 import { newRule } from "./rule-editor";
 
@@ -58,20 +65,190 @@ describe("a draft", () => {
     ).toBe(true);
   });
 
-  it("saves its fields and rules with the base's on and overrides, without their authors", () => {
+  it("is dirty once switched or once an override is added or removed", () => {
+    const state = start(configuration());
+    expect(isDraftDirty({ ...state, draft: { ...state.draft, on: true } }, types)).toBe(true);
+    expect(isDraftDirty({ ...state, draft: { ...state.draft, overrides: [] } }, types)).toBe(true);
+  });
+
+  it("is clean when its prerequisites and overrides differ only in order, as the change count reads them", () => {
+    const state = start(
+      configuration({
+        prerequisites: [
+          { flag: "a", variation: "on" },
+          { flag: "b", variation: "on" },
+        ],
+        overrides: [
+          {
+            unit_type: "user",
+            unit_id: "qa-7",
+            variation: "treatment",
+            note: null,
+            added_by: null,
+          },
+          { unit_type: "user", unit_id: "qa-8", variation: "control", note: null, added_by: null },
+        ],
+      }),
+    );
+    const reordered = {
+      ...state,
+      draft: {
+        ...state.draft,
+        prerequisites: [...state.draft.prerequisites].reverse(),
+        overrides: [...state.draft.overrides].reverse(),
+      },
+    };
+    expect(changeCount(reordered, types)).toBe(0);
+    expect(isDraftDirty(reordered, types)).toBe(false);
+  });
+
+  it("saves the whole configuration as drafted, overrides without their authors", () => {
     const state = start(configuration({ on: true }));
     const put = configurationPutOf(
-      { ...state, draft: { ...state.draft, fallthrough: "treatment" } },
+      {
+        ...state,
+        draft: {
+          ...state.draft,
+          on: false,
+          fallthrough: "treatment",
+          overrides: [
+            ...state.draft.overrides,
+            overrideDraft({ unit_type: "user", unit_id: "qa-8", variation: "control", note: null }),
+          ],
+        },
+      },
       types,
     );
     expect(put).toEqual({
-      on: true,
+      on: false,
       off_variation: "control",
       fallthrough: "treatment",
       prerequisites: [],
-      overrides: [{ unit_type: "user", unit_id: "qa-7", variation: "treatment", note: "QA" }],
+      overrides: [
+        { unit_type: "user", unit_id: "qa-7", variation: "treatment", note: "QA" },
+        { unit_type: "user", unit_id: "qa-8", variation: "control", note: null },
+      ],
       rules: [rule("r1"), rule("r2")],
     });
+  });
+
+  it("counts one change per field, prerequisite, override and rule it changes", () => {
+    const state = start(configuration());
+    expect(changeCount(state, types)).toBe(0);
+    const changed = {
+      ...state,
+      draft: {
+        ...state.draft,
+        on: true,
+        fallthrough: "treatment",
+        overrides: [],
+        rules: state.draft.rules.slice(1),
+      },
+    };
+    expect(changeCount(changed, types)).toBe(4);
+  });
+});
+
+describe("what a draft removed", () => {
+  const base = configuration({
+    prerequisites: [
+      { flag: "payments", variation: "on" },
+      { flag: "search", variation: "on" },
+    ],
+    overrides: [
+      { unit_type: "user", unit_id: "qa-7", variation: "treatment", note: "QA", added_by: "m-1" },
+      { unit_type: "user", unit_id: "qa-8", variation: "control", note: null, added_by: "m-1" },
+    ],
+    rules: [rule("r1"), rule("r2"), rule("r3")],
+  });
+
+  it("is the saved rules, prerequisites and overrides missing from it, with where they were", () => {
+    const state = start(base);
+    const draft = {
+      ...state.draft,
+      prerequisites: state.draft.prerequisites.slice(1),
+      overrides: state.draft.overrides.slice(0, 1),
+      rules: [state.draft.rules[0]!, state.draft.rules[2]!, newRule("control", "user")],
+    };
+    const removed = { ...state, draft };
+    expect(removedRules(removed, types).map(({ rule, at }) => [rule.id, at])).toEqual([["r2", 1]]);
+    expect(
+      removedPrerequisites(removed).map(({ prerequisite, at }) => [prerequisite.flag, at]),
+    ).toEqual([["payments", 0]]);
+    expect(removedOverrides(removed).map(({ override, at }) => [override.unit_id, at])).toEqual([
+      ["qa-8", 1],
+    ]);
+  });
+
+  it("leaves out an item the draft only added and removed again", () => {
+    const state = start(base);
+    expect(removedRules(state, types)).toEqual([]);
+    expect(removedPrerequisites(state)).toEqual([]);
+    expect(removedOverrides(state)).toEqual([]);
+  });
+
+  it("is shown in the place it held among what is left", () => {
+    expect(
+      interleave(
+        ["a", "c"],
+        [
+          { item: "b", at: 1 },
+          { item: "z", at: 9 },
+        ],
+      ),
+    ).toEqual([
+      { item: "a", index: 0 },
+      { item: "b", removed: true },
+      { item: "c", index: 1 },
+      { item: "z", removed: true },
+    ]);
+  });
+});
+
+describe("targeting copied from another environment", () => {
+  const source = configuration({
+    environment: "staging",
+    on: true,
+    off_variation: "treatment",
+    fallthrough: "treatment",
+    prerequisites: [{ flag: "payments", variation: "on" }],
+    overrides: [
+      { unit_type: "user", unit_id: "qa-9", variation: "control", note: null, added_by: "m-2" },
+    ],
+    rules: [
+      {
+        ...rule("s1"),
+        serve: {
+          kind: "rollout",
+          variation: "treatment",
+          unit_type: "user",
+          percentage: 1000,
+          salt: "aaaaaaaaaaaaaaaa",
+        },
+      },
+    ],
+  });
+
+  it("takes its variations, prerequisites and rules as new rules, keeping on and the overrides", () => {
+    const state = start(configuration());
+    const draft = copiedDraft(state.draft, source, types, { overrides: false });
+    expect(draft.on).toBe(false);
+    expect(draft.offVariation).toBe("treatment");
+    expect(draft.fallthrough).toBe("treatment");
+    expect(draft.prerequisites.map(({ flag, variation }) => ({ flag, variation }))).toEqual([
+      { flag: "payments", variation: "on" },
+    ]);
+    expect(draft.overrides.map((override) => override.unit_id)).toEqual(["qa-7"]);
+    expect(draft.rules).toHaveLength(1);
+    expect(draft.rules[0]!.id).toBeUndefined();
+    expect(draft.rules[0]!.serve.salt).toBeUndefined();
+    expect(draft.rules[0]!.description).toBe("s1");
+  });
+
+  it("replaces the overrides when asked", () => {
+    const state = start(configuration());
+    const draft = copiedDraft(state.draft, source, types, { overrides: true });
+    expect(draft.overrides.map((override) => override.unit_id)).toEqual(["qa-9"]);
   });
 });
 
@@ -89,16 +266,18 @@ describe("a configuration arriving while a draft is open", () => {
     expect(next.draft.fallthrough).toBe("treatment");
   });
 
-  it("becomes the base of a dirty draft when it changed nothing the draft owns", () => {
+  it("is taken into a dirty draft when it only switched the flag or wrote overrides the draft left alone", () => {
     const state = start(configuration());
     const dirty = { ...state, draft: { ...state.draft, fallthrough: "treatment" } };
     const incoming = configuration({ version: 4, on: true, overrides: [] });
     const next = arrive(dirty, incoming, types);
     expect(next.base).toBe(incoming);
     expect(next.draft.fallthrough).toBe("treatment");
+    expect(next.draft.on).toBe(true);
+    expect(next.draft.overrides).toEqual([]);
   });
 
-  it("leaves a dirty draft on its old base when it changed what the draft owns", () => {
+  it("leaves a dirty draft on its old base when it changed what the draft changed or its rules", () => {
     const state = start(configuration());
     const dirty = { ...state, draft: { ...state.draft, fallthrough: "treatment" } };
     for (const changed of [
@@ -108,6 +287,12 @@ describe("a configuration arriving while a draft is open", () => {
     ]) {
       expect(arrive(dirty, configuration({ version: 4, ...changed }), types)).toBe(dirty);
     }
+    const switched = { ...state, draft: { ...state.draft, on: true } };
+    expect(arrive(switched, configuration({ version: 4, on: true }), types)).toBe(switched);
+    const overridden = { ...state, draft: { ...state.draft, overrides: [] } };
+    expect(arrive(overridden, configuration({ version: 4, overrides: [] }), types)).toBe(
+      overridden,
+    );
   });
 });
 
@@ -197,6 +382,30 @@ describe("reapplying a draft onto a newer version", () => {
     expect(next.draft.fallthrough).toBe("treatment");
   });
 
+  it("keeps the draft's switch and override edits and the newer version's other overrides", () => {
+    const state = start(configuration());
+    const dirty = {
+      ...state,
+      draft: {
+        ...state.draft,
+        on: true,
+        overrides: [
+          overrideDraft({ unit_type: "user", unit_id: "qa-8", variation: "control", note: null }),
+        ],
+      },
+    };
+    const fresh = configuration({
+      version: 4,
+      overrides: [
+        { unit_type: "user", unit_id: "qa-7", variation: "control", note: null, added_by: "m-2" },
+        { unit_type: "user", unit_id: "qa-9", variation: "control", note: null, added_by: "m-2" },
+      ],
+    });
+    const next = reapply(dirty, fresh, types);
+    expect(next.draft.on).toBe(true);
+    expect(next.draft.overrides.map((override) => override.unit_id)).toEqual(["qa-9", "qa-8"]);
+  });
+
   it("takes the newer salt of a rollout the draft edited", () => {
     const rollout = (salt: string): Rule => ({
       ...rule("r1"),
@@ -233,7 +442,8 @@ describe("a refusal of a save", () => {
       "/rules/0/conditions/0/value",
     );
     expect(placed.at.get(`${sent.rules[1]!.key}/serve`)?.pointer).toBe("/rules/1/serve/percentage");
-    expect(placed.rest.map((v) => v.pointer)).toEqual(["/overrides/0/unit_id"]);
+    expect(placed.at.get(sent.overrides[0]!.key)?.pointer).toBe("/overrides/0/unit_id");
+    expect(placed.rest).toEqual([]);
   });
 });
 

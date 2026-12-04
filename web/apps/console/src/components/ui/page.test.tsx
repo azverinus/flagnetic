@@ -28,15 +28,9 @@ describe("a page", () => {
     expect(page).not.toHaveClass("max-w-[1600px]");
   });
 
-  it("leaves room for the tester, or for the screen below a banner", () => {
-    renderWithProviders(
-      <>
-        <Page reserve data-testid="reserved" />
-        <Page band data-testid="band" />
-      </>,
-    );
+  it("leaves room for the screen below a banner", () => {
+    renderWithProviders(<Page band data-testid="band" />);
 
-    expect(screen.getByTestId("reserved")).toHaveClass("pb-[62dvh]");
     expect(screen.getByTestId("band")).toHaveClass("pb-0");
   });
 

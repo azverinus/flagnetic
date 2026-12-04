@@ -26,6 +26,8 @@ export type SheetProps = {
   title: string;
   description?: ReactNode;
   size?: SheetSize;
+  /** The close button's accessible name, when "Close" alone would not say what closes. */
+  closeLabel?: string;
   className?: string;
   children: ReactNode;
 };
@@ -40,6 +42,7 @@ export function Sheet({
   title,
   description,
   size = "md",
+  closeLabel,
   className,
   children,
 }: SheetProps) {
@@ -67,7 +70,7 @@ export function Sheet({
               ) : null}
             </div>
             <DialogPrimitive.Close
-              aria-label={t`Close`}
+              aria-label={closeLabel ?? t`Close`}
               className="-mt-1 -mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <XIcon aria-hidden className="size-4" />

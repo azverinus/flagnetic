@@ -1,11 +1,13 @@
+import type { Prerequisite } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { XIcon } from "lucide-react";
 import { useId } from "react";
 
+import { RemovedItem, ScopedTitle } from "@/components/targeting-parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Select, SelectItem } from "@/components/ui/select";
-import { newPrerequisite, type PrerequisiteDraft } from "@/lib/configuration-draft";
+import { interleave, newPrerequisite, type PrerequisiteDraft } from "@/lib/configuration-draft";
 
 export type PrerequisitesSectionProps = {
   prerequisites: PrerequisiteDraft[];
@@ -14,6 +16,12 @@ export type PrerequisitesSectionProps = {
   flags: ReadonlyMap<string, readonly string[]>;
   /** What is wrong with each prerequisite, by its key. */
   errors: ReadonlyMap<string, string>;
+  /** The saved prerequisites the draft removed, struck through in the places they held. */
+  removed?: ReadonlyArray<{ prerequisite: Prerequisite; at: number }>;
+  /** Puts a removed prerequisite back where it was. */
+  onRestore?: (removed: { prerequisite: Prerequisite; at: number }) => void;
+  /** The environment the prerequisites apply to, named in the card's title. */
+  environment?: string;
   disabled?: boolean;
 };
 
@@ -27,6 +35,9 @@ export function PrerequisitesSection({
   onChange,
   flags,
   errors,
+  removed = [],
+  onRestore,
+  environment,
   disabled = false,
 }: PrerequisitesSectionProps) {
   const { t } = useLingui();
@@ -38,7 +49,7 @@ export function PrerequisitesSection({
     <Card aria-labelledby={heading}>
       <CardHeader
         titleId={heading}
-        title={<Trans>Prerequisites</Trans>}
+        title={<ScopedTitle title={<Trans>Prerequisites</Trans>} environment={environment} />}
         description={
           <Trans>
             Flags that must serve a variation for this flag to be evaluated here; otherwise it
@@ -47,13 +58,35 @@ export function PrerequisitesSection({
         }
       />
       <CardContent>
-        {prerequisites.length === 0 ? (
+        {prerequisites.length === 0 && removed.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             <Trans>No prerequisites.</Trans>
           </p>
         ) : (
           <ol className="flex flex-col gap-2">
-            {prerequisites.map((row, index) => {
+            {interleave(
+              prerequisites,
+              removed.map((item) => ({ item, at: item.at })),
+            ).map((entry) => {
+              if ("removed" in entry) {
+                const gone = entry.item;
+                const flag = gone.prerequisite.flag;
+                const variation = gone.prerequisite.variation;
+                return (
+                  <li key={`removed-${flag}`}>
+                    <RemovedItem
+                      undoLabel={t`Undo removing the prerequisite ${flag}`}
+                      onUndo={() => onRestore?.(gone)}
+                      disabled={disabled || onRestore === undefined}
+                    >
+                      <Trans>
+                        {flag} serves {variation}, removed
+                      </Trans>
+                    </RemovedItem>
+                  </li>
+                );
+              }
+              const { item: row, index } = entry;
               const position = index + 1;
               const error = errors.get(row.key);
               const errorId = `${heading}-${row.key}-error`;

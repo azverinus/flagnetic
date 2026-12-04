@@ -67,7 +67,7 @@ async function openBanner(page: Page, project: string) {
   await expect(page.getByRole("region", { name: "Rule 1" })).toBeVisible();
 }
 
-const testerOf = (page: Page) => page.getByRole("complementary", { name: "Evaluate for context" });
+const testerOf = (page: Page) => page.getByRole("dialog", { name: "Evaluate for context" });
 
 test("the tester evaluates the saved rules and the unsaved draft, marking overrides", async ({
   page,
@@ -75,7 +75,7 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
   const project = await seed();
   await openBanner(page, project);
 
-  // `t` opens the tester beside the editor and puts it in the URL.
+  // `t` opens the tester as a sheet over the page and puts it in the URL.
   await page.keyboard.press("t");
   const tester = testerOf(page);
   await expect(tester).toBeVisible();
@@ -83,6 +83,14 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
 
   const field = (name: string) => tester.getByLabel(name, { exact: true });
   const evaluate = () => tester.getByRole("button", { name: "Evaluate", exact: true }).click();
+  const reopen = async () => {
+    await page.getByRole("button", { name: "Tester", exact: true }).click();
+    await expect(tester).toBeVisible();
+  };
+  const close = async () => {
+    await tester.getByRole("button", { name: "Close the tester" }).click();
+    await expect(tester).toBeHidden();
+  };
 
   // A matching context: the segment's rule decides.
   await choose(page, "Unit type (unit 1)", "user");
@@ -95,15 +103,10 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
   await expect(field("Variation")).toHaveText("treatment");
   await expect(field("Evaluation reason")).toContainText("Matched rule");
   await expect(field("Rule")).toContainText("Rule 1");
-  const rule1 = page.getByRole("region", { name: "Rule 1" });
-  await expect(rule1.getByText("Matched in the tester")).toBeVisible();
-  await expect(rule1).toBeInViewport();
 
   // The context is remembered: closing and reopening reloads it.
-  await tester.getByRole("button", { name: "Close the tester" }).click();
-  await expect(tester).toBeHidden();
-  await expect(rule1.getByText("Matched in the tester")).toBeHidden();
-  await page.getByRole("button", { name: "Tester", exact: true }).click();
+  await close();
+  await reopen();
   await expect(tester.getByLabel("Unit ID (unit 1)")).toHaveValue("emp-1");
   await expect(tester.getByLabel("Value (attribute 1)")).toHaveValue("ios");
   await expect(
@@ -111,9 +114,12 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
       name: "user emp-1 · platform=ios",
     }),
   ).toBeVisible();
+  await close();
 
   // The unsaved draft serves beta by the same rule; the saved one still treatment.
+  const rule1 = page.getByRole("region", { name: "Rule 1" });
   await choose(page, "Variation (rule 1)", "beta");
+  await reopen();
   await evaluate();
   await expect(field("Value")).toHaveText('"treatment"');
   await expect(tester.getByText("Evaluated with the saved configuration.")).toBeVisible();
@@ -124,13 +130,18 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
   await expect(field("Rule")).toContainText("Rule 1");
   const saved = await readConfiguration(project, flagKey, "development");
   expect(saved.rules[0]?.serve.variation).toBe("treatment");
+  await close();
 
   // A draft the server would refuse says why in the tester.
   await rule1.getByRole("radio", { name: "Rollout" }).check();
   await rule1.getByLabel("Percentage (rule 1)").fill("150");
+  await reopen();
+  await tester.getByRole("switch", { name: "Use unsaved draft" }).click();
   await evaluate();
   await expect(tester.getByRole("alert")).toContainText(/percentage/i);
+  await close();
   await rule1.getByRole("radio", { name: "Variation" }).check();
+  await reopen();
 
   // An overridden unit: the override decides, before any rule.
   await tester.getByLabel("Unit ID (unit 1)").fill("emp-2");
@@ -138,7 +149,13 @@ test("the tester evaluates the saved rules and the unsaved draft, marking overri
   await expect(field("Evaluation reason")).toContainText("Override");
   await expect(field("Value")).toHaveText('"control"');
   await expect(tester.getByText(/an override serves this unit ID/i)).toBeVisible();
-  await expect(rule1.getByText("Matched in the tester")).toBeHidden();
+
+  // Every environment at once: one answer each, the flag off outside development.
+  await tester.getByRole("button", { name: "Evaluate in all environments" }).click();
+  const all = tester.getByRole("table", { name: "Results in every environment" });
+  await expect(all.getByRole("row").filter({ hasText: "Development" })).toContainText("Override");
+  await expect(all.getByRole("row").filter({ hasText: "Production" })).toContainText("Off");
+  await expect(tester.getByRole("heading", { name: "In Development" })).toBeVisible();
 
   // Esc closes the tester and leaves the URL, the draft staying.
   await tester.getByLabel("Unit ID (unit 1)").press("Escape");
