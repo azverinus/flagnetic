@@ -121,6 +121,8 @@ test.describe("environments", () => {
     );
     await remove.click({ force: true });
     await expect(page.getByRole("dialog", { name: "Delete production" })).toHaveCount(0);
+    // The refused item leaves the menu open; closing it shows the row again.
+    await page.keyboard.press("Escape");
     await expect(environmentRow(page, "production")).toBeVisible();
   });
 });

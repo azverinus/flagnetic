@@ -348,7 +348,7 @@ function CreateEnvironment({ project, onDone }: { project: string; onDone: () =>
             label={<Trans>Protected</Trans>}
             hint={
               canProtect ? (
-                <Trans>Changes to what its SDKs receive go through a change request.</Trans>
+                <Trans>Changes to what its SDKs receive go through a change request</Trans>
               ) : (
                 cannotProtect
               )

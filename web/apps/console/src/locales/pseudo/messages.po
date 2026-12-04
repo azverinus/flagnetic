@@ -999,10 +999,6 @@ msgstr ""
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr ""
 
-#: src/components/sdk-keys.tsx
-#~ msgid "A server key is for a backend; a client key is for a browser or an app; it cannot be changed later"
-#~ msgstr ""
-
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
 msgstr ""
@@ -1097,10 +1093,6 @@ msgstr ""
 #: src/components/token-create-form.tsx
 msgid "A year"
 msgstr ""
-
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
-#~ msgid "About {key}"
-#~ msgstr ""
 
 #: src/components/sink-editor.tsx
 msgid "Accept any certificate of the server; use it only for a server with a self-signed certificate you trust"
@@ -2071,7 +2063,7 @@ msgid "Changes to the segment"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
-msgid "Changes to what its SDKs receive go through a change request."
+msgid "Changes to what its SDKs receive go through a change request"
 msgstr ""
 
 #: src/components/sign-in-methods.tsx

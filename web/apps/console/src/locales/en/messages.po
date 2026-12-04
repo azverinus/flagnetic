@@ -999,10 +999,6 @@ msgstr "A segment is the same in every environment"
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr "A segment names a group of contexts once, for the rules of every flag."
 
-#: src/components/sdk-keys.tsx
-#~ msgid "A server key is for a backend; a client key is for a browser or an app; it cannot be changed later"
-#~ msgstr "A server key is for a backend; a client key is for a browser or an app; it cannot be changed later"
-
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
 msgstr "A server key is never used from a browser, so it takes no origins."
@@ -1097,10 +1093,6 @@ msgstr "A variation pinned for one unit, checked before any rule. Overrides are 
 #: src/components/token-create-form.tsx
 msgid "A year"
 msgstr "A year"
-
-#: src/routes/_signed-in/projects/$project/environments/$environment.tsx
-#~ msgid "About {key}"
-#~ msgstr "About {key}"
 
 #: src/components/sink-editor.tsx
 msgid "Accept any certificate of the server; use it only for a server with a self-signed certificate you trust"
@@ -2071,8 +2063,8 @@ msgid "Changes to the segment"
 msgstr "Changes to the segment"
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
-msgid "Changes to what its SDKs receive go through a change request."
-msgstr "Changes to what its SDKs receive go through a change request."
+msgid "Changes to what its SDKs receive go through a change request"
+msgstr "Changes to what its SDKs receive go through a change request"
 
 #: src/components/sign-in-methods.tsx
 msgid "Changing it signs out every other device you are signed in on; this one stays signed in."
