@@ -317,13 +317,13 @@ msgstr "{n, plural, one {# изменение} few {# изменения} many {
 msgid "{n, plural, one {# member} other {# members}}"
 msgstr "{n, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
 
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "{n, plural, one {# rule} other {# rules}} in {flags, plural, one {# flag} other {# flags}}"
+msgstr "{n, plural, one {# правило} few {# правила} many {# правил} other {# правила}} в {flags, plural, one {# флаге} few {# флагах} many {# флагах} other {# флага}}"
+
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "{n, plural, one {# segment} other {# segments}}"
 msgstr "{n, plural, one {# сегмент} few {# сегмента} many {# сегментов} other {# сегмента}}"
-
-#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
-msgid "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
-msgstr "{n, plural, one {# использование} few {# использования} many {# использований} other {# использования}} в {flags, plural, one {# флаге} few {# флагах} many {# флагах} other {# флага}}"
 
 #: src/components/grant-form.tsx
 msgid "{name} ({email})"

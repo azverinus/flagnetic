@@ -45,8 +45,9 @@ func (g *DeclarationGuard) RefuseReferenced(ctx context.Context, project workspa
 
 // DeclarationUsageCounter counts what names each unit type and attribute.
 type DeclarationUsageCounter interface {
-	// DeclarationUsageCounts returns, by declaration key, how many flags
-	// and segments of project name it; a key nothing names is absent.
+	// DeclarationUsageCounts returns, by declaration key, how many flags,
+	// segments and experiments of project name it; a key nothing names is
+	// absent.
 	DeclarationUsageCounts(ctx context.Context, project workspace.ProjectID) (map[string]workspace.Usage, error)
 }
 

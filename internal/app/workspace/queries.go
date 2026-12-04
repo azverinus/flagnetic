@@ -63,8 +63,8 @@ type Used[T any] struct {
 	Usage       workspace.Usage
 }
 
-// ListUsed lists a project's unit types or attributes with how many flags
-// and segments name each.
+// ListUsed lists a project's unit types or attributes with how many flags,
+// segments and experiments name each.
 type ListUsed[T any] struct {
 	snapshots Snapshotter
 	list      func(ctx context.Context, project workspace.ProjectID) ([]T, error)

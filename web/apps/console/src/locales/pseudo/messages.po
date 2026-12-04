@@ -317,12 +317,12 @@ msgstr ""
 msgid "{n, plural, one {# member} other {# members}}"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/segments/index.tsx
-msgid "{n, plural, one {# segment} other {# segments}}"
+#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
+msgid "{n, plural, one {# rule} other {# rules}} in {flags, plural, one {# flag} other {# flags}}"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
-msgid "{n, plural, one {# use} other {# uses}} in {flags, plural, one {# flag} other {# flags}}"
+#: src/routes/_signed-in/projects/$project/segments/index.tsx
+msgid "{n, plural, one {# segment} other {# segments}}"
 msgstr ""
 
 #: src/components/grant-form.tsx

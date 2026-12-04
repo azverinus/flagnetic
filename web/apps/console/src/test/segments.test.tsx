@@ -274,7 +274,7 @@ describe("a segment's page", () => {
       "href",
       "/projects/checkout/flags/search/targeting?environment=development",
     );
-    expect(screen.getByText("4 uses in 2 flags")).toBeVisible();
+    expect(screen.getByText("4 rules in 2 flags")).toBeVisible();
   });
 
   it("says when no flag uses it", async () => {

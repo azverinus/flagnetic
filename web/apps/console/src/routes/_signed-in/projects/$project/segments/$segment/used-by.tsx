@@ -108,7 +108,7 @@ function SegmentUsedBy() {
           count={rows.length}
           items={(n) =>
             i18n._(
-              msg`${plural(n, { one: "# use", other: "# uses" })} in ${plural(flags, { one: "# flag", other: "# flags" })}`,
+              msg`${plural(n, { one: "# rule", other: "# rules" })} in ${plural(flags, { one: "# flag", other: "# flags" })}`,
             )
           }
         />
