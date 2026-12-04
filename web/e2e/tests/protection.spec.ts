@@ -61,7 +61,8 @@ test.describe("protected environments", () => {
     await expect(environmentChoice(page, "Staging")).not.toHaveAccessibleName(/Protected/);
 
     await page.goto(`/projects/${project}/flags`);
-    await expect(page.getByRole("radio", { name: "Production (protected)" })).toBeVisible();
+    await page.getByRole("button", { name: /^Environment:/ }).click();
+    await expect(page.getByRole("radio", { name: /^Production\s*Protected/ })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Staging", exact: true })).toBeVisible();
   });
 

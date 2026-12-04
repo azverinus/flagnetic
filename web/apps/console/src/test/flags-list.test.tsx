@@ -313,6 +313,10 @@ describe("the flags list", () => {
         sent = await request.json();
         return reply(flag("gift-card", "Gift card"), 201);
       },
+      // The dialog lands on the new flag's page, which reads the flag; this
+      // test stops at the address, so the read is answered as briefly as it
+      // can be.
+      "GET /projects/checkout/flags/gift-card": problem(404, "not_found"),
     });
     const { router } = await renderRoute("/projects/checkout/flags/-/new");
     // The page under a modal dialog takes no pointer events; the click
@@ -338,6 +342,7 @@ describe("the flags list", () => {
       expect(router.state.location.pathname).toMatch(/^\/projects\/checkout\/flags\/gift-card/),
     );
     expect(sent).toMatchObject({ key: "gift-card", name: "Gift card", type: "string" });
+    expect(await screen.findByRole("heading", { level: 1, name: /not found/i })).toBeVisible();
   });
 
   it("leaves the create dialog closed for a member who may not create a flag", async () => {
