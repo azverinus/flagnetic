@@ -330,3 +330,25 @@ func (s *Store) DeleteExperiment(ctx context.Context, experiment experiments.Exp
 	}
 	return nil
 }
+
+// ExperimentCounts returns how many experiments of project are in each
+// status; a status with none is absent.
+func (s *Store) ExperimentCounts(ctx context.Context, project workspace.ProjectID) (map[experiments.Status]int, error) {
+	rows, err := s.db(ctx).Query(ctx, `SELECT status, count(*) FROM experiments WHERE project_id = $1 GROUP BY status`,
+		project.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("counting experiments: %w", err)
+	}
+	counts := map[experiments.Status]int{}
+	var (
+		status string
+		n      int
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&status, &n}, func() error {
+		counts[experiments.Status(status)] = n
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("counting experiments: %w", err)
+	}
+	return counts, nil
+}

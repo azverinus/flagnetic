@@ -2252,7 +2252,9 @@ type DocumentVariation struct {
 
 // Environment defines model for Environment.
 type Environment struct {
-	Id openapi_types.UUID `json:"id"`
+	// CreatedAt When the environment was created, with its project for a project's first environments.
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
 
 	// Key Names the entity in URLs, SDK calls and rules, and never changes.
 	Key  Key  `json:"key"`
@@ -2290,6 +2292,30 @@ type EnvironmentPatch struct {
 // EnvironmentProtection defines model for EnvironmentProtection.
 type EnvironmentProtection struct {
 	Protected bool `json:"protected"`
+}
+
+// EnvironmentSummary The figures of one environment.
+type EnvironmentSummary struct {
+	// ExperimentsRunning The running experiments a rule of the environment serves, in a configuration of a flag that is not archived, whether the flag is on or off there, as `state=experiment` lists flags.
+	ExperimentsRunning int `json:"experiments_running"`
+
+	// FlagsOn The flags that are not archived and whose configuration in the environment is on.
+	FlagsOn int `json:"flags_on"`
+
+	// Key Names the entity in URLs, SDK calls and rules, and never changes.
+	Key Key `json:"key"`
+
+	// LastChangedAt When the environment's ruleset last changed; its creation time when it has not changed since the environment was created.
+	LastChangedAt time.Time `json:"last_changed_at"`
+
+	// RulesetVersion The version of the environment's ruleset now.
+	RulesetVersion int64 `json:"ruleset_version"`
+
+	// SdkKeys The environment's SDK keys accepted now, neither revoked nor past their expiry; a rotated key still in its overlap counts.
+	SdkKeys int `json:"sdk_keys"`
+
+	// SdksSeen24h The rows of the SDK inventory last seen in the 24 hours before the request, by the kind of the SDK key they used: one per SDK name and version, platform, app version and SDK key.
+	SdksSeen24h SdksSeen `json:"sdks_seen_24h"`
 }
 
 // EvaluatedExperiment The running experiment a result comes from, as an SDK's exposure
@@ -2578,6 +2604,14 @@ type ExperimentClone struct {
 	// Key The clone's key, unique, case sensitively, in the project (`already_exists`).
 	Key  string `json:"key"`
 	Name *Name  `json:"name,omitempty"`
+}
+
+// ExperimentCounts The project's experiments by status.
+type ExperimentCounts struct {
+	Archived int `json:"archived"`
+	Draft    int `json:"draft"`
+	Running  int `json:"running"`
+	Stopped  int `json:"stopped"`
 }
 
 // ExperimentCreate defines model for ExperimentCreate.
@@ -2914,6 +2948,21 @@ type FlagConfigurationPut struct {
 type FlagConfigurationRevert struct {
 	// Version The version of this configuration to write again, from its history in this environment.
 	Version int64 `json:"version"`
+}
+
+// FlagCounts The project's flags by lifetime and staleness.
+type FlagCounts struct {
+	// Archived The archived flags.
+	Archived int `json:"archived"`
+
+	// Stale The flags `GET /projects/{project}/stale-flags` lists, judged by the same rules.
+	Stale int `json:"stale"`
+
+	// Temporary The flags that are not archived and whose lifetime is `temporary`.
+	Temporary int `json:"temporary"`
+
+	// Total The flags that are not archived.
+	Total int `json:"total"`
 }
 
 // FlagCreate defines model for FlagCreate.
@@ -3727,8 +3776,14 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	Description Description        `json:"description"`
-	Id          openapi_types.UUID `json:"id"`
+	Description Description `json:"description"`
+
+	// EnvironmentCount How many environments the project has.
+	EnvironmentCount int `json:"environment_count"`
+
+	// FlagCount How many flags the project has that are not archived, as `GET /projects/{project}/flags` lists them by default.
+	FlagCount int                `json:"flag_count"`
+	Id        openapi_types.UUID `json:"id"`
 
 	// Key Names the entity in URLs, SDK calls and rules, and never changes.
 	Key Key `json:"key"`
@@ -3849,6 +3904,27 @@ type ProjectPatch struct {
 	// Key Refused with `key_immutable` whatever its value.
 	Key  *string `json:"key,omitempty"`
 	Name *Name   `json:"name,omitempty"`
+}
+
+// ProjectSummary The figures of a project and of each of its environments.
+type ProjectSummary struct {
+	// ChangeRequestsAwaitingMe How many change requests `GET /projects/{project}/change-requests?awaiting_my_decision=true` lists for the caller: the open change requests of others, for a member holding `change_request.approve`; 0 for anyone else, a project token included.
+	ChangeRequestsAwaitingMe int `json:"change_requests_awaiting_me"`
+
+	// Environments Every environment of the project, in environment order.
+	Environments []EnvironmentSummary `json:"environments"`
+
+	// Experiments The project's experiments by status.
+	Experiments ExperimentCounts `json:"experiments"`
+
+	// Flags The project's flags by lifetime and staleness.
+	Flags FlagCounts `json:"flags"`
+
+	// SdksSeen24h The rows of the SDK inventory last seen in the 24 hours before the request, by the kind of the SDK key they used: one per SDK name and version, platform, app version and SDK key.
+	SdksSeen24h SdksSeen `json:"sdks_seen_24h"`
+
+	// Segments How many segments the project has.
+	Segments int `json:"segments"`
 }
 
 // ProjectToken A token belonging to a project, by its hint; its value is shown only when it is created.
@@ -4291,6 +4367,12 @@ type SdkKeyRotation struct {
 // `expired` once the overlap of its rotation has ended; `rotating`
 // within it; `active` otherwise.
 type SdkKeyStatus string
+
+// SdksSeen The rows of the SDK inventory last seen in the 24 hours before the request, by the kind of the SDK key they used: one per SDK name and version, platform, app version and SDK key.
+type SdksSeen struct {
+	Client int `json:"client"`
+	Server int `json:"server"`
+}
 
 // Segment defines model for Segment.
 type Segment struct {
@@ -11759,6 +11841,21 @@ type ClientInterface interface {
 	// Corresponds with GET /projects/{project}/stream (the `StreamProjectChanges` operationId).
 	StreamProjectChanges(ctx context.Context, project ProjectKey, params *StreamProjectChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProjectSummary The project's figures
+	//
+	// Counts across the project and each of its environments, read in a
+	// bounded number of queries whatever the number of flags: the flags
+	// by lifetime and staleness, the experiments by status, the segments,
+	// the change requests awaiting the caller's decision, the SDKs seen in
+	// the last 24 hours, and for each environment its flags that are on,
+	// its running experiments, its SDKs, its SDK keys and its ruleset.
+	// Each figure counts what its own list would list, under the
+	// permission that list needs; every one of those lists needs
+	// `project.read` today, so every figure is present.
+	//
+	// Corresponds with GET /projects/{project}/summary (the `GetProjectSummary` operationId).
+	GetProjectSummary(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListProjectTokens The tokens of a project
 	//
 	// Every token of the project, the newest first, revoked and expired ones included, by their hint.
@@ -18293,6 +18390,31 @@ func (c *Client) SendStaleFlagDigest(ctx context.Context, project ProjectKey, re
 // Corresponds with GET /projects/{project}/stream (the `StreamProjectChanges` operationId).
 func (c *Client) StreamProjectChanges(ctx context.Context, project ProjectKey, params *StreamProjectChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStreamProjectChangesRequest(c.Server, project, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectSummary The project's figures
+//
+// Counts across the project and each of its environments, read in a
+// bounded number of queries whatever the number of flags: the flags
+// by lifetime and staleness, the experiments by status, the segments,
+// the change requests awaiting the caller's decision, the SDKs seen in
+// the last 24 hours, and for each environment its flags that are on,
+// its running experiments, its SDKs, its SDK keys and its ruleset.
+// Each figure counts what its own list would list, under the
+// permission that list needs; every one of those lists needs
+// `project.read` today, so every figure is present.
+//
+// Corresponds with GET /projects/{project}/summary (the `GetProjectSummary` operationId).
+func (c *Client) GetProjectSummary(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectSummaryRequest(c.Server, project)
 	if err != nil {
 		return nil, err
 	}
@@ -28379,6 +28501,40 @@ func NewStreamProjectChangesRequest(server string, project ProjectKey, params *S
 	return req, nil
 }
 
+// NewGetProjectSummaryRequest constructs an http.Request for the GetProjectSummary method
+func NewGetProjectSummaryRequest(server string, project ProjectKey) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/summary", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListProjectTokensRequest constructs an http.Request for the ListProjectTokens method
 func NewListProjectTokensRequest(server string, project ProjectKey) (*http.Request, error) {
 	var err error
@@ -33992,6 +34148,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /projects/{project}/stream (the `StreamProjectChanges` operationId).
 	StreamProjectChangesWithResponse(ctx context.Context, project ProjectKey, params *StreamProjectChangesParams, reqEditors ...RequestEditorFn) (*StreamProjectChangesResponse, error)
+
+	// GetProjectSummaryWithResponse The project's figures
+	//
+	// Counts across the project and each of its environments, read in a
+	// bounded number of queries whatever the number of flags: the flags
+	// by lifetime and staleness, the experiments by status, the segments,
+	// the change requests awaiting the caller's decision, the SDKs seen in
+	// the last 24 hours, and for each environment its flags that are on,
+	// its running experiments, its SDKs, its SDK keys and its ruleset.
+	// Each figure counts what its own list would list, under the
+	// permission that list needs; every one of those lists needs
+	// `project.read` today, so every figure is present.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /projects/{project}/summary (the `GetProjectSummary` operationId).
+	GetProjectSummaryWithResponse(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*GetProjectSummaryResponse, error)
 
 	// ListProjectTokensWithResponse The tokens of a project
 	//
@@ -48681,6 +48854,75 @@ func (r StreamProjectChangesResponse) ContentType() string {
 	return ""
 }
 
+// GetProjectSummaryResponse401Headers the declared response headers of an HTTP 401 response for GetProjectSummary
+type GetProjectSummaryResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type GetProjectSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProjectSummary
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetProjectSummaryResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectSummaryResponse) GetJSON200() *ProjectSummary {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetProjectSummaryResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetProjectSummaryResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetProjectSummaryResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectSummaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListProjectTokensResponse401Headers the declared response headers of an HTTP 401 response for ListProjectTokens
 type ListProjectTokensResponse401Headers struct {
 	WWWAuthenticate *string
@@ -56591,6 +56833,29 @@ func (c *ClientWithResponses) StreamProjectChangesWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseStreamProjectChangesResponse(rsp)
+}
+
+// GetProjectSummaryWithResponse The project's figures
+//
+// Counts across the project and each of its environments, read in a
+// bounded number of queries whatever the number of flags: the flags
+// by lifetime and staleness, the experiments by status, the segments,
+// the change requests awaiting the caller's decision, the SDKs seen in
+// the last 24 hours, and for each environment its flags that are on,
+// its running experiments, its SDKs, its SDK keys and its ruleset.
+// Each figure counts what its own list would list, under the
+// permission that list needs; every one of those lists needs
+// `project.read` today, so every figure is present.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /projects/{project}/summary (the `GetProjectSummary` operationId).
+func (c *ClientWithResponses) GetProjectSummaryWithResponse(ctx context.Context, project ProjectKey, reqEditors ...RequestEditorFn) (*GetProjectSummaryResponse, error) {
+	rsp, err := c.GetProjectSummary(ctx, project, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectSummaryResponse(rsp)
 }
 
 // ListProjectTokensWithResponse The tokens of a project
@@ -70317,6 +70582,66 @@ func ParseStreamProjectChangesResponse(rsp *http.Response) (*StreamProjectChange
 	return response, nil
 }
 
+// ParseGetProjectSummaryResponse parses an HTTP response from a GetProjectSummaryWithResponse call
+func ParseGetProjectSummaryResponse(rsp *http.Response) (*GetProjectSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectSummary
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetProjectSummaryResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListProjectTokensResponse parses an HTTP response from a ListProjectTokensWithResponse call
 func ParseListProjectTokensResponse(rsp *http.Response) (*ListProjectTokensResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -73058,6 +73383,9 @@ type ServerInterface interface {
 	// StreamProjectChanges The project's change stream
 	// (GET /projects/{project}/stream)
 	StreamProjectChanges(w http.ResponseWriter, r *http.Request, project ProjectKey, params StreamProjectChangesParams)
+	// GetProjectSummary The project's figures
+	// (GET /projects/{project}/summary)
+	GetProjectSummary(w http.ResponseWriter, r *http.Request, project ProjectKey)
 	// ListProjectTokens The tokens of a project
 	// (GET /projects/{project}/tokens)
 	ListProjectTokens(w http.ResponseWriter, r *http.Request, project ProjectKey)
@@ -80579,6 +80907,32 @@ func (siw *ServerInterfaceWrapper) StreamProjectChanges(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetProjectSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "project" -------------
+	var project ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project", r.PathValue("project"), &project, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectSummary(w, r, project)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjectTokens operation middleware
 func (siw *ServerInterfaceWrapper) ListProjectTokens(w http.ResponseWriter, r *http.Request) {
 
@@ -81922,6 +82276,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/projects/{project}", wrapper.DeleteProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}", wrapper.GetProject)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/projects/{project}", wrapper.UpdateProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/summary", wrapper.GetProjectSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/me", wrapper.GetProjectMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/export", wrapper.ExportProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/projects/{project}/import", wrapper.ImportProject)
@@ -100111,6 +100466,79 @@ func (response StreamProjectChanges429ApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type GetProjectSummaryRequestObject struct {
+	Project ProjectKey `json:"project"`
+}
+
+type GetProjectSummaryResponseObject interface {
+	VisitGetProjectSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetProjectSummary200JSONResponse ProjectSummary
+
+func (response GetProjectSummary200JSONResponse) VisitGetProjectSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSummary401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSummary401ApplicationProblemPlusJSONResponse) VisitGetProjectSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSummary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSummary403ApplicationProblemPlusJSONResponse) VisitGetProjectSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSummary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSummary404ApplicationProblemPlusJSONResponse) VisitGetProjectSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectTokensRequestObject struct {
 	Project ProjectKey `json:"project"`
 }
@@ -103529,6 +103957,9 @@ type StrictServerInterface interface {
 	// StreamProjectChanges The project's change stream
 	// (GET /projects/{project}/stream)
 	StreamProjectChanges(ctx context.Context, request StreamProjectChangesRequestObject) (StreamProjectChangesResponseObject, error)
+	// GetProjectSummary The project's figures
+	// (GET /projects/{project}/summary)
+	GetProjectSummary(ctx context.Context, request GetProjectSummaryRequestObject) (GetProjectSummaryResponseObject, error)
 	// ListProjectTokens The tokens of a project
 	// (GET /projects/{project}/tokens)
 	ListProjectTokens(ctx context.Context, request ListProjectTokensRequestObject) (ListProjectTokensResponseObject, error)
@@ -108676,6 +109107,32 @@ func (sh *strictHandler) StreamProjectChanges(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StreamProjectChangesResponseObject); ok {
 		if err := validResponse.VisitStreamProjectChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProjectSummary operation middleware
+func (sh *strictHandler) GetProjectSummary(w http.ResponseWriter, r *http.Request, project ProjectKey) {
+	var request GetProjectSummaryRequestObject
+
+	request.Project = project
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProjectSummary(ctx, request.(GetProjectSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectSummaryResponseObject); ok {
+		if err := validResponse.VisitGetProjectSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

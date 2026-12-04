@@ -1077,6 +1077,37 @@ paths:
           $ref: "#/components/responses/VersionMismatch"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+  /projects/{project}/summary:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    get:
+      operationId: getProjectSummary
+      summary: The project's figures
+      description: |
+        Counts across the project and each of its environments, read in a
+        bounded number of queries whatever the number of flags: the flags
+        by lifetime and staleness, the experiments by status, the segments,
+        the change requests awaiting the caller's decision, the SDKs seen in
+        the last 24 hours, and for each environment its flags that are on,
+        its running experiments, its SDKs, its SDK keys and its ruleset.
+        Each figure counts what its own list would list, under the
+        permission that list needs; every one of those lists needs
+        `project.read` today, so every figure is present.
+      x-permission: project.read
+      tags: [projects]
+      responses:
+        "200":
+          description: The project's figures.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSummary"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /projects/{project}/me:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -9274,7 +9305,7 @@ components:
       maxLength: 2000
     Project:
       type: object
-      required: [id, key, name, description, member_count, version]
+      required: [id, key, name, description, member_count, flag_count, environment_count, version]
       properties:
         id:
           type: string
@@ -9288,8 +9319,113 @@ components:
         member_count:
           type: integer
           description: How many active members hold a grant in the project.
+        flag_count:
+          type: integer
+          description: How many flags the project has that are not archived, as `GET /projects/{project}/flags` lists them by default.
+        environment_count:
+          type: integer
+          description: How many environments the project has.
         version:
           $ref: "#/components/schemas/Version"
+    ProjectSummary:
+      type: object
+      description: The figures of a project and of each of its environments.
+      required: [flags, experiments, segments, change_requests_awaiting_me, sdks_seen_24h, environments]
+      properties:
+        flags:
+          $ref: "#/components/schemas/FlagCounts"
+        experiments:
+          $ref: "#/components/schemas/ExperimentCounts"
+        segments:
+          type: integer
+          description: How many segments the project has.
+        change_requests_awaiting_me:
+          type: integer
+          description: >-
+            How many change requests `GET /projects/{project}/change-requests?awaiting_my_decision=true`
+            lists for the caller: the open change requests of others, for a
+            member holding `change_request.approve`; 0 for anyone else, a
+            project token included.
+        sdks_seen_24h:
+          $ref: "#/components/schemas/SdksSeen"
+        environments:
+          type: array
+          description: Every environment of the project, in environment order.
+          items:
+            $ref: "#/components/schemas/EnvironmentSummary"
+    FlagCounts:
+      type: object
+      description: The project's flags by lifetime and staleness.
+      required: [total, temporary, stale, archived]
+      properties:
+        total:
+          type: integer
+          description: The flags that are not archived.
+        temporary:
+          type: integer
+          description: The flags that are not archived and whose lifetime is `temporary`.
+        stale:
+          type: integer
+          description: The flags `GET /projects/{project}/stale-flags` lists, judged by the same rules.
+        archived:
+          type: integer
+          description: The archived flags.
+    ExperimentCounts:
+      type: object
+      description: The project's experiments by status.
+      required: [draft, running, stopped, archived]
+      properties:
+        draft:
+          type: integer
+        running:
+          type: integer
+        stopped:
+          type: integer
+        archived:
+          type: integer
+    SdksSeen:
+      type: object
+      description: >-
+        The rows of the SDK inventory last seen in the 24 hours before the
+        request, by the kind of the SDK key they used: one per SDK name and
+        version, platform, app version and SDK key.
+      required: [server, client]
+      properties:
+        server:
+          type: integer
+        client:
+          type: integer
+    EnvironmentSummary:
+      type: object
+      description: The figures of one environment.
+      required: [key, flags_on, experiments_running, sdks_seen_24h, sdk_keys, ruleset_version, last_changed_at]
+      properties:
+        key:
+          $ref: "#/components/schemas/Key"
+        flags_on:
+          type: integer
+          description: The flags that are not archived and whose configuration in the environment is on.
+        experiments_running:
+          type: integer
+          description: >-
+            The running experiments a rule of the environment serves, in a
+            configuration of a flag that is not archived, whether the flag is
+            on or off there, as `state=experiment` lists flags.
+        sdks_seen_24h:
+          $ref: "#/components/schemas/SdksSeen"
+        sdk_keys:
+          type: integer
+          description: The environment's SDK keys accepted now, neither revoked nor past their expiry; a rotated key still in its overlap counts.
+        ruleset_version:
+          type: integer
+          format: int64
+          description: The version of the environment's ruleset now.
+        last_changed_at:
+          type: string
+          format: date-time
+          description: >-
+            When the environment's ruleset last changed; its creation time
+            when it has not changed since the environment was created.
     ProjectList:
       type: object
       required: [items]
@@ -9996,7 +10132,7 @@ components:
             $ref: "#/components/schemas/Permission"
     Environment:
       type: object
-      required: [id, key, name, sort_order, version, protected]
+      required: [id, key, name, sort_order, version, protected, created_at]
       properties:
         id:
           type: string
@@ -10008,6 +10144,10 @@ components:
         sort_order:
           type: integer
           description: Where the environment is listed among its project's, the first created first.
+        created_at:
+          type: string
+          format: date-time
+          description: When the environment was created, with its project for a project's first environments.
         version:
           $ref: "#/components/schemas/Version"
         protected:

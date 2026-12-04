@@ -50,7 +50,7 @@ func (h *UpdateUnitType) Handle(ctx context.Context, cmd UpdateUnitTypeCommand) 
 		if _, err := lockProject(ctx, h.store, cmd.Project); err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		before, err := h.store.UnitTypeByKey(ctx, cmd.Project, cmd.Key, true)
 		if err != nil {
 			return notFound(err, "unit type")

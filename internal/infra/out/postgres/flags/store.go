@@ -250,3 +250,40 @@ func (s *Store) UnarchivedFlags(ctx context.Context, project workspace.ProjectID
 	}
 	return out, nil
 }
+
+// CountArchivedFlags returns how many archived flags project has.
+func (s *Store) CountArchivedFlags(ctx context.Context, project workspace.ProjectID) (int, error) {
+	var n int
+	err := s.db(ctx).QueryRow(ctx, `SELECT count(*) FROM flags WHERE project_id = $1 AND archived_at IS NOT NULL`,
+		project.Bytes()).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("counting archived flags: %w", err)
+	}
+	return n, nil
+}
+
+// UnarchivedFlagCounts returns how many flags that are not archived each of
+// projects has; a project with none is absent.
+func (s *Store) UnarchivedFlagCounts(ctx context.Context, projects []workspace.ProjectID) (map[workspace.ProjectID]int, error) {
+	keys := make([][16]byte, len(projects))
+	for i, p := range projects {
+		keys[i] = p.Bytes()
+	}
+	rows, err := s.db(ctx).Query(ctx, `SELECT project_id, count(*) FROM flags
+		WHERE project_id = ANY($1) AND archived_at IS NULL GROUP BY project_id`, keys)
+	if err != nil {
+		return nil, fmt.Errorf("counting projects' flags: %w", err)
+	}
+	counts := map[workspace.ProjectID]int{}
+	var (
+		project [16]byte
+		n       int
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&project, &n}, func() error {
+		counts[id.FromBytes[workspace.Project](project)] = n
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("counting projects' flags: %w", err)
+	}
+	return counts, nil
+}

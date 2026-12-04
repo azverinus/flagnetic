@@ -114,3 +114,23 @@ func (h *GetAssignment) Handle(ctx context.Context, project workspace.ProjectID,
 	}
 	return e.Assign(unitID), nil
 }
+
+// StatusCounter counts a project's experiments by status.
+type StatusCounter interface {
+	// ExperimentCounts returns how many experiments of project are in each
+	// status; a status with none is absent.
+	ExperimentCounts(ctx context.Context, project workspace.ProjectID) (map[experiments.Status]int, error)
+}
+
+// CountExperiments counts a project's experiments by status.
+type CountExperiments struct{ store StatusCounter }
+
+// NewCountExperiments returns the handler.
+func NewCountExperiments(store StatusCounter) *CountExperiments {
+	return &CountExperiments{store: store}
+}
+
+// Handle returns how many of project's experiments are in each status.
+func (h *CountExperiments) Handle(ctx context.Context, project workspace.ProjectID) (map[experiments.Status]int, error) {
+	return h.store.ExperimentCounts(ctx, project)
+}

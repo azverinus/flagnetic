@@ -77,16 +77,17 @@ func (s *Store) BumpEnvironment(ctx context.Context, environment workspace.Envir
 // version. Each new version is announced on RulesetsChannel in the same
 // statement, which PostgreSQL delivers once the transaction commits and
 // never if it rolls back, with now, so a replica can tell how long the
-// version took to reach an SDK.
+// version took to reach an SDK. now is also kept as when the ruleset last
+// changed.
 func (s *Store) bump(ctx context.Context, where string, arg [16]byte, now time.Time) error {
 	rows, err := s.db(ctx).Query(ctx, `
 		WITH bumped AS (
-			UPDATE environments SET ruleset_version = greatest(ruleset_version + 1, $2)
+			UPDATE environments SET ruleset_version = greatest(ruleset_version + 1, $2), ruleset_changed_at = $5
 			WHERE `+where+`
 			RETURNING id, ruleset_version
 		)
 		SELECT id, ruleset_version, pg_notify($3, id::text || ':' || ruleset_version || ':' || $4::bigint) FROM bumped`,
-		arg, delivery.RulesetVersionFloor(now), RulesetsChannel, now.UnixMilli())
+		arg, delivery.RulesetVersionFloor(now), RulesetsChannel, now.UnixMilli(), now)
 	if err != nil {
 		return fmt.Errorf("bumping ruleset versions: %w", err)
 	}
@@ -136,6 +137,30 @@ func (s *Store) RulesetVersions(ctx context.Context, project workspace.ProjectID
 		out[key] = v
 	}
 	return out, rows.Err()
+}
+
+// RulesetStates returns the ruleset version of every environment of
+// project and when it last changed, which is the environment's creation
+// while its ruleset has not changed since, in environment order.
+func (s *Store) RulesetStates(ctx context.Context, project workspace.ProjectID) ([]appdelivery.RulesetState, error) {
+	rows, err := s.db(ctx).Query(ctx, `SELECT id, key, ruleset_version, coalesce(ruleset_changed_at, created_at)
+		FROM environments WHERE project_id = $1 ORDER BY sort_order, key COLLATE "C"`, project.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("reading ruleset states: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appdelivery.RulesetState, error) {
+		var (
+			environment [16]byte
+			r           appdelivery.RulesetState
+		)
+		scanErr := row.Scan(&environment, &r.Key, &r.Version, &r.ChangedAt)
+		r.Environment, r.ChangedAt = id.FromBytes[workspace.Environment](environment), r.ChangedAt.UTC()
+		return r, scanErr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading ruleset states: %w", err)
+	}
+	return out, nil
 }
 
 // RulesetEnvironment returns the identifier and ruleset version of the

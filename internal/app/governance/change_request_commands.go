@@ -426,6 +426,44 @@ type ChangeRequestFilter struct {
 	Scheduled *bool
 }
 
+// awaiting returns f with AwaitingDecisionOf turned into the states and
+// authors it selects, or none when it selects no change request at all.
+func (f ChangeRequestFilter) awaiting() (_ ChangeRequestFilter, none bool) {
+	by := f.AwaitingDecisionOf
+	if by == nil {
+		return f, false
+	}
+	if !by.MayDecide || by.As.Member == nil || (len(f.States) > 0 && !slices.Contains(f.States, governance.StateOpen)) {
+		return f, true
+	}
+	f.States, f.NotAuthoredBy = []governance.ChangeRequestState{governance.StateOpen}, by.As.Member.String()
+	return f, false
+}
+
+// ChangeRequestCounter counts change requests.
+type ChangeRequestCounter interface {
+	// CountChangeRequests returns how many change requests match f.
+	CountChangeRequests(ctx context.Context, f ChangeRequestFilter) (int, error)
+}
+
+// CountChangeRequests counts a project's change requests.
+type CountChangeRequests struct{ store ChangeRequestCounter }
+
+// NewCountChangeRequests returns the handler.
+func NewCountChangeRequests(store ChangeRequestCounter) *CountChangeRequests {
+	return &CountChangeRequests{store: store}
+}
+
+// Handle returns how many change requests ListChangeRequests lists under f
+// across all its pages.
+func (h *CountChangeRequests) Handle(ctx context.Context, f ChangeRequestFilter) (int, error) {
+	f, none := f.awaiting()
+	if none {
+		return 0, nil
+	}
+	return h.store.CountChangeRequests(ctx, f)
+}
+
 // ChangeRequestPage asks for one page of change requests, newest first.
 type ChangeRequestPage struct {
 	// After is the last change request of the previous page, zero for the
@@ -447,11 +485,9 @@ func NewListChangeRequests(store ChangeRequestReader) *ListChangeRequests {
 // identifier, a change request created meanwhile never shifts a page.
 func (h *ListChangeRequests) Handle(ctx context.Context, f ChangeRequestFilter, p ChangeRequestPage,
 ) ([]governance.ChangeRequest, governance.ChangeRequestID, error) {
-	if by := f.AwaitingDecisionOf; by != nil {
-		if !by.MayDecide || by.As.Member == nil || (len(f.States) > 0 && !slices.Contains(f.States, governance.StateOpen)) {
-			return []governance.ChangeRequest{}, governance.ChangeRequestID{}, nil
-		}
-		f.States, f.NotAuthoredBy = []governance.ChangeRequestState{governance.StateOpen}, by.As.Member.String()
+	f, none := f.awaiting()
+	if none {
+		return []governance.ChangeRequest{}, governance.ChangeRequestID{}, nil
 	}
 	list, err := h.store.ChangeRequests(ctx, f, p.After, p.Limit+1)
 	if err != nil || len(list) <= p.Limit {

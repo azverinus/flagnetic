@@ -5,8 +5,11 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	appgovernance "github.com/azverinus/flagnetic/internal/app/governance"
 	appworkspace "github.com/azverinus/flagnetic/internal/app/workspace"
 	"github.com/azverinus/flagnetic/internal/domain/access"
+	"github.com/azverinus/flagnetic/internal/domain/experiments"
+	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
 )
 
@@ -39,9 +42,11 @@ func (a *api) CreateProject(ctx context.Context, req CreateProjectRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	// A project is created with no grant, so nobody but the instance
-	// admins works in it yet.
-	return CreateProject201JSONResponse{Body: projectOut(p, 0), Headers: CreateProject201ResponseHeaders{ETag: etag(p.Version)}}, nil
+	out, err := a.projectsOut(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return CreateProject201JSONResponse{Body: out[0], Headers: CreateProject201ResponseHeaders{ETag: etag(p.Version)}}, nil
 }
 
 // GetProject answers the project the seam found.
@@ -108,19 +113,74 @@ func (a *api) ListRoles(context.Context, ListRolesRequestObject) (ListRolesRespo
 	return out, nil
 }
 
-// projectsOut answers projects with how many members work in each, counted
-// in one query whatever their number.
+// projectsOut answers projects with how many members work in each, how
+// many flags and how many environments each has, each counted in one query
+// whatever their number.
 func (a *api) projectsOut(ctx context.Context, projects ...workspace.Project) ([]Project, error) {
-	counts, err := a.h.CountProjectMembers.Handle(ctx, each(projects, func(p workspace.Project) workspace.ProjectID { return p.ID }))
+	ids := each(projects, func(p workspace.Project) workspace.ProjectID { return p.ID })
+	members, err := a.h.CountProjectMembers.Handle(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	return each(projects, func(p workspace.Project) Project { return projectOut(p, counts[p.ID]) }), nil
+	flagCounts, err := a.h.CountProjectFlags.Handle(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	environments, err := a.h.CountProjectEnvironments.Handle(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return each(projects, func(p workspace.Project) Project {
+		return Project{
+			Id: openapi_types.UUID(p.ID.Bytes()), Key: p.Key, Name: p.Name, Description: p.Description, MemberCount: members[p.ID],
+			FlagCount: flagCounts[p.ID], EnvironmentCount: environments[p.ID], Version: p.Version,
+		}
+	}), nil
 }
 
-func projectOut(p workspace.Project, members int) Project {
-	return Project{
-		Id: openapi_types.UUID(p.ID.Bytes()), Key: p.Key, Name: p.Name, Description: p.Description, MemberCount: members,
-		Version: p.Version,
+// GetProjectSummary answers the project's figures and each environment's,
+// each counted by the context holding it. Every list a figure stands for
+// needs project.read, which the operation requires, so no figure is left
+// out.
+func (a *api) GetProjectSummary(ctx context.Context, _ GetProjectSummaryRequestObject) (GetProjectSummaryResponseObject, error) {
+	project := projectID(ctx)
+	flagFigures, err := a.h.CountFlagFigures.Handle(ctx, project)
+	if err != nil {
+		return nil, err
 	}
+	statuses, err := a.h.CountExperiments.Handle(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	awaiting, err := a.h.CountChangeRequests.Handle(ctx, appgovernance.ChangeRequestFilter{
+		Project: project, AwaitingDecisionOf: &governance.Taker{As: authorOf(ctx), MayDecide: mayDecide(ctx)},
+	})
+	if err != nil {
+		return nil, err
+	}
+	environments, err := a.h.CountDeliveryFigures.Handle(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	out := GetProjectSummary200JSONResponse{
+		Flags: FlagCounts{
+			Total: flagFigures.Total, Temporary: flagFigures.Temporary, Stale: flagFigures.Stale, Archived: flagFigures.Archived,
+		},
+		Experiments: ExperimentCounts{
+			Draft: statuses[experiments.StatusDraft], Running: statuses[experiments.StatusRunning],
+			Stopped: statuses[experiments.StatusStopped], Archived: statuses[experiments.StatusArchived],
+		},
+		Segments: flagFigures.Segments, ChangeRequestsAwaitingMe: awaiting,
+		Environments: make([]EnvironmentSummary, len(environments)),
+	}
+	for i, e := range environments {
+		seen := SdksSeen{Server: e.SDKsSeen.Server, Client: e.SDKsSeen.Client}
+		out.SdksSeen24h.Server += seen.Server
+		out.SdksSeen24h.Client += seen.Client
+		out.Environments[i] = EnvironmentSummary{
+			Key: e.Key, FlagsOn: flagFigures.On[e.Key], ExperimentsRunning: flagFigures.ExperimentsRunning[e.Key],
+			SdksSeen24h: seen, SdkKeys: e.SDKKeys, RulesetVersion: e.Version, LastChangedAt: e.ChangedAt,
+		}
+	}
+	return out, nil
 }

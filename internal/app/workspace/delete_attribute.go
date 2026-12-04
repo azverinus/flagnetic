@@ -49,7 +49,7 @@ func (h *DeleteAttribute) Handle(ctx context.Context, cmd DeleteAttributeCommand
 		if _, err := lockProject(ctx, h.store, cmd.Project); err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		// A rename takes the project's row before this one, so the version
 		// judged below is the one the last rename committed; the row is
 		// locked as well so it holds still until the deletion.

@@ -51,7 +51,7 @@ func (h *UpdateEnvironment) Handle(ctx context.Context, cmd UpdateEnvironmentCom
 		if _, err := lockProject(ctx, h.store, cmd.Project); err != nil {
 			return err
 		}
-		now := h.rec.clock.Now()
+		now := h.rec.now()
 		before, err := h.store.EnvironmentByKey(ctx, cmd.Project, cmd.Key, false)
 		if err != nil {
 			return notFound(err, "environment")

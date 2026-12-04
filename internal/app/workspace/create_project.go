@@ -40,7 +40,7 @@ type CreateProjectCommand struct {
 // instance admin creates projects, and they hold every permission in every
 // project already.
 func (h *CreateProject) Handle(ctx context.Context, cmd CreateProjectCommand) (workspace.Project, error) {
-	now := h.rec.clock.Now()
+	now := h.rec.now()
 	p, err := workspace.NewProject(id.New[workspace.Project](h.rec.ids), cmd.Key, cmd.Name, cmd.Description, now)
 	if err != nil {
 		return workspace.Project{}, err

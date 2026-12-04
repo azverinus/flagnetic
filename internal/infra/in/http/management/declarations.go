@@ -234,6 +234,7 @@ func valueOf(s *string) string {
 func environmentOut(e workspace.Environment) Environment {
 	return Environment{
 		Id: openapi_types.UUID(e.ID.Bytes()), Key: e.Key, Name: e.Name, SortOrder: e.SortOrder, Version: e.Version, Protected: e.Protected,
+		CreatedAt: e.CreatedAt,
 	}
 }
 

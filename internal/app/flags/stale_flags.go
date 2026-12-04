@@ -83,7 +83,7 @@ func (h *ListStaleFlags) Handle(ctx context.Context, project workspace.ProjectID
 	now := h.d.Clock.Now().UTC()
 	var page []StaleFlag
 	err := h.d.Snapshots.Snapshot(ctx, func(ctx context.Context) error {
-		j, err := h.judge(ctx, project, now)
+		j, err := newStaleJudge(ctx, h.d, project, now)
 		if err != nil {
 			return err
 		}
@@ -130,20 +130,26 @@ type staleJudge struct {
 	lastSummaryDay *time.Time
 	overdue        map[flags.FlagID][]flags.OverdueExperiment
 	owners         map[access.MemberID]bool
+	// running holds the keys of the project's running experiments.
+	running map[string]bool
 }
 
-// judge reads the project's facts at now.
-func (h *ListStaleFlags) judge(ctx context.Context, project workspace.ProjectID, now time.Time) (*staleJudge, error) {
-	j := &staleJudge{project: project, overdue: map[flags.FlagID][]flags.OverdueExperiment{}, owners: map[access.MemberID]bool{}}
+// newStaleJudge reads the project's facts at now.
+func newStaleJudge(ctx context.Context, d StaleDeps, project workspace.ProjectID, now time.Time) (*staleJudge, error) {
+	j := &staleJudge{
+		project: project, overdue: map[flags.FlagID][]flags.OverdueExperiment{}, owners: map[access.MemberID]bool{},
+		running: map[string]bool{},
+	}
 	var err error
-	if j.lastSummaryDay, err = h.d.Summaries.LastSummaryDay(ctx, project); err != nil {
+	if j.lastSummaryDay, err = d.Summaries.LastSummaryDay(ctx, project); err != nil {
 		return nil, err
 	}
-	running, err := h.d.Experiments.RunningExperimentsOf(ctx, project)
+	running, err := d.Experiments.RunningExperimentsOf(ctx, project)
 	if err != nil {
 		return nil, err
 	}
 	for _, e := range running {
+		j.running[e.Key] = true
 		if e.PastExpectedEnd(now) {
 			j.overdue[e.Flag] = append(j.overdue[e.Flag], flags.OverdueExperiment{Key: e.Key, ExpectedEndAt: *e.ExpectedEndAt})
 		}

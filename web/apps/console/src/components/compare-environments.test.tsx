@@ -10,7 +10,15 @@ import { CompareEnvironments } from "./compare-environments";
 beforeAll(() => activateForTests("en"));
 
 const environment = (key: string, name: string, isProtected: boolean) =>
-  ({ id: key, key, name, sort_order: 0, version: 1, protected: isProtected }) satisfies Environment;
+  ({
+    id: key,
+    key,
+    name,
+    sort_order: 0,
+    version: 1,
+    protected: isProtected,
+    created_at: "2026-01-01T00:00:00Z",
+  }) satisfies Environment;
 
 const configuration = (key: string, on: boolean) => ({
   environment: key,

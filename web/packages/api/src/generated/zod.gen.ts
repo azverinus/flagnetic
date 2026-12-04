@@ -392,6 +392,66 @@ export const zName = z.string().min(1).max(200);
 
 export const zDescription = z.string().max(2000);
 
+/**
+ * The project's flags by lifetime and staleness.
+ */
+export const zFlagCounts = z.object({
+  total: z.int(),
+  temporary: z.int(),
+  stale: z.int(),
+  archived: z.int(),
+});
+
+/**
+ * The project's experiments by status.
+ */
+export const zExperimentCounts = z.object({
+  draft: z.int(),
+  running: z.int(),
+  stopped: z.int(),
+  archived: z.int(),
+});
+
+/**
+ * The rows of the SDK inventory last seen in the 24 hours before the request, by the kind of the SDK key they used: one per SDK name and version, platform, app version and SDK key.
+ */
+export const zSdksSeen = z.object({
+  server: z.int(),
+  client: z.int(),
+});
+
+/**
+ * The figures of one environment.
+ */
+export const zEnvironmentSummary = z.object({
+  key: zKey,
+  flags_on: z.int(),
+  experiments_running: z.int(),
+  sdks_seen_24h: zSdksSeen,
+  sdk_keys: z.int(),
+  ruleset_version: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  last_changed_at: z.iso.datetime(),
+});
+
+/**
+ * The figures of a project and of each of its environments.
+ */
+export const zProjectSummary = z.object({
+  flags: zFlagCounts,
+  experiments: zExperimentCounts,
+  segments: z.int(),
+  change_requests_awaiting_me: z.int(),
+  sdks_seen_24h: zSdksSeen,
+  environments: z.array(zEnvironmentSummary),
+});
+
 export const zProjectCreate = z.object({
   key: zKey,
   name: zName,
@@ -997,6 +1057,8 @@ export const zProject = z.object({
   name: zName,
   description: zDescription,
   member_count: z.int(),
+  flag_count: z.int(),
+  environment_count: z.int(),
   version: zVersion,
 });
 
@@ -1009,6 +1071,7 @@ export const zEnvironment = z.object({
   key: zKey,
   name: zName,
   sort_order: z.int(),
+  created_at: z.iso.datetime(),
   version: zVersion,
   protected: z.boolean(),
 });
@@ -3470,6 +3533,15 @@ export const zUpdateProjectPath = z.object({
  * The project as changed.
  */
 export const zUpdateProjectResponse = zProject;
+
+export const zGetProjectSummaryPath = z.object({
+  project: z.string(),
+});
+
+/**
+ * The project's figures.
+ */
+export const zGetProjectSummaryResponse = zProjectSummary;
 
 export const zGetProjectMePath = z.object({
   project: z.string(),

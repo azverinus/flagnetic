@@ -60,7 +60,7 @@ type CreateUnitTypeCommand struct {
 
 // Handle declares the unit type.
 func (h *CreateUnitType) Handle(ctx context.Context, cmd CreateUnitTypeCommand) (workspace.UnitType, error) {
-	now := h.rec.clock.Now()
+	now := h.rec.now()
 	u, err := workspace.NewUnitType(id.New[workspace.UnitType](h.rec.ids), cmd.Project, cmd.Key, cmd.Name, cmd.Description, now)
 	if err != nil {
 		return workspace.UnitType{}, err

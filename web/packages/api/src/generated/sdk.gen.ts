@@ -268,6 +268,9 @@ import type {
   GetProjectMeErrors,
   GetProjectMeResponses,
   GetProjectResponses,
+  GetProjectSummaryData,
+  GetProjectSummaryErrors,
+  GetProjectSummaryResponses,
   GetSegmentData,
   GetSegmentErrors,
   GetSegmentResponses,
@@ -1473,6 +1476,38 @@ export const updateProject = <ThrowOnError extends boolean = false>(
       ...options.headers,
     },
   });
+
+/**
+ * The project's figures
+ *
+ * Counts across the project and each of its environments, read in a
+ * bounded number of queries whatever the number of flags: the flags
+ * by lifetime and staleness, the experiments by status, the segments,
+ * the change requests awaiting the caller's decision, the SDKs seen in
+ * the last 24 hours, and for each environment its flags that are on,
+ * its running experiments, its SDKs, its SDK keys and its ruleset.
+ * Each figure counts what its own list would list, under the
+ * permission that list needs; every one of those lists needs
+ * `project.read` today, so every figure is present.
+ *
+ */
+export const getProjectSummary = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectSummaryData, ThrowOnError>,
+): RequestResult<GetProjectSummaryResponses, GetProjectSummaryErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetProjectSummaryResponses, GetProjectSummaryErrors, ThrowOnError>(
+    {
+      security: [
+        { scheme: "bearer", type: "http" },
+        {
+          in: "cookie",
+          name: "flagnetic_session",
+          type: "apiKey",
+        },
+      ],
+      url: "/projects/{project}/summary",
+      ...options,
+    },
+  );
 
 /**
  * What the caller holds in a project

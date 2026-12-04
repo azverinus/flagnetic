@@ -112,7 +112,15 @@ type Handlers struct {
 	ListProjects  *appworkspace.ListProjects
 	CreateProject *appworkspace.CreateProject
 	UpdateProject *appworkspace.UpdateProject
-	DeleteProject *appworkspace.DeleteProject
+	// CountProjectEnvironments, CountProjectFlags and the counts after them
+	// answer the figures of a project, each from the context holding them.
+	CountProjectEnvironments *appworkspace.CountProjectEnvironments
+	CountProjectFlags        *appflags.CountProjectFlags
+	CountFlagFigures         *appflags.CountFlagFigures
+	CountExperiments         *appexperiments.CountExperiments
+	CountChangeRequests      *appgovernance.CountChangeRequests
+	CountDeliveryFigures     *appdelivery.CountDeliveryFigures
+	DeleteProject            *appworkspace.DeleteProject
 
 	ListEnvironments         *appworkspace.List[workspace.Environment]
 	GetEnvironment           *appworkspace.Get[workspace.Environment]

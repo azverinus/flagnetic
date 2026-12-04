@@ -141,7 +141,7 @@ func (i *Importer) UpdateAttribute(ctx context.Context, project workspace.Projec
 // standard attributes: the document adds the rest. A key in use is
 // already_exists.
 func (i *Importer) CreateProject(ctx context.Context, key, name, description string, req governance.Request) (workspace.Project, error) {
-	now := i.rec.clock.Now()
+	now := i.rec.now()
 	p, err := workspace.NewProject(id.New[workspace.Project](i.rec.ids), key, name, description, now)
 	if err != nil {
 		return workspace.Project{}, err
@@ -168,7 +168,7 @@ func (i *Importer) CreateProject(ctx context.Context, key, name, description str
 func (i *Importer) CreateEnvironment(ctx context.Context, project workspace.ProjectID, key, name string, protected bool,
 	sortOrder int, by *access.MemberID, req governance.Request,
 ) (workspace.Environment, error) {
-	now := i.rec.clock.Now()
+	now := i.rec.now()
 	e, err := workspace.NewEnvironment(id.New[workspace.Environment](i.rec.ids), project, key, name, sortOrder, now)
 	if err != nil {
 		return workspace.Environment{}, err
@@ -200,7 +200,7 @@ func (i *Importer) CreateEnvironment(ctx context.Context, project workspace.Proj
 func (i *Importer) CreateUnitType(ctx context.Context, project workspace.ProjectID, key, name, description string,
 	req governance.Request,
 ) (workspace.UnitType, error) {
-	now := i.rec.clock.Now()
+	now := i.rec.now()
 	u, err := workspace.NewUnitType(id.New[workspace.UnitType](i.rec.ids), project, key, name, description, now)
 	if err != nil {
 		return workspace.UnitType{}, err
@@ -222,7 +222,7 @@ func (i *Importer) CreateUnitType(ctx context.Context, project workspace.Project
 func (i *Importer) CreateAttribute(ctx context.Context, project workspace.ProjectID, key, name, description string,
 	typ workspace.AttributeType, req governance.Request,
 ) (workspace.Attribute, error) {
-	now := i.rec.clock.Now()
+	now := i.rec.now()
 	a, err := workspace.NewAttribute(id.New[workspace.Attribute](i.rec.ids), project, key, name, description, typ, now)
 	if err != nil {
 		return workspace.Attribute{}, err

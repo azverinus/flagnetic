@@ -183,7 +183,7 @@ func TestProjectKeyIsImmutableAndNameIsEditable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := management.Project{Id: created.Id, Key: key, Name: name, Description: description, Version: 2}
+	want := management.Project{Id: created.Id, Key: key, Name: name, Description: description, EnvironmentCount: 3, Version: 2}
 	if res.JSON200 == nil || *res.JSON200 != want {
 		t.Fatalf("PATCH = %d %s, want %+v", res.StatusCode(), res.Body, want)
 	}
