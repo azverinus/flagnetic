@@ -600,6 +600,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		CreateEnvironment:        appworkspace.NewCreateEnvironment(tx, ws, appflags.NewConfigureEnvironment(flagStore), rec),
 		UpdateEnvironment:        appworkspace.NewUpdateEnvironment(tx, ws, rec),
 		SetEnvironmentProtection: appworkspace.NewSetEnvironmentProtection(tx, ws, rulesets, rec),
+		ReorderEnvironments:      appworkspace.NewReorderEnvironments(tx, ws, rec),
 		DeleteEnvironment:        appworkspace.NewDeleteEnvironment(tx, ws, rec),
 
 		ListUnitTypes:  appworkspace.NewListUnitTypes(tx, ws, declarationUsages),

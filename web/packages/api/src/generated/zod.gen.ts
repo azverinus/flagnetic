@@ -887,6 +887,10 @@ export const zProjectMe = z.object({
   permissions: z.array(zPermission),
 });
 
+export const zEnvironmentOrder = z.object({
+  keys: z.array(zKey).min(1).max(20),
+});
+
 export const zEnvironmentCreate = z.object({
   key: zKey,
   name: zName,
@@ -3672,6 +3676,17 @@ export const zCreateEnvironmentPath = z.object({
  * Created.
  */
 export const zCreateEnvironmentResponse = zEnvironment;
+
+export const zReorderEnvironmentsBody = zEnvironmentOrder;
+
+export const zReorderEnvironmentsPath = z.object({
+  project: z.string(),
+});
+
+/**
+ * The environments, in the new order.
+ */
+export const zReorderEnvironmentsResponse = zEnvironmentList;
 
 export const zDeleteEnvironmentHeaders = z.object({
   "If-Match": z.string().optional(),

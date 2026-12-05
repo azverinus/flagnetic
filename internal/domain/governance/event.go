@@ -410,6 +410,7 @@ var entryOnlyActions = []string{
 	"environment.protected",
 	"environment.unprotected",
 	"environment.updated",
+	"environments.reordered",
 	"experiment.alert_acknowledged",
 	"experiment.cloned",
 	"experiment.created",

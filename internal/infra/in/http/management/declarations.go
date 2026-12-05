@@ -75,6 +75,17 @@ func (a *api) SetEnvironmentProtection(ctx context.Context, req SetEnvironmentPr
 	}, nil
 }
 
+// ReorderEnvironments puts the project's environments in the order given.
+func (a *api) ReorderEnvironments(ctx context.Context, req ReorderEnvironmentsRequestObject) (ReorderEnvironmentsResponseObject, error) {
+	envs, err := a.h.ReorderEnvironments.Handle(ctx, appworkspace.ReorderEnvironmentsCommand{
+		Project: projectID(ctx), Keys: req.Body.Keys, Request: requestOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ReorderEnvironments200JSONResponse{Items: each(envs, environmentOut)}, nil
+}
+
 // DeleteEnvironment deletes an environment.
 func (a *api) DeleteEnvironment(ctx context.Context, req DeleteEnvironmentRequestObject) (DeleteEnvironmentResponseObject, error) {
 	expected, err := ifMatch(req.Params.IfMatch)

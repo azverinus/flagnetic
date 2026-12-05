@@ -469,6 +469,9 @@ import type {
   RemoveMyPasswordData,
   RemoveMyPasswordErrors,
   RemoveMyPasswordResponses,
+  ReorderEnvironmentsData,
+  ReorderEnvironmentsErrors,
+  ReorderEnvironmentsResponses,
   ReplaceAuthProviderGroupMappingsData,
   ReplaceAuthProviderGroupMappingsErrors,
   ReplaceAuthProviderGroupMappingsResponses,
@@ -1796,6 +1799,35 @@ export const createEnvironment = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/projects/{project}/environments",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Put the project's environments in order
+ *
+ * Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+ */
+export const reorderEnvironments = <ThrowOnError extends boolean = false>(
+  options: Options<ReorderEnvironmentsData, ThrowOnError>,
+): RequestResult<ReorderEnvironmentsResponses, ReorderEnvironmentsErrors, ThrowOnError> =>
+  (options.client ?? client).put<
+    ReorderEnvironmentsResponses,
+    ReorderEnvironmentsErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/projects/{project}/environments/order",
     ...options,
     headers: {
       "Content-Type": "application/json",

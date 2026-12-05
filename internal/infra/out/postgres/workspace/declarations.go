@@ -163,6 +163,22 @@ func (s *Store) UpdateEnvironment(ctx context.Context, e workspace.Environment) 
 	return err
 }
 
+// SetSortOrders stores the sort order of each of envs in one statement.
+func (s *Store) SetSortOrders(ctx context.Context, envs []workspace.Environment) error {
+	ids, orders := make([][16]byte, len(envs)), make([]int32, len(envs))
+	for i, e := range envs {
+		ids[i], orders[i] = e.ID.Bytes(), int32(e.SortOrder) //nolint:gosec // a project has at most 20 environments
+	}
+	_, err := s.db(ctx).Exec(ctx, `
+		UPDATE environments e SET sort_order = o.sort_order
+		FROM unnest($1::uuid[], $2::integer[]) AS o (id, sort_order)
+		WHERE e.id = o.id`, ids, orders)
+	if err != nil {
+		return fmt.Errorf("ordering environments: %w", err)
+	}
+	return nil
+}
+
 // DeleteEnvironment deletes the environment.
 func (s *Store) DeleteEnvironment(ctx context.Context, environment workspace.EnvironmentID) error {
 	_, err := s.db(ctx).Exec(ctx, `DELETE FROM environments WHERE id = $1`, environment.Bytes())
