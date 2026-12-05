@@ -2635,7 +2635,7 @@ msgstr "Копировать ключ"
 
 #: src/components/webhook-delivery-sheet.tsx
 msgid "Copy payload"
-msgstr "Копировать тело"
+msgstr "Копировать тело запроса"
 
 #: src/components/experiment-assignment.tsx
 msgid "Copy query"

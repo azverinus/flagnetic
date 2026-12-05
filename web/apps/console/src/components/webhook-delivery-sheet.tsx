@@ -2,6 +2,7 @@ import type { WebhookDelivery } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon } from "lucide-react";
+import { useId } from "react";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
@@ -16,10 +17,10 @@ import { type WebhookScope, deliveryQuery } from "@/lib/webhooks";
 /**
  * One delivery beside the log: the event it carries, where it stands,
  * every call made to the receiver, with what the receiver answered, and
- * the body sent. The log's own row shows at once when the log lists it;
- * the delivery is read by its identifier all the same, since only a
- * delivery read alone carries its body, and so an address naming an older
- * one still opens it.
+ * the body sent. The log's own row shows when the log lists it, at once and
+ * as the log refreshes it while the delivery is pending; the delivery is
+ * read by its identifier all the same, since only a delivery read alone
+ * carries its body, and so an address naming an older one still opens it.
  */
 export function WebhookDeliverySheet({
   scope,
@@ -40,7 +41,12 @@ export function WebhookDeliverySheet({
 }) {
   const { i18n, t } = useLingui();
   const read = useQuery(deliveryQuery(scope, webhook, id));
-  const delivery = read.data ?? listed;
+  // The log's row wins: the log polls while a delivery is pending, and the
+  // read alone is not refetched, so its status and attempts would stand
+  // still while the row behind the sheet moves on.
+  const delivery = listed ?? read.data;
+  const payload = read.data?.payload;
+  const payloadHeading = useId();
   return (
     <Sheet
       open
@@ -131,20 +137,21 @@ export function WebhookDeliverySheet({
           </section>
           <section className="flex min-w-0 flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 id="payload" className="text-sm font-medium">
+              <h3 id={payloadHeading} className="text-sm font-medium">
                 <Trans>Payload</Trans>
               </h3>
-              {read.data?.payload ? <CopyPayload payload={read.data.payload} /> : null}
+              {payload ? <CopyPayload payload={payload} /> : null}
             </div>
-            {read.data?.payload ? (
+            {payload ? (
               // Focusable, so a keyboard scrolls a body longer or wider
               // than the sheet.
               <pre
-                aria-labelledby="payload"
+                role="region"
+                aria-labelledby={payloadHeading}
                 tabIndex={0}
                 className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs"
               >
-                {formatPayload(read.data.payload)}
+                {formatPayload(payload)}
               </pre>
             ) : read.isError ? (
               <QueryError error={read.error} onRetry={() => void read.refetch()} />

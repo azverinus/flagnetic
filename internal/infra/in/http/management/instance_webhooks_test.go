@@ -284,9 +284,15 @@ func TestAnInstanceSubscriptionReceivesTheEntriesThatNameNoProject(t *testing.T)
 	if again.JSON202 == nil || again.JSON202.EventId != log[0].EventId || again.JSON202.Id == log[0].Id {
 		t.Fatalf("redeliver = %d: %s", again.StatusCode(), again.Body)
 	}
+	if again.JSON202.Payload != nil {
+		t.Errorf("the redelivery answers payload %s, want none", *again.JSON202.Payload)
+	}
 	pinged := do(admin.TestInstanceWebhookWithResponse(t.Context(), created.Id))
 	if pinged.JSON202 == nil || pinged.JSON202.EventType != "ping" {
 		t.Fatalf("ping = %d: %s", pinged.StatusCode(), pinged.Body)
+	}
+	if pinged.JSON202.Payload != nil {
+		t.Errorf("the ping answers payload %s, want none", *pinged.JSON202.Payload)
 	}
 	deliver(t, srv)
 	var pings int

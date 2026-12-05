@@ -182,6 +182,40 @@ describe("a webhook's delivery log", () => {
     expect(await navigator.clipboard.readText()).toBe(formatted);
   });
 
+  it("keeps the log's row, which the log refreshes, and takes only the body from the read alone", async () => {
+    const payload = { id: retrying.event_id, type: "ping" };
+    const delivered: WebhookDelivery = {
+      ...retrying,
+      status: "succeeded",
+      next_attempt_at: null,
+      attempts: [
+        ...retrying.attempts,
+        {
+          n: 2,
+          at: "2026-10-26T09:05:11Z",
+          status_code: 200,
+          latency_ms: 40,
+          response_snippet: "received",
+          error: null,
+        },
+      ],
+    };
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [delivered], next_cursor: null } },
+      // A read alone that predates the log's latest refresh.
+      [`GET ${log}/${retrying.id}`]: { status: 200, body: { ...retrying, payload } },
+    });
+    renderLog({ delivery: retrying.id });
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    const body = await within(sheet).findByLabelText("Payload");
+    expect(body.textContent).toBe(JSON.stringify(payload, null, 2));
+    expect(within(sheet).getByRole("listitem", { name: "Attempt 2" })).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("Succeeded");
+    expect(sheet).not.toHaveTextContent("Pending");
+  });
+
   it("shows the log's row while the body is read, and says when it cannot be", async () => {
     fakeServer({
       "GET /webhook-event-types": { status: 200, body: catalogue },
