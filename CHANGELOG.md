@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.8.0](https://github.com/azverinus/flagnetic/compare/v0.7.0...v0.8.0) (2026-12-05)
+
+
+### Features
+
+* **api:** a webhook delivery read alone carries its payload ([#481](https://github.com/azverinus/flagnetic/issues/481)) ([ead17f0](https://github.com/azverinus/flagnetic/commit/ead17f0017a55229d42821460e9290f95e6a15fe))
+* **api:** accept several values for each list filter facet ([#461](https://github.com/azverinus/flagnetic/issues/461)) ([f90fa20](https://github.com/azverinus/flagnetic/commit/f90fa20f4293fa8c55584d4d1890651917081ca5))
+* **api:** add the project summary and counts on projects and environments ([#470](https://github.com/azverinus/flagnetic/issues/470)) ([756303f](https://github.com/azverinus/flagnetic/commit/756303f809e6827353966f1bc374152c62ae6064))
+* **api:** put a project's environments in order, by drag or keyboard ([#482](https://github.com/azverinus/flagnetic/issues/482)) ([fee0021](https://github.com/azverinus/flagnetic/commit/fee0021abc5dd712f4140406beac5cbf0b232524))
+* **api:** totals, stale flags and experiment holdings on the lists ([#474](https://github.com/azverinus/flagnetic/issues/474)) ([3f87b45](https://github.com/azverinus/flagnetic/commit/3f87b45d9e4fff8eab66a011587a1835dd0ccff2))
+* **api:** usage by kind, rules naming a segment, revoking one member session ([#476](https://github.com/azverinus/flagnetic/issues/476)) ([888c553](https://github.com/azverinus/flagnetic/commit/888c553bafa83faf0811a1ae01cbf83db2e723fd))
+* **audit:** list and download the audit entries of no project ([#473](https://github.com/azverinus/flagnetic/issues/473)) ([34459f1](https://github.com/azverinus/flagnetic/commit/34459f120c2841d14409dde5f67c2f67220520f9))
+* **console:** audit logs filter from the toolbar, event volume gets views ([#466](https://github.com/azverinus/flagnetic/issues/466)) ([cdd36e6](https://github.com/azverinus/flagnetic/commit/cdd36e679b750c4765abfd236ea3f5dab1b2039e))
+* **console:** change requests filter from the toolbar and lead with their changes ([#469](https://github.com/azverinus/flagnetic/issues/469)) ([87a85d8](https://github.com/azverinus/flagnetic/commit/87a85d834a15bbec2d9c506ae908522264666896))
+* **console:** environment page with route tabs and the environments' counts ([#480](https://github.com/azverinus/flagnetic/issues/480)) ([0daea8f](https://github.com/azverinus/flagnetic/commit/0daea8fa395e03c5d7f318bedb7e8a52b5dbdd6a))
+* **console:** experiments list with views and facets, experiment page tabs ([#479](https://github.com/azverinus/flagnetic/issues/479)) ([96a33a9](https://github.com/azverinus/flagnetic/commit/96a33a9f05716abe25cf5a5f1fba079962482f7c))
+* **console:** flag page with a header and route tabs ([#475](https://github.com/azverinus/flagnetic/issues/475)) ([7aa1f92](https://github.com/azverinus/flagnetic/commit/7aa1f92ad7b6084a1e923956abb5e063c5bd1a1c))
+* **console:** flags list in one environment with views and facets ([#478](https://github.com/azverinus/flagnetic/issues/478)) ([10c640a](https://github.com/azverinus/flagnetic/commit/10c640a1f260c28f6882c45be1f05ae73b8ff8b0))
+* **console:** instance members with a Status facet and member tabs ([#467](https://github.com/azverinus/flagnetic/issues/467)) ([80771e9](https://github.com/azverinus/flagnetic/commit/80771e9e2f0bb37b3396486df349089fd6b3967d))
+* **console:** kit for environments and leaving unsaved work ([#472](https://github.com/azverinus/flagnetic/issues/472)) ([ca7c582](https://github.com/azverinus/flagnetic/commit/ca7c582a7de89869e26535cbaf016d5d41fec466))
+* **console:** kit for list filters, dialogs and object pages ([#460](https://github.com/azverinus/flagnetic/issues/460)) ([61fcdaf](https://github.com/azverinus/flagnetic/commit/61fcdafdee158dfcc3138376d1a6fc50334d1a1a))
+* **console:** monochrome theme, floating sidebar and folding nav groups ([#458](https://github.com/azverinus/flagnetic/issues/458)) ([6e744d1](https://github.com/azverinus/flagnetic/commit/6e744d1638013a94e60f304d7c1a8519fbc71bcf))
+* **console:** overview dashboard from the project summary, projects as cards ([#471](https://github.com/azverinus/flagnetic/issues/471)) ([06976a0](https://github.com/azverinus/flagnetic/commit/06976a011fa1d026cbb19bd12d891ffaf2f215fd))
+* **console:** personal settings tabs and import with Firebase on its own page ([#462](https://github.com/azverinus/flagnetic/issues/462)) ([62de765](https://github.com/azverinus/flagnetic/commit/62de76569fbdaebe387616b052b8252c065440b2))
+* **console:** project settings screens with row menus and route tabs ([#465](https://github.com/azverinus/flagnetic/issues/465)) ([fba8007](https://github.com/azverinus/flagnetic/commit/fba8007f21242fa6770beccc944b5d5dfb39d22c))
+* **console:** restyle the instance's auth settings, SCIM tokens and mail ([#463](https://github.com/azverinus/flagnetic/issues/463)) ([2c45f0e](https://github.com/azverinus/flagnetic/commit/2c45f0eebceafd5bd82874c31aa36d4159bb5752))
+* **console:** segment pages with Definition, Used by and History tabs ([#464](https://github.com/azverinus/flagnetic/issues/464)) ([94ed007](https://github.com/azverinus/flagnetic/commit/94ed007bfb23d53902c76547f61617644d961d07))
+* **console:** split sign-in screen with provider kind icons ([#459](https://github.com/azverinus/flagnetic/issues/459)) ([e59018c](https://github.com/azverinus/flagnetic/commit/e59018c94f1662be8bef96ef47ce94be2ce2caff))
+* **console:** targeting draft with a pinned environment bar and tester sheet ([#477](https://github.com/azverinus/flagnetic/issues/477)) ([17442b9](https://github.com/azverinus/flagnetic/commit/17442b9a00dcb6c2a375b8ce564778581674d830))
+* **console:** webhook and sink pages with route tabs and a create sink dialog ([#468](https://github.com/azverinus/flagnetic/issues/468)) ([ef48df6](https://github.com/azverinus/flagnetic/commit/ef48df6d9ec95095c6cbfba0f88efbe714867e15))
+
+
+### Bug Fixes
+
+* **postgres:** rebuild a concurrent index whose migration failed ([#451](https://github.com/azverinus/flagnetic/issues/451)) ([22ab67c](https://github.com/azverinus/flagnetic/commit/22ab67ca0d16f8dfca72e1b34bf7512a7db6f5d6))
+
+
+### Dependencies
+
+* **console:** Bump lucide-react from 1.82.0 to 1.83.0 in /web in the console group ([#457](https://github.com/azverinus/flagnetic/issues/457)) ([3bb23c1](https://github.com/azverinus/flagnetic/commit/3bb23c1d989498e7544b6ad108782375ebf4c192))
+* **console:** Bump the console group in /web with 11 updates ([#450](https://github.com/azverinus/flagnetic/issues/450)) ([f811bfc](https://github.com/azverinus/flagnetic/commit/f811bfca71a7d0f10f562aa3223daa2d2ce72936))
+* **console:** Bump the console group in /web with 9 updates ([#439](https://github.com/azverinus/flagnetic/issues/439)) ([f22567c](https://github.com/azverinus/flagnetic/commit/f22567cebbfeada575466e9e2cce169bd45d0e4d))
+* **console:** require a cross-spawn without the command injection ([#455](https://github.com/azverinus/flagnetic/issues/455)) ([cfbb6e7](https://github.com/azverinus/flagnetic/commit/cfbb6e76b39a4e914c1eced3030e7ccace6c1412))
+
 ## [0.7.0](https://github.com/azverinus/flagnetic/compare/v0.6.0...v0.7.0) (2026-11-22)
 
 
