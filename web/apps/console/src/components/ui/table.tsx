@@ -6,7 +6,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
@@ -40,6 +40,11 @@ export type TableProps<T extends RowData> = {
    * the API's; a header offers to change it through `SortHeader`.
    */
   sorted?: { column: string; direction: "ascending" | "descending" };
+  /**
+   * What a row's element carries besides the table's own, such as the
+   * handlers that make it a drop target, and a class marking its state.
+   */
+  rowProps?: (row: T, index: number) => HTMLAttributes<HTMLTableRowElement>;
   className?: string;
 };
 
@@ -88,6 +93,7 @@ export function Table<T extends RowData>({
   empty,
   getRowId,
   sorted,
+  rowProps,
   className,
 }: TableProps<T>) {
   const table = useTable({
@@ -178,21 +184,28 @@ export function Table<T extends RowData>({
               </td>
             </tr>
           ) : (
-            table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="group/row border-b bg-card hover:bg-raised">
-                {row.getAllCells().map((cell, index) => (
-                  <td key={cell.id} className={cn("h-11 px-3 py-2 align-middle", sticky(index))}>
-                    {heldWidth(index) ? (
-                      <div className={cn("min-w-0", heldWidth(index))}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </div>
-                    ) : (
-                      flexRender(cell.column.columnDef.cell, cell.getContext())
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))
+            table.getRowModel().rows.map((row) => {
+              const extra = rowProps?.(row.original, row.index) ?? {};
+              return (
+                <tr
+                  key={row.id}
+                  {...extra}
+                  className={cn("group/row border-b bg-card hover:bg-raised", extra.className)}
+                >
+                  {row.getAllCells().map((cell, index) => (
+                    <td key={cell.id} className={cn("h-11 px-3 py-2 align-middle", sticky(index))}>
+                      {heldWidth(index) ? (
+                        <div className={cn("min-w-0", heldWidth(index))}>
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </div>
+                      ) : (
+                        flexRender(cell.column.columnDef.cell, cell.getContext())
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })
           )}
         </tbody>
       </table>

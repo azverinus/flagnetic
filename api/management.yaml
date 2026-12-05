@@ -1506,6 +1506,51 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Invalid"
+  /projects/{project}/environments/order:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    put:
+      operationId: reorderEnvironments
+      summary: Put the project's environments in order
+      description: >-
+        Lists the project's environments in the order of `keys`, which names
+        every environment of the project exactly once; every list of
+        environments follows that order. The order is written in one
+        transaction and recorded in the audit log as
+        `environments.reordered`, the project's keys before and after. An
+        order the project already has writes and records nothing. No
+        environment's `version` moves, since the order belongs to the
+        project, so an edit of an environment under `If-Match` is not
+        refused by a reorder. A key the project does not have is refused
+        with `unknown_environment`, a key given twice with
+        `duplicate_environment`, both at `/keys/{i}`, and an environment
+        left out with `missing_environment` at `/keys`, naming it in
+        `params.key`; all under `invalid_environment_order`.
+      x-permission: environment.manage
+      tags: [environments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvironmentOrder"
+      responses:
+        "200":
+          description: The environments, in the new order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvironmentList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
   /projects/{project}/environments/{environment}:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -10272,7 +10317,10 @@ components:
           $ref: "#/components/schemas/Name"
         sort_order:
           type: integer
-          description: Where the environment is listed among its project's, the first created first.
+          description: >-
+            Where the environment is listed among its project's: the first
+            created first, until `PUT …/environments/order` puts them in
+            another order.
         created_at:
           type: string
           format: date-time
@@ -10294,6 +10342,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Environment"
+    EnvironmentOrder:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          description: Every environment of the project, by key, each once, first listed first.
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/Key"
     EnvironmentCreate:
       type: object
       required: [key, name]

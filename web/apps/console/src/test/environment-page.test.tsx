@@ -6,7 +6,7 @@ import type {
   Project,
   ProjectSummary,
 } from "@flagnetic/api";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -622,6 +622,150 @@ describe("the environments screen", () => {
 
     expect(await screen.findByText("QA 8 is created.")).toBeVisible();
     expect(server.requests.some((request) => request.method === "PUT")).toBe(false);
+  });
+
+  /** The keys of the rows the table lists, in its order. */
+  const listedKeys = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getByRole("link").getAttribute("href")!.split("/").pop());
+
+  /** A drag's data as a browser carries it from the handle to the row dropped on. */
+  function dataTransfer() {
+    const data = new Map<string, string>();
+    return {
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+      get types() {
+        return [...data.keys()];
+      },
+      effectAllowed: "",
+      dropEffect: "",
+    };
+  }
+
+  it("says the order here is the order everywhere", async () => {
+    fakeServer(shell());
+    await renderRoute(list);
+
+    expect(
+      await screen.findByText("The order here is the order everywhere in the console."),
+    ).toBeVisible();
+  });
+
+  it("moves an environment down from its menu, saving the order at once", async () => {
+    let order = environments;
+    const server = fakeServer(
+      shell({
+        "GET /projects/checkout/environments": () => reply({ items: order }),
+        "PUT /projects/checkout/environments/order": async (request: Request) => {
+          const { keys } = (await request.json()) as { keys: string[] };
+          order = keys.map((key) => environments.find((each) => each.key === key)!);
+          return reply({ items: order });
+        },
+      }),
+    );
+    await renderRoute(list);
+    const user = userEvent.setup();
+    const table = await screen.findByRole("table", { name: "Environments" });
+    await within(table).findByRole("link", { name: "Staging" });
+
+    await user.click(screen.getByRole("button", { name: "Actions for staging" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move staging down" }));
+
+    await waitFor(() => expect(listedKeys(table)).toEqual(["production", "staging"]));
+    const put = server.requests.find((request) => request.method === "PUT")!;
+    expect(put.url).toMatch(/\/projects\/checkout\/environments\/order$/);
+    expect(await put.json()).toEqual({ keys: ["production", "staging"] });
+  });
+
+  it("offers no move past either end, saying why", async () => {
+    fakeServer(shell());
+    await renderRoute(list);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Actions for staging" }));
+    const up = await screen.findByRole("menuitem", { name: "Move staging up" });
+    expect(up).toHaveAttribute("aria-disabled", "true");
+    expect(up).toHaveAccessibleDescription("It is already first.");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Actions for production" }));
+    const down = await screen.findByRole("menuitem", { name: "Move production down" });
+    expect(down).toHaveAttribute("aria-disabled", "true");
+    expect(down).toHaveAccessibleDescription("It is already last.");
+  });
+
+  it("puts a dragged environment where it is dropped", async () => {
+    let order = environments;
+    const server = fakeServer(
+      shell({
+        "GET /projects/checkout/environments": () => reply({ items: order }),
+        "PUT /projects/checkout/environments/order": () => {
+          order = [production, staging];
+          return reply({ items: order });
+        },
+      }),
+    );
+    await renderRoute(list);
+    const table = await screen.findByRole("table", { name: "Environments" });
+    const handle = await within(table).findByRole("button", { name: "Drag production" });
+    const target = within(table).getByRole("row", { name: /Staging/ });
+
+    const carried = dataTransfer();
+    fireEvent.dragStart(handle, { dataTransfer: carried });
+    fireEvent.dragOver(target, { dataTransfer: carried });
+    fireEvent.drop(target, { dataTransfer: carried });
+
+    await waitFor(() => expect(listedKeys(table)).toEqual(["production", "staging"]));
+    const put = await waitFor(() => {
+      const found = server.requests.find((request) => request.method === "PUT");
+      expect(found).toBeDefined();
+      return found!;
+    });
+    expect(await put.json()).toEqual({ keys: ["production", "staging"] });
+  });
+
+  it("puts the order back and says why when it is refused", async () => {
+    let reads = 0;
+    fakeServer(
+      shell({
+        "GET /projects/checkout/environments": () => {
+          reads += 1;
+          return reply({ items: environments });
+        },
+        "PUT /projects/checkout/environments/order": problem(422, "invalid_environment_order", {
+          errors: [
+            { pointer: "/keys", code: "missing_environment", detail: "", params: { key: "qa" } },
+          ],
+        }),
+      }),
+    );
+    await renderRoute(list);
+    const user = userEvent.setup();
+    const table = await screen.findByRole("table", { name: "Environments" });
+    await within(table).findByRole("link", { name: "Staging" });
+    const before = reads;
+
+    await user.click(screen.getByRole("button", { name: "Actions for staging" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move staging down" }));
+
+    expect(
+      await screen.findByText(
+        "The order could not be saved: The project's environments changed meanwhile. The list is read again: put them in order once more.",
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+    await waitFor(() => expect(listedKeys(table)).toEqual(["staging", "production"]));
+  });
+
+  it("offers no reordering to whoever may not manage environments", async () => {
+    fakeServer(shell({}, ["project.read"]));
+    await renderRoute(list);
+
+    const table = await screen.findByRole("table", { name: "Environments" });
+    await within(table).findByRole("link", { name: "Staging" });
+    expect(within(table).queryByRole("button", { name: /^Drag / })).toBeNull();
   });
 
   it("offers protection at creation only to whoever may protect, saying why", async () => {

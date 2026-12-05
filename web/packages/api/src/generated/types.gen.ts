@@ -1479,7 +1479,7 @@ export type Environment = {
   key: Key;
   name: Name;
   /**
-   * Where the environment is listed among its project's, the first created first.
+   * Where the environment is listed among its project's: the first created first, until `PUT …/environments/order` puts them in another order.
    */
   sort_order: number;
   /**
@@ -1495,6 +1495,13 @@ export type Environment = {
 
 export type EnvironmentList = {
   items: Array<Environment>;
+};
+
+export type EnvironmentOrder = {
+  /**
+   * Every environment of the project, by key, each once, first listed first.
+   */
+  keys: Array<Key>;
 };
 
 export type EnvironmentCreate = {
@@ -6847,6 +6854,66 @@ export type CreateEnvironmentResponses = {
 
 export type CreateEnvironmentResponse =
   CreateEnvironmentResponses[keyof CreateEnvironmentResponses];
+
+export type ReorderEnvironmentsData = {
+  body: EnvironmentOrder;
+  path: {
+    /**
+     * The project's key.
+     */
+    project: string;
+  };
+  query?: never;
+  url: "/projects/{project}/environments/order";
+};
+
+export type ReorderEnvironmentsErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type ReorderEnvironmentsError = ReorderEnvironmentsErrors[keyof ReorderEnvironmentsErrors];
+
+export type ReorderEnvironmentsResponses = {
+  /**
+   * The environments, in the new order.
+   */
+  200: EnvironmentList;
+};
+
+export type ReorderEnvironmentsResponse =
+  ReorderEnvironmentsResponses[keyof ReorderEnvironmentsResponses];
 
 export type DeleteEnvironmentData = {
   body?: never;

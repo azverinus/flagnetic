@@ -1,5 +1,5 @@
-import { getEnvironment, updateEnvironment } from "@flagnetic/api";
-import { expect, type Page, test } from "@playwright/test";
+import { createFlag, getEnvironment, updateEnvironment } from "@flagnetic/api";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import {
@@ -32,6 +32,25 @@ async function rowAction(page: Page, action: "Rename" | "Delete", key: string) {
   return page.getByRole("menuitem", { name: `${action} ${key}` });
 }
 
+/** The keys of the environments table's rows, in its order. */
+const listedKeys = (page: Page) =>
+  page.getByRole("table", { name: "Environments" }).locator("tbody tr td:nth-child(2) code");
+
+/**
+ * Drags one element onto another with the pointer in small steps, as a
+ * hand does: the browser starts a drag only once the pointer has moved
+ * with the button held.
+ */
+async function drag(page: Page, source: Locator, target: Locator) {
+  const from = (await source.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 10, from.y - 10, { steps: 5 });
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+}
+
 test.describe("environments", () => {
   test("renames staging while its key stays", async ({ page }) => {
     const projectKey = await seedProject("environments-rename");
@@ -49,6 +68,52 @@ test.describe("environments", () => {
     await expect(staging).toContainText("Pre-production");
     // The key is immutable, so it is still the same row.
     await expect(staging.getByRole("cell", { name: "staging", exact: true })).toBeVisible();
+  });
+
+  test("puts the environments in order by dragging and from the keyboard, the order everywhere", async ({
+    page,
+  }) => {
+    const projectKey = await seedProject("environments-order");
+    must(
+      "creating checkout",
+      await createFlag({
+        client: managementClient(),
+        path: { project: projectKey },
+        body: { key: "checkout", name: "Checkout", type: "boolean" },
+      }),
+    );
+    await openEnvironments(page, projectKey);
+    await expect(listedKeys(page)).toHaveText(["development", "staging", "production"]);
+
+    await drag(
+      page,
+      environmentRow(page, "production").getByRole("button", { name: "Drag production" }),
+      environmentRow(page, "development"),
+    );
+    await expect(listedKeys(page)).toHaveText(["production", "development", "staging"]);
+
+    // The keyboard's way: the row menu, opened and chosen with keys alone.
+    const actions = environmentRow(page, "staging").getByRole("button", {
+      name: "Actions for staging",
+    });
+    await actions.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Move staging up" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(listedKeys(page)).toHaveText(["production", "staging", "development"]);
+
+    // Saved, not only shown: a reload reads the same order.
+    await page.reload();
+    await expect(listedKeys(page)).toHaveText(["production", "staging", "development"]);
+
+    // The flags list's strip follows it.
+    await page.goto(`/projects/${projectKey}/flags`);
+    const strip = page
+      .getByRole("row")
+      .filter({ has: page.getByText("checkout", { exact: true }) })
+      .getByRole("list", { name: "All environments" });
+    await expect(strip.getByRole("img").first()).toHaveAccessibleName(/^Production/);
+    await expect(strip.getByRole("img").last()).toHaveAccessibleName(/^Development/);
   });
 
   test("refuses a key the project already has, on the field", async ({ page }) => {

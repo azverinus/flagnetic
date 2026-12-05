@@ -54,7 +54,7 @@ const (
 	PermProjectRead Permission = "project.read"
 	// PermProjectUpdate renames a project and changes its description.
 	PermProjectUpdate Permission = "project.update"
-	// PermEnvironmentManage creates, renames and deletes environments.
+	// PermEnvironmentManage creates, renames, deletes and orders environments.
 	PermEnvironmentManage Permission = "environment.manage"
 	// PermEnvironmentProtect protects an environment, so its ruleset changes
 	// only through approved change requests, or stops protecting it.

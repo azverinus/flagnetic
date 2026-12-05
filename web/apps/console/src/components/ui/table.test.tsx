@@ -27,6 +27,26 @@ describe("a table", () => {
     expect(within(table).getAllByRole("row")[1]).toHaveClass("hover:bg-raised");
   });
 
+  it("gives each row what the screen asks for it, keeping its own classes", () => {
+    renderWithProviders(
+      <Table
+        caption="Projects"
+        columns={columns}
+        data={rows}
+        rowProps={(row, index) => ({
+          "aria-current": index === 1 ? "true" : undefined,
+          className: row.key === "checkout" ? "opacity-50" : undefined,
+        })}
+      />,
+    );
+
+    const [, checkout, billing] = within(screen.getByRole("table")).getAllByRole("row");
+    expect(checkout).toHaveClass("opacity-50", "bg-card");
+    expect(checkout).not.toHaveAttribute("aria-current");
+    expect(billing).toHaveAttribute("aria-current", "true");
+    expect(billing).not.toHaveClass("opacity-50");
+  });
+
   it("is named by its caption, with column headers and one row per item", () => {
     renderWithProviders(<Table caption="Projects" columns={columns} data={rows} />);
 

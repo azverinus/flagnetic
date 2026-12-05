@@ -2280,7 +2280,7 @@ type Environment struct {
 	// Protected Whether a change to what the environment's SDKs receive needs an approved change request. Set through `PUT …/environments/{environment}/protection`. A new project's production environment starts protected.
 	Protected bool `json:"protected"`
 
-	// SortOrder Where the environment is listed among its project's, the first created first.
+	// SortOrder Where the environment is listed among its project's: the first created first, until `PUT …/environments/order` puts them in another order.
 	SortOrder int `json:"sort_order"`
 
 	// Version Counts the entity's accepted changes, from 1; send it back in `If-Match` to change the entity.
@@ -2297,6 +2297,12 @@ type EnvironmentCreate struct {
 // EnvironmentList defines model for EnvironmentList.
 type EnvironmentList struct {
 	Items []Environment `json:"items"`
+}
+
+// EnvironmentOrder defines model for EnvironmentOrder.
+type EnvironmentOrder struct {
+	// Keys Every environment of the project, by key, each once, first listed first.
+	Keys []Key `json:"keys"`
 }
 
 // EnvironmentPatch defines model for EnvironmentPatch.
@@ -6908,6 +6914,9 @@ type RejectChangeRequestJSONRequestBody = ChangeRequestReject
 // CreateEnvironmentJSONRequestBody defines body for CreateEnvironment for application/json ContentType.
 type CreateEnvironmentJSONRequestBody = EnvironmentCreate
 
+// ReorderEnvironmentsJSONRequestBody defines body for ReorderEnvironments for application/json ContentType.
+type ReorderEnvironmentsJSONRequestBody = EnvironmentOrder
+
 // UpdateEnvironmentJSONRequestBody defines body for UpdateEnvironment for application/json ContentType.
 type UpdateEnvironmentJSONRequestBody = EnvironmentPatch
 
@@ -9883,6 +9892,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /projects/{project}/environments (the `CreateEnvironment` operationId).
 	CreateEnvironment(ctx context.Context, project ProjectKey, body CreateEnvironmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReorderEnvironmentsWithBody Put the project's environments in order
+	//
+	// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+	ReorderEnvironmentsWithBody(ctx context.Context, project ProjectKey, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReorderEnvironments Put the project's environments in order
+	//
+	// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+	ReorderEnvironments(ctx context.Context, project ProjectKey, body ReorderEnvironmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteEnvironment performs a DELETE /projects/{project}/environments/{environment} (the `DeleteEnvironment` operationId) request.
 	//
@@ -15323,6 +15350,44 @@ func (c *Client) CreateEnvironmentWithBody(ctx context.Context, project ProjectK
 // Corresponds with POST /projects/{project}/environments (the `CreateEnvironment` operationId).
 func (c *Client) CreateEnvironment(ctx context.Context, project ProjectKey, body CreateEnvironmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateEnvironmentRequest(c.Server, project, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReorderEnvironmentsWithBody Put the project's environments in order
+//
+// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+func (c *Client) ReorderEnvironmentsWithBody(ctx context.Context, project ProjectKey, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderEnvironmentsRequestWithBody(c.Server, project, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReorderEnvironments Put the project's environments in order
+//
+// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+func (c *Client) ReorderEnvironments(ctx context.Context, project ProjectKey, body ReorderEnvironmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderEnvironmentsRequest(c.Server, project, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23921,6 +23986,53 @@ func NewCreateEnvironmentRequestWithBody(server string, project ProjectKey, cont
 	return req, nil
 }
 
+// NewReorderEnvironmentsRequest calls the generic ReorderEnvironments builder with application/json body
+func NewReorderEnvironmentsRequest(server string, project ProjectKey, body ReorderEnvironmentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReorderEnvironmentsRequestWithBody(server, project, "application/json", bodyReader)
+}
+
+// NewReorderEnvironmentsRequestWithBody constructs an http.Request for the ReorderEnvironments method, with any body, and a specified content type
+func NewReorderEnvironmentsRequestWithBody(server string, project ProjectKey, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/environments/order", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteEnvironmentRequest constructs an http.Request for the DeleteEnvironment method
 func NewDeleteEnvironmentRequest(server string, project ProjectKey, environment EnvironmentKey, params *DeleteEnvironmentParams) (*http.Request, error) {
 	var err error
@@ -32326,6 +32438,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /projects/{project}/environments (the `CreateEnvironment` operationId).
 	CreateEnvironmentWithResponse(ctx context.Context, project ProjectKey, body CreateEnvironmentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEnvironmentResponse, error)
+
+	// ReorderEnvironmentsWithBodyWithResponse Put the project's environments in order
+	//
+	// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+	ReorderEnvironmentsWithBodyWithResponse(ctx context.Context, project ProjectKey, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderEnvironmentsResponse, error)
+
+	// ReorderEnvironmentsWithResponse Put the project's environments in order
+	//
+	// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+	ReorderEnvironmentsWithResponse(ctx context.Context, project ProjectKey, body ReorderEnvironmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderEnvironmentsResponse, error)
 
 	// DeleteEnvironmentWithResponse performs a DELETE /projects/{project}/environments/{environment} (the `DeleteEnvironment` operationId) request.
 	//
@@ -42160,6 +42290,89 @@ func (r CreateEnvironmentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateEnvironmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReorderEnvironmentsResponse401Headers the declared response headers of an HTTP 401 response for ReorderEnvironments
+type ReorderEnvironmentsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type ReorderEnvironmentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EnvironmentList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReorderEnvironmentsResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReorderEnvironmentsResponse) GetJSON200() *EnvironmentList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReorderEnvironmentsResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReorderEnvironmentsResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReorderEnvironmentsResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReorderEnvironmentsResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ReorderEnvironmentsResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ReorderEnvironmentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReorderEnvironmentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReorderEnvironmentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReorderEnvironmentsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54501,6 +54714,36 @@ func (c *ClientWithResponses) CreateEnvironmentWithResponse(ctx context.Context,
 	return ParseCreateEnvironmentResponse(rsp)
 }
 
+// ReorderEnvironmentsWithBodyWithResponse Put the project's environments in order
+//
+// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+func (c *ClientWithResponses) ReorderEnvironmentsWithBodyWithResponse(ctx context.Context, project ProjectKey, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderEnvironmentsResponse, error) {
+	rsp, err := c.ReorderEnvironmentsWithBody(ctx, project, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderEnvironmentsResponse(rsp)
+}
+
+// ReorderEnvironmentsWithResponse Put the project's environments in order
+//
+// Lists the project's environments in the order of `keys`, which names every environment of the project exactly once; every list of environments follows that order. The order is written in one transaction and recorded in the audit log as `environments.reordered`, the project's keys before and after. An order the project already has writes and records nothing. No environment's `version` moves, since the order belongs to the project, so an edit of an environment under `If-Match` is not refused by a reorder. A key the project does not have is refused with `unknown_environment`, a key given twice with `duplicate_environment`, both at `/keys/{i}`, and an environment left out with `missing_environment` at `/keys`, naming it in `params.key`; all under `invalid_environment_order`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /projects/{project}/environments/order (the `ReorderEnvironments` operationId).
+func (c *ClientWithResponses) ReorderEnvironmentsWithResponse(ctx context.Context, project ProjectKey, body ReorderEnvironmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderEnvironmentsResponse, error) {
+	rsp, err := c.ReorderEnvironments(ctx, project, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderEnvironmentsResponse(rsp)
+}
+
 // DeleteEnvironmentWithResponse performs a DELETE /projects/{project}/environments/{environment} (the `DeleteEnvironment` operationId) request.
 //
 // Deletes the environment with its configurations and SDK keys, and supersedes the change requests proposed for it. The last one of a project is refused with `last_environment`. A protected one is refused with `environment_protected`, since its deletion would take what its protection guards without a review: stop protecting it first, which needs `environment.protect`. Both are judged after `If-Match`.
@@ -64663,6 +64906,80 @@ func ParseCreateEnvironmentResponse(rsp *http.Response) (*CreateEnvironmentRespo
 	return response, nil
 }
 
+// ParseReorderEnvironmentsResponse parses an HTTP response from a ReorderEnvironmentsWithResponse call
+func ParseReorderEnvironmentsResponse(rsp *http.Response) (*ReorderEnvironmentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReorderEnvironmentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EnvironmentList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ReorderEnvironmentsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseDeleteEnvironmentResponse parses an HTTP response from a DeleteEnvironmentWithResponse call
 func ParseDeleteEnvironmentResponse(rsp *http.Response) (*DeleteEnvironmentResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -73826,6 +74143,9 @@ type ServerInterface interface {
 	// CreateEnvironment Create an environment
 	// (POST /projects/{project}/environments)
 	CreateEnvironment(w http.ResponseWriter, r *http.Request, project ProjectKey)
+	// ReorderEnvironments Put the project's environments in order
+	// (PUT /projects/{project}/environments/order)
+	ReorderEnvironments(w http.ResponseWriter, r *http.Request, project ProjectKey)
 
 	// (DELETE /projects/{project}/environments/{environment})
 	DeleteEnvironment(w http.ResponseWriter, r *http.Request, project ProjectKey, environment EnvironmentKey, params DeleteEnvironmentParams)
@@ -77614,6 +77934,32 @@ func (siw *ServerInterfaceWrapper) CreateEnvironment(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateEnvironment(w, r, project)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderEnvironments operation middleware
+func (siw *ServerInterfaceWrapper) ReorderEnvironments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "project" -------------
+	var project ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project", r.PathValue("project"), &project, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderEnvironments(w, r, project)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -83130,6 +83476,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/projects/{project}/import/firebase", wrapper.ImportFirebaseTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/environments", wrapper.ListEnvironments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/projects/{project}/environments", wrapper.CreateEnvironment)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/projects/{project}/environments/order", wrapper.ReorderEnvironments)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/projects/{project}/environments/{environment}", wrapper.DeleteEnvironment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/projects/{project}/environments/{environment}", wrapper.GetEnvironment)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/projects/{project}/environments/{environment}", wrapper.UpdateEnvironment)
@@ -92083,6 +92430,112 @@ type CreateEnvironment422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateEnvironment422ApplicationProblemPlusJSONResponse) VisitCreateEnvironmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironmentsRequestObject struct {
+	Project ProjectKey `json:"project"`
+	Body    *ReorderEnvironmentsJSONRequestBody
+}
+
+type ReorderEnvironmentsResponseObject interface {
+	VisitReorderEnvironmentsResponse(w http.ResponseWriter) error
+}
+
+type ReorderEnvironments200JSONResponse EnvironmentList
+
+func (response ReorderEnvironments200JSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironments400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderEnvironments400ApplicationProblemPlusJSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderEnvironments401ApplicationProblemPlusJSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironments403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderEnvironments403ApplicationProblemPlusJSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironments404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderEnvironments404ApplicationProblemPlusJSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderEnvironments422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderEnvironments422ApplicationProblemPlusJSONResponse) VisitReorderEnvironmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -104709,6 +105162,9 @@ type StrictServerInterface interface {
 	// CreateEnvironment Create an environment
 	// (POST /projects/{project}/environments)
 	CreateEnvironment(ctx context.Context, request CreateEnvironmentRequestObject) (CreateEnvironmentResponseObject, error)
+	// ReorderEnvironments Put the project's environments in order
+	// (PUT /projects/{project}/environments/order)
+	ReorderEnvironments(ctx context.Context, request ReorderEnvironmentsRequestObject) (ReorderEnvironmentsResponseObject, error)
 
 	// (DELETE /projects/{project}/environments/{environment})
 	DeleteEnvironment(ctx context.Context, request DeleteEnvironmentRequestObject) (DeleteEnvironmentResponseObject, error)
@@ -107618,6 +108074,39 @@ func (sh *strictHandler) CreateEnvironment(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateEnvironmentResponseObject); ok {
 		if err := validResponse.VisitCreateEnvironmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderEnvironments operation middleware
+func (sh *strictHandler) ReorderEnvironments(w http.ResponseWriter, r *http.Request, project ProjectKey) {
+	var request ReorderEnvironmentsRequestObject
+
+	request.Project = project
+
+	var body ReorderEnvironmentsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReorderEnvironments(ctx, request.(ReorderEnvironmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderEnvironments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderEnvironmentsResponseObject); ok {
+		if err := validResponse.VisitReorderEnvironmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

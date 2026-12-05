@@ -127,6 +127,7 @@ type Handlers struct {
 	CreateEnvironment        *appworkspace.CreateEnvironment
 	UpdateEnvironment        *appworkspace.UpdateEnvironment
 	SetEnvironmentProtection *appworkspace.SetEnvironmentProtection
+	ReorderEnvironments      *appworkspace.ReorderEnvironments
 	DeleteEnvironment        *appworkspace.DeleteEnvironment
 
 	ListUnitTypes  *appworkspace.ListUsed[workspace.UnitType]

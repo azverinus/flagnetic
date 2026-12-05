@@ -3274,6 +3274,10 @@ msgstr ""
 msgid "Draft"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Drag {key}"
+msgstr ""
+
 #: src/components/rule-editor.tsx
 msgid "Drag rule {position}"
 msgstr ""
@@ -3799,6 +3803,10 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "Environments changed"
+msgstr ""
+
+#: src/lib/audit.ts
+msgid "Environments reordered"
 msgstr ""
 
 #: src/lib/conditions.ts
@@ -5067,6 +5075,14 @@ msgstr ""
 msgid "It is a protected environment, so changes go through a change request."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "It is already first."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "It is already last."
+msgstr ""
+
 #: src/components/propose-dialog.tsx
 msgid "It is opened for review at once. Once a member who may approve change requests approves it, it is applied by hand or at the time given."
 msgstr ""
@@ -5739,6 +5755,18 @@ msgstr ""
 msgid "More than {awaitingCountLimit} change requests await your decision"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move {key} down"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move {key} up"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move down"
+msgstr ""
+
 #: src/components/group-mappings.tsx
 msgid "Move mapping {number} down"
 msgstr ""
@@ -5757,6 +5785,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Move the project's configuration as one project document, in JSON or YAML. Members, tokens, SDK keys, webhooks, change requests and the audit log are never in it."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move up"
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -9622,6 +9654,14 @@ msgstr ""
 msgid "The next certificate of {name} is generated."
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "The order could not be saved: {reason}"
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "The order here is the order everywhere in the console."
+msgstr ""
+
 #: src/components/overrides-card.tsx
 msgid "The override joins the draft of {environment}: it takes effect once the targeting is saved."
 msgstr ""
@@ -9756,6 +9796,10 @@ msgstr ""
 
 #: src/components/delete-project.tsx
 msgid "The project's configuration, which is not in the audit log, can be exported as a project document and imported again, into a new project or another instance."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "The project's environments changed meanwhile. The list is read again: put them in order once more."
 msgstr ""
 
 #: src/components/navigation.tsx

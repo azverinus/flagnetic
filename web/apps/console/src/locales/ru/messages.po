@@ -3274,6 +3274,10 @@ msgstr "Скачивает флаги, сегменты, эксперимент�
 msgid "Draft"
 msgstr "Черновик"
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Drag {key}"
+msgstr "Перетащить {key}"
+
 #: src/components/rule-editor.tsx
 msgid "Drag rule {position}"
 msgstr "Перетащить правило {position}"
@@ -3800,6 +3804,10 @@ msgstr "Окружения"
 #: src/components/experiment-transitions.tsx
 msgid "Environments changed"
 msgstr "Изменяемые окружения"
+
+#: src/lib/audit.ts
+msgid "Environments reordered"
+msgstr "Порядок окружений изменён"
 
 #: src/lib/conditions.ts
 msgid "equals"
@@ -5067,6 +5075,14 @@ msgstr "Он не запускался: пока ничего из него не
 msgid "It is a protected environment, so changes go through a change request."
 msgstr "Окружение защищено, поэтому изменения проходят через change request."
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "It is already first."
+msgstr "Оно уже первое."
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "It is already last."
+msgstr "Оно уже последнее."
+
 #: src/components/propose-dialog.tsx
 msgid "It is opened for review at once. Once a member who may approve change requests approves it, it is applied by hand or at the time given."
 msgstr "Запрос сразу открывается на проверку. Когда участник, который может одобрять запросы на изменение, одобрит его, он применяется вручную или в указанное время."
@@ -5739,6 +5755,18 @@ msgstr "Другие окружения"
 msgid "More than {awaitingCountLimit} change requests await your decision"
 msgstr "Вашего решения ждут больше {awaitingCountLimit} запросов на изменение"
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move {key} down"
+msgstr "Переместить {key} вниз"
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move {key} up"
+msgstr "Переместить {key} вверх"
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move down"
+msgstr "Вниз"
+
 #: src/components/group-mappings.tsx
 msgid "Move mapping {number} down"
 msgstr "Переместить сопоставление {number} вниз"
@@ -5758,6 +5786,10 @@ msgstr "Переместить правило {position} вверх"
 #: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Move the project's configuration as one project document, in JSON or YAML. Members, tokens, SDK keys, webhooks, change requests and the audit log are never in it."
 msgstr "Переносите конфигурацию проекта одним документом проекта в JSON или YAML. Участников, токенов, SDK-ключей, вебхуков, запросов на изменение и журнала аудита в нём никогда нет."
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "Move up"
+msgstr "Вверх"
 
 #: src/components/import-project.tsx
 msgid "Moved {from} to {path}"
@@ -9622,6 +9654,14 @@ msgstr "Следующий сертификат становится текущ�
 msgid "The next certificate of {name} is generated."
 msgstr "Следующий сертификат {name} создан."
 
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "The order could not be saved: {reason}"
+msgstr "Порядок не сохранён: {reason}"
+
+#: src/routes/_signed-in/projects/$project/environments/index.tsx
+msgid "The order here is the order everywhere in the console."
+msgstr "В этом порядке окружения показаны во всей консоли."
+
 #: src/components/overrides-card.tsx
 msgid "The override joins the draft of {environment}: it takes effect once the targeting is saved."
 msgstr "Override попадает в черновик {environment} и начинает действовать после сохранения таргетинга."
@@ -9757,6 +9797,10 @@ msgstr "За эти дни проект не получил ни одного с
 #: src/components/delete-project.tsx
 msgid "The project's configuration, which is not in the audit log, can be exported as a project document and imported again, into a new project or another instance."
 msgstr "Конфигурацию проекта, которой нет в журнале аудита, можно выгрузить как документ проекта и позже импортировать снова: в новый проект или в другой инстанс."
+
+#: src/lib/problem-messages.ts
+msgid "The project's environments changed meanwhile. The list is read again: put them in order once more."
+msgstr "Окружения проекта тем временем изменились. Список прочитан заново: расставьте их ещё раз."
 
 #: src/components/navigation.tsx
 msgid "The project's screens could not be read."
