@@ -140,8 +140,11 @@ func TestAnOrderNamesEveryEnvironmentOnce(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("violations = %+v, want %+v", got, want)
 	}
-	empty := reorder(t, admin, p)
-	assertProblem(t, "no keys", empty.StatusCode(), empty.Body, http.StatusBadRequest, "invalid_request")
+	empty := do(admin.ReorderEnvironmentsWithResponse(t.Context(), p, management.EnvironmentOrder{Keys: []string{}}))
+	pr = assertProblem(t, "no keys", empty.StatusCode(), empty.Body, http.StatusUnprocessableEntity, "invalid_environment_order")
+	if pr.Errors == nil || len(*pr.Errors) != 3 {
+		t.Errorf("no keys: violations = %v, want each environment missing", pr.Errors)
+	}
 	if keys := environmentKeys(t, admin, p); !slices.Equal(keys, []string{"development", "staging", "production"}) {
 		t.Errorf("environments = %v, want the defaults' order kept", keys)
 	}
