@@ -289,7 +289,13 @@ func TestTwoReplicasRefreshTheMetadataOnce(t *testing.T) {
 	c := testkit.Clock()
 	idp := testkit.StartForgingSAMLIDP(t)
 	idp.Now = c.Now
-	first, second := start(t, testkit.WithClock(c)), start(t, testkit.WithClock(c))
+	// The replicas share a database of their own. On the package's, a round
+	// also refreshes every provider other tests left there, each naming the
+	// address of an identity provider that has since stopped: an address
+	// this test's identity provider may now listen on, which would answer
+	// that provider's fetch and count it as this one's.
+	pool := testkit.FreshPool(t)
+	first, second := startOn(t, pool, testkit.WithClock(c)), startOn(t, pool, testkit.WithClock(c))
 	p := first.createSAML(t, idp, nil)
 	fetched := idp.MetadataFetches()
 	// The identity provider answers slowly enough for the replicas' rounds to
