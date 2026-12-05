@@ -735,7 +735,9 @@ describe("the environments screen", () => {
           return reply({ items: environments });
         },
         "PUT /projects/checkout/environments/order": problem(422, "invalid_environment_order", {
-          errors: [{ pointer: "/keys", code: "missing_environment", detail: "", params: { key: "qa" } }],
+          errors: [
+            { pointer: "/keys", code: "missing_environment", detail: "", params: { key: "qa" } },
+          ],
         }),
       }),
     );
