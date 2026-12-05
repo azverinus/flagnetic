@@ -2806,6 +2806,7 @@ export const zWebhookDelivery = z.object({
   attempts: z.array(zWebhookDeliveryAttempt),
   next_attempt_at: z.iso.datetime().nullable(),
   created_at: z.iso.datetime(),
+  payload: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const zWebhookDeliveryList = z.object({
@@ -5386,7 +5387,7 @@ export const zGetWebhookDeliveryPath = z.object({
 });
 
 /**
- * The delivery with every attempt.
+ * The delivery with every attempt and the body sent.
  */
 export const zGetWebhookDeliveryResponse = zWebhookDelivery;
 
@@ -5689,7 +5690,7 @@ export const zGetInstanceWebhookDeliveryPath = z.object({
 });
 
 /**
- * The delivery with every attempt.
+ * The delivery with every attempt and the body sent.
  */
 export const zGetInstanceWebhookDeliveryResponse = zWebhookDelivery;
 

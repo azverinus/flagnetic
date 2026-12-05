@@ -105,14 +105,14 @@ func (a *api) ListInstanceWebhookDeliveries(ctx context.Context, req ListInstanc
 }
 
 // GetInstanceWebhookDelivery answers one delivery of an instance
-// subscription with its attempts.
+// subscription with its attempts and the body sent.
 func (a *api) GetInstanceWebhookDelivery(ctx context.Context, req GetInstanceWebhookDeliveryRequestObject) (GetInstanceWebhookDeliveryResponseObject, error) {
 	d, err := a.h.GetWebhookDelivery.Handle(ctx, instance, id.FromBytes[governance.Webhook](req.Webhook),
 		id.FromBytes[governance.Delivery](req.Delivery))
 	if err != nil {
 		return nil, err
 	}
-	return GetInstanceWebhookDelivery200JSONResponse(deliveryOut(d)), nil
+	return GetInstanceWebhookDelivery200JSONResponse(deliveryWithPayload(d)), nil
 }
 
 // TestInstanceWebhook queues a ping naming no project for an instance

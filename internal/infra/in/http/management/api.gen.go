@@ -5425,6 +5425,13 @@ type WebhookDelivery struct {
 	// NextAttemptAt When a pending delivery is next attempted; null otherwise.
 	NextAttemptAt *time.Time `json:"next_attempt_at"`
 
+	// Payload The body posted to the receiver: the event's envelope, which every
+	// attempt and a redelivery send unchanged. Only a delivery read
+	// alone carries it; a list, a redelivery and a ping leave it out.
+	// Its whitespace and key order may differ from the bytes the
+	// receiver got, which the signature covers.
+	Payload *json.RawMessage `json:"payload,omitempty"`
+
 	// Status `pending` waits for its next attempt; `succeeded` was accepted by the
 	// receiver; `failed` was refused in a way a retry would not change;
 	// `exhausted` ran out of attempts; `dropped` was left unsent because

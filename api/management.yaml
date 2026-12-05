@@ -7064,7 +7064,7 @@ paths:
       tags: [webhooks]
       responses:
         "200":
-          description: The delivery with every attempt.
+          description: The delivery with every attempt and the body sent.
           content:
             application/json:
               schema:
@@ -8041,7 +8041,7 @@ paths:
       tags: [webhooks]
       responses:
         "200":
-          description: The delivery with every attempt.
+          description: The delivery with every attempt and the body sent.
           content:
             application/json:
               schema:
@@ -13576,6 +13576,18 @@ components:
         created_at:
           type: string
           format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+          description: |
+            The body posted to the receiver: the event's envelope, which every
+            attempt and a redelivery send unchanged. Only a delivery read
+            alone carries it; a list, a redelivery and a ping leave it out.
+            Its whitespace and key order may differ from the bytes the
+            receiver got, which the signature covers.
+          # Raw, so the envelope is answered as it is stored, without a
+          # round trip through a map.
+          x-go-type: json.RawMessage
     WebhookDeliveryList:
       type: object
       required: [items, next_cursor]

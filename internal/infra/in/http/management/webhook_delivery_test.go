@@ -442,6 +442,62 @@ func TestARedeliveryIsTheSameEventUnderANewDelivery(t *testing.T) {
 	}
 }
 
+// A delivery read alone carries the body the receiver was sent, so a member
+// sees what left; a list, a redelivery and a ping answer without it.
+func TestADeliveryReadAloneCarriesTheBodySent(t *testing.T) {
+	srv := testkit.StartServer(t, reachable)
+	admin := testkit.Client(t, srv, testkit.InstanceAdminToken(t))
+	p := createProject(t, admin, projectKey())
+	r := testkit.StartReceiver(t, testkit.Reply{Status: http.StatusGone}, testkit.Reply{})
+	created := receiving(t, admin, p.Key, r)
+
+	queued := ping(t, admin, p.Key, created.Id)
+	if queued.Payload != nil {
+		t.Errorf("the ping answers payload %s, want none", *queued.Payload)
+	}
+	pending := deliveryOf(t, admin, p.Key, created.Id, queued.Id)
+	if pending.Payload == nil {
+		t.Fatal("a pending delivery read alone carries no payload")
+	}
+	deliver(t, srv)
+	calls := r.Calls()
+	if len(calls) != 1 {
+		t.Fatalf("the receiver was called %d times, want once", len(calls))
+	}
+	settled := deliveryOf(t, admin, p.Key, created.Id, queued.Id)
+	if settled.Payload == nil || !sameJSON(t, *settled.Payload, calls[0].Body) {
+		t.Errorf("payload %s, want the body sent %s", ptrOr(settled.Payload), calls[0].Body)
+	}
+	if !sameJSON(t, *pending.Payload, calls[0].Body) {
+		t.Errorf("the pending delivery's payload %s, want the body then sent %s", *pending.Payload, calls[0].Body)
+	}
+
+	for _, d := range deliveries(t, admin, p.Key, created.Id, management.ListWebhookDeliveriesParams{}).Items {
+		if d.Payload != nil {
+			t.Errorf("the list answers delivery %s with payload %s, want none", d.Id, *d.Payload)
+		}
+	}
+	res := do(admin.RedeliverWebhookDeliveryWithResponse(t.Context(), p.Key, created.Id, queued.Id))
+	if res.JSON202 == nil {
+		t.Fatalf("POST redeliver = %d: %s", res.StatusCode(), res.Body)
+	}
+	if res.JSON202.Payload != nil {
+		t.Errorf("the redelivery answers payload %s, want none", *res.JSON202.Payload)
+	}
+	if again := deliveryOf(t, admin, p.Key, created.Id, res.JSON202.Id); again.Payload == nil ||
+		!sameJSON(t, *again.Payload, calls[0].Body) {
+		t.Errorf("the redelivery carries payload %s, want the first body %s", ptrOr(again.Payload), calls[0].Body)
+	}
+}
+
+// ptrOr returns what p points at, or nothing when it is nil.
+func ptrOr(p *json.RawMessage) []byte {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
 func TestTwoReplicasDeliverEachEventOnce(t *testing.T) {
 	first, second := testkit.StartServer(t, reachable), testkit.StartServer(t, reachable)
 	admin := testkit.Client(t, first, testkit.InstanceAdminToken(t))
