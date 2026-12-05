@@ -110,14 +110,14 @@ test.describe("webhooks", () => {
     await expect(sheet).toContainText(String(killed!.headers["x-flagnetic-delivery"]));
     await expect(sheet).toContainText("received");
     // The payload is the body the receiver got, formatted to read.
-    await expect(sheet.getByLabel("Payload")).toHaveText(
+    await expect(sheet.getByRole("region", { name: "Payload" })).toHaveText(
       JSON.stringify(JSON.parse(killed!.body), null, 2),
     );
     await expectNoSeriousViolations(page, "a delivery's attempts");
     // The sheet's address opens it again, here in the dark theme.
     await useTheme(page, "dark");
     await page.reload();
-    await expect(sheet.getByLabel("Payload")).toContainText("checkout 500s");
+    await expect(sheet.getByRole("region", { name: "Payload" })).toContainText("checkout 500s");
     await expectNoSeriousViolations(page, "a delivery's attempts, dark");
     await useTheme(page, "light");
     await sheet.getByRole("button", { name: "Close" }).click();
