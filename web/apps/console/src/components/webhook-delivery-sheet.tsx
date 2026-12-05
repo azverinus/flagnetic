@@ -1,6 +1,9 @@
 import type { WebhookDelivery } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
+import { CopyIcon } from "lucide-react";
+import { useId } from "react";
+import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
 import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
@@ -12,10 +15,12 @@ import { formatDateTime, formatNumber } from "@/i18n/format";
 import { type WebhookScope, deliveryQuery } from "@/lib/webhooks";
 
 /**
- * One delivery beside the log: the event it carries, where it stands and
- * every call made to the receiver, with what the receiver answered. The
- * delivery is the log's own row when the log lists it, and otherwise read
- * by its identifier, so an address naming an older one still opens it.
+ * One delivery beside the log: the event it carries, where it stands,
+ * every call made to the receiver, with what the receiver answered, and
+ * the body sent. The log's own row shows when the log lists it, at once and
+ * as the log refreshes it while the delivery is pending; the delivery is
+ * read by its identifier all the same, since only a delivery read alone
+ * carries its body, and so an address naming an older one still opens it.
  */
 export function WebhookDeliverySheet({
   scope,
@@ -35,8 +40,13 @@ export function WebhookDeliverySheet({
   onClose: () => void;
 }) {
   const { i18n, t } = useLingui();
-  const read = useQuery({ ...deliveryQuery(scope, webhook, id), enabled: listed === undefined });
+  const read = useQuery(deliveryQuery(scope, webhook, id));
+  // The log's row wins: the log polls while a delivery is pending, and the
+  // read alone is not refetched, so its status and attempts would stand
+  // still while the row behind the sheet moves on.
   const delivery = listed ?? read.data;
+  const payload = read.data?.payload;
+  const payloadHeading = useId();
   return (
     <Sheet
       open
@@ -125,8 +135,60 @@ export function WebhookDeliverySheet({
               </ol>
             )}
           </section>
+          <section className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id={payloadHeading} className="text-sm font-medium">
+                <Trans>Payload</Trans>
+              </h3>
+              {payload ? <CopyPayload payload={payload} /> : null}
+            </div>
+            {payload ? (
+              // Focusable, so a keyboard scrolls a body longer or wider
+              // than the sheet.
+              <pre
+                role="region"
+                aria-labelledby={payloadHeading}
+                tabIndex={0}
+                className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs"
+              >
+                {formatPayload(payload)}
+              </pre>
+            ) : read.isError ? (
+              <QueryError error={read.error} onRetry={() => void read.refetch()} />
+            ) : read.isPending ? (
+              <Skeleton className="h-24 w-full" />
+            ) : null}
+          </section>
         </>
       )}
     </Sheet>
+  );
+}
+
+/** The body as sent, indented two spaces a level to read. */
+function formatPayload(payload: Record<string, unknown>): string {
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Puts the body on the clipboard, formatted as the sheet shows it, and says
+ * so; a browser that refuses the clipboard leaves the body on the screen to
+ * select.
+ */
+function CopyPayload({ payload }: { payload: Record<string, unknown> }) {
+  const { t } = useLingui();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(formatPayload(payload));
+      toast.success(t`Copied to the clipboard.`);
+    } catch {
+      toast.error(t`The browser refused the clipboard. Select the payload and copy it by hand.`);
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" aria-label={t`Copy payload`} onClick={() => void copy()}>
+      <CopyIcon aria-hidden />
+      <Trans>Copy</Trans>
+    </Button>
   );
 }

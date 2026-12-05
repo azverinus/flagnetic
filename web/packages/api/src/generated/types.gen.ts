@@ -4140,6 +4140,17 @@ export type WebhookDelivery = {
    */
   next_attempt_at: string | null;
   created_at: string;
+  /**
+   * The body posted to the receiver: the event's envelope, which every
+   * attempt and a redelivery send unchanged. Only a delivery read
+   * alone carries it; a list, a redelivery and a ping leave it out.
+   * Its whitespace and key order may differ from the bytes the
+   * receiver got, which the signature covers.
+   *
+   */
+  payload?: {
+    [key: string]: unknown;
+  };
 };
 
 export type WebhookDeliveryList = {
@@ -16508,7 +16519,7 @@ export type GetWebhookDeliveryError = GetWebhookDeliveryErrors[keyof GetWebhookD
 
 export type GetWebhookDeliveryResponses = {
   /**
-   * The delivery with every attempt.
+   * The delivery with every attempt and the body sent.
    */
   200: WebhookDelivery;
 };
@@ -18221,7 +18232,7 @@ export type GetInstanceWebhookDeliveryError =
 
 export type GetInstanceWebhookDeliveryResponses = {
   /**
-   * The delivery with every attempt.
+   * The delivery with every attempt and the body sent.
    */
   200: WebhookDelivery;
 };

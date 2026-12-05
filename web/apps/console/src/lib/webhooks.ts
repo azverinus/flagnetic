@@ -346,7 +346,10 @@ export function deliveriesQuery(scope: WebhookScope, webhook: string, filters: D
   });
 }
 
-/** One delivery by its identifier, for an address that names one the log does not list. */
+/**
+ * One delivery by its identifier: the only read that carries the body sent,
+ * and the delivery itself for an address that names one the log does not list.
+ */
 export function deliveryQuery(scope: WebhookScope, webhook: string, delivery: string) {
   return queryOptions({
     queryKey: [...keys.deliveries(scope, webhook), "one", delivery] as const,

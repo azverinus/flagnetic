@@ -272,13 +272,27 @@ func TestAnInstanceSubscriptionReceivesTheEntriesThatNameNoProject(t *testing.T)
 	if one.JSON200 == nil || one.JSON200.Status != management.WebhookDeliveryStatusSucceeded {
 		t.Fatalf("GET delivery = %d: %s", one.StatusCode(), one.Body)
 	}
+	if log[0].Payload != nil {
+		t.Errorf("the list answers payload %s, want none", *log[0].Payload)
+	}
+	var sent map[string]any
+	if one.JSON200.Payload == nil || json.Unmarshal(*one.JSON200.Payload, &sent) != nil ||
+		sent["id"] != log[0].EventId.String() || sent["type"] != log[0].EventType {
+		t.Errorf("GET delivery payload %s, want the envelope of event %s", ptrOr(one.JSON200.Payload), log[0].EventId)
+	}
 	again := do(admin.RedeliverInstanceWebhookDeliveryWithResponse(t.Context(), created.Id, log[0].Id))
 	if again.JSON202 == nil || again.JSON202.EventId != log[0].EventId || again.JSON202.Id == log[0].Id {
 		t.Fatalf("redeliver = %d: %s", again.StatusCode(), again.Body)
 	}
+	if again.JSON202.Payload != nil {
+		t.Errorf("the redelivery answers payload %s, want none", *again.JSON202.Payload)
+	}
 	pinged := do(admin.TestInstanceWebhookWithResponse(t.Context(), created.Id))
 	if pinged.JSON202 == nil || pinged.JSON202.EventType != "ping" {
 		t.Fatalf("ping = %d: %s", pinged.StatusCode(), pinged.Body)
+	}
+	if pinged.JSON202.Payload != nil {
+		t.Errorf("the ping answers payload %s, want none", *pinged.JSON202.Payload)
 	}
 	deliver(t, srv)
 	var pings int

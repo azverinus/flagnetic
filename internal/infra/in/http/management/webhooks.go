@@ -2,6 +2,7 @@ package management
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -226,14 +227,14 @@ func deliveryList(list []governance.Delivery, next governance.DeliveryID) Webhoo
 }
 
 // GetWebhookDelivery answers one delivery of a subscription with its
-// attempts.
+// attempts and the body sent.
 func (a *api) GetWebhookDelivery(ctx context.Context, req GetWebhookDeliveryRequestObject) (GetWebhookDeliveryResponseObject, error) {
 	d, err := a.h.GetWebhookDelivery.Handle(ctx, projectID(ctx), id.FromBytes[governance.Webhook](req.Webhook),
 		id.FromBytes[governance.Delivery](req.Delivery))
 	if err != nil {
 		return nil, err
 	}
-	return GetWebhookDelivery200JSONResponse(deliveryOut(d)), nil
+	return GetWebhookDelivery200JSONResponse(deliveryWithPayload(d)), nil
 }
 
 // TestWebhook queues a ping for the subscription and answers its pending
@@ -272,6 +273,16 @@ func deliveryOut(d governance.Delivery) WebhookDelivery {
 			}
 		}),
 	}
+}
+
+// deliveryWithPayload is a delivery read alone: as deliveryOut, with the
+// body sent. A list leaves the body out, so a page of the log stays the size
+// of its rows whatever the events carry.
+func deliveryWithPayload(d governance.Delivery) WebhookDelivery {
+	out := deliveryOut(d)
+	payload := json.RawMessage(d.Body)
+	out.Payload = &payload
+	return out
 }
 
 // deliveryStatusNames are the delivery statuses a filter accepts, as a

@@ -163,6 +163,81 @@ describe("a webhook's delivery log", () => {
     expect(attempt).toHaveTextContent("connection refused");
   });
 
+  it("shows the body sent, formatted, and copies it", async () => {
+    const payload = { id: retrying.event_id, type: "ping", project: { key: "checkout" } };
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [retrying], next_cursor: null } },
+      [`GET ${log}/${retrying.id}`]: { status: 200, body: { ...retrying, payload } },
+    });
+    renderLog({ delivery: retrying.id });
+    // The clipboard the user-event session installs.
+    const user = userEvent.setup();
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    const body = await within(sheet).findByLabelText("Payload");
+    const formatted = JSON.stringify(payload, null, 2);
+    expect(body.textContent).toBe(formatted);
+    await user.click(within(sheet).getByRole("button", { name: "Copy payload" }));
+    expect(await navigator.clipboard.readText()).toBe(formatted);
+  });
+
+  it("keeps the log's row, which the log refreshes, and takes only the body from the read alone", async () => {
+    const payload = { id: retrying.event_id, type: "ping" };
+    const delivered: WebhookDelivery = {
+      ...retrying,
+      status: "succeeded",
+      next_attempt_at: null,
+      attempts: [
+        ...retrying.attempts,
+        {
+          n: 2,
+          at: "2026-10-26T09:05:11Z",
+          status_code: 200,
+          latency_ms: 40,
+          response_snippet: "received",
+          error: null,
+        },
+      ],
+    };
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [delivered], next_cursor: null } },
+      // A read alone that predates the log's latest refresh.
+      [`GET ${log}/${retrying.id}`]: { status: 200, body: { ...retrying, payload } },
+    });
+    renderLog({ delivery: retrying.id });
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    const body = await within(sheet).findByLabelText("Payload");
+    expect(body.textContent).toBe(JSON.stringify(payload, null, 2));
+    expect(within(sheet).getByRole("listitem", { name: "Attempt 2" })).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("Succeeded");
+    expect(sheet).not.toHaveTextContent("Pending");
+  });
+
+  it("shows the log's row while the body is read, and says when it cannot be", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [retrying], next_cursor: null } },
+      [`GET ${log}/${retrying.id}`]: {
+        status: 500,
+        body: {
+          type: "about:blank",
+          title: "Internal Server Error",
+          status: 500,
+          code: "internal",
+        },
+      },
+    });
+    renderLog({ delivery: retrying.id });
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    expect(within(sheet).getByRole("listitem", { name: "Attempt 1" })).toBeInTheDocument();
+    expect(await within(sheet).findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Copy payload" })).not.toBeInTheDocument();
+  });
+
   it("reads a delivery the log no longer lists by its identifier", async () => {
     fakeServer({
       "GET /webhook-event-types": { status: 200, body: catalogue },
