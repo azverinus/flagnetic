@@ -359,10 +359,11 @@ function useReorder(project: string) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
   const list = environmentsQuery(project).queryKey;
+  const scope = `environment-order-${project}`;
   return useMutation({
     mutationFn: (keys: string[]) =>
       unwrap(reorderEnvironments({ path: { project }, body: { keys } })),
-    scope: { id: `environment-order-${project}` },
+    scope: { id: scope },
     meta: { toast: false },
     onMutate: async (keys) => {
       await queryClient.cancelQueries({ queryKey: list, exact: true });
@@ -381,7 +382,7 @@ function useReorder(project: string) {
       // would show its order over the one chosen after it.
       if (
         queryClient.isMutating({
-          predicate: (m) => m.options.scope?.id === `environment-order-${project}`,
+          predicate: (m) => m.options.scope?.id === scope,
         }) > 1
       )
         return;

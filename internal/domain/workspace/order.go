@@ -10,11 +10,11 @@ import (
 // order, in the order keys names them, each numbered from 1 in that order,
 // and whether that order differs from the current one; when it does not,
 // envs are returned as they are, a gap a deleted environment left
-// included. keys must name every environment exactly
-// once, so a reorder sent before an environment was created or deleted is
-// refused rather than leaving one unplaced. The environments keep their
-// versions: the order belongs to the project, and an edit of one
-// environment is not refused because another member reordered them.
+// included. keys must name every environment exactly once, so a reorder
+// sent before an environment was created or deleted is refused rather than
+// leaving one unplaced. The environments keep their versions: the order
+// belongs to the project, and an edit of one environment is not refused
+// because another member reordered them.
 func Reorder(envs []Environment, keys []string) ([]Environment, bool, error) {
 	byKey := make(map[string]Environment, len(envs))
 	for _, e := range envs {
