@@ -163,6 +163,47 @@ describe("a webhook's delivery log", () => {
     expect(attempt).toHaveTextContent("connection refused");
   });
 
+  it("shows the body sent, formatted, and copies it", async () => {
+    const payload = { id: retrying.event_id, type: "ping", project: { key: "checkout" } };
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [retrying], next_cursor: null } },
+      [`GET ${log}/${retrying.id}`]: { status: 200, body: { ...retrying, payload } },
+    });
+    renderLog({ delivery: retrying.id });
+    // The clipboard the user-event session installs.
+    const user = userEvent.setup();
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    const body = await within(sheet).findByLabelText("Payload");
+    const formatted = JSON.stringify(payload, null, 2);
+    expect(body.textContent).toBe(formatted);
+    await user.click(within(sheet).getByRole("button", { name: "Copy payload" }));
+    expect(await navigator.clipboard.readText()).toBe(formatted);
+  });
+
+  it("shows the log's row while the body is read, and says when it cannot be", async () => {
+    fakeServer({
+      "GET /webhook-event-types": { status: 200, body: catalogue },
+      [`GET ${log}`]: { status: 200, body: { items: [retrying], next_cursor: null } },
+      [`GET ${log}/${retrying.id}`]: {
+        status: 500,
+        body: {
+          type: "about:blank",
+          title: "Internal Server Error",
+          status: 500,
+          code: "internal",
+        },
+      },
+    });
+    renderLog({ delivery: retrying.id });
+
+    const sheet = await screen.findByRole("dialog", { name: "ping" });
+    expect(within(sheet).getByRole("listitem", { name: "Attempt 1" })).toBeInTheDocument();
+    expect(await within(sheet).findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Copy payload" })).not.toBeInTheDocument();
+  });
+
   it("reads a delivery the log no longer lists by its identifier", async () => {
     fakeServer({
       "GET /webhook-event-types": { status: 200, body: catalogue },

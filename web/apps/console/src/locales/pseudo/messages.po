@@ -2585,12 +2585,14 @@ msgstr ""
 #: src/components/copyable-value.tsx
 #: src/components/experiment-assignment.tsx
 #: src/components/ui/reveal-secret.tsx
+#: src/components/webhook-delivery-sheet.tsx
 msgid "Copied to the clipboard."
 msgstr ""
 
 #: src/components/change-request-actions.tsx
 #: src/components/copyable-value.tsx
 #: src/components/ui/reveal-secret.tsx
+#: src/components/webhook-delivery-sheet.tsx
 msgid "Copy"
 msgstr ""
 
@@ -2629,6 +2631,10 @@ msgstr ""
 
 #: src/components/copy-key.tsx
 msgid "Copy key"
+msgstr ""
+
+#: src/components/webhook-delivery-sheet.tsx
+msgid "Copy payload"
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
@@ -6891,6 +6897,10 @@ msgstr ""
 msgid "Path-style addressing"
 msgstr ""
 
+#: src/components/webhook-delivery-sheet.tsx
+msgid "Payload"
+msgstr ""
+
 #: src/lib/sinks.ts
 #: src/lib/webhooks.ts
 msgid "Pending"
@@ -9022,6 +9032,10 @@ msgstr ""
 
 #: src/components/copy-key.tsx
 msgid "The browser refused the clipboard. Select the key and copy it by hand."
+msgstr ""
+
+#: src/components/webhook-delivery-sheet.tsx
+msgid "The browser refused the clipboard. Select the payload and copy it by hand."
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
