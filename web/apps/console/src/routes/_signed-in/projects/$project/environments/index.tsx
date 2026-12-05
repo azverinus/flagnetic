@@ -3,6 +3,7 @@ import {
   deleteEnvironment,
   type Environment,
   getEnvironment,
+  reorderEnvironments,
   setEnvironmentProtection,
   updateEnvironment,
 } from "@flagnetic/api";
@@ -13,8 +14,15 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { type DragEvent, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -51,6 +59,7 @@ import { problemMessage } from "@/lib/problem-messages";
 import { environmentsQuery, projectSummaryQuery } from "@/lib/queries";
 import { useNewerVersionNotice } from "@/lib/change-stream";
 import { useFormConflict } from "@/lib/use-form-conflict";
+import { cn } from "@/lib/cn";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/environments/")({
   component: Environments,
@@ -59,10 +68,26 @@ export const Route = createFileRoute("/_signed-in/projects/$project/environments
 const permission: Permission = "environment.manage";
 
 /**
- * Where a project serves from, in the project's order: each with its key,
- * its protection, how many SDK keys it accepts now and when it was
- * created, its name opening its page. Created, renamed and deleted by
- * those who manage them.
+ * The drag data a row carries, the dragged environment's key, under a type
+ * of its own: a text field it is dropped over would take plain text as
+ * typed.
+ */
+const dragType = "application/x-flagnetic-environment";
+
+/** keys with key moved to position to, counted from 0. */
+function moved(keys: readonly string[], key: string, to: number): string[] {
+  const out = keys.filter((each) => each !== key);
+  out.splice(to, 0, key);
+  return out;
+}
+
+/**
+ * Where a project serves from, in the project's order, which every list
+ * of environments in the console follows: each with its key, its
+ * protection, how many SDK keys it accepts now and when it was created,
+ * its name opening its page. Created, renamed, deleted and put in order by
+ * those who manage them: a row is dragged by its handle, or moved up and
+ * down from its menu, and the order is saved at once.
  */
 function Environments() {
   const { i18n, t } = useLingui();
@@ -74,6 +99,12 @@ function Environments() {
   const [deleting, setDeleting] = useState<Environment>();
 
   const canManage = useCan(permission);
+  const { mutate: saveOrder } = useReorder(project);
+  const [dragged, setDragged] = useState<string>();
+  const [over, setOver] = useState<string>();
+  const all = useMemo(() => environments.data ?? [], [environments.data]);
+  const keys = useMemo(() => all.map((environment) => environment.key), [all]);
+  const ordering = canManage && keys.length > 1;
 
   const sdkKeys = useMemo(
     () => new Map(summary.data?.environments.map((each) => [each.key, each.sdk_keys])),
@@ -84,15 +115,46 @@ function Environments() {
       {
         id: "name",
         header: t`Name`,
-        cell: ({ row }) => (
-          <Link
-            to="/projects/$project/environments/$environment"
-            params={{ project, environment: row.original.key }}
-            className="font-medium underline-offset-4 hover:underline"
-          >
-            {row.original.name}
-          </Link>
-        ),
+        cell: ({ row }) => {
+          const { key } = row.original;
+          return (
+            <div className="flex items-center gap-1">
+              {ordering ? (
+                <button
+                  type="button"
+                  draggable
+                  // Dragging takes a pointer; the row menu's Move up and Move
+                  // down are the keyboard's way, so the handle is left out of
+                  // the tab order.
+                  tabIndex={-1}
+                  aria-label={t`Drag ${key}`}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData(dragType, key);
+                    // Changing the page while the browser starts a drag can
+                    // cancel it, so the dragged row is marked a moment later.
+                    setTimeout(() => setDragged(key), 0);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(undefined);
+                    setOver(undefined);
+                  }}
+                  className="-ml-1 cursor-grab rounded-sm p-1 text-muted-foreground hover:bg-accent active:cursor-grabbing"
+                >
+                  {/* The icon takes no pointer, so pressing it presses the handle, which drags. */}
+                  <GripVerticalIcon aria-hidden className="pointer-events-none size-4" />
+                </button>
+              ) : null}
+              <Link
+                to="/projects/$project/environments/$environment"
+                params={{ project, environment: row.original.key }}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {row.original.name}
+              </Link>
+            </div>
+          );
+        },
       },
       {
         id: "key",
@@ -133,10 +195,27 @@ function Environments() {
     ];
     return withRowActions(columns, canManage, (row) => {
       const { key } = row;
+      const at = keys.indexOf(key);
       return (
         <RowMenu name={key}>
           <RowMenuItem label={t`Rename ${key}`} icon={PencilIcon} onSelect={() => setRenaming(row)}>
             <Trans>Rename</Trans>
+          </RowMenuItem>
+          <RowMenuItem
+            label={t`Move ${key} up`}
+            icon={ArrowUpIcon}
+            onSelect={() => saveOrder(moved(keys, key, at - 1))}
+            refused={at <= 0 ? t`It is already first.` : undefined}
+          >
+            <Trans>Move up</Trans>
+          </RowMenuItem>
+          <RowMenuItem
+            label={t`Move ${key} down`}
+            icon={ArrowDownIcon}
+            onSelect={() => saveOrder(moved(keys, key, at + 1))}
+            refused={at === keys.length - 1 ? t`It is already last.` : undefined}
+          >
+            <Trans>Move down</Trans>
           </RowMenuItem>
           <RowMenuItem
             label={t`Delete ${key}`}
@@ -154,14 +233,14 @@ function Environments() {
         </RowMenu>
       );
     });
-  }, [canManage, i18n, project, sdkKeys, t]);
-  const all = environments.data ?? [];
+  }, [canManage, i18n, keys, ordering, project, saveOrder, sdkKeys, t]);
   const guarded = all.filter((environment) => environment.protected).length;
 
   return (
     <Page>
       <PageHeader
         title={t`Environments`}
+        description={t`The order here is the order everywhere in the console.`}
         actions={
           <Can permission={permission} whenMissing="disable">
             <Button onClick={() => setCreating(true)}>
@@ -184,6 +263,33 @@ function Environments() {
               data={all}
               loading={environments.isPending}
               getRowId={(environment) => environment.id}
+              rowProps={(environment) => {
+                if (!ordering) return {};
+                const { key } = environment;
+                return {
+                  className: cn(
+                    dragged === key && "opacity-50",
+                    over === key &&
+                      dragged !== key &&
+                      "outline-2 -outline-offset-2 outline-primary",
+                  ),
+                  onDragOver: (event: DragEvent) => {
+                    if (!event.dataTransfer.types.includes(dragType)) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    if (over !== key) setOver(key);
+                  },
+                  onDragLeave: () => setOver((current) => (current === key ? undefined : current)),
+                  onDrop: (event: DragEvent) => {
+                    event.preventDefault();
+                    setOver(undefined);
+                    setDragged(undefined);
+                    const from = event.dataTransfer.getData(dragType);
+                    if (!keys.includes(from) || from === key) return;
+                    saveOrder(moved(keys, from, keys.indexOf(key)));
+                  },
+                };
+              }}
             />
           </Card>
           {environments.data ? (
@@ -240,6 +346,48 @@ function Environments() {
       </DeleteRowDialog>
     </Page>
   );
+}
+
+/**
+ * Saves an order of the project's environments as soon as it is chosen.
+ * The list shows the new order at once; the saves are sent one after
+ * another, so a quick second move never overtakes the first. Should one be
+ * refused, the list is read again, showing the order the server keeps,
+ * and the member is told why.
+ */
+function useReorder(project: string) {
+  const { i18n, t } = useLingui();
+  const queryClient = useQueryClient();
+  const list = environmentsQuery(project).queryKey;
+  return useMutation({
+    mutationFn: (keys: string[]) =>
+      unwrap(reorderEnvironments({ path: { project }, body: { keys } })),
+    scope: { id: `environment-order-${project}` },
+    meta: { toast: false },
+    onMutate: async (keys) => {
+      await queryClient.cancelQueries({ queryKey: list, exact: true });
+      queryClient.setQueryData<Environment[]>(list, (current) =>
+        current
+          ? keys.flatMap((key) => current.filter((environment) => environment.key === key))
+          : current,
+      );
+    },
+    onError: (error) => {
+      const reason = error instanceof ApiError ? problemMessage(i18n, error) : String(error);
+      toast.error(t`The order could not be saved: ${reason}`);
+    },
+    onSettled: () => {
+      // Read again once the last save queued is answered: an earlier answer
+      // would show its order over the one chosen after it.
+      if (
+        queryClient.isMutating({
+          predicate: (m) => m.options.scope?.id === `environment-order-${project}`,
+        }) > 1
+      )
+        return;
+      return queryClient.invalidateQueries({ queryKey: list });
+    },
+  });
 }
 
 /**

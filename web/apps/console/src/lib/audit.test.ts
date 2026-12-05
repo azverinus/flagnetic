@@ -128,6 +128,7 @@ describe("an action's label", () => {
   it("is written by the console for an action it knows", () => {
     expect(actionLabel(i18n, "environment.updated")).toBe("Environment updated");
     expect(actionLabel(i18n, "auth.sign_in_failed")).toBe("Sign-in failed");
+    expect(actionLabel(i18n, "environments.reordered")).toBe("Environments reordered");
   });
 
   it("is the action itself for one this build does not know", () => {

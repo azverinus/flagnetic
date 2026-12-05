@@ -193,6 +193,12 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       );
     case "unknown_environment":
       return i18n._(msg`One of the environments does not exist in this project.`);
+    case "invalid_environment_order":
+      // The console sends the environments it lists, so an order naming
+      // others means an environment was created or deleted meanwhile.
+      return i18n._(
+        msg`The project's environments changed meanwhile. The list is read again: put them in order once more.`,
+      );
     case "no_secret_to_rotate":
       return i18n._(
         msg`Only a webhook sink has a secret the server draws. Change this sink's password or secret access key by editing it.`,

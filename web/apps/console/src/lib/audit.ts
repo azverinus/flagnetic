@@ -160,6 +160,7 @@ const actionLabels: Record<string, MessageDescriptor> = {
   "environment.deleted": msg`Environment deleted`,
   "environment.protected": msg`Environment protected`,
   "environment.unprotected": msg`Environment unprotected`,
+  "environments.reordered": msg`Environments reordered`,
   "unit_type.created": msg`Unit type declared`,
   "unit_type.updated": msg`Unit type updated`,
   "unit_type.deleted": msg`Unit type deleted`,
