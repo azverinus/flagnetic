@@ -56,6 +56,11 @@ func TestWritesOfAProjectGoneBeforeItsLockAreNotFound(t *testing.T) {
 				Project: gone, Key: "production", Protected: true, Expected: precondition.On(1), Request: req})
 			return err
 		},
+		"reorder environments": func(ctx context.Context) error {
+			_, err := appworkspace.NewReorderEnvironments(tx, ws, rec).Handle(ctx, appworkspace.ReorderEnvironmentsCommand{
+				Project: gone, Keys: []string{"production"}, Request: req})
+			return err
+		},
 		"delete environment": func(ctx context.Context) error {
 			return appworkspace.NewDeleteEnvironment(tx, ws, rec).Handle(ctx, appworkspace.DeleteEnvironmentCommand{
 				Project: gone, Key: "production", Expected: precondition.On(1), Request: req})
