@@ -134,8 +134,14 @@ func TestARolledBackWriteLeavesNoEvent(t *testing.T) {
 		t.Errorf("delivery %+v, want flag.updated pending, due, not attempted", d)
 	}
 	got := do(admin.GetWebhookDeliveryWithResponse(t.Context(), p.Key, everything.Id, d.Id))
-	if got.JSON200 == nil || raw(*got.JSON200) != raw(d) {
-		t.Errorf("GET delivery = %d %s, want %s", got.StatusCode(), got.Body, raw(d))
+	if got.JSON200 == nil || got.JSON200.Payload == nil {
+		t.Fatalf("GET delivery = %d %s, want it with its payload", got.StatusCode(), got.Body)
+	}
+	// Read alone, the delivery is the listed one with the body sent added.
+	one := *got.JSON200
+	one.Payload = nil
+	if raw(one) != raw(d) {
+		t.Errorf("GET delivery = %s, want %s with its payload", got.Body, raw(d))
 	}
 	if depth := testkit.Metric(t, srv.Scrape(t), "flagnetic_webhook_outbox_depth"); depth != 0 {
 		t.Errorf("outbox depth %v after a round, want 0", depth)
