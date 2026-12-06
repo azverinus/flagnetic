@@ -53,6 +53,25 @@ func authenticatedAt(t *testing.T, b *testkit.Browser) time.Time {
 	return time.Time{}
 }
 
+// auditedOf returns what the entries of action about m hold in after. It asks
+// for m's alone: the tests share a database, and an entry made on a test clock
+// is older than those of the tests on the real one, which would push it off
+// the first page.
+func (e env) auditedOf(t *testing.T, action string, m testkit.Member) []map[string]any {
+	t.Helper()
+	res, err := e.admin.ListAuditEntriesWithResponse(t.Context(),
+		&management.ListAuditEntriesParams{Action: &management.AuditAction{action}, EntityId: ptr(m.ID.String())})
+	if err != nil || res.JSON200 == nil {
+		t.Fatalf("GET /audit = %v, %v", res.StatusCode(), err)
+	}
+	var out []map[string]any
+	for _, entry := range res.JSON200.Items {
+		after, _ := entry.After.(map[string]any)
+		out = append(out, after)
+	}
+	return out
+}
+
 // wantUnproved fails unless the session in b last proved who its member is at
 // want, and no re-authentication of email was recorded.
 func (e env) wantUnproved(t *testing.T, m memberAt, want time.Time) {
@@ -60,7 +79,7 @@ func (e env) wantUnproved(t *testing.T, m memberAt, want time.Time) {
 	if got := authenticatedAt(t, m.b); !got.Equal(want) {
 		t.Errorf("authenticated_at = %v, want it left at %v", got, want)
 	}
-	if n := len(e.audited(t, "auth.reauthenticated", "email", m.Email)); n != 0 {
+	if n := len(e.auditedOf(t, "auth.reauthenticated", m.Member)); n != 0 {
 		t.Errorf("%d auth.reauthenticated entries, want none", n)
 	}
 }
@@ -98,11 +117,11 @@ func TestAMemberReauthenticatesThroughTheirProvider(t *testing.T) {
 	if i := identityAt(t, methodsOf(t, m.b), slug); i.LastSignInAt != nil {
 		t.Errorf("the identity records a sign-in at %v: nobody signed in through it", i.LastSignInAt)
 	}
-	got := e.audited(t, "auth.reauthenticated", "email", m.Email)
+	got := e.auditedOf(t, "auth.reauthenticated", m.Member)
 	if len(got) != 1 || got[0]["method"] != "oidc" || got[0]["provider"] != slug {
 		t.Errorf("auth.reauthenticated = %v, want one by oidc through %s", got, slug)
 	}
-	if n := len(e.audited(t, "auth.signed_in", "email", m.Email)); n != 1 {
+	if n := len(e.auditedOf(t, "auth.signed_in", m.Member)); n != 1 {
 		t.Errorf("%d auth.signed_in entries, want only the password's", n)
 	}
 	if testkit.Metric(t, e.srv.Scrape(t), `flagnetic_sso_sign_ins_total{kind="oidc",result="reauthenticated"}`) != 1 {
@@ -381,7 +400,7 @@ func TestAReauthenticationHeldWhileWhatItRestsOnEndsProvesNothing(t *testing.T) 
 				t.Fatal(err)
 			}
 			wantSettings(t, done, "sso_failed")
-			if n := len(e.audited(t, "auth.reauthenticated", "email", m.Email)); n != 0 {
+			if n := len(e.auditedOf(t, "auth.reauthenticated", m.Member)); n != 0 {
 				t.Errorf("%d auth.reauthenticated entries, want none", n)
 			}
 		})
