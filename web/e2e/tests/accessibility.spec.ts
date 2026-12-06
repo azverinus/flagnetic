@@ -30,9 +30,9 @@ import { contentWidth, overlappingControls, sidewaysOverflow } from "../support/
 /**
  * The accessibility sweep: axe on every routed screen in light and dark
  * with no serious or critical violation, no screen scrolling sideways from
- * 390 px up, no control covered by another at the widths the console is laid
- * out for, and content that stops at 1600 px on a wide screen. It runs over
- * a stress seed: long names and keys, many environments and tags, a long
+ * 390 px up, no control covered by another at any width from 390 px up,
+ * and content that stops at 1600 px on a wide screen. It runs over a
+ * stress seed: long names and keys, many environments and tags, a long
  * webhook URL and a long change request title. Each screen is checked
  * softly, so one run lists every failure instead of the first.
  */
@@ -515,30 +515,14 @@ test.describe("accessibility", () => {
     });
   }
 
-  // The widths the console is laid out for; on a phone only the on-call
-  // path's screens are held to it.
-  for (const width of [1440, 1024, 768]) {
+  for (const width of [1440, 1024, 768, 390]) {
     test(`no control covers another at ${width} px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await walk(page, seeded, async (route) => {
         expect.soft(await overlappingControls(page), `${route.name} at ${width} px`).toEqual([]);
       });
     });
   }
-
-  test("no control covers another at 390 px on the on-call path's screens", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const onCall = new Set([
-      "sign-in",
-      "project flags",
-      "project flag: targeting",
-      "project change request",
-    ]);
-    await walk(page, seeded, async (route) => {
-      if (!onCall.has(route.name)) return;
-      expect.soft(await overlappingControls(page), `${route.name} at 390 px`).toEqual([]);
-    });
-  });
 
   test("content stops at 1600 px on a 1920 px screen", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });

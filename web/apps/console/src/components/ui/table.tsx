@@ -66,8 +66,12 @@ const stickyNarrowClassName = "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:b
  */
 const heldWidthClassName = "max-w-28 md:max-w-40 lg:max-w-64 xl:max-w-80";
 
-/** The same, only on a phone. */
-const heldNarrowWidthClassName = "max-sm:max-w-28";
+/**
+ * The same, only on a phone, for a table that did not choose which column
+ * to hold: its first column may be text that never wraps, such as a time,
+ * so the bound also cuts it instead of letting it spill over the next.
+ */
+const heldNarrowWidthClassName = "max-sm:max-w-28 max-sm:truncate";
 
 /** A table with more columns than this keeps its first column in view under 640 px. */
 const wideTable = 4;

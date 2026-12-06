@@ -142,6 +142,12 @@ describe("a table", () => {
     expect(screen.getByRole("columnheader", { name: "a" })).toHaveClass("max-sm:sticky");
     expect(screen.getByRole("columnheader", { name: "a" })).not.toHaveClass("sticky");
     expect(screen.getByRole("columnheader", { name: "b" })).not.toHaveClass("max-sm:sticky");
+    // Bounded on a phone, a held cell cuts what does not fit instead of
+    // spilling over the column that scrolls under it.
+    expect(screen.getByRole("cell", { name: "a:checkout" }).firstElementChild).toHaveClass(
+      "max-sm:max-w-28",
+      "max-sm:truncate",
+    );
   });
 
   it("leaves a table of four columns or fewer unpinned", () => {
