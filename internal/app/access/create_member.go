@@ -140,11 +140,11 @@ func (h *CreateMember) create(ctx context.Context, cmd CreateMemberCommand, m ac
 		},
 	}}
 	if g := cmd.Grant; g != nil {
-		grant, err := access.NewGrant(id.New[access.Grant](h.d.IDs), access.NewGrantInput{
+		grant, grantErr := access.NewGrant(id.New[access.Grant](h.d.IDs), access.NewGrantInput{
 			Project: g.Project.ID, Member: m, Role: g.Role, CreatedBy: creatorOf(cmd.Caller), Now: m.CreatedAt,
 		})
-		if err != nil {
-			return MemberView{}, err
+		if grantErr != nil {
+			return MemberView{}, grantErr
 		}
 		if err = h.d.Store.CreateGrant(ctx, grant); err != nil {
 			return MemberView{}, err
