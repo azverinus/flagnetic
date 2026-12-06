@@ -535,8 +535,16 @@ func TestTwoReplicasDeliverEachEventOnce(t *testing.T) {
 }
 
 func TestAtMostFourDeliveriesOfASubscriptionAreInFlightAcrossReplicas(t *testing.T) {
-	first, second := testkit.StartServer(t, reachable), testkit.StartServer(t, reachable)
-	admin := testkit.Client(t, first, testkit.InstanceAdminToken(t))
+	// The replicas share a database of their own. On the package's, other
+	// tests leave deliveries due that are older than this test's, and a
+	// claim takes the oldest first, at most a replica's attempts at once: a
+	// claim filled with them leases fewer than four of this test's, holds the
+	// round until those it leased are answered, and leaves the rest to
+	// whether the other replica claims before or after it.
+	pool := testkit.FreshPool(t)
+	first := testkit.StartServer(t, reachable, testkit.WithPool(pool))
+	second := testkit.StartServer(t, reachable, testkit.WithPool(pool))
+	admin := testkit.Client(t, first, testkit.Bootstrap(t, pool))
 	p := createProject(t, admin, projectKey())
 	release := make(chan struct{})
 	r := testkit.StartReceiver(t, testkit.Reply{Release: release})
