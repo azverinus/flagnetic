@@ -271,6 +271,14 @@ async function unfold(page: Page, navigation: string): Promise<void> {
   if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
 }
 
+/** Opens one of the screens of the sidebar's "Project" and "Activity" groups. */
+export async function openProjectScreen(page: Page, screen: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Project", exact: true })
+    .getByRole("link", { name: screen, exact: true })
+    .click();
+}
+
 /**
  * Opens one of a project's settings screens as a member does: the
  * sidebar's folding "Settings" group, then the screen in it.

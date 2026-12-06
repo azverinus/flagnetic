@@ -9,13 +9,7 @@ import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoSeriousViolations } from "../support/axe";
-import {
-  managementClient,
-  must,
-  openProjectSetting,
-  seedProject,
-  signIn,
-} from "../support/console";
+import { managementClient, must, openProjectScreen, seedProject, signIn } from "../support/console";
 import { admin, seededProject, viewer } from "../support/instance";
 
 /**
@@ -279,7 +273,7 @@ test("the overview shows a change made in the console, without a reload", async 
   // A reload would drop this mark.
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
 
-  await openProjectSetting(page, "Environments");
+  await openProjectScreen(page, "Environments");
   const staging = page
     .getByRole("row")
     .filter({ has: page.getByRole("cell", { name: "staging", exact: true }) });
