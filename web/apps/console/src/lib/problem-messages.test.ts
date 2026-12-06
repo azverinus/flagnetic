@@ -153,6 +153,40 @@ describe("a refusal in the member's language", () => {
     ).toBe("Не более 1 200 символов.");
   });
 
+  it("names the fields a draft provider lacks by the labels of its form", () => {
+    const incomplete = refusal(409, {
+      code: "provider_incomplete",
+      detail: "the auth provider cannot be enabled",
+      missing: ["client_id", "client_secret", "idp_metadata", "domains", "issuer", "later_field"],
+    });
+
+    activateForTests("en");
+    expect(problemMessage(i18n, incomplete)).toBe(
+      "Fill in what the provider still lacks first: Client ID, Client secret, Metadata, Domains, Issuer, and later_field.",
+    );
+    expect(problemMessage(i18n, refusal(409, { code: "provider_incomplete" }))).toBe(
+      "Fill in what the provider still lacks first.",
+    );
+    activateForTests("ru");
+    expect(
+      problemMessage(
+        i18n,
+        refusal(409, { code: "provider_incomplete", missing: ["client_id", "domains"] }),
+      ),
+    ).toBe("Сначала заполните то, чего не хватает провайдеру: ID клиента и Домены.");
+  });
+
+  it("says a field the provider's preset fixes cannot be changed", () => {
+    activateForTests("en");
+    const violation = { pointer: "/issuer", code: "preset_fixed", detail: "leave it out" };
+    expect(violationMessage(i18n, violation)).toBe(
+      "The provider's preset fixes this field, so it cannot be changed.",
+    );
+    expect(problemMessage(i18n, refusal(422, { code: "preset_fixed", errors: [violation] }))).toBe(
+      "The provider's preset fixes some of these fields. Leave them as they are.",
+    );
+  });
+
   it("writes each use of a provider in Russian as an item inside the sentence", () => {
     activateForTests("ru");
 

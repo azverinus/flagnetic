@@ -2472,6 +2472,10 @@ msgid "Choose JSON lines or Parquet."
 msgstr ""
 
 #: src/lib/problem-messages.ts
+msgid "Choose one of the offered icons."
+msgstr ""
+
+#: src/lib/problem-messages.ts
 msgid "Choose one of the offered languages."
 msgstr ""
 
@@ -2481,6 +2485,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Choose one of the offered name identifier formats."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "Choose one of the offered presets."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -2593,11 +2601,13 @@ msgstr ""
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client ID"
 msgstr ""
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client secret"
 msgstr ""
 
@@ -3431,6 +3441,7 @@ msgstr ""
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Domains"
 msgstr ""
 
@@ -4512,6 +4523,15 @@ msgstr ""
 msgid "Field"
 msgstr ""
 
+#. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first: {fields}."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first."
+msgstr ""
+
 #: src/components/webhook-deliveries.tsx
 msgid "Filter the deliveries"
 msgstr ""
@@ -5271,6 +5291,7 @@ msgstr ""
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Issuer"
 msgstr ""
 
@@ -5970,6 +5991,7 @@ msgstr ""
 
 #: src/components/saml-provider-detail.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Metadata"
 msgstr ""
 
@@ -10234,6 +10256,14 @@ msgstr ""
 
 #: src/components/scim-tokens.tsx
 msgid "The provider whose members and groups the token reaches; it cannot be changed later"
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes some of these fields. Leave them as they are."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes this field, so it cannot be changed."
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
