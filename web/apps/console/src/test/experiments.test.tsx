@@ -299,6 +299,8 @@ describe("an experiment's page", () => {
       "/projects/checkout/experiments/new-checkout/overview",
     );
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    // The allocation reads as the percentage it is.
+    expect(screen.getByText(/up to the traffic allocation of 100\.00%/)).toBeVisible();
     const holding = await screen.findByRole("table", { name: "Holding environments" });
     const row = (await within(holding).findByRole("link", { name: /Production/ })).closest("tr")!;
     expect(within(row).getByText("Rule 2")).toBeVisible();

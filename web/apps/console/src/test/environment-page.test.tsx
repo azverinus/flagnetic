@@ -457,7 +457,7 @@ describe("the Settings tab", () => {
     await renderRoute(path("staging", "/settings"));
 
     const ruleset = await screen.findByRole("region", { name: "Ruleset" });
-    await waitFor(() => expect(ruleset).toHaveTextContent(/Version 1,284, changed 3 hours ago/));
+    await waitFor(() => expect(ruleset).toHaveTextContent(/Version 1284, changed 3 hours ago/));
     expect(within(ruleset).getByRole("button", { name: "Download ruleset" })).toBeVisible();
     expect(screen.getByRole("switch", { name: "Protected" })).not.toBeChecked();
   });

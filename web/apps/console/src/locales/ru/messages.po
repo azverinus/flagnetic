@@ -10978,8 +10978,8 @@ msgid "Units"
 msgstr "Юниты"
 
 #: src/components/experiment-assignment.tsx
-msgid "Units are included up to the traffic allocation of {allocation}, then split by weight."
-msgstr "В эксперимент попадают юниты в пределах охвата {allocation}, затем они делятся по весам."
+msgid "Units are included up to the traffic allocation of {allocation}%, then split by weight."
+msgstr "В эксперимент попадают юниты в пределах охвата {allocation} %, затем они делятся по весам."
 
 #: src/components/experiment-exposures.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx

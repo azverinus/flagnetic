@@ -10978,7 +10978,7 @@ msgid "Units"
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
-msgid "Units are included up to the traffic allocation of {allocation}, then split by weight."
+msgid "Units are included up to the traffic allocation of {allocation}%, then split by weight."
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
