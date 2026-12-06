@@ -886,7 +886,7 @@ test.describe("the console in Russian", () => {
       await page.goto("/admin/mail");
 
       await expect(page.getByRole("heading", { name: "Почта", level: 1 })).toBeVisible();
-      await expect(page.getByText(/Пароль сохранён и больше не показывается/)).toBeVisible();
+      await expect(page.getByText(/Пароль хранится и больше не показывается/)).toBeVisible();
       await page.getByRole("button", { name: "Отправить тестовое письмо" }).click();
       await expect(page.getByRole("alert")).toHaveText(
         "SMTP-сервер недоступен или не принял тестовое письмо. Проверьте настройки; причину называет журнал инстанса.",
