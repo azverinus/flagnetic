@@ -704,6 +704,10 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
       const max = numberParam(i18n, violation, "max");
       return max ? i18n._(msg`At most ${max} scopes.`) : i18n._(msg`Too many scopes.`);
     }
+    case "too_many_groups": {
+      const max = numberParam(i18n, violation, "max");
+      return max ? i18n._(msg`At most ${max} groups.`) : i18n._(msg`Too many groups.`);
+    }
     case "invalid_scope":
       return i18n._(msg`A scope is a word without spaces.`);
     case "invalid_claim":

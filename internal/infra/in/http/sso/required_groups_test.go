@@ -204,3 +204,28 @@ func TestASignInCompletedWhileAGroupIsRequiredIsHeldToIt(t *testing.T) {
 		t.Errorf("%d members provisioned for a person who was refused", n)
 	}
 }
+
+// Whoever is outside the required groups learns only that: not whether a
+// member is deactivated, nor that their address would have been refused too.
+func TestTheRequiredGroupsAreJudgedBeforeWhoThePersonIs(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, requiring("eng"))
+	deactivated := uniqueEmail()
+	b := e.forgedPerson(t, idp, slug, deactivated, map[string]any{"groups": []string{"eng"}})
+	if res, err := e.admin.DeactivateMemberWithResponse(t.Context(), idOf(t, b).String()); err != nil || res.JSON200 == nil {
+		t.Fatalf("deactivating = %v, %v", res.StatusCode(), err)
+	}
+	for _, tc := range []struct{ name, email, inGroup string }{
+		{"a deactivated member", deactivated, "member_deactivated"},
+		{"an address outside the domains", strings.Replace(uniqueEmail(), "@example.com", "@example.org", 1), "email_not_allowed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for code, groups := range map[string][]string{"group_not_allowed": {"ops"}, tc.inGroup: {"eng"}} {
+				idp.NextClaims(map[string]any{"sub": "sub-" + tc.email, "email": tc.email, "groups": groups})
+				b := testkit.NewBrowser(t, e.srv.URL)
+				wantError(t, e.signIn(t, b, slug, "", e.opts()), b, code)
+			}
+		})
+	}
+}

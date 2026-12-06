@@ -1788,6 +1788,10 @@ msgid "At most {max} domains."
 msgstr ""
 
 #: src/lib/problem-messages.ts
+msgid "At most {max} groups."
+msgstr ""
+
+#: src/lib/problem-messages.ts
 msgid "At most {max} scopes."
 msgstr ""
 
@@ -11011,6 +11015,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Too many failed attempts for this email. Try again later."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "Too many groups."
 msgstr ""
 
 #: src/lib/problem-messages.ts

@@ -105,6 +105,10 @@ _Avoid_: template, social login, built-in provider
 An email domain an auth provider vouches for, the part of an address after the `@`, compared without case: either exact (`acme.com`, which leaves out its subdomains) or a mask for every subdomain (`*.acme.com`, which leaves out `acme.com` itself). Only an email in a provider domain accepts an invitation through the provider, is linked to an existing member by email, is provisioned on a first sign-in or has its member adopted by the provider's SCIM token, and an email domain can be enforced only to a provider whose domains cover it. A person whose identity is already linked, or whose subject is a provisioned member's external ID, signs in whatever their email says.
 _Avoid_: allowed domain, tenant domain, email whitelist
 
+**Required group**:
+A group an auth provider demands: with any named, only a person in at least one of them signs in through it, checked at every sign-in and refused when the identity provider sends no groups. It decides who gets in; a group mapping decides what they may do.
+_Avoid_: allowed group, group filter, group mapping
+
 **SSO enforcement**:
 An email domain an instance admin sends to one auth provider: a password is no way in for an email in it, whether to sign in, to accept an invitation or to complete a password reset, and the sign-in page points it to that provider. Local login may also be disabled for everybody; `flagnetic admin unlock` lifts both.
 _Avoid_: SSO-only domain, domain lock, forced SSO
