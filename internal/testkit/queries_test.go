@@ -8,7 +8,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
 
-// A server's notification listeners open connections of their own on the
+// A replica's notification listeners open connections of their own on the
 // pool's configuration and ping themselves on them every ping interval. What
 // they send is no request's cost: a test counting the statements of a request
 // must not see a ping land in its window on a slow machine.
