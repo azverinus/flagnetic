@@ -97,6 +97,39 @@ describe("inviting to a project", () => {
     );
   });
 
+  it("creates a member with a password, hands it on and reads the members again", async () => {
+    const created: MemberInvitation = { member: { ...invited.member, status: "active" } };
+    const { server, onInvited, queryClient, user } = renderInvite(
+      { status: 201, body: created },
+      roles.flatMap((role) => role.permissions),
+    );
+    queryClient.setQueryData(["projects", "checkout", "members"], []);
+    queryClient.setQueryData(["projects"], []);
+    await user.type(screen.getByLabelText("Email"), "grace@example.com");
+    await user.type(screen.getByLabelText("Display name"), "Grace Hopper");
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    await user.type(screen.getByLabelText("Password"), "orchard-lantern-quiet");
+    await choose(user, "Role", "Developer");
+    await user.click(screen.getByRole("button", { name: "Create member" }));
+
+    await waitFor(() =>
+      expect(onInvited).toHaveBeenCalledWith({ ...created, password: "orchard-lantern-quiet" }),
+    );
+    expect(await server.requests[0]!.json()).toEqual({
+      email: "grace@example.com",
+      display_name: "Grace Hopper",
+      role: "developer",
+      password: "orchard-lantern-quiet",
+    });
+    expect(queryClient.getQueryState(["projects", "checkout", "members"])?.isInvalidated).toBe(
+      true,
+    );
+    // The projects list counts each project's active members.
+    expect(queryClient.getQueryState(["projects"])?.isInvalidated).toBe(true);
+    // The password was in the variables, and nothing keeps them.
+    await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
+  });
+
   it.each([
     [
       problem(409, "already_exists"),

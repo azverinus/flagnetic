@@ -9,6 +9,7 @@ import (
 	appaccess "github.com/azverinus/flagnetic/internal/app/access"
 	appworkspace "github.com/azverinus/flagnetic/internal/app/workspace"
 	"github.com/azverinus/flagnetic/internal/domain/access"
+	"github.com/azverinus/flagnetic/internal/shared/secret"
 )
 
 // ListMembers answers the instance's members.
@@ -93,7 +94,8 @@ func (a *api) ReactivateMember(ctx context.Context, req ReactivateMemberRequestO
 	return ReactivateMember200JSONResponse(memberInvitationOf(ctx, res)), nil
 }
 
-// InviteMember invites someone and answers their one-time link.
+// InviteMember invites someone and answers their one-time link, or creates
+// them with the password the request holds.
 func (a *api) InviteMember(ctx context.Context, req InviteMemberRequestObject) (InviteMemberResponseObject, error) {
 	cmd := appaccess.InviteMemberCommand{
 		Caller: callerOf(ctx), Email: req.Body.Email, DisplayName: req.Body.DisplayName, Request: requestOf(ctx),
@@ -107,6 +109,22 @@ func (a *api) InviteMember(ctx context.Context, req InviteMemberRequestObject) (
 			return nil, err
 		}
 		cmd.Grant = &access.InvitationGrant{Project: p.ID, Role: access.RoleName(g.Role)}
+	}
+	if p := req.Body.Password; p != nil {
+		create := appaccess.CreateMemberCommand{
+			Caller: cmd.Caller, Email: cmd.Email, DisplayName: cmd.DisplayName, Password: secret.New(*p), Request: cmd.Request,
+		}
+		if g := cmd.Grant; g != nil {
+			// An instance admin holds every permission in every project, so
+			// no role is beyond what they may hand out.
+			held := access.EffectivePermissions(cmd.Caller, g.Project, nil)
+			create.Grant = &appaccess.NewMemberGrant{Project: appaccess.ProjectRef{ID: g.Project, Held: held}, Role: g.Role, Pointer: "/grant/role"}
+		}
+		m, err := a.h.CreateMember.Handle(ctx, create)
+		if err != nil {
+			return nil, err
+		}
+		return InviteMember201JSONResponse{Member: memberOf(m)}, nil
 	}
 	res, err := a.h.InviteMember.Handle(ctx, cmd)
 	if err != nil {

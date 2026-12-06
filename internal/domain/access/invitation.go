@@ -136,6 +136,16 @@ func NewInvitedMember(memberID MemberID, email, displayName string, now time.Tim
 	return Member{ID: memberID, Email: email, DisplayName: displayName, Status: MemberInvited, CreatedAt: now}, nil
 }
 
+// NewActiveMember returns a member created with a password, who needs no
+// invitation to sign in: active, and no instance admin.
+func NewActiveMember(memberID MemberID, email, displayName string, now time.Time) (Member, error) {
+	m, err := NewInvitedMember(memberID, email, displayName, now)
+	if err != nil {
+		return Member{}, err
+	}
+	return m.Joined(), nil
+}
+
 // Joined returns m once they have set their first password: active.
 func (m Member) Joined() Member {
 	m.Status = MemberActive

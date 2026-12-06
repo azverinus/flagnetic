@@ -8,9 +8,16 @@ import { RevealSecretDialog } from "@/components/ui/reveal-secret";
 import { formatDateTime } from "@/i18n/format";
 import { memberName } from "@/lib/members";
 
+/**
+ * The answer that issued an invitation, or that created a member with the
+ * password beside it: no answer carries a password, so the dialog that sent
+ * it hands it on.
+ */
+export type IssuedMember = MemberInvitation & { password?: string };
+
 export type InvitationLinkDialogProps = {
-  /** The answer that issued an invitation; none while the dialog is closed. */
-  issued: MemberInvitation | undefined;
+  /** What was issued; none while the dialog is closed. */
+  issued: IssuedMember | undefined;
   /** What issued it, which the title says. */
   kind: "invited" | "reissued" | "reactivated";
   onClose: () => void;
@@ -21,7 +28,8 @@ export type InvitationLinkDialogProps = {
  * instance mails its link to the invited person and the issuer never sees
  * it, so the dialog says where it went; otherwise the link is shown this
  * once, for the issuer to pass on: it opens once, until it expires, and
- * only its hash is kept.
+ * only its hash is kept. A member created with a password has no
+ * invitation, and the password is shown this once instead.
  */
 export function InvitationLinkDialog({ issued, kind, onClose }: InvitationLinkDialogProps) {
   const { i18n, t } = useLingui();
@@ -57,6 +65,25 @@ export function InvitationLinkDialog({ issued, kind, onClose }: InvitationLinkDi
       ) : null}
     </>
   );
+
+  if (issued?.password !== undefined) {
+    return (
+      <RevealSecretDialog
+        open
+        title={t`${name} can sign in`}
+        value={issued.password}
+        kept="hash"
+        onClose={onClose}
+      >
+        <p>
+          <Trans>
+            Nothing is mailed, so pass this password to {name} yourself. They sign in with {email}{" "}
+            and can change it in their settings.
+          </Trans>
+        </p>
+      </RevealSecretDialog>
+    );
+  }
 
   if (mailed) {
     return (

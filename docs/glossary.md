@@ -62,7 +62,7 @@ An environment whose ruleset changes only through a change request, whatever ent
 _Avoid_: locked environment, prod-only; not a GitHub environment with a required reviewer: call that a GitHub environment, never a protected one
 
 **Member**:
-A person who uses the management UI or API, working in each project through the grants they hold there. A member is invited until they set a password or sign in for the first time, active once they have, and deactivated when an instance admin offboards them; there is no deletion.
+A person who uses the management UI or API, working in each project through the grants they hold there. A member is invited until they set a password or sign in for the first time, active once they have or when they are created with a password, and deactivated when an instance admin offboards them; there is no deletion.
 _Avoid_: user (reserved for the unit type), account, admin
 
 **Invitation**:

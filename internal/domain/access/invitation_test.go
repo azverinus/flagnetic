@@ -36,6 +36,19 @@ func TestAnInvitedMemberIsInvitedAndNoInstanceAdmin(t *testing.T) {
 	}
 }
 
+func TestAMemberCreatedWithAPasswordIsActiveAndNoInstanceAdmin(t *testing.T) {
+	m, err := access.NewActiveMember(id.New[access.Member](newIDs()), " Grace@Example.com ", " Grace Hopper ", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Email != "Grace@Example.com" || m.DisplayName != "Grace Hopper" || m.Status != access.MemberActive || m.InstanceAdmin {
+		t.Errorf("created = %+v, want an active member, trimmed, who is no instance admin", m)
+	}
+	if _, err = access.NewActiveMember(id.New[access.Member](newIDs()), "grace", "Grace", now); err == nil {
+		t.Error("a malformed email created a member")
+	}
+}
+
 func TestAnInvitationSecretIsStoredAsItsHashAndLastsSevenDays(t *testing.T) {
 	member := id.New[access.Member](newIDs())
 	random := bytes.Repeat([]byte{7}, 32)
