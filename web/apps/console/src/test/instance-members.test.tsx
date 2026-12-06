@@ -64,6 +64,17 @@ describe("the instance's members", () => {
     expect(screen.getByText("1 member")).toBeVisible();
   });
 
+  it("marks the caller's own row", async () => {
+    const client = admin();
+    const me = client.getQueryData<Me>(meQuery.queryKey)!.member!;
+    const own = { ...alan, id: me.id, email: me.email, display_name: "Own Row" };
+    fakeServer({ ...shell, "GET /members": reply({ items: [alan, own] }) });
+    await renderRoute("/admin/members", client);
+
+    expect(await screen.findByRole("row", { name: /Own Row/ })).toHaveTextContent("You");
+    expect(screen.getByRole("row", { name: /Alan Turing/ })).not.toHaveTextContent("You");
+  });
+
   it("adds a status from the facet to the address", async () => {
     fakeServer({ ...shell, "GET /members": reply({ items: [alan] }) });
     const { router } = await renderRoute("/admin/members", admin());

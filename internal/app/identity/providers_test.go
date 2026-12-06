@@ -74,10 +74,10 @@ func deps(t *testing.T, refs ...appidentity.ProviderReference) appidentity.Provi
 
 func input() identity.ProviderInput {
 	return identity.ProviderInput{
-		Slug: "p" + strings.ToLower(rand.Text()[:10]), Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: true,
+		Slug: "p" + strings.ToLower(rand.Text()[:10]), Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: new(true),
 		Domains: []string{"example.com"},
 		OIDC: identity.OIDCInput{
-			Issuer: "https://idp.example.com", ClientID: "flagnetic", ClientSecret: secret.New("client-secret-" + rand.Text()),
+			Issuer: new("https://idp.example.com"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("client-secret-" + rand.Text())),
 			RequireVerifiedEmail: true,
 		},
 	}
@@ -205,7 +205,7 @@ func TestACertificateRotationBindsTheKeysOfItsProvider(t *testing.T) {
 	keyring := secret.NewKeyring(secret.New(testkit.SecretKey))
 	raw := input()
 	raw.Kind, raw.OIDC = identity.KindSAML, identity.OIDCInput{}
-	raw.SAML = identity.SAMLInput{MetadataXML: "<EntityDescriptor/>", SignRequests: true}
+	raw.SAML = identity.SAMLInput{MetadataXML: new("<EntityDescriptor/>"), SignRequests: true}
 	in, err := identity.CheckProviderInput(raw)
 	if err != nil {
 		t.Fatal(err)
@@ -265,5 +265,62 @@ func TestACertificateRotationBindsTheKeysOfItsProvider(t *testing.T) {
 	}
 	if _, err = appidentity.NewCompleteCertificateRotation(d).Handle(t.Context(), cmd); codeOf(err) != "no_rotation_pending" {
 		t.Errorf("completing again = %v, want no_rotation_pending", err)
+	}
+}
+
+// meanwhileSPKeys makes a key pair while something else happens to the
+// provider it is for.
+type meanwhileSPKeys struct {
+	spKeys
+	meanwhile func()
+}
+
+func (k meanwhileSPKeys) GenerateSPKey(at time.Time) (string, []byte, error) {
+	k.meanwhile()
+	return k.spKeys.GenerateSPKey(at)
+}
+
+// Making a key pair takes a moment, in which the provider may change: the
+// rotation is judged again by what the provider is when the pair is stored.
+func TestARotationIsJudgedByWhatTheProviderIsOnceItsKeyIsMade(t *testing.T) {
+	for name, tt := range map[string]struct {
+		meanwhile func(t *testing.T, d appidentity.ProviderDeps, draft appidentity.CreateProviderCommand)
+		want      string
+	}{
+		"rotated by another admin": {func(t *testing.T, d appidentity.ProviderDeps, draft appidentity.CreateProviderCommand) {
+			if _, err := appidentity.NewRotateCertificate(d).Handle(t.Context(), appidentity.ProviderCommand{Slug: draft.Input.Slug, Request: admin}); err != nil {
+				t.Error(err)
+			}
+		}, "rotation_pending"},
+		"deleted": {func(t *testing.T, d appidentity.ProviderDeps, draft appidentity.CreateProviderCommand) {
+			if err := appidentity.NewDeleteProvider(d).Handle(t.Context(), appidentity.ProviderCommand{Slug: draft.Input.Slug, Request: admin}); err != nil {
+				t.Error(err)
+			}
+		}, "not_found"},
+		"deleted and added again": {func(t *testing.T, d appidentity.ProviderDeps, draft appidentity.CreateProviderCommand) {
+			if err := appidentity.NewDeleteProvider(d).Handle(t.Context(), appidentity.ProviderCommand{Slug: draft.Input.Slug, Request: admin}); err != nil {
+				t.Error(err)
+			}
+			if _, err := appidentity.NewCreateProvider(d).Handle(t.Context(), draft); err != nil {
+				t.Error(err)
+			}
+		}, "not_found"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := deps(t)
+			d.SPKeys = spKeys{}
+			draft := appidentity.CreateProviderCommand{Request: admin, Input: identity.ProviderInput{
+				Slug: input().Slug, Kind: identity.KindSAML, DisplayName: "Corporate SAML",
+			}}
+			if _, err := appidentity.NewCreateProvider(d).Handle(t.Context(), draft); err != nil {
+				t.Fatal(err)
+			}
+			slow := d
+			slow.SPKeys = meanwhileSPKeys{meanwhile: func() { tt.meanwhile(t, d, draft) }}
+			cmd := appidentity.ProviderCommand{Slug: draft.Input.Slug, Request: admin}
+			if _, err := appidentity.NewRotateCertificate(slow).Handle(t.Context(), cmd); codeOf(err) != tt.want {
+				t.Errorf("rotating = %v, want %s", err, tt.want)
+			}
+		})
 	}
 }

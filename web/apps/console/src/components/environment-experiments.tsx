@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListFooter } from "@/components/ui/list-footer";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { formatDay } from "@/i18n/format";
 import { isOverdue } from "@/lib/experiment-alerts";
@@ -150,6 +151,7 @@ function EnvironmentExperimentsTable({
         cell: ({ row }) => (
           <span className="flex flex-col gap-1">
             <Link
+              {...opensRow}
               to="/projects/$project/experiments/$experiment"
               params={{ project, experiment: row.original.key }}
               className="flex flex-col hover:underline"

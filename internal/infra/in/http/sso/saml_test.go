@@ -22,7 +22,7 @@ import (
 func (e env) createSAML(t *testing.T, idp *testkit.ForgingSAMLIDP, change func(*management.AuthProviderCreate)) management.AuthProvider {
 	t.Helper()
 	body := management.AuthProviderCreate{
-		Slug: slug(), Kind: management.AuthProviderKindSaml, DisplayName: "Corporate SAML", Domains: []string{"example.com"},
+		Slug: slug(), Kind: new(management.AuthProviderKindSaml), DisplayName: "Corporate SAML", Domains: &[]string{"example.com"},
 		IdpMetadataUrl: ptr(idp.MetadataURL), AutoProvision: ptr(true),
 	}
 	if change != nil {
@@ -442,7 +442,7 @@ func TestAMemberIsLinkedByEmailOnlyWhenTheProviderLinksByEmail(t *testing.T) {
 	e := start(t)
 	member := testkit.NewMember(t, testkit.Pool(t))
 	linking := e.createSAML(t, idp, func(b *management.AuthProviderCreate) {
-		b.LinkByEmail, b.Domains = ptr(true), []string{"example.com"}
+		b.LinkByEmail, b.Domains = ptr(true), &[]string{"example.com"}
 	})
 	notLinking := e.createSAML(t, idp, func(b *management.AuthProviderCreate) { b.AutoProvision = ptr(false) })
 

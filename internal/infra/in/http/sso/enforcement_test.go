@@ -315,6 +315,7 @@ func TestEnforcedDomainsAreValidated(t *testing.T) {
 		"an empty domain":       {[]management.SsoEnforcedDomain{{Domain: "", Provider: corp}}, "/sso_enforced_domains/0/domain", "invalid_domain"},
 		"an email for a domain": {[]management.SsoEnforcedDomain{{Domain: "alice@corp.example", Provider: corp}}, "/sso_enforced_domains/0/domain", "invalid_domain"},
 		"a domain with a space": {[]management.SsoEnforcedDomain{{Domain: "corp example", Provider: corp}}, "/sso_enforced_domains/0/domain", "invalid_domain"},
+		"a domain mask":         {[]management.SsoEnforcedDomain{{Domain: "*.corp.example", Provider: corp}}, "/sso_enforced_domains/0/domain", "invalid_domain"},
 		"no provider named":     {[]management.SsoEnforcedDomain{{Domain: "corp.example"}}, "/sso_enforced_domains/0/provider", "required"},
 	} {
 		res := putSettings(t, e.session(t), func(s *management.AuthSettings) { s.SsoEnforcedDomains = tc.domains })
@@ -326,6 +327,41 @@ func TestEnforcedDomainsAreValidated(t *testing.T) {
 	}
 	if got := settingsWith(t, e.admin, func(*management.AuthSettings) {}); len(got.SsoEnforcedDomains) != 0 {
 		t.Errorf("enforced domains after the refusals = %+v, want none", got.SsoEnforcedDomains)
+	}
+}
+
+func TestADomainAProvidersMaskCoversIsEnforcedToIt(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := startIsolated(t)
+	corp := e.forged(t, idp, func(p *provider) { p.domains = []string{"*.corp.example"}; p.autoProvision = true })
+	res := putSettings(t, e.session(t), func(s *management.AuthSettings) {
+		s.SsoEnforcedDomains = []management.SsoEnforcedDomain{{Domain: "corp.example", Provider: corp}}
+	})
+	if p := res.ApplicationproblemJSON422; p == nil || p.Errors == nil || (*p.Errors)[0].Code != "not_provider_domain" {
+		t.Errorf("enforcing the domain a mask does not cover = %d: %s", res.StatusCode(), res.Body)
+	}
+	bob := testkit.NewMember(t, e.pool, testkit.WithEmail("bob@dev.corp.example"))
+	enforce(t, e.session(t), "dev.corp.example", corp)
+
+	wantSSORequired(t, "a password in the covered domain", passwordSignIn(t, e.env, bob.Email, bob.Password), corp)
+	other := testkit.NewMember(t, e.pool, testkit.WithEmail("eve@qa.corp.example"))
+	if res := passwordSignIn(t, e.env, other.Email, other.Password); res.JSON200 == nil {
+		t.Errorf("a password in a covered domain nobody enforced = %d: %s", res.StatusCode(), res.Body)
+	}
+
+	edit := func(version string, domains ...string) *management.UpdateAuthProviderResponse {
+		t.Helper()
+		res, err := e.session(t).UpdateAuthProviderWithResponse(t.Context(), corp, &management.UpdateAuthProviderParams{IfMatch: &version},
+			management.AuthProviderPatch{Domains: &domains})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	dropped := edit(`"1"`, "*.other.example")
+	wantInUse(t, "dropping the mask that covers it", dropped.StatusCode(), dropped.Body, dropped.ApplicationproblemJSON409, "enforced domains")
+	if res := edit(`"1"`, "dev.corp.example"); res.JSON200 == nil {
+		t.Errorf("naming the enforced domain instead of the mask = %d: %s", res.StatusCode(), res.Body)
 	}
 }
 
@@ -499,7 +535,7 @@ func TestAnEnforcedDomainSignsInThroughASAMLProvider(t *testing.T) {
 	idp := testkit.StartForgingSAMLIDP(t)
 	e := startIsolated(t)
 	corp := e.createSAML(t, idp, func(c *management.AuthProviderCreate) {
-		c.Domains, c.AutoProvision, c.LinkByEmail = []string{"corp.example"}, ptr(false), ptr(true)
+		c.Domains, c.AutoProvision, c.LinkByEmail = &[]string{"corp.example"}, ptr(false), ptr(true)
 	}).Slug
 	bob := testkit.NewMember(t, e.pool, testkit.WithEmail("bob@corp.example"))
 	enforce(t, e.session(t), "corp.example", corp)

@@ -5306,12 +5306,26 @@ export const listAuthProviders = <ThrowOnError extends boolean = false>(
 /**
  * Add an auth provider
  *
- * Adds an identity provider members can sign in through. It vouches only
- * for the email domains it names (`domains`, at least one, lowercased).
+ * Adds an identity provider members can sign in through. `kind` (or
+ * `preset`), `display_name` and `slug` are enough: a provider that lacks
+ * something is created as a disabled draft, whose `missing` names what it
+ * still needs, and is completed with `PATCH` and then enabled. A complete
+ * one is created enabled unless `enabled` is false. Asking for `enabled:
+ * true` while something is missing is 422 `provider_incomplete`, with the
+ * fields in `missing`. What is sent must be valid, on a draft too.
+ *
+ * A `preset` sets the kind and fixes the fields that are the same for
+ * everyone: for `google` the issuer, the scopes and the claims. Naming one
+ * of them is 422 `preset_fixed`, its violations naming each.
+ *
+ * The provider vouches only for the email domains it names (`domains`,
+ * lowercased), each a domain or a mask: `*.example.com` covers every
+ * subdomain of `example.com` and not `example.com` itself. The star is the
+ * whole leftmost label of a name with at least two more.
  * The client secret is sealed and never read back. The answer carries the
  * `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
- * (SAML) to register at the identity provider. A SAML provider's metadata
- * is fetched or read now, and a key pair for the instance to present to it
+ * (SAML) to register at the identity provider. A SAML provider's metadata,
+ * when given, is fetched or read now, and a key pair for the instance to present to it
  * is generated and sealed; metadata that cannot be used is 422
  * `invalid_auth_provider` (violation `no_redirect_binding` when the
  * identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -5401,15 +5415,18 @@ export const getAuthProvider = <ThrowOnError extends boolean = false>(
 /**
  * Edit an auth provider
  *
- * Changes any property but `slug` and `kind`; each absent one is left as
- * it is, a sent `client_secret` replaces the stored one, and a `claims`
+ * Changes any property but `slug`, `kind` and `preset`; each absent one is
+ * left as it is, and none is emptied, so a draft is completed in as many
+ * edits as it takes and a complete provider stays complete. Naming a field
+ * the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
  * member names only the claims to rename. The stored client secret stays
  * only for the `issuer` and `client_id` it was given for: an edit that
  * changes either without sending `client_secret` is refused
  * `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
  * is changed with `enable` and `disable`. Refused as a creation is, and
- * 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
- * drops a domain enforced to the provider: lift the enforcement first.
+ * 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+ * domains no longer cover one enforced to the provider: lift the
+ * enforcement first.
  * Changing the `issuer` of an OIDC provider, or the identity provider
  * whose entity ID differs in new SAML metadata, while members have
  * identities linked at it is 409 `provider_identities_linked`: a subject
@@ -5447,7 +5464,8 @@ export const updateAuthProvider = <ThrowOnError extends boolean = false>(
  * Enable an auth provider
  *
  * Offers the provider on the sign-in page. Refused 422
- * `base_url_required` as a creation is. An enabled provider is answered
+ * `base_url_required` as a creation is, and 409 `provider_incomplete`,
+ * with the fields in `missing`, while the provider lacks something. An enabled provider is answered
  * as it is. Audited `auth_provider.enabled`.
  *
  */
@@ -5700,7 +5718,9 @@ export const listAuthProviderScimGroups = <ThrowOnError extends boolean = false>
  * enabled or not, and answers what it found. Refused 502
  * `provider_unreachable` with the `failure` when the provider does not
  * answer, answers anything but a document, names another issuer, or its
- * metadata cannot be used. Nothing is stored.
+ * metadata cannot be used, and 409 `provider_incomplete`, with the
+ * fields in `missing`, for a draft that has no issuer or metadata yet.
+ * Nothing is stored.
  *
  */
 export const testAuthProvider = <ThrowOnError extends boolean = false>(

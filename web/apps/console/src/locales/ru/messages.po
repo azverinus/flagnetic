@@ -242,6 +242,10 @@ msgid "{holder} no longer holds {role} in this project and keeps their other rol
 msgstr "У участника {holder} больше не будет роли «{role}» в этом проекте; остальные его роли здесь сохранятся."
 
 #: src/routes/_signed-in/projects/$project/members.tsx
+msgid "{holder} no longer holds any role in this project and can still do everything in it as an instance admin."
+msgstr "{holder} больше не имеет ролей в этом проекте, но по-прежнему может делать в нём всё как администратор инстанса."
+
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "{holder} no longer holds any role in this project and leaves its members. They stay a member of the instance."
 msgstr "У участника {holder} не останется ролей в этом проекте, и он выйдет из числа его участников. Участником инстанса он останется."
 
@@ -2472,6 +2476,10 @@ msgid "Choose JSON lines or Parquet."
 msgstr "Выберите JSON lines или Parquet."
 
 #: src/lib/problem-messages.ts
+msgid "Choose one of the offered icons."
+msgstr "Выберите один из предложенных значков."
+
+#: src/lib/problem-messages.ts
 msgid "Choose one of the offered languages."
 msgstr "Выберите один из предложенных языков."
 
@@ -2482,6 +2490,10 @@ msgstr "Выберите одного из предложенных участн
 #: src/lib/problem-messages.ts
 msgid "Choose one of the offered name identifier formats."
 msgstr "Выберите один из предложенных форматов NameID."
+
+#: src/lib/problem-messages.ts
+msgid "Choose one of the offered presets."
+msgstr "Выберите один из предложенных вариантов."
 
 #: src/lib/problem-messages.ts
 msgid "Choose one of the offered projects."
@@ -2593,11 +2605,13 @@ msgstr "Клиентский"
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client ID"
 msgstr "ID клиента"
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client secret"
 msgstr "Секрет клиента"
 
@@ -3435,6 +3449,7 @@ msgstr "Домен {number}"
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Domains"
 msgstr "Домены"
 
@@ -4226,6 +4241,10 @@ msgstr "Вместе с ним удаляются конфигурации вс�
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "У каждого нового API-токена должен быть срок действия: бессрочных токенов не будет"
 
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Every permission, without a grant"
+msgstr "Все права, без выданной роли"
+
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "Every project of the instance."
 msgstr "Все проекты инстанса."
@@ -4515,6 +4534,15 @@ msgstr "Загружать по URL"
 #: src/components/audit-entry-sheet.tsx
 msgid "Field"
 msgstr "Поле"
+
+#. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first: {fields}."
+msgstr "Сначала заполните то, чего не хватает провайдеру: {fields}."
+
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first."
+msgstr "Сначала заполните то, чего не хватает провайдеру."
 
 #: src/components/webhook-deliveries.tsx
 msgid "Filter the deliveries"
@@ -4852,10 +4880,6 @@ msgstr "Выдать роль"
 msgid "Grant a role to {name}"
 msgstr "Выдать роль участнику {name}"
 
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Grant members of the instance the roles their work in it needs, or invite someone by email."
-msgstr "Выдайте участникам инстанса роли, нужные для работы в проекте, или пригласите кого-нибудь по почте."
-
 #: src/lib/audit.ts
 msgid "Grant removed"
 msgstr "Роль отозвана"
@@ -5131,6 +5155,7 @@ msgstr "Инстанс"
 #: src/components/personal-header.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Instance admin"
 msgstr "Администратор инстанса"
 
@@ -5286,6 +5311,7 @@ msgstr "Выпустить ссылку"
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Issuer"
 msgstr "Issuer"
 
@@ -5985,6 +6011,7 @@ msgstr "Сливает документ проекта с этим проект�
 
 #: src/components/saml-provider-detail.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Metadata"
 msgstr "Метаданные"
 
@@ -6597,10 +6624,6 @@ msgstr "На этом инстансе не включён ни один спо�
 #: src/components/webhook-list.tsx
 msgid "No webhook yet."
 msgstr "Вебхуков пока нет."
-
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Nobody holds a role in this project yet."
-msgstr "В этом проекте пока ни у кого нет роли."
 
 #. An audit entry's value before a creation or after a deletion.
 #: src/components/audit-entry-sheet.tsx
@@ -10280,6 +10303,14 @@ msgstr "Этим участником управляет провайдер, п�
 msgid "The provider whose members and groups the token reaches; it cannot be changed later"
 msgstr "Провайдер, чьих участников и группы затрагивает токен; позже его нельзя изменить"
 
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes some of these fields. Leave them as they are."
+msgstr "Часть этих полей задана для этого провайдера заранее. Оставьте их без изменений."
+
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes this field, so it cannot be changed."
+msgstr "Это поле задано для этого провайдера заранее, изменить его нельзя."
+
 #: src/components/auth-provider-detail.tsx
 msgid "The redirect URI is built from the instance's public address (FLAGNETIC_BASE_URL), which is not set. Set it, and the address shows here."
 msgstr "URI перенаправления строится из публичного адреса инстанса (FLAGNETIC_BASE_URL), который не задан. Задайте его — и адрес появится здесь."
@@ -11670,8 +11701,8 @@ msgid "Who every mail comes from: one address, optionally with a name, such as F
 msgstr "От кого приходит каждое письмо: один адрес, при необходимости с именем, например Flagnetic <flags@example.com>"
 
 #: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Who holds a role in this project."
-msgstr "У кого есть роль в этом проекте."
+msgid "Who holds a role in this project. Instance admins can do everything in it without one."
+msgstr "У кого есть роль в этом проекте. Администраторы инстанса могут делать в нём всё и без роли."
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."
@@ -11735,6 +11766,11 @@ msgstr "Операции записи, меняющие то, что SDK пол�
 #: src/components/sink-screen.tsx
 msgid "Yes"
 msgstr "Да"
+
+#: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "You"
+msgstr "Вы"
 
 #: src/lib/sso-errors.ts
 msgid "You are deactivated here. Ask an instance admin to reactivate you."

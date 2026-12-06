@@ -45,6 +45,10 @@ export type Problem = {
    */
   used_by?: Array<string>;
   /**
+   * The fields an auth provider lacks, for `provider_incomplete`, as its own `missing` names them.
+   */
+  missing?: Array<string>;
+  /**
    * Why a system the server asked did not answer as needed, for `provider_unreachable`; for `sink_not_ready` the failure class of the target's check, such as `connect` or `status`.
    */
   failure?: string;
@@ -83,6 +87,32 @@ export type SignInRequest = {
  * The protocol the provider speaks.
  */
 export type AuthProviderKind = "oidc" | "saml";
+
+/**
+ * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
+ * absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
+ * scopes and claims.
+ *
+ */
+export type AuthProviderPreset = "google";
+
+/**
+ * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+ * `shield` for a SAML one.
+ *
+ */
+export type AuthProviderIcon =
+  | "github"
+  | "google"
+  | "yandex"
+  | "gitlab"
+  | "microsoft"
+  | "okta"
+  | "keycloak"
+  | "authentik"
+  | "key"
+  | "shield"
+  | "building";
 
 /**
  * The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
@@ -154,13 +184,32 @@ export type AuthProvider = {
    */
   slug: string;
   kind: AuthProviderKind;
+  preset?: AuthProviderPreset;
   /**
    * What the sign-in button says, 1 to 200 characters.
    */
   display_name: string;
+  icon: AuthProviderIcon;
   enabled: boolean;
   /**
-   * The email domains the provider vouches for, lowercase.
+   * When the provider was last enabled; absent while it is disabled.
+   */
+  enabled_at?: string;
+  /**
+   * Whether nothing is missing, so the provider can be enabled. An enabled provider is always complete.
+   */
+  complete: boolean;
+  /**
+   * What the provider needs before it can be enabled: `issuer`, `client_id` and `client_secret` (OIDC),
+   * `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
+   * complete.
+   *
+   */
+  missing: Array<string>;
+  /**
+   * The email domains the provider vouches for, lowercase, each a domain or a mask such as `*.example.com`
+   * for every subdomain of `example.com`. Empty on a draft that names none yet.
+   *
    */
   domains: Array<string>;
   /**
@@ -172,9 +221,12 @@ export type AuthProvider = {
    */
   auto_provision: boolean;
   /**
-   * The OIDC provider's issuer URL.
+   * The OIDC provider's issuer URL; absent on a draft that has none yet.
    */
   issuer?: string;
+  /**
+   * OIDC only; absent on a draft that has none yet.
+   */
   client_id?: string;
   /**
    * Whether a client secret is stored; the secret itself is never answered.
@@ -199,7 +251,9 @@ export type AuthProvider = {
    */
   idp_metadata_url?: string;
   /**
-   * SAML only, read from the identity provider's metadata.
+   * SAML only, read from the identity provider's metadata; absent, as everything read from it, on a draft
+   * that has none yet.
+   *
    */
   idp_entity_id?: string;
   /**
@@ -245,6 +299,14 @@ export type AuthProvider = {
    * SAML only: whether a certificate rotation was started and not completed.
    */
   rotation_pending?: boolean;
+  /**
+   * How many members hold an identity at the provider.
+   */
+  member_count: number;
+  /**
+   * When a member last signed in through an identity at the provider; absent when none has.
+   */
+  last_sign_in_at?: string;
   created_at: string;
   updated_at: string;
   version: number;
@@ -301,20 +363,26 @@ export type AuthProviderList = {
 };
 
 /**
- * A provider of kind `oidc` is created from `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` from `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
+ * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
+ * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
+ * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
  * field of the other kind is refused 422.
  *
  */
 export type AuthProviderCreate = {
   slug: string;
-  kind: AuthProviderKind;
+  kind?: AuthProviderKind;
+  preset?: AuthProviderPreset;
   display_name: string;
+  icon?: AuthProviderIcon;
   /**
-   * Default true.
+   * Default true for a complete provider, false for one that lacks something.
    */
   enabled?: boolean;
-  domains: Array<string>;
+  /**
+   * At least one when sent, each a domain or a mask such as `*.example.com`.
+   */
+  domains?: Array<string>;
   /**
    * Default false.
    */
@@ -338,7 +406,7 @@ export type AuthProviderCreate = {
    */
   require_verified_email?: boolean;
   /**
-   * SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Exactly one of this and `idp_metadata_xml`.
+   * SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Not with `idp_metadata_xml`.
    */
   idp_metadata_url?: string;
   /**
@@ -353,6 +421,10 @@ export type AuthProviderCreate = {
  */
 export type AuthProviderPatch = {
   display_name?: string;
+  icon?: AuthProviderIcon;
+  /**
+   * At least one, each a domain or a mask such as `*.example.com`.
+   */
   domains?: Array<string>;
   link_by_email?: boolean;
   auto_provision?: boolean;
@@ -428,6 +500,7 @@ export type AuthMethodProvider = {
   slug: string;
   display_name: string;
   kind: AuthProviderKind;
+  icon: AuthProviderIcon;
 };
 
 export type MemberStatus = "invited" | "active" | "deactivated";
@@ -1026,7 +1099,7 @@ export type AuthSettings = {
  */
 export type SsoEnforcedDomain = {
   /**
-   * The domain, such as `example.com`, stored lowercase; its subdomains are not included. It must be one of the provider's domains.
+   * The domain, such as `example.com`, stored lowercase; its subdomains are not included, and it is never a mask. The provider must vouch for it, as one of the provider's domains or a subdomain one of its masks covers.
    */
   domain: string;
   /**
@@ -4551,20 +4624,26 @@ export type DocumentDecision = {
 };
 
 /**
- * A provider of kind `oidc` is created from `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` from `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
+ * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
+ * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
+ * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
  * field of the other kind is refused 422.
  *
  */
 export type AuthProviderCreateWritable = {
   slug: string;
-  kind: AuthProviderKind;
+  kind?: AuthProviderKind;
+  preset?: AuthProviderPreset;
   display_name: string;
+  icon?: AuthProviderIcon;
   /**
-   * Default true.
+   * Default true for a complete provider, false for one that lacks something.
    */
   enabled?: boolean;
-  domains: Array<string>;
+  /**
+   * At least one when sent, each a domain or a mask such as `*.example.com`.
+   */
+  domains?: Array<string>;
   /**
    * Default false.
    */
@@ -4589,7 +4668,7 @@ export type AuthProviderCreateWritable = {
    */
   require_verified_email?: boolean;
   /**
-   * SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Exactly one of this and `idp_metadata_xml`.
+   * SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Not with `idp_metadata_xml`.
    */
   idp_metadata_url?: string;
   /**
@@ -4608,6 +4687,10 @@ export type AuthProviderCreateWritable = {
  */
 export type AuthProviderPatchWritable = {
   display_name?: string;
+  icon?: AuthProviderIcon;
+  /**
+   * At least one, each a domain or a mask such as `*.example.com`.
+   */
   domains?: Array<string>;
   link_by_email?: boolean;
   auto_provision?: boolean;
@@ -14946,6 +15029,10 @@ export type EnableAuthProviderErrors = {
    */
   404: Problem;
   /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
    * The request is well formed but breaks a rule; `errors` names each field to fix.
    */
   422: Problem;
@@ -15369,6 +15456,10 @@ export type TestAuthProviderErrors = {
    * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
    */
   404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
   /**
    * `provider_unreachable` or `smtp_failed`: a system the server asked, such as an identity provider or the SMTP server, did not answer as needed; for `provider_unreachable` `failure` says why.
    */

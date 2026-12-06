@@ -469,8 +469,8 @@ func TestAuthMethodsAreServedWithoutAuthentication(t *testing.T) {
 			t.Errorf("%s: %d %q (%v), want local sign-in on", name, res.StatusCode, body, err)
 		}
 		for _, p := range methods.Providers {
-			if len(p) != 3 || p["slug"] == nil || p["display_name"] == nil || p["kind"] == nil {
-				t.Errorf("%s: provider %v, want a slug, a display name and a kind alone", name, p)
+			if len(p) != 4 || p["slug"] == nil || p["display_name"] == nil || p["kind"] == nil || p["icon"] == nil {
+				t.Errorf("%s: provider %v, want a slug, a display name, a kind and an icon alone", name, p)
 			}
 		}
 	}

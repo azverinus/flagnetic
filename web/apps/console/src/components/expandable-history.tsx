@@ -6,6 +6,7 @@ import { Fragment, type ReactNode, useId, useState } from "react";
 import { BeforeAfter } from "@/components/audit-entry-sheet";
 import type { Place } from "@/components/audit-log";
 import { Moment } from "@/components/moment";
+import { opensRow, rowOpenProps } from "@/components/ui/row-open";
 import { Skeleton } from "@/components/ui/skeleton";
 import { actionLabel, actorKindLabel } from "@/lib/audit";
 import { cn } from "@/lib/cn";
@@ -105,9 +106,17 @@ export function ExpandableHistory({
                 const action = actionLabel(i18n, entry.action);
                 return (
                   <Fragment key={entry.id}>
-                    <tr className={cn("border-b bg-card hover:bg-raised", isOpen && "bg-raised")}>
+                    <tr
+                      {...rowOpenProps}
+                      className={cn(
+                        "border-b bg-card hover:bg-raised",
+                        rowOpenProps.className,
+                        isOpen && "bg-raised",
+                      )}
+                    >
                       <td className="pl-2 align-middle">
                         <button
+                          {...opensRow}
                           type="button"
                           aria-expanded={isOpen}
                           aria-controls={isOpen ? panel : undefined}

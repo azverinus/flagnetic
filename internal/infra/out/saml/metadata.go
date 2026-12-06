@@ -43,10 +43,11 @@ func (c *Client) Parse(raw []byte) (identity.IDPMetadata, error) {
 		return none, &identity.MetadataError{Code: "invalid_metadata", Detail: "the metadata is not an EntityDescriptor document"}
 	}
 	idp := doc.IDPSSODescriptor
-	if doc.EntityID == "" || idp == nil {
+	entityID := strings.TrimSpace(doc.EntityID)
+	if entityID == "" || idp == nil {
 		return none, &identity.MetadataError{Code: "invalid_metadata", Detail: "the metadata describes no identity provider with an entity ID"}
 	}
-	meta := identity.IDPMetadata{EntityID: strings.TrimSpace(doc.EntityID)}
+	meta := identity.IDPMetadata{EntityID: entityID}
 	for _, s := range idp.SingleSignOnServices {
 		if s.Binding != bindingRedirect {
 			continue

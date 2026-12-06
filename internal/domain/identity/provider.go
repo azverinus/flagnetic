@@ -68,11 +68,20 @@ type Provider struct {
 	ID ProviderID
 	// Slug names the provider in sign-in buttons and in its redirect URI. It
 	// never changes.
-	Slug        string
-	Kind        Kind
+	Slug string
+	Kind Kind
+	// Preset is the well-known identity provider it was created from, empty
+	// for one configured by hand. It never changes.
+	Preset      Preset
 	DisplayName string
-	Enabled     bool
-	// Domains are the email domains the provider vouches for, lowercase.
+	Icon        Icon
+	// Enabled is only ever true of a complete provider; a disabled one may be
+	// a draft, whose missing fields are empty.
+	Enabled bool
+	// EnabledAt is when it was last enabled, nil while it is disabled.
+	EnabledAt *time.Time
+	// Domains are the email domains the provider vouches for, lowercase: each
+	// a domain, or a mask such as *.example.com for its subdomains.
 	Domains       []string
 	LinkByEmail   bool
 	AutoProvision bool
@@ -85,12 +94,19 @@ type Provider struct {
 }
 
 // ProviderInput is what an instance admin chooses of a provider when it is
-// created.
+// created. What a nil field or nil Domains leaves out can be given later,
+// before the provider is enabled; what is given must be valid.
 type ProviderInput struct {
-	Slug          string
-	Kind          Kind
-	DisplayName   string
-	Enabled       bool
+	Slug string
+	// Kind may be empty when Preset is not: the preset sets it.
+	Kind        Kind
+	Preset      Preset
+	DisplayName string
+	// Icon left nil takes its default.
+	Icon *Icon
+	// Enabled left nil enables a complete provider and leaves one that still
+	// lacks something a disabled draft.
+	Enabled       *bool
 	Domains       []string
 	LinkByEmail   bool
 	AutoProvision bool
@@ -102,12 +118,13 @@ type ProviderInput struct {
 
 // OIDCInput is the OIDC part of a provider's creation.
 type OIDCInput struct {
-	Issuer       string
-	ClientID     string
-	ClientSecret secret.String
-	// Scopes and the claim names left empty take their defaults.
+	Issuer       *string
+	ClientID     *string
+	ClientSecret *secret.String
+	// Scopes, Claims left nil and the claim names left empty take their
+	// defaults.
 	Scopes               []string
-	Claims               Claims
+	Claims               *Claims
 	RequireVerifiedEmail bool
 }
 
@@ -119,9 +136,11 @@ type ClaimsChange struct {
 }
 
 // ProviderChange is an edit of a provider; a nil field is left as it is. The
-// slug and the kind never change, and enabling is a decision of its own.
+// slug, the kind and the preset never change, and enabling is a decision of
+// its own.
 type ProviderChange struct {
 	DisplayName   *string
+	Icon          *Icon
 	Domains       *[]string
 	LinkByEmail   *bool
 	AutoProvision *bool
@@ -153,15 +172,10 @@ const (
 	maxClaimNameLength   = 256
 	maxScopes            = 50
 	maxScopeLength       = 256
-	maxDomains           = 100
-	maxDomainLength      = 253
 )
 
 var (
 	slugPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
-	// A domain is dot-separated labels of letters, digits and hyphens, none
-	// starting or ending with a hyphen, with at least two labels.
-	domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 	errInsecureIssuer = insecureURL("/issuer", "the issuer must be https unless it is on a loopback address")
 )
@@ -190,11 +204,18 @@ func (v violations) err() error {
 	return apperrors.Invalid("invalid_auth_provider", "the auth provider breaks a rule; the violations name each field", v...)
 }
 
-// CheckProviderInput returns in normalized, or the refusal of the first rule
-// it breaks, in this order: a malformed field (invalid_auth_provider, naming
-// every one), an issuer that is not https and not on a loopback address
-// (insecure_url).
+// CheckProviderInput returns in normalized, its preset's fields, its defaults
+// and whether it is enabled filled in, or the refusal of the first rule it
+// breaks, in this order: a field its preset fixes (preset_fixed), a malformed
+// field (invalid_auth_provider, naming every one), an issuer or metadata URL
+// that is not https and not on a loopback address (insecure_url), a provider
+// asked to be enabled that lacks something (provider_incomplete, naming what
+// in missing).
 func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
+	in, err := in.withPreset()
+	if err != nil {
+		return in, err
+	}
 	var v violations
 	in.Slug = strings.TrimSpace(in.Slug)
 	if !slugPattern.MatchString(in.Slug) {
@@ -202,139 +223,152 @@ func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
 	} else if in.Slug == reservedSlug {
 		v.add("/slug", "reserved_slug", "the slug "+reservedSlug+" is reserved; the address that completes a sign-in is /sso/"+reservedSlug+"/…", nil)
 	}
-	if in.Kind != KindOIDC && in.Kind != KindSAML {
+	checkPreset(&v, in.Preset)
+	if in.Kind != KindOIDC && in.Kind != KindSAML && (in.Kind != "" || in.Preset == "") {
 		v = append(v, errUnsupportedKind)
 	}
 	in.DisplayName = checkDisplayName(&v, in.DisplayName)
-	in.Domains = checkDomains(&v, in.Domains)
-	if in.Kind == KindOIDC {
-		in.OIDC.Issuer = checkIssuer(&v, in.OIDC.Issuer)
-		in.OIDC.ClientID = checkClientID(&v, in.OIDC.ClientID)
-		checkClientSecret(&v, in.OIDC.ClientSecret)
-		in.OIDC.Scopes = checkScopes(&v, in.OIDC.Scopes)
-		in.OIDC.Claims = checkClaims(&v, withDefaultClaims(in.OIDC.Claims))
+	if in.Icon == nil {
+		in.Icon = new(DefaultIcon(in.Kind, in.Preset))
 	}
-	if in.Kind == KindSAML {
-		in.SAML.MetadataURL, in.SAML.MetadataXML = checkMetadataSource(&v, in.SAML.MetadataURL, in.SAML.MetadataXML)
-		in.SAML.NameIDFormat = checkNameIDFormat(&v, in.SAML.NameIDFormat)
-		in.SAML.Claims = checkClaims(&v, withDefaultClaims(in.SAML.Claims))
+	checkIcon(&v, *in.Icon)
+	if in.Domains != nil {
+		in.Domains = checkDomains(&v, in.Domains)
 	}
-	if err := v.err(); err != nil {
-		return in, err
-	}
+	var schemeErr error
 	switch in.Kind {
 	case KindOIDC:
-		return in, checkIssuerScheme(in.OIDC.Issuer)
+		in.OIDC, schemeErr = checkOIDCInput(&v, in.OIDC)
 	case KindSAML:
-		return in, checkMetadataScheme(in.SAML.MetadataURL)
+		in.SAML, schemeErr = checkSAMLInput(&v, in.SAML)
+	}
+	if err = v.err(); err != nil {
+		return in, err
+	}
+	if schemeErr != nil {
+		return in, schemeErr
+	}
+	missing := in.missing()
+	if in.Enabled == nil {
+		in.Enabled = new(len(missing) == 0)
+	}
+	if *in.Enabled && len(missing) > 0 {
+		return in, apperrors.Invalid(codeIncomplete,
+			"the auth provider cannot be created enabled while it lacks what missing names; give it, or create the provider disabled").
+			WithExtension("missing", missing)
 	}
 	return in, nil
 }
 
+// checkOIDCInput returns in normalized with its defaults, noting each malformed
+// field, and the refusal of an issuer that is not https.
+func checkOIDCInput(v *violations, in OIDCInput) (OIDCInput, error) {
+	var schemeErr error
+	if in.Issuer != nil {
+		in.Issuer = new(checkIssuer(v, *in.Issuer))
+		schemeErr = checkIssuerScheme(*in.Issuer)
+	}
+	if in.ClientID != nil {
+		in.ClientID = new(checkClientID(v, *in.ClientID))
+	}
+	if in.ClientSecret != nil {
+		checkClientSecret(v, *in.ClientSecret)
+	}
+	in.Scopes = checkScopes(v, in.Scopes)
+	in.Claims = new(checkClaims(v, withDefaultClaims(valueOf(in.Claims))))
+	return in, schemeErr
+}
+
 // CheckChange returns the refusal of the first rule change breaks applied to
 // p, in the order CheckProviderInput judges a creation, and the provider with
-// the change applied and normalized.
+// the change applied and normalized. A change gives a field a value or leaves
+// it, and never empties one, so a complete provider stays complete.
 func (p Provider) CheckChange(change ProviderChange) (Provider, error) {
 	if err := ForeignFields(p.Kind, change.given()); err != nil {
+		return p, err
+	}
+	if err := p.checkPresetChange(change); err != nil {
 		return p, err
 	}
 	var v violations
 	q := p.clone()
 	if change.DisplayName != nil {
-		q.DisplayName = *change.DisplayName
+		q.DisplayName = checkDisplayName(&v, *change.DisplayName)
 	}
-	q.DisplayName = checkDisplayName(&v, q.DisplayName)
+	if change.Icon != nil {
+		q.Icon = *change.Icon
+		checkIcon(&v, q.Icon)
+	}
 	if change.Domains != nil {
-		q.Domains = *change.Domains
+		q.Domains = checkDomains(&v, *change.Domains)
 	}
-	q.Domains = checkDomains(&v, q.Domains)
 	if change.LinkByEmail != nil {
 		q.LinkByEmail = *change.LinkByEmail
 	}
 	if change.AutoProvision != nil {
 		q.AutoProvision = *change.AutoProvision
 	}
+	var schemeErr error
 	if q.OIDC != nil {
-		o := q.OIDC
-		if change.Issuer != nil {
-			o.Issuer = *change.Issuer
-		}
-		o.Issuer = checkIssuer(&v, o.Issuer)
-		if change.ClientID != nil {
-			o.ClientID = *change.ClientID
-		}
-		o.ClientID = checkClientID(&v, o.ClientID)
-		if change.ClientSecret != nil {
-			checkClientSecret(&v, *change.ClientSecret)
-		} else if o.Issuer != p.OIDC.Issuer || o.ClientID != p.OIDC.ClientID {
-			// The stored secret is presented to the issuer's endpoints
-			// as the client: pointed at another issuer or client it
-			// would leave for a host its owner never chose.
-			v.add("/client_secret", "required", "a change of issuer or client id needs the client secret again", nil)
-		}
-		if change.Scopes != nil {
-			o.Scopes = *change.Scopes
-		}
-		o.Scopes = checkScopes(&v, o.Scopes)
-		if c := change.Claims; c != nil {
-			if c.Email != nil {
-				o.Claims.Email = *c.Email
-			}
-			if c.Name != nil {
-				o.Claims.Name = *c.Name
-			}
-			if c.Groups != nil {
-				o.Claims.Groups = *c.Groups
-			}
-		}
-		o.Claims = checkClaims(&v, o.Claims)
-		if change.RequireVerifiedEmail != nil {
-			o.RequireVerifiedEmail = *change.RequireVerifiedEmail
-		}
+		schemeErr = q.OIDC.change(&v, change)
 	}
-	if s := q.SAML; s != nil {
-		if change.IDPMetadataURL != nil && change.IDPMetadataXML != nil {
-			v.add("/idp_metadata_xml", "metadata_conflict", "give the metadata as a URL or as a document, not both", nil)
-		} else if change.IDPMetadataURL != nil {
-			s.MetadataURL, s.MetadataXML = *change.IDPMetadataURL, ""
-		} else if change.IDPMetadataXML != nil {
-			s.MetadataURL, s.MetadataXML = "", *change.IDPMetadataXML
-		}
-		s.MetadataURL, s.MetadataXML = checkMetadataSource(&v, s.MetadataURL, s.MetadataXML)
-		if change.SignRequests != nil {
-			s.SignRequests = *change.SignRequests
-		}
-		if change.NameIDFormat != nil {
-			s.NameIDFormat = *change.NameIDFormat
-		}
-		s.NameIDFormat = checkNameIDFormat(&v, s.NameIDFormat)
-		if c := change.Claims; c != nil {
-			if c.Email != nil {
-				s.Claims.Email = *c.Email
-			}
-			if c.Name != nil {
-				s.Claims.Name = *c.Name
-			}
-			if c.Groups != nil {
-				s.Claims.Groups = *c.Groups
-			}
-		}
-		s.Claims = checkClaims(&v, s.Claims)
+	if q.SAML != nil {
+		schemeErr = q.SAML.change(&v, change)
 	}
 	if err := v.err(); err != nil {
 		return p, err
 	}
-	if q.OIDC != nil {
-		if err := checkIssuerScheme(q.OIDC.Issuer); err != nil {
-			return p, err
-		}
-	}
-	if q.SAML != nil {
-		if err := checkMetadataScheme(q.SAML.MetadataURL); err != nil {
-			return p, err
-		}
+	if schemeErr != nil {
+		return p, schemeErr
 	}
 	return q, nil
+}
+
+// change applies what change names of an OIDC provider to o, noting each
+// malformed field, and returns the refusal of an issuer that is not https.
+func (o *OIDC) change(v *violations, change ProviderChange) error {
+	before := *o
+	var schemeErr error
+	if change.Issuer != nil {
+		o.Issuer = checkIssuer(v, *change.Issuer)
+		schemeErr = checkIssuerScheme(o.Issuer)
+	}
+	if change.ClientID != nil {
+		o.ClientID = checkClientID(v, *change.ClientID)
+	}
+	if change.ClientSecret != nil {
+		checkClientSecret(v, *change.ClientSecret)
+	} else if o.SealedClientSecret != "" && (o.Issuer != before.Issuer || o.ClientID != before.ClientID) {
+		// The stored secret is presented to the issuer's endpoints
+		// as the client: pointed at another issuer or client it
+		// would leave for a host its owner never chose.
+		v.add("/client_secret", "required", "a change of issuer or client id needs the client secret again", nil)
+	}
+	if change.Scopes != nil {
+		o.Scopes = checkScopes(v, *change.Scopes)
+	}
+	o.Claims = checkClaims(v, change.Claims.applied(o.Claims))
+	if change.RequireVerifiedEmail != nil {
+		o.RequireVerifiedEmail = *change.RequireVerifiedEmail
+	}
+	return schemeErr
+}
+
+// applied returns claims with those c renames.
+func (c *ClaimsChange) applied(claims Claims) Claims {
+	if c == nil {
+		return claims
+	}
+	if c.Email != nil {
+		claims.Email = *c.Email
+	}
+	if c.Name != nil {
+		claims.Name = *c.Name
+	}
+	if c.Groups != nil {
+		claims.Groups = *c.Groups
+	}
+	return claims
 }
 
 // given names the fields the change sets that belong to one kind of provider
@@ -364,7 +398,7 @@ func (c ProviderChange) MetadataChanged() bool {
 // Same reports whether q configures the provider p does, apart from p's
 // sealed client secret, which a change replaces or leaves.
 func (p Provider) Same(q Provider) bool {
-	if p.DisplayName != q.DisplayName || p.LinkByEmail != q.LinkByEmail || p.AutoProvision != q.AutoProvision ||
+	if p.DisplayName != q.DisplayName || p.Icon != q.Icon || p.LinkByEmail != q.LinkByEmail || p.AutoProvision != q.AutoProvision ||
 		!slices.Equal(p.Domains, q.Domains) || (p.OIDC == nil) != (q.OIDC == nil) {
 		return false
 	}
@@ -394,29 +428,49 @@ func (p Provider) clone() Provider {
 }
 
 // New returns the provider in names, as its first version made at now with
-// its client secret sealed as sealed. in must have passed CheckProviderInput.
+// its client secret sealed as sealed, empty when in gives none. in must have passed CheckProviderInput.
 func New(providerID ProviderID, in ProviderInput, sealed string, now time.Time) Provider {
 	p := Provider{
-		ID: providerID, Slug: in.Slug, Kind: in.Kind, DisplayName: in.DisplayName, Enabled: in.Enabled,
-		Domains: in.Domains, LinkByEmail: in.LinkByEmail, AutoProvision: in.AutoProvision,
+		ID: providerID, Slug: in.Slug, Kind: in.Kind, Preset: in.Preset, DisplayName: in.DisplayName, Icon: valueOf(in.Icon),
+		Domains: slices.Clone(in.Domains), LinkByEmail: in.LinkByEmail, AutoProvision: in.AutoProvision,
 		CreatedAt: now, UpdatedAt: now, Version: 1,
+	}
+	if p.Domains == nil {
+		p.Domains = []string{}
+	}
+	if valueOf(in.Enabled) {
+		p.Enabled, p.EnabledAt = true, &now
 	}
 	if in.Kind == KindOIDC {
 		p.OIDC = &OIDC{
-			Issuer: in.OIDC.Issuer, ClientID: in.OIDC.ClientID, SealedClientSecret: sealed, Scopes: in.OIDC.Scopes,
-			Claims: in.OIDC.Claims, RequireVerifiedEmail: in.OIDC.RequireVerifiedEmail,
+			Issuer: valueOf(in.OIDC.Issuer), ClientID: valueOf(in.OIDC.ClientID), SealedClientSecret: sealed, Scopes: in.OIDC.Scopes,
+			Claims: valueOf(in.OIDC.Claims), RequireVerifiedEmail: in.OIDC.RequireVerifiedEmail,
 		}
 	}
 	return p
 }
 
-// Enable returns p enabled at now, and whether that changed it.
-func (p Provider) Enable(now time.Time) (Provider, bool) {
-	if p.Enabled {
-		return p, false
+// valueOf returns what p points at, the zero value for nil.
+func valueOf[T any](p *T) T {
+	if p == nil {
+		var zero T
+		return zero
 	}
-	p.Enabled, p.UpdatedAt, p.Version = true, now, p.Version+1
-	return p, true
+	return *p
+}
+
+// Enable returns p enabled at now, and whether that changed it. A provider
+// that lacks something is refused provider_incomplete, naming what in
+// missing: a half-configured one never reaches the sign-in page.
+func (p Provider) Enable(now time.Time) (Provider, bool, error) {
+	if p.Enabled {
+		return p, false, nil
+	}
+	if missing := p.Missing(); len(missing) > 0 {
+		return p, false, errIncomplete("the auth provider cannot be enabled while it lacks what missing names", missing)
+	}
+	p.Enabled, p.EnabledAt, p.UpdatedAt, p.Version = true, &now, now, p.Version+1
+	return p, true, nil
 }
 
 // Disable returns p disabled at now, and whether that changed it.
@@ -424,7 +478,7 @@ func (p Provider) Disable(now time.Time) (Provider, bool) {
 	if !p.Enabled {
 		return p, false
 	}
-	p.Enabled, p.UpdatedAt, p.Version = false, now, p.Version+1
+	p.Enabled, p.EnabledAt, p.UpdatedAt, p.Version = false, nil, now, p.Version+1
 	return p, true
 }
 
@@ -435,31 +489,6 @@ func checkDisplayName(v *violations, name string) string {
 			map[string]any{"min": 1, "max": maxDisplayNameLength})
 	}
 	return name
-}
-
-// checkDomains returns domains trimmed, lowercased, without a trailing dot
-// and without repeats, in the order given.
-func checkDomains(v *violations, domains []string) []string {
-	if len(domains) == 0 {
-		v.add("/domains", "domains_required", "a provider vouches for at least one email domain", nil)
-		return domains
-	}
-	if len(domains) > maxDomains {
-		v.add("/domains", "too_many_domains", "a provider names at most 100 domains", map[string]any{"max": maxDomains})
-		return domains
-	}
-	out := make([]string, 0, len(domains))
-	for i, d := range domains {
-		d = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(d)), ".")
-		if len(d) > maxDomainLength || !domainPattern.MatchString(d) {
-			v.add("/domains/"+strconv.Itoa(i), "invalid_domain", "a domain is a host name such as example.com, without an at sign or a scheme", nil)
-			continue
-		}
-		if !slices.Contains(out, d) {
-			out = append(out, d)
-		}
-	}
-	return out
 }
 
 // checkIssuer returns issuer trimmed, noting each way it is not the URL of a

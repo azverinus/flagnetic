@@ -25,6 +25,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { authMethodsQuery } from "@/lib/queries";
 import { authProviderApi, authProvidersKey, authProvidersQuery } from "@/lib/auth-providers";
@@ -73,6 +74,7 @@ export function AuthProviderList() {
                 <Icon className="size-4" />
               </span>
               <Link
+                {...opensRow}
                 to="/admin/auth-providers/$provider"
                 params={{ provider: row.original.slug }}
                 className="font-medium hover:underline"

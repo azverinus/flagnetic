@@ -103,8 +103,8 @@ func TestAnInvitationToAnEnforcedDomainOffersOnlyItsProvider(t *testing.T) {
 
 	domain := strings.ToLower(rand.Text()) + ".example"
 	in, err := identity.CheckProviderInput(identity.ProviderInput{
-		Slug: "corp", Kind: identity.KindOIDC, DisplayName: "Corp Login", Enabled: true, Domains: []string{domain},
-		OIDC: identity.OIDCInput{Issuer: "https://idp.invalid", ClientID: "flagnetic", ClientSecret: secret.New("unused")},
+		Slug: "corp", Kind: identity.KindOIDC, DisplayName: "Corp Login", Enabled: new(true), Domains: []string{domain},
+		OIDC: identity.OIDCInput{Issuer: new("https://idp.invalid"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("unused"))},
 	})
 	if err != nil {
 		t.Fatal(err)

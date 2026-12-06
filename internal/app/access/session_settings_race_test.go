@@ -33,10 +33,10 @@ func (h holdsIdentity) MemberIdentities(context.Context, access.MemberID) ([]acc
 
 // vouchingProvider tells that every provider is enabled and vouches for
 // every domain.
-type vouchingProvider struct{ domain string }
+type vouchingProvider struct{}
 
-func (v vouchingProvider) EnforcementProvider(context.Context, string) (appaccess.EnforcementProvider, bool, error) {
-	return appaccess.EnforcementProvider{Enabled: true, Domains: []string{v.domain}}, true, nil
+func (vouchingProvider) EnforcementProvider(context.Context, string, string) (appaccess.EnforcementProvider, bool, error) {
+	return appaccess.EnforcementProvider{Enabled: true, Vouches: true}, true, nil
 }
 
 type noCache struct{}
@@ -52,7 +52,7 @@ func (s staleSettings) AuthSettings(context.Context) (access.AuthSettings, error
 
 // updateAuthSettings stores change applied to the settings in force, as an
 // instance admin does, and restores the settings when the test ends.
-func updateAuthSettings(t *testing.T, change func(*access.AuthSettings), domain string) error {
+func updateAuthSettings(t *testing.T, change func(*access.AuthSettings)) error {
 	t.Helper()
 	pool := testkit.Pool(t)
 	store := pgaccess.NewStore(pool)
@@ -68,7 +68,7 @@ func updateAuthSettings(t *testing.T, change func(*access.AuthSettings), domain 
 	admin := testkit.NewMember(t, pool, testkit.AsInstanceAdmin())
 	c := clock.System{}
 	h := appaccess.NewUpdateAuthSettings(appaccess.UpdateAuthSettingsDeps{
-		Tx: postgres.NewTransactor(pool), Store: store, Cache: noCache{}, Providers: vouchingProvider{domain: domain},
+		Tx: postgres.NewTransactor(pool), Store: store, Cache: noCache{}, Providers: vouchingProvider{},
 		Identities: holdsIdentity("corp"), Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c),
 	})
 	next := before
@@ -87,8 +87,8 @@ func aProvider(t *testing.T, domain string) string {
 	t.Helper()
 	slug := "idp-" + strings.ToLower(rand.Text())[:8]
 	in, err := identity.CheckProviderInput(identity.ProviderInput{
-		Slug: slug, Kind: identity.KindOIDC, DisplayName: slug, Enabled: true, Domains: []string{domain},
-		OIDC: identity.OIDCInput{Issuer: "https://idp.invalid", ClientID: "flagnetic", ClientSecret: secret.New("unused")},
+		Slug: slug, Kind: identity.KindOIDC, DisplayName: slug, Enabled: new(true), Domains: []string{domain},
+		OIDC: identity.OIDCInput{Issuer: new("https://idp.invalid"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("unused"))},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestASignInHeldWhileLocalLoginIsSwitchedOffOpensNoSession(t *testing.T) {
 		result <- err
 	}()
 	<-v.verified
-	if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }, "corp.example"); err != nil {
+	if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }); err != nil {
 		t.Fatal(err)
 	}
 	close(v.release)
@@ -167,7 +167,7 @@ func TestASingleSignOnSessionOpenedWhileItsDomainIsEnforcedToAnotherProviderIsEn
 		wg.Go(func() {
 			enforced = updateAuthSettings(t, func(s *access.AuthSettings) {
 				s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: domain, Provider: other}}
-			}, domain)
+			})
 		})
 		// The change waits for this unit of work, which holds the settings
 		// shared, however long it takes to commit.
@@ -201,7 +201,7 @@ func TestASingleSignOnSignInStartedUnderStaleSettingsIsRefusedOnceTheDomainIsEnf
 	sso := appaccess.NewSSO(store, staleSettings{before}, testkit.Record(pool), c, id.NewSource(c), rand.Reader, bytes.Repeat([]byte{1}, 32))
 	if err = updateAuthSettings(t, func(s *access.AuthSettings) {
 		s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: domain, Provider: other}}
-	}, domain); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	err = postgres.NewTransactor(pool).Within(t.Context(), func(ctx context.Context) error {

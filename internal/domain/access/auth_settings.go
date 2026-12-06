@@ -243,9 +243,11 @@ func checkEnforcedDomains(domains []EnforcedDomain) []apperrors.Violation {
 	for i, d := range domains {
 		at := "/sso_enforced_domains/" + strconv.Itoa(i)
 		switch {
-		case d.Domain == "" || strings.ContainsAny(d.Domain, "@ \t/"):
+		case d.Domain == "" || strings.ContainsAny(d.Domain, "@ \t/*"):
+			// A provider's domains may be masks; an enforced one is exact, so
+			// that who loses their password is read off the list.
 			vs = append(vs, apperrors.Violation{Pointer: at + "/domain", Code: "invalid_domain",
-				Detail: "a domain is a host name such as example.com, without an at sign or a scheme"})
+				Detail: "a domain is a host name such as example.com, without an at sign, a scheme or a star"})
 		case seen[d.Domain]:
 			vs = append(vs, apperrors.Violation{Pointer: at + "/domain", Code: "duplicate_domain",
 				Detail: "a domain is enforced to one provider, named once"})

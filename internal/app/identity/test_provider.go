@@ -54,10 +54,14 @@ func NewTestProvider(store ProviderStore, discoverer OIDCDiscoverer, saml SAMLMe
 // Handle fetches the discovery document of the OIDC provider with slug, or
 // fetches again the metadata of the SAML provider, or reads the metadata
 // pasted, enabled or not, and answers what it found, or refuses
-// provider_unreachable with why. Nothing is stored.
+// provider_unreachable with why. A draft that names no identity provider yet
+// is refused provider_incomplete. Nothing is stored.
 func (h *TestProvider) Handle(ctx context.Context, slug string) (ProviderTested, error) {
 	p, err := providerOf(ctx, h.store, slug)
 	if err != nil {
+		return ProviderTested{}, err
+	}
+	if err = p.CheckTestable(); err != nil {
 		return ProviderTested{}, err
 	}
 	if p.SAML != nil {

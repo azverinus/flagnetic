@@ -854,3 +854,17 @@ func TestADirectoryCannotDeactivateTheLastActiveInstanceAdmin(t *testing.T) {
 		t.Errorf("DELETE of the last instance admin = %d: %s, want 409", res.status, res.body)
 	}
 }
+
+func TestADirectoryProvisionsAndAdoptsTheSubdomainsAMaskCovers(t *testing.T) {
+	e := start(t)
+	company := random() + ".example"
+	token := e.token(t, e.provider(t, "*."+company))
+	e.mustCreate(t, token, userBody("ada@a.b."+company, nil))
+
+	held := testkit.NewMember(t, testkit.Pool(t), testkit.WithEmail("bob@dev."+company))
+	e.mustCreate(t, token, userBody(held.Email, nil))
+	if got := e.member(t, held.ID.String()); got.Provider == nil {
+		t.Error("the member holding a covered address was not adopted")
+	}
+	assertScimError(t, "the domain the mask does not cover", e.create(t, token, userBody("eve@"+company, nil)), http.StatusBadRequest, "invalidValue")
+}
