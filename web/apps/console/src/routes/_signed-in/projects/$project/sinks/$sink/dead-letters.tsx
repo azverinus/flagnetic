@@ -3,10 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { DeadLettersTab } from "@/components/sink-recovery";
-import { sinkQuery } from "@/lib/sinks";
+import { readAhead } from "@/lib/read-ahead";
+import { sinkQuery, deadLettersQuery } from "@/lib/sinks";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/sinks/$sink/dead-letters")({
   staticData: { crumb: msg`Dead letters` },
+  loader: ({ context, params: { project, sink } }) =>
+    readAhead(context, (read) => [read(deadLettersQuery(project, sink))]),
   component: ProjectSinkDeadLetters,
 });
 

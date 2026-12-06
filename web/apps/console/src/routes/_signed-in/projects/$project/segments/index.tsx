@@ -23,10 +23,13 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { formatNumber } from "@/i18n/format";
 import { segmentsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { filterSegments, validateSegmentsSearch } from "@/lib/segments";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/")({
   validateSearch: validateSegmentsSearch,
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [read(segmentsQuery(project))]),
   component: Segments,
 });
 

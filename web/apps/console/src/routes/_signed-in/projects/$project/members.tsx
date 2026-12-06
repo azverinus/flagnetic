@@ -35,7 +35,8 @@ import {
   type ListedMember,
   ssoGrantRemovalReason,
 } from "@/lib/project-members";
-import { meQuery, projectsQuery } from "@/lib/queries";
+import { meQuery, projectsQuery, projectInvitationsQuery, projectMeQuery } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { valuesOf } from "@/lib/search-params";
 import { useKnownMembers } from "@/lib/use-known-members";
 import { projectSettingsArea } from "@/components/area-screens";
@@ -55,6 +56,13 @@ export const Route = createFileRoute("/_signed-in/projects/$project/members")({
     crumb: msg`Members`,
     area: projectSettingsArea,
   },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      ...readKnownMembers(read, project, context.member),
+      read(projectMeQuery(project)).then(({ permissions }) =>
+        permissions.includes("grant.manage") ? read(projectInvitationsQuery(project)) : [],
+      ),
+    ]),
   component: Members,
 });
 

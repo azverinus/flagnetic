@@ -4,10 +4,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { TokenList } from "@/components/token-list";
 import { tokenPolicy } from "@/lib/personal-tokens";
-import { meQuery } from "@/lib/queries";
+import { meQuery, myTokensQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/settings/tokens")({
   staticData: { crumb: msg`API tokens` },
+  loader: ({ context }) => readAhead(context, (read) => [read(myTokensQuery)]),
   component: Tokens,
 });
 

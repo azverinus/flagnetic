@@ -7,14 +7,35 @@ import { FlagEvaluations } from "@/components/flag-evaluations";
 import { QueryError } from "@/components/query-error";
 import { EnvironmentBar } from "@/components/ui/environment-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { dayRangeOf, daysSearchOf } from "@/lib/daily-counts";
+import { dayRangeOf, daysSearchOf, rangeOf } from "@/lib/daily-counts";
 import { validateFlagEvaluationsSearch } from "@/lib/flag-detail";
 import { useFlagPage } from "@/lib/flag-page";
-import { environmentsQuery } from "@/lib/queries";
-import { useEnvironmentInAddress } from "@/lib/use-environment-in-address";
+import { environmentsQuery, flagEvaluationsQuery, flagQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
+import { useEnvironmentInAddress, shownEnvironment } from "@/lib/use-environment-in-address";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/evaluations")({
   validateSearch: validateFlagEvaluationsSearch,
+  loader: ({ context, params: { project, flag }, location }) => {
+    const search = validateFlagEvaluationsSearch(location.search as Record<string, unknown>);
+    return readAhead(context, (read) => [
+      Promise.all([read(flagQuery(project, flag)), read(environmentsQuery(project))]).then(
+        ([{ environments: configured }, environments]) => {
+          const keys = new Set(configured.map(({ environment }) => environment));
+          const shown = shownEnvironment(
+            project,
+            environments.filter(({ key }) => keys.has(key)),
+            search.environment,
+          );
+          return shown
+            ? read(
+                flagEvaluationsQuery(project, flag, shown, rangeOf(new Date(), dayRangeOf(search))),
+              )
+            : undefined;
+        },
+      ),
+    ]);
+  },
   component: FlagEvaluationsTab,
 });
 

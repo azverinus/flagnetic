@@ -10,9 +10,30 @@ import { Button } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { environmentsQuery, projectQuery, projectSummaryQuery } from "@/lib/queries";
+import {
+  environmentsQuery,
+  projectQuery,
+  projectSummaryQuery,
+  overdueExperimentsQuery,
+  projectMeQuery,
+} from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
+import { sinksQuery } from "@/lib/sinks";
+import { webhooksQuery } from "@/lib/webhooks";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/")({
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(projectSummaryQuery(project)),
+      read(environmentsQuery(project)),
+      read(overdueExperimentsQuery(project)),
+      read(projectMeQuery(project)).then(({ permissions }) =>
+        Promise.all([
+          permissions.includes("sink.manage") && read(sinksQuery(project)),
+          permissions.includes("webhook.manage") && read(webhooksQuery({ project })),
+        ]),
+      ),
+    ]),
   component: Overview,
 });
 

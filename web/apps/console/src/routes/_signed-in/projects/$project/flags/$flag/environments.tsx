@@ -19,8 +19,11 @@ import { describeServe } from "@/lib/conditions";
 import { lastEvaluatedIn } from "@/lib/evaluations";
 import { useFlagPage } from "@/lib/flag-page";
 import { environmentsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/environments")({
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [read(environmentsQuery(project))]),
   component: FlagEnvironments,
 });
 

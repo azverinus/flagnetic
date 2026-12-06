@@ -46,12 +46,15 @@ import { ifMatch } from "@/lib/http";
 import { useListMutation } from "@/lib/mutations";
 import { unitTypesQuery } from "@/lib/queries";
 import { useNewerVersionNotice } from "@/lib/change-stream";
+import { readAhead } from "@/lib/read-ahead";
 import { useFormConflict } from "@/lib/use-form-conflict";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/unit-types")({
   staticData: {
     crumb: msg`Unit types`,
   },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [read(unitTypesQuery(project))]),
   component: UnitTypes,
 });
 

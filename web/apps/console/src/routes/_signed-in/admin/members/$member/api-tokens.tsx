@@ -3,10 +3,13 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { MemberTokens } from "@/components/member-credentials";
-import { memberQuery } from "@/lib/queries";
+import { memberQuery, memberTokensQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/members/$member/api-tokens")({
   staticData: { crumb: msg`API tokens` },
+  loader: ({ context, params: { member } }) =>
+    readAhead(context, (read) => [read(memberTokensQuery(member))]),
   component: Tokens,
 });
 

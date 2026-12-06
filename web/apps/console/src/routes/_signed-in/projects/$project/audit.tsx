@@ -9,10 +9,23 @@ import { ProjectAuditEntryLink } from "@/components/project-audit";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { validateProjectAuditSearch } from "@/lib/audit";
+import { auditEntriesQuery, environmentsQuery } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/audit")({
   validateSearch: validateProjectAuditSearch,
   staticData: { crumb: msg`Audit log` },
+  loader: ({ context, params: { project }, location }) =>
+    readAhead(context, (read) => [
+      read(
+        auditEntriesQuery(
+          { project },
+          validateProjectAuditSearch(location.search as Record<string, unknown>),
+        ),
+      ),
+      read(environmentsQuery(project)),
+      ...readKnownMembers(read, project, context.member),
+    ]),
   component: ProjectAudit,
 });
 

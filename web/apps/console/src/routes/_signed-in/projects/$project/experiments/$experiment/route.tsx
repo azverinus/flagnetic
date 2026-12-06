@@ -19,7 +19,14 @@ import { formatDay } from "@/i18n/format";
 import { ApiError } from "@/lib/errors";
 import { type ExperimentPage, ExperimentPageContext } from "@/lib/experiment-page";
 import type { ExperimentAction } from "@/lib/experiment-transitions";
-import { experimentQuery } from "@/lib/queries";
+import {
+  environmentsQuery,
+  experimentAlertsQuery,
+  experimentQuery,
+  flagChoicesQuery,
+  unitTypesQuery,
+} from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { useExperimentChoices } from "@/lib/use-experiment-choices";
 import { useNameOf } from "@/lib/use-known-members";
 
@@ -30,6 +37,15 @@ import { useNameOf } from "@/lib/use-known-members";
  */
 export const Route = createFileRoute("/_signed-in/projects/$project/experiments/$experiment")({
   staticData: { crumb: { param: "experiment" } },
+  loader: ({ context, params: { project, experiment } }) =>
+    readAhead(context, (read) => [
+      read(experimentQuery(project, experiment)),
+      read(experimentAlertsQuery(project, experiment)),
+      read(environmentsQuery(project)),
+      read(flagChoicesQuery(project)),
+      read(unitTypesQuery(project)),
+      ...readKnownMembers(read, project, context.member),
+    ]),
   component: ExperimentLayout,
 });
 

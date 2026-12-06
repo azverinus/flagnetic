@@ -21,6 +21,7 @@ import { EnvironmentPageContext } from "@/lib/environment-page";
 import { ApiError } from "@/lib/errors";
 import { rememberLastEnvironment } from "@/lib/preferences";
 import { environmentQuery, projectSummaryQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 /**
  * One environment as a page: what it serves now, in figures, and the tabs
@@ -29,6 +30,11 @@ import { environmentQuery, projectSummaryQuery } from "@/lib/queries";
  */
 export const Route = createFileRoute("/_signed-in/projects/$project/environments/$environment")({
   staticData: { crumb: { param: "environment", switcher: EnvironmentSwitcher } },
+  loader: ({ context, params: { project, environment } }) =>
+    readAhead(context, (read) => [
+      read(environmentQuery(project, environment)),
+      read(projectSummaryQuery(project)),
+    ]),
   component: EnvironmentLayout,
 });
 

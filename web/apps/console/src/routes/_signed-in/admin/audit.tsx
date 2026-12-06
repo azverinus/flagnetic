@@ -13,11 +13,23 @@ import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { opensRow } from "@/components/ui/row-open";
 import { validateAuditSearch } from "@/lib/audit";
-import { projectsQuery } from "@/lib/queries";
+import { projectsQuery, auditEntriesQuery, membersQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/audit")({
   validateSearch: validateAuditSearch,
   staticData: { crumb: msg`Audit log` },
+  loader: ({ context, location }) =>
+    readAhead(context, (read) => [
+      read(
+        auditEntriesQuery(
+          "instance",
+          validateAuditSearch(location.search as Record<string, unknown>),
+        ),
+      ),
+      read(membersQuery),
+      read(projectsQuery),
+    ]),
   component: InstanceAudit,
 });
 

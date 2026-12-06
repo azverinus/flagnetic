@@ -2,11 +2,21 @@ import { msg } from "@lingui/core/macro";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { WebhookDeliveries } from "@/components/webhook-deliveries";
-import { validateDeliverySearch } from "@/lib/webhooks";
+import { readAhead } from "@/lib/read-ahead";
+import { validateDeliverySearch, deliveriesQuery, webhookEventTypesQuery } from "@/lib/webhooks";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/webhooks/$webhook/deliveries")({
   validateSearch: validateDeliverySearch,
   staticData: { crumb: msg`Deliveries` },
+  loader: ({ context, params: { project, webhook }, location }) => {
+    const { delivery: _open, ...filters } = validateDeliverySearch(
+      location.search as Record<string, unknown>,
+    );
+    return readAhead(context, (read) => [
+      context.queryClient.ensureInfiniteQueryData(deliveriesQuery({ project }, webhook, filters)),
+      read(webhookEventTypesQuery),
+    ]);
+  },
   component: ProjectWebhookDeliveries,
 });
 

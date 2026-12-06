@@ -13,10 +13,13 @@ import { ListFooter } from "@/components/ui/list-footer";
 import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { environmentsQuery, segmentUsagesQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { ruleLabel, usedByFlags } from "@/lib/segments";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment/used-by")({
   staticData: { crumb: msg`Used by` },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [read(environmentsQuery(project))]),
   component: SegmentUsedBy,
 });
 

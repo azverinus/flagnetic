@@ -4,7 +4,8 @@ import { createFileRoute, isRedirect, redirect, useRouter } from "@tanstack/reac
 
 import { SignInForm, SignInLead } from "@/components/sign-in-form";
 import { SignedOutLayout } from "@/components/signed-out-layout";
-import { meQuery } from "@/lib/queries";
+import { meQuery, authMethodsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { safeReturnTo } from "@/lib/return-to";
 import { announceSessionChange, validateSignInSearch } from "@/lib/signed-in";
 import { PageTitle } from "@/components/ui/page-header";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/sign-in")({
       if (isRedirect(error)) throw error;
     }
   },
+  loader: ({ context }) => readAhead(context, (read) => [read(authMethodsQuery)]),
   component: SignInPage,
 });
 

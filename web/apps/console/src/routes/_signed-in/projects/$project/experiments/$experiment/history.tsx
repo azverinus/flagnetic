@@ -18,13 +18,21 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListFooter } from "@/components/ui/list-footer";
 import { useExperimentPage } from "@/lib/experiment-page";
 import { experimentSides } from "@/lib/experiments";
-import { experimentHistoryQuery } from "@/lib/queries";
+import { experimentHistoryQuery, environmentsQuery, experimentQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { diffExperiments } from "@/lib/structural-diff";
 
 export const Route = createFileRoute(
   "/_signed-in/projects/$project/experiments/$experiment/history",
 )({
   staticData: { crumb: msg`History` },
+  loader: ({ context, params: { project, experiment } }) =>
+    readAhead(context, (read) => [
+      read(experimentQuery(project, experiment)).then(({ id }) =>
+        read(experimentHistoryQuery(project, id, undefined)),
+      ),
+      read(environmentsQuery(project)),
+    ]),
   component: ExperimentHistory,
 });
 

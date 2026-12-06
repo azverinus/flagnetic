@@ -44,6 +44,27 @@ test.describe("the bundled typeface", () => {
     expect(await page.evaluate(() => document.fonts.check("14px 'Geist Variable'"))).toBe(true);
   });
 
+  test("is there before the first screen shows, whichever of its files the screen uses", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector("#root > *")) return;
+        observer.disconnect();
+        const faces = [...document.fonts].map((face) => face.status);
+        (window as unknown as { facesAtFirst: string[] }).facesAtFirst = faces;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto("/sign-in");
+    await expect(page.getByRole("heading").first()).toBeVisible();
+
+    const faces = await page.evaluate(
+      () => (window as unknown as { facesAtFirst: string[] }).facesAtFirst,
+    );
+    expect(faces.length).toBeGreaterThan(0);
+    expect(new Set(faces)).toEqual(new Set(["loaded"]));
+  });
+
   test("ships its licence with the binary", async ({ request }) => {
     const response = await request.get("/third-party-notices.txt");
 

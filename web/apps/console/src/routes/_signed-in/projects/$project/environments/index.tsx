@@ -60,10 +60,16 @@ import { useListMutation } from "@/lib/mutations";
 import { problemMessage } from "@/lib/problem-messages";
 import { environmentsQuery, projectSummaryQuery } from "@/lib/queries";
 import { useNewerVersionNotice } from "@/lib/change-stream";
+import { readAhead } from "@/lib/read-ahead";
 import { useFormConflict } from "@/lib/use-form-conflict";
 import { cn } from "@/lib/cn";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/environments/")({
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(environmentsQuery(project)),
+      read(projectSummaryQuery(project)),
+    ]),
   component: Environments,
 });
 

@@ -5,7 +5,8 @@ import { toast } from "sonner";
 
 import { PasswordResetCompletion } from "@/components/password-reset-completion";
 import { SignedOutLayout } from "@/components/signed-out-layout";
-import { meQuery } from "@/lib/queries";
+import { meQuery, passwordResetQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { announceSessionChange } from "@/lib/signed-in";
 
 /**
@@ -13,6 +14,8 @@ import { announceSessionChange } from "@/lib/signed-in";
  * in: the member chooses a new password and is signed in with it.
  */
 export const Route = createFileRoute("/password-reset/$secret")({
+  loader: ({ context, params: { secret } }) =>
+    readAhead(context, (read) => [read(passwordResetQuery(secret))]),
   component: PasswordResetPage,
 });
 

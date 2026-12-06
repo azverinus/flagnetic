@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Toolbar } from "@/components/ui/toolbar";
 import { lastProject } from "@/lib/preferences";
 import { meQuery, projectsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 type ProjectsSearch = {
   /** Set to list every project instead of reopening the last one. */
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/_signed-in/")({
     }
   },
   staticData: { crumb: msg`Projects` },
+  loader: ({ context }) => readAhead(context, (read) => [read(projectsQuery)]),
   component: Projects,
 });
 

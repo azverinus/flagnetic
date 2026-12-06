@@ -46,9 +46,23 @@ import {
   meQuery,
   projectMembersQuery,
 } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/change-requests/")({
   validateSearch: validateChangeRequestsSearch,
+  loader: ({ context, params: { project }, location }) =>
+    readAhead(context, (read) => [
+      read(
+        changeRequestsQuery(
+          project,
+          validateChangeRequestsSearch(location.search as Record<string, unknown>),
+          context.member?.id,
+        ),
+      ),
+      read(environmentsQuery(project)),
+      read(projectMembersQuery(project)),
+      read(flagChoicesQuery(project)),
+    ]),
   component: ChangeRequests,
 });
 

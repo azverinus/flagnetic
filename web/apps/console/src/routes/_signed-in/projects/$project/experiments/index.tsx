@@ -45,7 +45,9 @@ import {
   experimentsQuery,
   experimentTagsQuery,
   flagChoicesQuery,
+  unitTypesQuery,
 } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { useKnownMembers } from "@/lib/use-known-members";
 import { useNowPassing } from "@/lib/use-now";
 
@@ -66,6 +68,20 @@ export const Route = createFileRoute("/_signed-in/projects/$project/experiments/
       });
     }
   },
+  loader: ({ context, params: { project }, location }) =>
+    readAhead(context, (read) => [
+      read(
+        experimentsQuery(
+          project,
+          validateExperimentsSearch(location.search as Record<string, unknown>),
+        ),
+      ),
+      read(flagChoicesQuery(project)),
+      read(experimentTagsQuery(project)),
+      read(environmentsQuery(project)),
+      read(unitTypesQuery(project)),
+      ...readKnownMembers(read, project, context.member),
+    ]),
   component: Experiments,
 });
 

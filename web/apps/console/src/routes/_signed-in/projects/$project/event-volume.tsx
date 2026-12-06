@@ -22,6 +22,7 @@ import {
 } from "@/lib/daily-counts";
 import { eventTypeName, gapDays, volumeSeries } from "@/lib/event-volume";
 import { eventVolumeQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 /** What the page keeps in its address: the range, and the table in place of the chart. */
 type EventVolumeSearch = DaysSearch & { view?: "table" };
@@ -32,6 +33,18 @@ export const Route = createFileRoute("/_signed-in/projects/$project/event-volume
     ...(search.view === "table" ? { view: "table" as const } : {}),
   }),
   staticData: { crumb: msg`Event volume` },
+  loader: ({ context, params: { project }, location }) =>
+    readAhead(context, (read) => [
+      read(
+        eventVolumeQuery(
+          project,
+          rangeOf(
+            new Date(),
+            dayRangeOf(validateDaysSearch(location.search as Record<string, unknown>)),
+          ),
+        ),
+      ),
+    ]),
   component: EventVolume,
 });
 

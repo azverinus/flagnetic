@@ -316,10 +316,14 @@ describe("the flags list", () => {
         sent = await request.json();
         return reply(flag("gift-card", "Gift card"), 201);
       },
-      // The dialog lands on the new flag's page, which reads the flag; this
-      // test stops at the address, so the read is answered as briefly as it
-      // can be.
+      // The dialog lands on the new flag's page, which reads the flag and what
+      // its targeting names; this test stops at the address, so the reads are
+      // answered as briefly as they can be.
       "GET /projects/checkout/flags/gift-card": problem(404, "not_found"),
+      "GET /projects/checkout/unit-types": problem(404, "not_found"),
+      "GET /projects/checkout/attributes": problem(404, "not_found"),
+      "GET /projects/checkout/segments": problem(404, "not_found"),
+      "GET /projects/checkout/experiments": problem(404, "not_found"),
     });
     const { router } = await renderRoute("/projects/checkout/flags/-/new");
     // The page under a modal dialog takes no pointer events; the click

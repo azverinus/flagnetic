@@ -14,6 +14,7 @@ import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabLinks } from "@/components/ui/tabs";
 import { attributesQuery, discoveredAttributesQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 /**
  * A project's attributes: the declared ones and the ones SDKs sent that
@@ -23,6 +24,11 @@ export const Route = createFileRoute("/_signed-in/projects/$project/attributes")
   staticData: {
     crumb: msg`Attributes`,
   },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(attributesQuery(project)),
+      read(discoveredAttributesQuery(project)),
+    ]),
   component: Attributes,
 });
 

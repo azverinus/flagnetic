@@ -15,11 +15,18 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListFooter } from "@/components/ui/list-footer";
 import { segmentHistoryQuery, segmentQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { segmentSides } from "@/lib/segments";
 import { diffSegments } from "@/lib/structural-diff";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment/history")({
   staticData: { crumb: msg`History` },
+  loader: ({ context, params: { project, segment } }) =>
+    readAhead(context, (read) => [
+      read(segmentQuery(project, segment)).then(({ id }) =>
+        read(segmentHistoryQuery(project, id, undefined)),
+      ),
+    ]),
   component: SegmentHistory,
 });
 

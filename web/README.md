@@ -9,6 +9,19 @@ Every signed-in screen has the same frame of two zones:
 1. **The sidebar** floats at the left: the project switcher, then every screen of the project in groups (Project: Overview, Flags, Segments, Experiments, Environments, Change requests, Attributes, Unit types; Activity: Audit log, Event volume), then two folding groups, Settings (the project's settings screens) and Instance (instance admins only), then the account row. A folding group opens by itself while one of its screens is open and otherwise remembers whether the member left it open. The sidebar shows what the member may open and nothing else; groups never appear in addresses. Under 768 px it becomes a drawer; folded, it is an icon rail.
 2. **The page** sits in a frame beside the sidebar, under a header with the sidebar toggle and the breadcrumb. It is composed from the primitives below and is the only zone a screen author writes. A choice that changes what the whole page shows belongs to the page itself, in the places the next table names; nothing beside the page holds one.
 
+## Opening a screen
+
+A screen opens whole: its route reads what it shows before the router shows it, and the screen before it stays until then. A new route declares a `loader` that calls `readAhead` (`src/lib/read-ahead.ts`) with every query its component and the parts of it read first, including those a dialog opened from it needs at once:
+
+```ts
+loader: ({ context, params: { project } }) =>
+  readAhead(context, (read) => [read(flagsQuery(project)), read(environmentsQuery(project))]),
+```
+
+The component still reads through `useQuery`; the loader only fills the cache. A read that fails or takes longer than a second does not hold the screen back, so the screen keeps its error and its `Skeleton` for those. While a navigation waits, the shell draws a thin line across the top of the window.
+
+`tests/accessibility.spec.ts` opens every screen and create dialog with the API answering as over a network, and fails one that shows a placeholder or moves after it is painted.
+
 ## Where a second-level choice goes
 
 | The choice                                                                          | Goes to                                                                       |

@@ -89,8 +89,9 @@
 
 /*
  * Geist and Geist Mono, variable, Latin and Cyrillic only, served by the
- * binary: an instance may have no route to a font host. The unicode ranges
- * make the browser fetch a subset only when a page uses it.
+ * binary: an instance may have no route to a font host. The console loads
+ * all four files before its first screen, since one that arrived later
+ * would move the text already shown.
  */
 @font-face {
   font-family: "Geist Variable";
@@ -191,6 +192,23 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * A navigation waiting for its screen's data: nothing for the first
+ * quarter of a second, then a line that slows down as it nears the end.
+ */
+.navigation-progress {
+  transform-origin: left;
+  animation: navigation-progress 1.5s cubic-bezier(0.1, 0.7, 0.3, 1) 250ms both;
+}
+@keyframes navigation-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
   }
 }
 

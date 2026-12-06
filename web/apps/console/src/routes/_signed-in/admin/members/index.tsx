@@ -34,9 +34,14 @@ import {
   rolesQuery,
 } from "@/lib/queries";
 import { forgetsSecret } from "@/lib/mutations";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/members/")({
   validateSearch: validateMemberSearch,
+  loader: ({ context, location }) =>
+    readAhead(context, (read) => [
+      read(memberSearchQuery(validateMemberSearch(location.search as Record<string, unknown>))),
+    ]),
   component: Members,
 });
 

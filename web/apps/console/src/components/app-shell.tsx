@@ -24,6 +24,7 @@ import { useShellProject } from "@/lib/use-shell-project";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
+      <NavigationProgress />
       <div className="flex h-dvh overflow-hidden bg-background">
         <a
           href="#main"
@@ -36,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           header={
             <header className="flex h-12 shrink-0 items-center gap-2 px-2 md:px-0">
               <SidebarTrigger />
-              <span aria-hidden className="h-4 w-px bg-border" />
+              <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
               <Breadcrumb />
             </header>
           }
@@ -47,6 +48,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SidebarInset>
       </div>
     </SidebarProvider>
+  );
+}
+
+/**
+ * The line across the top of the window while a navigation waits for its
+ * screen's data. The screen before stays until then, so without the line a
+ * slow answer would look like a click that did nothing; a quick one opens
+ * the screen before the line shows.
+ */
+function NavigationProgress() {
+  const loading = useRouterState({ select: (state) => state.isLoading });
+  if (!loading) return null;
+  return (
+    <div
+      aria-hidden
+      data-slot="navigation-progress"
+      className="navigation-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-primary"
+    />
   );
 }
 

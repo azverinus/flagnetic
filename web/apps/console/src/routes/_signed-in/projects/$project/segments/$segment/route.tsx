@@ -22,6 +22,7 @@ import { useCan, useMissingPermissionReason } from "@/lib/access";
 import { ApiError, unwrap } from "@/lib/errors";
 import { ifMatch } from "@/lib/http";
 import { entityEntriesQuery, segmentQuery, segmentsQuery, segmentUsagesQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { segmentCloneOf, usedByFlags } from "@/lib/segments";
 
 /**
@@ -30,6 +31,13 @@ import { segmentCloneOf, usedByFlags } from "@/lib/segments";
  */
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment")({
   staticData: { crumb: { param: "segment" } },
+  loader: ({ context, params: { project, segment } }) =>
+    readAhead(context, (read) => [
+      read(segmentQuery(project, segment)).then(({ id }) =>
+        read(entityEntriesQuery(project, "segment", id, 1)),
+      ),
+      read(segmentUsagesQuery(project, segment)),
+    ]),
   component: SegmentLayout,
 });
 
