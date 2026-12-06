@@ -131,7 +131,7 @@ func sessionList(views []appaccess.SessionView) SessionList {
 	for i, v := range views {
 		items[i] = Session{
 			Id: openapi_types.UUID(v.ID.Bytes()), Method: SessionMethod(v.Method), UserAgent: v.UserAgent,
-			CreatedAt: v.CreatedAt, LastSeenAt: v.LastSeenAt, ExpiresAt: v.End, Current: v.Current,
+			CreatedAt: v.CreatedAt, LastSeenAt: v.LastSeenAt, AuthenticatedAt: v.AuthenticatedAt, ExpiresAt: v.End, Current: v.Current,
 		}
 		if v.Provider != "" {
 			provider := v.Provider

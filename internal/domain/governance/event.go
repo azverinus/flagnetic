@@ -387,6 +387,7 @@ var entryOnlyActions = []string{
 	"attribute.updated",
 	"auth.groups_claim_missing",
 	"auth.locked_out",
+	"auth.reauthenticated",
 	"auth.sign_in_failed",
 	"auth.signed_in",
 	"auth.signed_out",

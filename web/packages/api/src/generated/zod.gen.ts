@@ -245,6 +245,13 @@ export const zPasswordChange = z.object({
 });
 
 /**
+ * The proof a signed-in member gives again of who they are.
+ */
+export const zReauthentication = z.object({
+  password: z.string(),
+});
+
+/**
  * The role in a project the invitation grants once accepted. An
  * unknown project or a role that is none of the built-in ones is
  * refused `invalid_grant`.
@@ -535,6 +542,7 @@ export const zSession = z.object({
   client_ip: z.string().nullable(),
   user_agent: z.string(),
   created_at: z.iso.datetime(),
+  authenticated_at: z.iso.datetime(),
   last_seen_at: z.iso.datetime(),
   expires_at: z.iso.datetime(),
   current: z.boolean(),
@@ -3438,6 +3446,13 @@ export const zChangeMyPasswordBody = zPasswordChange;
  * Changed; every other session is revoked.
  */
 export const zChangeMyPasswordResponse = z.void();
+
+export const zReauthenticateBody = zReauthentication;
+
+/**
+ * Re-authenticated; the session stays the same.
+ */
+export const zReauthenticateResponse = z.void();
 
 /**
  * The caller's password status and identities.

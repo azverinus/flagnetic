@@ -512,6 +512,16 @@ export type PasswordChange = {
   new_password: string;
 };
 
+/**
+ * The proof a signed-in member gives again of who they are.
+ */
+export type Reauthentication = {
+  /**
+   * The caller's current password.
+   */
+  password: string;
+};
+
 export type MemberInvite = {
   /**
    * One address of the form name@domain, at most 254 characters.
@@ -942,6 +952,10 @@ export type Session = {
    */
   user_agent: string;
   created_at: string;
+  /**
+   * When the member last proved who they are in this session, by signing in or by re-authenticating since.
+   */
+  authenticated_at: string;
   /**
    * The session's last request, written at most once a minute.
    */
@@ -5506,6 +5520,77 @@ export type ChangeMyPasswordResponses = {
 };
 
 export type ChangeMyPasswordResponse = ChangeMyPasswordResponses[keyof ChangeMyPasswordResponses];
+
+export type ReauthenticateData = {
+  body: Reauthentication;
+  path?: never;
+  query?: never;
+  url: "/me/reauthenticate";
+};
+
+export type ReauthenticateErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+  /**
+   * Refused before the password is checked: `locked` while the email is
+   * locked by consecutive failures (from an address its member signed in
+   * from within thirty days, by that address's own consecutive failures
+   * on it), `rate_limited` while the address is
+   * throttled. `retry_after` and the `Retry-After` header give the
+   * seconds until the attempt can be made again.
+   *
+   */
+  429: Problem;
+  /**
+   * `busy`: the replica is checking as many passwords as it may at once
+   * and no turn freed within two seconds. The attempt was not counted as
+   * a failure; retry after `Retry-After` seconds.
+   *
+   */
+  503: Problem;
+};
+
+export type ReauthenticateError = ReauthenticateErrors[keyof ReauthenticateErrors];
+
+export type ReauthenticateResponses = {
+  /**
+   * Re-authenticated; the session stays the same.
+   */
+  204: void;
+};
+
+export type ReauthenticateResponse = ReauthenticateResponses[keyof ReauthenticateResponses];
 
 export type ListMyIdentitiesData = {
   body?: never;
