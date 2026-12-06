@@ -68,9 +68,9 @@ describe("an event type's description", () => {
 
   it("is the server's for a type added after this build", () => {
     activateForTests("ru");
-    expect(
-      eventDescription(i18n, { type: "flag.teleported", description: "A flag moved." }),
-    ).toBe("A flag moved.");
+    expect(eventDescription(i18n, { type: "flag.teleported", description: "A flag moved." })).toBe(
+      "A flag moved.",
+    );
   });
 });
 
