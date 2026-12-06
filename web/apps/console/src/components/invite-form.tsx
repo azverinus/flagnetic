@@ -93,7 +93,7 @@ function PasswordInput({
   ...input
 }: ComponentProps<"input"> & { onGenerate: () => void }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex items-center gap-2">
       <Input
         type="text"
         autoComplete="off"
