@@ -16,7 +16,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	signIns := prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: metrics.Namespace, Subsystem: "sso", Name: "sign_ins_total",
 		Help: "Single sign-ons that ended, by kind of provider and result: succeeded, linked, reauthenticated, or the code " +
-			"the browser was told (sso_failed, idp_error, member_not_found, member_deactivated, attempt_mismatch, identity_linked, sso_required).",
+			"the browser was told (sso_failed, idp_error, member_not_found, member_deactivated, attempt_mismatch, identity_linked, sso_required, " +
+			"email_not_allowed, group_not_allowed).",
 	}, []string{"kind", "result"})
 	reg.MustRegister(signIns)
 	return &Metrics{signIns: signIns}

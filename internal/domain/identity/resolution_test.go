@@ -45,17 +45,19 @@ func TestResolutionFollowsItsRulesInOrder(t *testing.T) {
 		{"linking by email off refuses an active member", identity.ResolveInput{Provider: provider(false, true, true), Claims: claims("x@example.com", true), ByEmail: known(identity.MemberActive)}, 0, identity.ErrMemberNotFound},
 		{"an unverified email links nobody", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@example.com", false), ByEmail: known(identity.MemberActive)}, 0, identity.ErrMemberNotFound},
 		{"an unverified email is fine where verification is not required", identity.ResolveInput{Provider: provider(true, false, false), Claims: claims("x@example.com", false), ByEmail: known(identity.MemberActive)}, identity.LinkByEmail, nil},
-		{"an email outside the domains links nobody", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberActive)}, 0, identity.ErrMemberNotFound},
-		{"a subdomain is not the domain", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@mail.example.com", true)}, 0, identity.ErrMemberNotFound},
+		{"an email outside the domains links nobody", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberActive)}, 0, identity.ErrEmailNotAllowed},
+		{"a subdomain is not the domain", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@mail.example.com", true)}, 0, identity.ErrEmailNotAllowed},
 		{"a deactivated member holding the email is refused as such", identity.ResolveInput{Provider: provider(false, false, true), Claims: claims("x@example.com", true), ByEmail: known(identity.MemberDeactivated)}, 0, identity.ErrMemberDeactivated},
-		{"a deactivated member outside the domains is not revealed", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberDeactivated)}, 0, identity.ErrMemberNotFound},
+		{"a deactivated member outside the domains is not revealed", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberDeactivated)}, 0, identity.ErrEmailNotAllowed},
 		{"a verified email in the domains activates an invited member, linking by email off", identity.ResolveInput{Provider: provider(false, false, true), Claims: claims("X@Example.com", true), ByEmail: known(identity.MemberInvited)}, identity.ActivateInvited, nil},
 		{"an unverified email activates no invited member", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@example.com", false), ByEmail: known(identity.MemberInvited)}, 0, identity.ErrMemberNotFound},
 		{"an unverified email activates an invited member where verification is not required", identity.ResolveInput{Provider: provider(false, false, false), Claims: claims("x@example.com", false), ByEmail: known(identity.MemberInvited)}, identity.ActivateInvited, nil},
-		{"an email outside the domains activates no invited member", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberInvited)}, 0, identity.ErrMemberNotFound},
+		{"an email outside the domains activates no invited member", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", true), ByEmail: known(identity.MemberInvited)}, 0, identity.ErrEmailNotAllowed},
 		{"an unknown email is provisioned", identity.ResolveInput{Provider: provider(false, true, true), Claims: claims("x@example.com", true)}, identity.Provision, nil},
 		{"an unknown email is not provisioned unless the provider provisions", identity.ResolveInput{Provider: provider(true, false, true), Claims: claims("x@example.com", true)}, 0, identity.ErrMemberNotFound},
 		{"a malformed email is nobody's", identity.ResolveInput{Provider: provider(true, true, false), Claims: claims("example.com", true)}, 0, identity.ErrMemberNotFound},
+		{"no email is nobody's", identity.ResolveInput{Provider: provider(true, true, false), Claims: claims("", false)}, 0, identity.ErrMemberNotFound},
+		{"an unverified email outside the domains is refused for its domain", identity.ResolveInput{Provider: provider(true, true, true), Claims: claims("x@other.com", false)}, 0, identity.ErrEmailNotAllowed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := identity.Resolve(tc.in)

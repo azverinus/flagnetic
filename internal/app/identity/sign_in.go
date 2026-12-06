@@ -29,7 +29,8 @@ const (
 	CodeSSOFailed FailureCode = "sso_failed"
 	// CodeIDPError: the identity provider refused the sign-in itself.
 	CodeIDPError FailureCode = "idp_error"
-	// CodeMemberNotFound: no member matches the person.
+	// CodeMemberNotFound: no member matches the person, and their address is
+	// not what refuses them.
 	CodeMemberNotFound FailureCode = "member_not_found"
 	// CodeMemberDeactivated: the member was deactivated.
 	CodeMemberDeactivated FailureCode = "member_deactivated"
@@ -43,6 +44,12 @@ const (
 	// CodeSSORequired: the person's email domain is enforced to another
 	// provider, which the failure names.
 	CodeSSORequired FailureCode = "sso_required"
+	// CodeEmailNotAllowed: the person's address, which the failure names, is
+	// outside the provider's domains, and they are linked to no member.
+	CodeEmailNotAllowed FailureCode = "email_not_allowed"
+	// CodeGroupNotAllowed: the provider, which the failure names, requires
+	// groups and the person claims none of them.
+	CodeGroupNotAllowed FailureCode = "group_not_allowed"
 )
 
 // SignInFailure ends a sign-in with a code for the sign-in page.
@@ -58,8 +65,11 @@ type SignInFailure struct {
 	// sign-in page.
 	Intent identity.Intent
 	// Provider is the slug of the provider to sign in through instead, for
-	// CodeSSORequired.
+	// CodeSSORequired, or of the one that refused, for CodeGroupNotAllowed.
 	Provider string
+	// Email is the address the person used, for CodeEmailNotAllowed: somebody
+	// with several accounts at the provider sees which one was refused.
+	Email string
 }
 
 func (f *SignInFailure) Error() string {
@@ -88,6 +98,15 @@ func refuseEnforced(ctx context.Context, members Members, p identity.Provider, e
 		return err
 	}
 	return RequireSSO(enforced)
+}
+
+// refuseOutsideGroups refuses group_not_allowed, naming p, the person claims
+// describe when p requires groups and they claim none of them; nil otherwise.
+func refuseOutsideGroups(p identity.Provider, claims identity.VerifiedClaims) error {
+	if err := p.CheckRequiredGroups(claims); err != nil {
+		return &SignInFailure{Code: CodeGroupNotAllowed, Provider: p.Slug, Cause: err}
+	}
+	return nil
 }
 
 // inKind names kind as the protocol of the sign-in err ends, if err is a
@@ -543,7 +562,9 @@ type SignedIn struct {
 // unresolved refuses a person no rule lets in; completion turns it into a
 // failure code once its unit of work has rolled back.
 type unresolved struct {
-	err    error
+	err error
+	// email is the address the person claimed.
+	email  string
 	member MemberRecord
 	// known is whether the person is that member: linked to them, or holding their
 	// email where the provider vouches for it. A member merely named by an
@@ -556,6 +577,10 @@ type unresolved struct {
 // not linked to them and the provider does not link by email.
 const reasonNotLinked = "not_linked"
 
+// reasonGroupNotAllowed is why a member the provider would otherwise let in
+// could not sign in: they claim none of its required groups.
+const reasonGroupNotAllowed = "group_not_allowed"
+
 func (u *unresolved) Error() string { return u.err.Error() }
 func (u *unresolved) Unwrap() error { return u.err }
 
@@ -564,9 +589,12 @@ func (u *unresolved) Unwrap() error { return u.err }
 // time: another browser changes nothing. Then, in one transaction, it
 // resolves the verified person to a member, provisions or links as the
 // provider allows, and opens the session. A person who matches no member who
-// may sign in is SignInFailure member_not_found or member_deactivated; one
+// may sign in is SignInFailure member_not_found or member_deactivated, or
+// email_not_allowed, naming their address, when it is outside the provider's
+// domains; one
 // whose email's domain is enforced to another provider is sso_required,
-// naming it.
+// naming it; one in none of the groups the provider requires is
+// group_not_allowed, whoever they are, linked already or not.
 func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signed SignedIn, err error) {
 	now := h.d.now()
 	attempt, err := h.d.Attempts.TakeCompletion(ctx, identity.HashSecret(cmd.Token))
@@ -622,17 +650,29 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 // refuse returns the failure for a person no rule lets in, recording the
 // failed sign-in of a member the instance knows them as. The reason is the
 // member's status when it is what refuses them, as a password sign-in
-// records it, and not_linked for an active member.
+// records it, not_linked for an active member, and group_not_allowed for one
+// outside the required groups, whatever their status.
 func (h *CompleteSignIn) refuse(ctx context.Context, p identity.Provider, u *unresolved, requestID string) error {
-	refusal := fail(CodeMemberNotFound, u.err)
-	if errors.Is(u.err, identity.ErrMemberDeactivated) {
+	var refusal error
+	outside := errors.Is(u.err, identity.ErrGroupNotAllowed)
+	switch {
+	case outside:
+		refusal = u.err
+	case errors.Is(u.err, identity.ErrMemberDeactivated):
 		refusal = fail(CodeMemberDeactivated, u.err)
+	case errors.Is(u.err, identity.ErrEmailNotAllowed):
+		refusal = &SignInFailure{Code: CodeEmailNotAllowed, Email: u.email, Cause: u.err}
+	default:
+		refusal = fail(CodeMemberNotFound, u.err)
 	}
 	if !u.known {
 		return refusal
 	}
 	reason := string(u.member.Status)
-	if u.member.Status == identity.MemberActive {
+	switch {
+	case outside:
+		reason = reasonGroupNotAllowed
+	case u.member.Status == identity.MemberActive:
 		reason = reasonNotLinked
 	}
 	if err := h.d.Tx.Within(context.WithoutCancel(ctx), func(ctx context.Context) error {
@@ -667,10 +707,11 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	// by an instance admin, by SCIM or by unlinking an identity holds them
 	// while it waits for the member or the identity this sign-in already
 	// holds, and a sign-in that gives the member access takes them after.
-	if _, err := h.d.Providers.LockProvider(ctx, p.Slug); err != nil {
+	held, err := h.d.Providers.LockProvider(ctx, p.Slug)
+	if err != nil {
 		return secret.String{}, err
 	}
-	if err := h.d.Members.LockInstanceAdmins(ctx); err != nil {
+	if err = h.d.Members.LockInstanceAdmins(ctx); err != nil {
 		return secret.String{}, err
 	}
 	found, err := h.d.Identities.IdentityBySubject(ctx, p.ID, claims.Subject)
@@ -716,10 +757,15 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	if err = refuseEnforced(ctx, h.d.Members, p, email); err != nil {
 		return secret.String{}, err
 	}
+	known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && p.Vouches(claims))
+	// The groups are judged by the provider as it is held, so a sign-in that
+	// waited for an edit requiring a group is held to it.
+	if err = refuseOutsideGroups(held, claims); err != nil {
+		return secret.String{}, &unresolved{err: err, member: member, known: known}
+	}
 	res, err := identity.Resolve(in)
 	if err != nil {
-		known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && p.Vouches(claims))
-		return secret.String{}, &unresolved{err: err, member: member, known: known}
+		return secret.String{}, &unresolved{err: err, email: claims.Email, member: member, known: known}
 	}
 	// A sign-in without a groups claim of a member the provider claimed groups
 	// for before stores an empty claim. The member is asked whichever way

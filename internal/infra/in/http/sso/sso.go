@@ -255,32 +255,33 @@ func (e *edge) refuse(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &failure):
 		e.o.Metrics.count(string(failure.Kind), string(failure.Code))
 		e.Logger().WarnContext(r.Context(), "single sign-on failed", "code", failure.Code, "error", err)
-		redirectWithError(w, r, failure.Intent, failure.Code, failure.Provider)
+		redirectWithError(w, r, failure)
 	case apperrors.IsKind(err, apperrors.KindNotFound):
 		e.WriteError(w, r, err)
 	default:
 		e.o.Metrics.count("", string(appidentity.CodeSSOFailed))
 		e.Logger().ErrorContext(r.Context(), "single sign-on failed", "error", err)
-		redirectToSignIn(w, r, appidentity.CodeSSOFailed)
+		redirectWithError(w, r, &appidentity.SignInFailure{Code: appidentity.CodeSSOFailed})
 	}
-}
-
-func redirectToSignIn(w http.ResponseWriter, r *http.Request, code appidentity.FailureCode) {
-	redirectWithError(w, r, "", code, "")
 }
 
 // redirectWithError sends the browser back to the page it started from, with
 // the code: the settings for a link or a re-authentication, whose member is
-// signed in already, the sign-in page otherwise. A provider to sign in through instead, for
-// sso_required, goes along as provider.
-func redirectWithError(w http.ResponseWriter, r *http.Request, intent identity.Intent, code appidentity.FailureCode, provider string) {
+// signed in already, the sign-in page otherwise. The provider the failure
+// names goes along as provider: the one to sign in through instead, for
+// sso_required, or the one that refused, for group_not_allowed. So does the
+// address email_not_allowed refused, as email.
+func redirectWithError(w http.ResponseWriter, r *http.Request, failure *appidentity.SignInFailure) {
 	page := "/sign-in"
-	if intent == identity.IntentLink || intent == identity.IntentReauthenticate {
+	if failure.Intent == identity.IntentLink || failure.Intent == identity.IntentReauthenticate {
 		page = identity.DefaultLinkReturnTo
 	}
-	q := url.Values{"error": {string(code)}}
-	if provider != "" {
-		q.Set("provider", provider)
+	q := url.Values{"error": {string(failure.Code)}}
+	if failure.Provider != "" {
+		q.Set("provider", failure.Provider)
+	}
+	if failure.Email != "" {
+		q.Set("email", failure.Email)
 	}
 	http.Redirect(w, r, page+"?"+q.Encode(), http.StatusSeeOther)
 }

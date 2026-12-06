@@ -72,6 +72,8 @@ type provider struct {
 	requireVerifiedEmail           *bool
 	// scopes are the scopes asked of the provider; its default when empty.
 	scopes []string
+	// requiredGroups are the groups of which a person must claim one.
+	requiredGroups []string
 	// emailClaim is the claim the email is read from; "email" when empty.
 	emailClaim string
 	// by is the signed-in client creating the provider; the instance admin's
@@ -89,6 +91,9 @@ func (e env) create(t *testing.T, p provider) string {
 	}
 	if len(p.scopes) > 0 {
 		body.Scopes = &p.scopes
+	}
+	if len(p.requiredGroups) > 0 {
+		body.RequiredGroups = &p.requiredGroups
 	}
 	if p.emailClaim != "" {
 		body.Claims = &management.AuthProviderClaimsPatch{Email: &p.emailClaim}
@@ -260,7 +265,7 @@ func TestAPersonOutsideTheProvidersDomainsIsNotProvisioned(t *testing.T) {
 
 	v := e.signIn(t, b, slug, "", o)
 
-	wantError(t, v, b, "member_not_found")
+	wantEmailRefused(t, v, b, alan.Email)
 	if n := e.memberCount(t, alan.Email); n != 0 {
 		t.Errorf("%d members named after a person the provider does not vouch for", n)
 	}
@@ -547,7 +552,7 @@ func TestAnEmailIsLinkedToAnExistingMemberOnlyWhenTheProviderVouchesForIt(t *tes
 		{"an email read from another claim where verification is not required",
 			func(p *provider) { p.linkByEmail, p.emailClaim, p.requireVerifiedEmail = true, "upn", ptr(false) },
 			map[string]any{"email": nil, "upn": "{email}"}, nil, "", ""},
-		{"an email outside the domains", func(p *provider) { p.linkByEmail, p.domains = true, []string{"corp.example.net"} }, nil, nil, "member_not_found", ""},
+		{"an email outside the domains", func(p *provider) { p.linkByEmail, p.domains = true, []string{"corp.example.net"} }, nil, nil, "email_not_allowed", ""},
 		{"an email only UserInfo holds", func(p *provider) { p.linkByEmail = true }, map[string]any{"email": nil},
 			map[string]any{"sub": "subject-1", "email": "{email}", "email_verified": true}, "", ""},
 		{"a UserInfo email the token's verification does not vouch for", func(p *provider) { p.linkByEmail = true },

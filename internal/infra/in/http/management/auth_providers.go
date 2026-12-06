@@ -60,7 +60,7 @@ func (a *api) authProviderOut(v appidentity.ProviderView) AuthProvider {
 	p := v.Provider
 	out := AuthProvider{
 		Id: p.ID.Bytes(), Slug: p.Slug, Kind: AuthProviderKind(p.Kind), DisplayName: p.DisplayName, Enabled: p.Enabled, Domains: p.Domains,
-		LinkByEmail: p.LinkByEmail, AutoProvision: p.AutoProvision, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		LinkByEmail: p.LinkByEmail, AutoProvision: p.AutoProvision, RequiredGroups: p.RequiredGroups, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 		Version: p.Version, Icon: AuthProviderIcon(p.Icon), EnabledAt: p.EnabledAt, Complete: p.Complete(), Missing: p.Missing(),
 		MemberCount: v.Usage.Members, LastSignInAt: v.Usage.LastSignInAt,
 	}
@@ -129,6 +129,7 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 		Input: identity.ProviderInput{
 			Slug: b.Slug, Kind: kind, Preset: preset, DisplayName: b.DisplayName, Icon: icon,
 			Enabled: b.Enabled, Domains: valueOr(b.Domains, nil), LinkByEmail: valueOr(b.LinkByEmail, false), AutoProvision: valueOr(b.AutoProvision, false),
+			RequiredGroups: valueOr(b.RequiredGroups, nil),
 			OIDC: identity.OIDCInput{
 				Issuer: b.Issuer, ClientID: b.ClientId, ClientSecret: clientSecret,
 				Scopes:               valueOr(b.Scopes, nil),
@@ -183,7 +184,8 @@ func (a *api) UpdateAuthProvider(ctx context.Context, req UpdateAuthProviderRequ
 	b := *req.Body
 	change := identity.ProviderChange{
 		DisplayName: b.DisplayName, Domains: b.Domains, LinkByEmail: b.LinkByEmail, AutoProvision: b.AutoProvision,
-		Issuer: b.Issuer, ClientID: b.ClientId, Scopes: b.Scopes, RequireVerifiedEmail: b.RequireVerifiedEmail,
+		RequiredGroups: b.RequiredGroups,
+		Issuer:         b.Issuer, ClientID: b.ClientId, Scopes: b.Scopes, RequireVerifiedEmail: b.RequireVerifiedEmail,
 		IDPMetadataURL: b.IdpMetadataUrl, IDPMetadataXML: b.IdpMetadataXml, SignRequests: b.SignRequests,
 	}
 	if b.Icon != nil {

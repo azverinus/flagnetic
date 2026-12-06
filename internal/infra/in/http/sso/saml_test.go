@@ -427,14 +427,14 @@ func TestAnEmailOutsideTheProvidersDomainsIsNeverVerifiedBySAML(t *testing.T) {
 	p := e.createSAML(t, idp, func(b *management.AuthProviderCreate) { b.LinkByEmail = ptr(true) })
 	outside := strings.ToLower(rand.Text()[:10]) + "@example.org"
 	b, v := e.samlSignIn(t, idp, p.Slug, "", samlPerson(outside))
-	wantError(t, v, b, "member_not_found")
+	wantEmailRefused(t, v, b, outside)
 	if n := e.memberCount(t, outside); n != 0 {
 		t.Errorf("%d members provisioned for an email the provider does not vouch for", n)
 	}
 
 	member := testkit.NewMember(t, testkit.Pool(t), testkit.WithEmail(strings.ToLower(rand.Text()[:10])+"@example.org"))
 	b, v = e.samlSignIn(t, idp, p.Slug, "", samlPerson(member.Email))
-	wantError(t, v, b, "member_not_found")
+	wantEmailRefused(t, v, b, member.Email)
 }
 
 func TestAMemberIsLinkedByEmailOnlyWhenTheProviderLinksByEmail(t *testing.T) {

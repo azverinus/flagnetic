@@ -21,6 +21,7 @@ const acme: AuthProvider = {
   domains: ["acme.example", "acme.test"],
   link_by_email: false,
   auto_provision: false,
+  required_groups: [],
   issuer: "https://login.acme.example",
   client_id: "flagnetic",
   client_secret_set: true,

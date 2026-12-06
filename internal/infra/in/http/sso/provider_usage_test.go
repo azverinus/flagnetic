@@ -35,7 +35,7 @@ func TestAMaskLinksAndProvisionsTheSubdomainsItCovers(t *testing.T) {
 	for _, outside := range []string{"eve@" + company, "eve@x" + company} {
 		idp.NextClaims(map[string]any{"sub": "sub-" + outside, "email": outside, "email_verified": true})
 		b = testkit.NewBrowser(t, e.srv.URL)
-		wantError(t, e.signIn(t, b, slug, "", e.opts()), b, "member_not_found")
+		wantEmailRefused(t, e.signIn(t, b, slug, "", e.opts()), b, outside)
 		if n := e.memberCount(t, outside); n != 0 {
 			t.Errorf("%d members hold %s, which the mask does not cover", n, outside)
 		}

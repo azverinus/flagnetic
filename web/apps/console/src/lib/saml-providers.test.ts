@@ -29,6 +29,7 @@ const provider: AuthProvider = {
   domains: ["corp.example"],
   link_by_email: false,
   auto_provision: true,
+  required_groups: [],
   claims: { email: "email", name: "name", groups: "groups" },
   idp_metadata_url: "https://idp.corp.example/metadata",
   idp_entity_id: "https://idp.corp.example",

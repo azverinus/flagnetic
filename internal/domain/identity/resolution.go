@@ -35,6 +35,10 @@ type KnownMember struct {
 var (
 	// ErrMemberNotFound refuses a subject no rule lets in.
 	ErrMemberNotFound = errors.New("identity: no member matches the signed-in subject")
+	// ErrEmailNotAllowed refuses a subject linked to nobody whose email is
+	// outside the provider's domains: a personal address, where the provider
+	// admits work ones.
+	ErrEmailNotAllowed = errors.New("identity: the email is outside the provider's domains")
 	// ErrMemberDeactivated refuses a subject whose member was deactivated.
 	ErrMemberDeactivated = errors.New("identity: the member is deactivated")
 )
@@ -94,7 +98,9 @@ type Resolution struct {
 //     member, active, however the email reads and whether or not it is the
 //     provider's to vouch for: the directory named the person itself;
 //  3. the email is not one the provider vouches for (in its domains, and
-//     verified when the provider requires it): no member;
+//     verified when the provider requires it): no member, whoever holds it. An
+//     address outside the domains is ErrEmailNotAllowed, which says so to the
+//     person; one that is unverified, or no address at all, is not;
 //  4. a member holds the email: a deactivated one is refused as such, an
 //     active one is linked when the provider links by email, and an invited
 //     one is activated and linked whether or not it does, since the provider
@@ -123,6 +129,9 @@ func Resolve(in ResolveInput) (Resolution, error) {
 		return Resolution{}, ErrMemberNotFound
 	}
 	if !in.Provider.Vouches(in.Claims) {
+		if strings.Contains(in.Claims.Email, "@") && !in.Provider.VouchesForEmail(in.Claims.Email) {
+			return Resolution{}, ErrEmailNotAllowed
+		}
 		return Resolution{}, ErrMemberNotFound
 	}
 	if m := in.ByEmail; m != nil {

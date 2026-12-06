@@ -27,6 +27,7 @@ const provider = (slug: string, name: string, domains: string[], enabled = true)
   domains,
   link_by_email: false,
   auto_provision: false,
+  required_groups: [],
   version: 1,
 });
 /** The provider list the enforced-domains rows read, with no provider in it. */

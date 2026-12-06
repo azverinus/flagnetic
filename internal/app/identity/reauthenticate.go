@@ -35,12 +35,30 @@ func (h *StartSignIn) startReauthentication(ctx context.Context, cmd StartComman
 	return started, inIntent(identity.IntentReauthenticate, err)
 }
 
+// holdProvider holds, until the unit of work ends, the provider a link or a
+// re-authentication completes through, and returns it as it is then, so one
+// that waited for an edit is held to it; an error when it was disabled
+// meanwhile. It takes the order a sign-in takes: the settings, then the
+// provider. The member comes after it and before the identity; a sign-in takes
+// those two the other way round, but holds the provider meanwhile.
+func (h *CompleteSignIn) holdProvider(ctx context.Context, slug string) (identity.Provider, error) {
+	if err := h.d.Members.HoldAuthSettings(ctx); err != nil {
+		return identity.Provider{}, err
+	}
+	held, err := lockProvider(ctx, h.d.Providers, slug)
+	if err == nil && !held.Enabled {
+		err = errors.New("the provider was disabled meanwhile")
+	}
+	return held, err
+}
+
 // reauthenticate completes a re-authentication: in the session that started
 // it, a verified subject linked to the member who started it proves who they
 // are, and the session records it. It opens no session, links nothing and
 // applies no groups. A browser whose session is not that one, or a person who
 // is not that member, changes nothing: otherwise whoever holds a stolen
-// session could vouch for it with an account of their own.
+// session could vouch for it with an account of their own. Nor does a member
+// in none of the groups the provider requires, whom it would not sign in.
 func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider, attempt identity.Attempt, cmd CompleteCommand) (SignedIn, error) {
 	member, session, ok, err := h.d.Sessions.SessionOf(ctx, cmd.SessionCookie)
 	if err != nil {
@@ -50,18 +68,9 @@ func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider
 		return SignedIn{}, fail(CodeAttemptMismatch, errors.New("the session that started the re-authentication is not the one completing it"))
 	}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		// The order a sign-in takes: the settings, then the provider. The
-		// member comes before the identity, as linking takes them; a sign-in
-		// takes them the other way round, but holds the provider meanwhile.
-		if holdErr := h.d.Members.HoldAuthSettings(ctx); holdErr != nil {
+		held, holdErr := h.holdProvider(ctx, p.Slug)
+		if holdErr != nil {
 			return holdErr
-		}
-		held, lockErr := lockProvider(ctx, h.d.Providers, p.Slug)
-		if lockErr != nil {
-			return lockErr
-		}
-		if !held.Enabled {
-			return errors.New("the provider was disabled meanwhile")
 		}
 		m, found, lockErr := h.d.Members.LockMember(ctx, member)
 		if lockErr != nil {
@@ -76,6 +85,15 @@ func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider
 		}
 		if lookupErr != nil {
 			return lookupErr
+		}
+		// Recording the proof judges the enforcement too, but after the groups,
+		// and joining one would not help a member whose email's domain is
+		// enforced to another provider.
+		if enforcedErr := refuseEnforced(ctx, h.d.Members, held, m.Email); enforcedErr != nil {
+			return enforcedErr
+		}
+		if groupErr := refuseOutsideGroups(held, *attempt.Claims); groupErr != nil {
+			return groupErr
 		}
 		return h.d.Members.Reauthenticate(ctx, Reauthentication{
 			Member: m, Session: session, Kind: p.Kind, Provider: p.Slug, RequestID: cmd.RequestID,

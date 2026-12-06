@@ -89,7 +89,7 @@ func TestAPersonKeycloakKnowsOutsideTheProvidersDomainsIsNotProvisioned(t *testi
 
 	v := e.signIn(t, b, p.Slug, "", o)
 
-	wantError(t, v, b, "member_not_found")
+	wantEmailRefused(t, v, b, alan.Email)
 	if n := e.memberCount(t, alan.Email); n != 0 {
 		t.Errorf("%d members named after a person the provider does not vouch for", n)
 	}

@@ -272,6 +272,12 @@ func TestAnotherProviderNeitherSignsInNorLinksAnEnforcedEmail(t *testing.T) {
 			t.Errorf("another provider provisioned %d members in the enforced domain", n)
 		}
 	})
+	t.Run("a person outside its required groups is told of the enforced provider", func(t *testing.T) {
+		grouped := e.forged(t, idp, func(p *provider) { p.domains, p.requiredGroups = []string{"corp.example"}, []string{"eng"} })
+		idp.NextClaims(map[string]any{"sub": "sub-outside", "email": "outside@corp.example", "email_verified": true})
+		b := testkit.NewBrowser(t, e.srv.URL)
+		wantError(t, e.signIn(t, b, grouped, "", e.opts()), b, "sso_required")
+	})
 	t.Run("an existing member is not linked by email", func(t *testing.T) {
 		idp.NextClaims(map[string]any{"sub": "sub-member-other", "email": member.Email, "email_verified": true})
 		b := testkit.NewBrowser(t, e.srv.URL)

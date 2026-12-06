@@ -113,7 +113,7 @@ func TestAnInvitedPersonOutsideTheProvidersDomainsIsNotActivated(t *testing.T) {
 
 	v := e.signIn(t, b, slug, "", o)
 
-	wantError(t, v, b, "member_not_found")
+	wantEmailRefused(t, v, b, alan.Email)
 	if got := e.statusOf(t, invited.Id); got != management.MemberStatusInvited {
 		t.Errorf("the invited member is %s, want invited still", got)
 	}
