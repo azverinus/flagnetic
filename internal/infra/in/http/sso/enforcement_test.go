@@ -130,6 +130,16 @@ func TestEnforcingADomainRefusesItsPasswordsWhileItsProviderStillSignsIn(t *test
 		wantSSORequired(t, "a wrong password, the email in capitals", passwordSignIn(t, e.env, "ALICE@corp.EXAMPLE", "not the password"), corp)
 		wantSSORequired(t, "an email nobody holds", passwordSignIn(t, e.env, "nobody@corp.example", "not the password"), corp)
 	})
+	t.Run("no member of the domain is created with a password", func(t *testing.T) {
+		password := "orchard-lantern-quiet-7719"
+		testkit.RecordSecret(password)
+		res, err := e.session(t).InviteMemberWithResponse(t.Context(),
+			management.MemberInvite{Email: "newcomer@CORP.example", DisplayName: "Newcomer", Password: &password})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRefused(t, "creating with a password", res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "sso_required", corp)
+	})
 	t.Run("an email outside the domain still signs in with a password", func(t *testing.T) {
 		if res := passwordSignIn(t, e.env, outsider.Email, outsider.Password); res.JSON200 == nil {
 			t.Errorf("outside the domain = %d: %s", res.StatusCode(), res.Body)
@@ -436,6 +446,21 @@ func TestDisablingLocalLoginNeedsAnIdentityAndRefusesEveryPassword(t *testing.T)
 			t.Fatal(err)
 		}
 		wantRefused(t, "accepting", res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "local_login_disabled", "")
+	})
+	t.Run("nobody is created with a password", func(t *testing.T) {
+		password := "orchard-lantern-quiet-7719"
+		testkit.RecordSecret(password)
+		// The password session ended with local login; the admin is back
+		// through their provider.
+		idp.NextClaims(map[string]any{"sub": "sub-admin", "email": admin.Email})
+		b := testkit.NewBrowser(t, e.srv.URL)
+		e.signIn(t, b, corp, "", e.opts())
+		res, err := b.InviteMemberWithResponse(t.Context(),
+			management.MemberInvite{Email: "frank@elsewhere.example", DisplayName: "Frank", Password: &password})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRefused(t, "creating with a password", res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "local_login_disabled", "")
 	})
 	t.Run("the only enabled provider is neither disabled nor deleted", func(t *testing.T) {
 		disabled, err := e.admin.DisableAuthProviderWithResponse(t.Context(), corp)

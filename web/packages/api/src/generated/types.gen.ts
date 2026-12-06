@@ -521,12 +521,20 @@ export type MemberInvite = {
    * Not blank, at most 200 characters.
    */
   display_name: string;
+  /**
+   * Creates the member with this password instead of inviting them.
+   * 12 to 128 characters, or the instance's minimum length; not
+   * containing the part of the email before the @, nor a common
+   * password. Without it the person is invited.
+   *
+   */
+  password?: string;
   grant?: InvitationGrantCreate;
 };
 
 /**
- * The role in a project the invitation grants once accepted. An
- * unknown project or a role that is none of the built-in ones is
+ * The role in a project the invitation grants once accepted, or, with
+ * a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
  * refused `invalid_grant`.
  *
  */
@@ -554,6 +562,14 @@ export type ProjectInvitationCreate = {
    * One of the built-in roles `owner`, `maintainer`, `developer` and `viewer`, each a role the caller holds every permission of in the project.
    */
   role: string;
+  /**
+   * Creates the member with this password instead of inviting them.
+   * 12 to 128 characters, or the instance's minimum length; not
+   * containing the part of the email before the @, nor a common
+   * password. Without it the person is invited.
+   *
+   */
+  password?: string;
 };
 
 /**
@@ -13136,9 +13152,20 @@ export type InviteProjectMemberErrors = {
    */
   409: Problem;
   /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
    * The request is well formed but breaks a rule; `errors` names each field to fix.
    */
   422: Problem;
+  /**
+   * `busy`: the replica is checking as many passwords as it may at once
+   * and no turn freed within two seconds. The attempt was not counted as
+   * a failure; retry after `Retry-After` seconds.
+   *
+   */
+  503: Problem;
 };
 
 export type InviteProjectMemberError = InviteProjectMemberErrors[keyof InviteProjectMemberErrors];
@@ -13762,9 +13789,20 @@ export type InviteMemberErrors = {
    */
   409: Problem;
   /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
    * The request is well formed but breaks a rule; `errors` names each field to fix.
    */
   422: Problem;
+  /**
+   * `busy`: the replica is checking as many passwords as it may at once
+   * and no turn freed within two seconds. The attempt was not counted as
+   * a failure; retry after `Retry-After` seconds.
+   *
+   */
+  503: Problem;
 };
 
 export type InviteMemberError = InviteMemberErrors[keyof InviteMemberErrors];

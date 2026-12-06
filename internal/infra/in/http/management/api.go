@@ -64,6 +64,7 @@ type Handlers struct {
 	ReactivateMember       *appaccess.ReactivateMember
 	InviteMember           *appaccess.InviteMember
 	InviteToProject        *appaccess.InviteToProject
+	CreateMember           *appaccess.CreateMember
 	ReissueInvitation      *appaccess.ReissueInvitation
 	GetInvitation          *appaccess.GetInvitation
 	AcceptInvitation       *appaccess.AcceptInvitation

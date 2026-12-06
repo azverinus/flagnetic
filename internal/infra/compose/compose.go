@@ -546,8 +546,11 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		UnlinkIdentity:        appidentity.NewUnlinkIdentity(signIn),
 		InviteMember:          appaccess.NewInviteMember(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
 		InviteToProject:       appaccess.NewInviteToProject(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
-		ReissueInvitation:     appaccess.NewReissueInvitation(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
-		GetInvitation:         appaccess.NewGetInvitation(accessStore, settings, d.Clock),
+		CreateMember: appaccess.NewCreateMember(appaccess.CreateMemberDeps{
+			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
+		}),
+		ReissueInvitation: appaccess.NewReissueInvitation(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
+		GetInvitation:     appaccess.NewGetInvitation(accessStore, settings, d.Clock),
 		AcceptInvitation: appaccess.NewAcceptInvitation(appaccess.AcceptInvitationDeps{
 			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 			Random: rand.Reader, Key: sessionKey,

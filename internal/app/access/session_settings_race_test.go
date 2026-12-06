@@ -315,3 +315,61 @@ func TestAnInvitationAcceptedUnderStaleSettingsIsRefusedOnceLocalLoginIsClosedAn
 		t.Errorf("accepting the invitation once local login is open again: %v, want it still open", err)
 	}
 }
+
+func TestAMemberCreatedUnderStaleSettingsIsRefusedOnceLocalLoginIsClosed(t *testing.T) {
+	pool := testkit.Pool(t)
+	c := clock.System{}
+	store := pgaccess.NewStore(pool)
+	before, err := store.AuthSettings(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := appaccess.NewCreateMember(appaccess.CreateMemberDeps{
+		Tx: postgres.NewTransactor(pool), Store: store, Settings: staleSettings{before}, Hasher: password.NewHasher(cheap),
+		Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c),
+	})
+	cmd := appaccess.CreateMemberCommand{
+		Email: strings.ToLower(rand.Text()) + "@example.com", DisplayName: "Created", Password: secret.New("harbour-lantern-quiet-4410"),
+		Request: governance.Request{Actor: cli},
+	}
+	open := closeLocalLogin(t)
+
+	if _, err = create.Handle(t.Context(), cmd); codeOf(err) != "local_login_disabled" {
+		t.Fatalf("creating the member once local login is closed: %v, want local_login_disabled", err)
+	}
+	open()
+	// The refusal stored nobody, so the email is free.
+	m, err := create.Handle(t.Context(), cmd)
+	if err != nil {
+		t.Fatalf("creating the member once local login is open again: %v", err)
+	}
+	if m.Status != access.MemberActive {
+		t.Errorf("the member is %s, want active", m.Status)
+	}
+}
+
+// A role holding a permission the caller lacks in the project is refused
+// before anybody is created. No built-in role manages grants without holding
+// everything, so only the use case shows it.
+func TestAMemberIsNotCreatedWithARoleBeyondTheCallers(t *testing.T) {
+	pool := testkit.Pool(t)
+	c := clock.System{}
+	store := pgaccess.NewStore(pool)
+	create := appaccess.NewCreateMember(appaccess.CreateMemberDeps{
+		Tx: postgres.NewTransactor(pool), Store: store, Settings: store, Hasher: password.NewHasher(cheap),
+		Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c),
+	})
+	email := strings.ToLower(rand.Text()) + "@example.com"
+	_, err := create.Handle(t.Context(), appaccess.CreateMemberCommand{
+		Email: email, DisplayName: "Beyond", Password: secret.New("harbour-lantern-quiet-4410"), Request: governance.Request{Actor: cli},
+		Grant: &appaccess.NewMemberGrant{
+			Project: appaccess.ProjectRef{Held: []access.Permission{access.PermGrantManage}}, Role: access.RoleViewer, Pointer: "/role",
+		},
+	})
+	if codeOf(err) != "role_not_allowed" {
+		t.Fatalf("creating with a role beyond the caller's: %v, want role_not_allowed", err)
+	}
+	if held, err := store.Members(t.Context(), appaccess.MemberFilter{Q: email}); err != nil || len(held) != 0 {
+		t.Errorf("the refusal created %v (%v)", held, err)
+	}
+}

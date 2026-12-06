@@ -245,8 +245,8 @@ export const zPasswordChange = z.object({
 });
 
 /**
- * The role in a project the invitation grants once accepted. An
- * unknown project or a role that is none of the built-in ones is
+ * The role in a project the invitation grants once accepted, or, with
+ * a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
  * refused `invalid_grant`.
  *
  */
@@ -258,6 +258,7 @@ export const zInvitationGrantCreate = z.object({
 export const zMemberInvite = z.object({
   email: z.string(),
   display_name: z.string(),
+  password: z.string().optional(),
   grant: zInvitationGrantCreate.optional(),
 });
 
@@ -265,6 +266,7 @@ export const zProjectInvitationCreate = z.object({
   email: z.string(),
   display_name: z.string(),
   role: z.string(),
+  password: z.string().optional(),
 });
 
 /**

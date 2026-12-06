@@ -5131,8 +5131,15 @@ paths:
         or `inviter_deactivated`. Only a member invites: a project token
         never holds `grant.manage`. Needs a signed-in session: an API token is
         refused `session_required`.
+
+        With a `password` nobody is invited: the member is created `active`
+        with that password and holds the role at once, as on `POST /members`,
+        with the same refusals. Every email the instance holds is then
+        refused `already_exists`, that of a member invited to this project
+        included.
       x-permission: grant.manage
       x-session-required: true
+      x-checks-password: true
       tags: [grants]
       requestBody:
         required: true
@@ -5155,8 +5162,12 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
         "422":
           $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/Busy"
   /projects/{project}/tokens:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -5520,8 +5531,20 @@ paths:
         its inviter is deactivated or demoted from instance admin without
         holding `grant.manage` in the project before it is accepted; the
         invitation still activates the person.
+
+        With a `password` nobody is invited: the member is created `active`
+        with that password, the `grant` is made at once, nothing is mailed
+        and the answer holds no `invitation`. Pass the password on yourself:
+        no answer carries it. The password policy applies (`weak_password` at
+        `/password`), and a password the member could not sign in with is
+        refused 403 as at sign-in: their email domain is enforced to an auth
+        provider (`sso_required`, naming the `provider`) or local login is
+        disabled (`local_login_disabled`). The audit log records
+        `member.created` with `password_set`. The body is at most 8 KiB
+        (`request_too_large` otherwise).
       x-permission: instance_admin
       x-session-required: true
+      x-checks-password: true
       tags: [members]
       requestBody:
         required: true
@@ -5542,8 +5565,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
         "422":
           $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/Busy"
   /members/{member}:
     parameters:
       - $ref: "#/components/parameters/MemberID"
@@ -9192,13 +9219,21 @@ components:
         display_name:
           type: string
           description: Not blank, at most 200 characters.
+        password:
+          type: string
+          format: password
+          description: |
+            Creates the member with this password instead of inviting them.
+            12 to 128 characters, or the instance's minimum length; not
+            containing the part of the email before the @, nor a common
+            password. Without it the person is invited.
         grant:
           $ref: "#/components/schemas/InvitationGrantCreate"
     InvitationGrantCreate:
       type: object
       description: |
-        The role in a project the invitation grants once accepted. An
-        unknown project or a role that is none of the built-in ones is
+        The role in a project the invitation grants once accepted, or, with
+        a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
         refused `invalid_grant`.
       required: [project, role]
       properties:
@@ -9221,6 +9256,14 @@ components:
         role:
           type: string
           description: One of the built-in roles `owner`, `maintainer`, `developer` and `viewer`, each a role the caller holds every permission of in the project.
+        password:
+          type: string
+          format: password
+          description: |
+            Creates the member with this password instead of inviting them.
+            12 to 128 characters, or the instance's minimum length; not
+            containing the part of the email before the @, nor a common
+            password. Without it the person is invited.
     ProjectInvitation:
       type: object
       description: A member invited with a role in a project, which accepting their invitation grants them.
