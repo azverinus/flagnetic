@@ -27,7 +27,8 @@
       "include-component-in-tag": false,
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "generic", "path": "deploy/helm/flagnetic/Chart.yaml" }
+        { "type": "generic", "path": "deploy/helm/flagnetic/Chart.yaml" },
+        { "type": "generic", "path": "docs/install.md" }
       ],
       "exclude-paths": ["eval", "sdks", "conformance", "e2e"]
     }
