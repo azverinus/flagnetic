@@ -236,7 +236,7 @@ test.describe("resetting a forgotten password", () => {
     await page.goto("/sign-in");
     await page.getByRole("link", { name: "Забыли пароль?" }).click();
     await expect(page.getByRole("heading", { name: "Забыли пароль?" })).toBeVisible();
-    await page.getByLabel("Электронная почта").fill("nobody@flagnetic.test");
+    await page.getByLabel("Почта").fill("nobody@flagnetic.test");
     await page.getByRole("button", { name: "Отправить ссылку для сброса пароля" }).click();
     await expect(page.getByRole("status")).toContainText("на него отправлена ссылка для сброса");
     await expectNoSeriousViolations(page, "the forgotten-password page in Russian");

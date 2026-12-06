@@ -48,7 +48,7 @@ const password = "harness-birch-samovar-4417";
 
 /** The sign-in page as it reads in Russian. */
 const russian: SignInWords = {
-  email: "Электронная почта",
+  email: "Почта",
   password: "Пароль",
   submit: "Войти",
   next: "Продолжить",
@@ -89,9 +89,7 @@ test.describe("the console in Russian", () => {
     await expectNoSeriousViolations(page, "the sign-in page in Russian");
 
     await submitSignIn(page, { email: olga.email, password: "not-the-password-at-all" }, russian);
-    await expect(page.getByRole("alert")).toHaveText(
-      "Неверный адрес электронной почты или пароль.",
-    );
+    await expect(page.getByRole("alert")).toHaveText("Неверный адрес почты или пароль.");
     await expect(page).toHaveURL(/\/sign-in/);
 
     await signIn(page, olga, russian);
@@ -342,7 +340,9 @@ test.describe("the console in Russian", () => {
       page.getByRole("heading", { name: "Запросы на изменение", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByRole("group", { name: "Вид" }).getByRole("button", { name: "Ждут моего решения" }),
+      page
+        .getByRole("group", { name: "Представление" })
+        .getByRole("button", { name: "Ждут моего решения" }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(
       page
@@ -364,7 +364,7 @@ test.describe("the console in Russian", () => {
     await signIn(page, anna, russian);
     await page.goto(`/projects/${project}/flags/checkout_promo?environment=production`);
     await expect(
-      page.getByText(/Окружение защищено, поэтому изменения проходят через change request/),
+      page.getByText(/Окружение защищено, поэтому изменения проходят через запрос на изменение/),
     ).toBeVisible();
 
     await choose(page, "Вариант для остальных", "treatment");
@@ -514,7 +514,9 @@ test.describe("the console in Russian", () => {
 
     await page.goto(`/projects/${own}/flags?view=stale`);
     await expect(
-      page.getByRole("group", { name: "Вид" }).getByRole("button", { name: "Устаревшие" }),
+      page
+        .getByRole("group", { name: "Представление" })
+        .getByRole("button", { name: "Устаревшие" }),
     ).toHaveAttribute("aria-pressed", "true");
     const row = page
       .getByRole("row")
@@ -911,7 +913,7 @@ test.describe("the console in Russian", () => {
     await page.goto(`/projects/${project}/members`);
     await page.getByRole("button", { name: "Пригласить по почте" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Пригласить в проект" });
-    await dialog.getByLabel("Электронная почта").fill(email);
+    await dialog.getByLabel("Почта").fill(email);
     await dialog.getByLabel("Отображаемое имя").fill(name);
     await dialog.getByRole("combobox", { name: "Роль" }).click();
     await page.getByRole("option", { name: "Наблюдатель", exact: true }).click();

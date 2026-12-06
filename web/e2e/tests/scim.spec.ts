@@ -12,7 +12,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { level:
 
 /** The sign-in page as it reads in Russian. */
 const russian: SignInWords = {
-  email: "Электронная почта",
+  email: "Почта",
   password: "Пароль",
   submit: "Войти",
   next: "Продолжить",

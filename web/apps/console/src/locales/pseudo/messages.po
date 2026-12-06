@@ -2145,6 +2145,10 @@ msgstr ""
 msgid "Choose a project first."
 msgstr ""
 
+#: src/routes/_signed-in/index.tsx
+msgid "Choose a project to work in."
+msgstr ""
+
 #: src/lib/group-mappings.ts
 msgid "Choose a project."
 msgstr ""
@@ -11010,10 +11014,6 @@ msgstr ""
 
 #: src/components/structural-diff-view.tsx
 msgid "Weights changed to <0>{weights}</0>."
-msgstr ""
-
-#: src/routes/_signed-in/index.tsx
-msgid "Welcome, {name}. Choose a project to work in."
 msgstr ""
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx

@@ -104,7 +104,7 @@ describe("asking for a password reset", () => {
 
       expect(await screen.findByRole("heading", { name: "Забыли пароль?" })).toBeVisible();
       const user = userEvent.setup();
-      await user.type(await screen.findByLabelText("Электронная почта"), "ada@flagnetic.test");
+      await user.type(await screen.findByLabelText("Почта"), "ada@flagnetic.test");
       await user.click(screen.getByRole("button", { name: "Отправить ссылку для сброса пароля" }));
 
       await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());

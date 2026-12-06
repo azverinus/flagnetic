@@ -12,7 +12,7 @@ import { seedFlag, stringFlag } from "../support/flags";
  */
 
 const russian = {
-  email: "Электронная почта",
+  email: "Почта",
   password: "Пароль",
   submit: "Войти",
   next: "Продолжить",
