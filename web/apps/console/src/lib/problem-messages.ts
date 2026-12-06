@@ -282,6 +282,20 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       return i18n._(msg`Sign out and sign in again, then link the provider.`);
     case "reauthentication_required":
       return i18n._(msg`This needs a recent sign-in. Sign out and sign in again, then repeat it.`);
+    case "second_factor_required":
+      return i18n._(
+        msg`You hold a passkey, so your password alone is not enough. Use the passkey.`,
+      );
+    case "no_passkey":
+      return i18n._(
+        msg`You hold no passkey. Use your password, or go through your auth provider instead.`,
+      );
+    case "passkey_limit":
+      return i18n._(msg`You hold as many passkeys as a member may. Remove one first.`);
+    case "passkeys_unavailable":
+      return i18n._(
+        msg`Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name.`,
+      );
     case "sso_sourced":
       return i18n._(
         msg`An auth provider's group mapping made this, so only the provider takes it away. An instance admin changes its group mappings on the provider's page.`,
@@ -334,6 +348,13 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       return i18n._(msg`Someone else changed this at the same moment. Try again.`);
     case "sink_changed":
       return i18n._(msg`The sink was changed or removed meanwhile. Reload it and try again.`);
+    case "invalid_passkey": {
+      // The browser's answer is no field the member could correct; a name is.
+      const credential = error.violations.find((violation) => violation.pointer === "/credential");
+      return credential
+        ? violationMessage(i18n, credential)
+        : i18n._(msg`Some fields need correcting.`);
+    }
     default:
       if (error.code.startsWith("invalid_") && error.violations.length > 0) {
         return i18n._(msg`Some fields need correcting.`);
@@ -511,8 +532,13 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
         : i18n._(msg`The value is out of range.`);
     }
     case "invalid_credentials":
-      // Changing the password and re-authenticating name a field with it: the current password.
-      return i18n._(msg`That is not your current password.`);
+      // Re-authenticating names with it what was given: a passkey, or the
+      // current password, as changing the password does.
+      return violation.pointer === "/credential"
+        ? i18n._(msg`The passkey could not be verified. Start again.`)
+        : i18n._(msg`That is not your current password.`);
+    case "invalid_passkey":
+      return i18n._(msg`The passkey could not be verified. Start again.`);
     case "unknown_member":
       return i18n._(msg`Choose one of the offered members.`);
     case "unknown_role":

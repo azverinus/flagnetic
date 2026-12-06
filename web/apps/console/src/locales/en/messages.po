@@ -7207,6 +7207,10 @@ msgstr "Passkey removed"
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
+#: src/lib/problem-messages.ts
+msgid "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
+msgstr "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
+
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx
@@ -10172,6 +10176,10 @@ msgid "The parameters of the template"
 msgstr "The parameters of the template"
 
 #: src/lib/problem-messages.ts
+msgid "The passkey could not be verified. Start again."
+msgstr "The passkey could not be verified. Start again."
+
+#: src/lib/problem-messages.ts
 msgid "The password is too short or too long."
 msgstr "The password is too short or too long."
 
@@ -11886,9 +11894,21 @@ msgstr "You have proposed no change request here."
 msgid "You have unsaved changes."
 msgstr "You have unsaved changes."
 
+#: src/lib/problem-messages.ts
+msgid "You hold a passkey, so your password alone is not enough. Use the passkey."
+msgstr "You hold a passkey, so your password alone is not enough. Use the passkey."
+
+#: src/lib/problem-messages.ts
+msgid "You hold as many passkeys as a member may. Remove one first."
+msgstr "You hold as many passkeys as a member may. Remove one first."
+
 #: src/routes/_signed-in/index.tsx
 msgid "You hold no grant in any project yet. Ask a project owner or an instance admin."
 msgstr "You hold no grant in any project yet. Ask a project owner or an instance admin."
+
+#: src/lib/problem-messages.ts
+msgid "You hold no passkey. Use your password, or go through your auth provider instead."
+msgstr "You hold no passkey. Use your password, or go through your auth provider instead."
 
 #: src/components/member-actions.tsx
 msgid "You keep only the roles your grants give you, and lose the instance's screens at once."
