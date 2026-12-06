@@ -262,7 +262,8 @@ func providerValues(p identity.Provider) map[string]any {
 	v := map[string]any{
 		"id": p.ID.String(), "slug": p.Slug, "kind": string(p.Kind), "display_name": p.DisplayName, "enabled": p.Enabled,
 		"domains": p.Domains, "link_by_email": p.LinkByEmail, "auto_provision": p.AutoProvision,
-		"icon": string(p.Icon), "complete": p.Complete(), "missing": p.Missing(),
+		"required_groups": p.RequiredGroups,
+		"icon":            string(p.Icon), "complete": p.Complete(), "missing": p.Missing(),
 	}
 	if p.Preset != "" {
 		v["preset"] = string(p.Preset)

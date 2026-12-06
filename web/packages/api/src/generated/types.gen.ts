@@ -221,6 +221,13 @@ export type AuthProvider = {
    */
   auto_provision: boolean;
   /**
+   * The groups of which a person must claim at least one, matched exactly as the provider claims them. While
+   * any is named, every sign-in, link and re-authentication through the provider whose groups claim names none
+   * of them, is missing or is not a list of strings is refused `group_not_allowed`. Empty when none is required.
+   *
+   */
+  required_groups: Array<string>;
+  /**
    * The OIDC provider's issuer URL; absent on a draft that has none yet.
    */
   issuer?: string;
@@ -392,6 +399,10 @@ export type AuthProviderCreate = {
    */
   auto_provision?: boolean;
   /**
+   * At most 50, none blank. Default none.
+   */
+  required_groups?: Array<string>;
+  /**
    * OIDC: `https`, or `http` on a loopback address.
    */
   issuer?: string;
@@ -428,6 +439,10 @@ export type AuthProviderPatch = {
   domains?: Array<string>;
   link_by_email?: boolean;
   auto_provision?: boolean;
+  /**
+   * Replaces the list, at most 50, none blank; an empty one requires no group.
+   */
+  required_groups?: Array<string>;
   issuer?: string;
   client_id?: string;
   scopes?: Array<string>;
@@ -4667,6 +4682,10 @@ export type AuthProviderCreateWritable = {
    */
   auto_provision?: boolean;
   /**
+   * At most 50, none blank. Default none.
+   */
+  required_groups?: Array<string>;
+  /**
    * OIDC: `https`, or `http` on a loopback address.
    */
   issuer?: string;
@@ -4708,6 +4727,10 @@ export type AuthProviderPatchWritable = {
   domains?: Array<string>;
   link_by_email?: boolean;
   auto_provision?: boolean;
+  /**
+   * Replaces the list, at most 50, none blank; an empty one requires no group.
+   */
+  required_groups?: Array<string>;
   issuer?: string;
   client_id?: string;
   client_secret?: string;

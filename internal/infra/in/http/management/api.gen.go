@@ -1631,6 +1631,11 @@ type AuthProvider struct {
 	// RequireVerifiedEmail Whether a sign-in whose token does not say the email is verified is refused.
 	RequireVerifiedEmail *bool `json:"require_verified_email,omitempty"`
 
+	// RequiredGroups The groups of which a person must claim at least one, matched exactly as the provider claims them. While
+	// any is named, every sign-in, link and re-authentication through the provider whose groups claim names none
+	// of them, is missing or is not a list of strings is refused `group_not_allowed`. Empty when none is required.
+	RequiredGroups []string `json:"required_groups"`
+
 	// RotationPending SAML only: whether a certificate rotation was started and not completed.
 	RotationPending *bool     `json:"rotation_pending,omitempty"`
 	Scopes          *[]string `json:"scopes,omitempty"`
@@ -1719,6 +1724,9 @@ type AuthProviderCreate struct {
 	// RequireVerifiedEmail Default true.
 	RequireVerifiedEmail *bool `json:"require_verified_email,omitempty"`
 
+	// RequiredGroups At most 50, none blank. Default none.
+	RequiredGroups *[]string `json:"required_groups,omitempty"`
+
 	// Scopes Default `openid`, `email` and `profile`.
 	Scopes *[]string `json:"scopes,omitempty"`
 
@@ -1767,8 +1775,11 @@ type AuthProviderPatch struct {
 	// NameIdFormat The format of the subject identifier requested of a SAML identity provider.
 	NameIdFormat         *SAMLNameIDFormat `json:"name_id_format,omitempty"`
 	RequireVerifiedEmail *bool             `json:"require_verified_email,omitempty"`
-	Scopes               *[]string         `json:"scopes,omitempty"`
-	SignRequests         *bool             `json:"sign_requests,omitempty"`
+
+	// RequiredGroups Replaces the list, at most 50, none blank; an empty one requires no group.
+	RequiredGroups *[]string `json:"required_groups,omitempty"`
+	Scopes         *[]string `json:"scopes,omitempty"`
+	SignRequests   *bool     `json:"sign_requests,omitempty"`
 }
 
 // AuthProviderPreset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;

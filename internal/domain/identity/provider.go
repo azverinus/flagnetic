@@ -85,6 +85,10 @@ type Provider struct {
 	Domains       []string
 	LinkByEmail   bool
 	AutoProvision bool
+	// RequiredGroups are the groups of which a person must claim at least one
+	// to sign in, named as the directory does; empty admits everybody the
+	// other rules do. They decide who gets in, group mappings what they may do.
+	RequiredGroups []string
 	// OIDC is set for a provider of kind OIDC, SAML for one of kind SAML.
 	OIDC      *OIDC
 	SAML      *SAML
@@ -110,6 +114,8 @@ type ProviderInput struct {
 	Domains       []string
 	LinkByEmail   bool
 	AutoProvision bool
+	// RequiredGroups left nil requires none.
+	RequiredGroups []string
 	// OIDC is what a provider of kind OIDC is configured with, SAML what one
 	// of kind SAML is.
 	OIDC OIDCInput
@@ -144,6 +150,8 @@ type ProviderChange struct {
 	Domains       *[]string
 	LinkByEmail   *bool
 	AutoProvision *bool
+	// RequiredGroups replaces the list; an empty one requires none.
+	RequiredGroups *[]string
 
 	Issuer   *string
 	ClientID *string
@@ -235,6 +243,7 @@ func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
 	if in.Domains != nil {
 		in.Domains = checkDomains(&v, in.Domains)
 	}
+	in.RequiredGroups = checkRequiredGroups(&v, in.RequiredGroups)
 	var schemeErr error
 	switch in.Kind {
 	case KindOIDC:
@@ -307,6 +316,9 @@ func (p Provider) CheckChange(change ProviderChange) (Provider, error) {
 	}
 	if change.AutoProvision != nil {
 		q.AutoProvision = *change.AutoProvision
+	}
+	if change.RequiredGroups != nil {
+		q.RequiredGroups = checkRequiredGroups(&v, *change.RequiredGroups)
 	}
 	var schemeErr error
 	if q.OIDC != nil {
@@ -399,7 +411,7 @@ func (c ProviderChange) MetadataChanged() bool {
 // sealed client secret, which a change replaces or leaves.
 func (p Provider) Same(q Provider) bool {
 	if p.DisplayName != q.DisplayName || p.Icon != q.Icon || p.LinkByEmail != q.LinkByEmail || p.AutoProvision != q.AutoProvision ||
-		!slices.Equal(p.Domains, q.Domains) || (p.OIDC == nil) != (q.OIDC == nil) {
+		!slices.Equal(p.Domains, q.Domains) || !slices.Equal(p.RequiredGroups, q.RequiredGroups) || (p.OIDC == nil) != (q.OIDC == nil) {
 		return false
 	}
 	if p.SAML != nil {
@@ -413,7 +425,7 @@ func (p Provider) Same(q Provider) bool {
 }
 
 func (p Provider) clone() Provider {
-	p.Domains = slices.Clone(p.Domains)
+	p.Domains, p.RequiredGroups = slices.Clone(p.Domains), slices.Clone(p.RequiredGroups)
 	if p.OIDC != nil {
 		o := *p.OIDC
 		o.Scopes = slices.Clone(o.Scopes)
@@ -433,7 +445,7 @@ func New(providerID ProviderID, in ProviderInput, sealed string, now time.Time) 
 	p := Provider{
 		ID: providerID, Slug: in.Slug, Kind: in.Kind, Preset: in.Preset, DisplayName: in.DisplayName, Icon: valueOf(in.Icon),
 		Domains: slices.Clone(in.Domains), LinkByEmail: in.LinkByEmail, AutoProvision: in.AutoProvision,
-		CreatedAt: now, UpdatedAt: now, Version: 1,
+		RequiredGroups: slices.Clone(in.RequiredGroups), CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
 	if p.Domains == nil {
 		p.Domains = []string{}
