@@ -129,6 +129,26 @@ func TestADraftIsFilledStepByStep(t *testing.T) {
 	}
 }
 
+// A secret stored before the draft names an issuer or a client was given for
+// neither, so it is not presented to the ones named later unless it is sent
+// with them.
+func TestADraftsStoredSecretIsNotKeptForAnIssuerOrClientNamedLater(t *testing.T) {
+	p := draft(t, identity.ProviderInput{
+		Slug: "corp", Kind: identity.KindOIDC, DisplayName: "Corporate SSO", OIDC: identity.OIDCInput{ClientSecret: new(secret.New("given"))},
+	})
+	for name, change := range map[string]identity.ProviderChange{
+		"issuer": {Issuer: new("https://idp.example.com")}, "client ID": {ClientID: new("flagnetic")},
+	} {
+		if code, pointers := problemOf(t, errOf(p.CheckChange(change))); code != "invalid_auth_provider" || !slices.Equal(pointers, []string{"/client_secret"}) {
+			t.Errorf("naming the %s = %s at %v, want the secret asked for again", name, code, pointers)
+		}
+		change.ClientSecret = new(secret.New("again"))
+		if _, err := p.CheckChange(change); err != nil {
+			t.Errorf("naming the %s with the secret = %v", name, err)
+		}
+	}
+}
+
 func TestADraftSAMLProviderTakesItsMetadataLater(t *testing.T) {
 	p := draft(t, identity.ProviderInput{Slug: "corp", Kind: identity.KindSAML, DisplayName: "Corporate SAML", Domains: []string{"example.com"}})
 	if !p.SAML.RefreshedAt.IsZero() {
@@ -181,7 +201,7 @@ func TestAPresetSetsTheKindAndFixesItsFields(t *testing.T) {
 
 	given := google
 	given.Kind = identity.KindSAML
-	given.OIDC = identity.OIDCInput{Issuer: new("https://accounts.google.com"), Scopes: []string{"openid"}, Claims: identity.Claims{Name: "nick"}}
+	given.OIDC = identity.OIDCInput{Issuer: new("https://accounts.google.com"), Scopes: []string{"openid"}, Claims: &identity.Claims{}}
 	want := []string{"/kind", "/issuer", "/scopes", "/claims"}
 	if code, pointers := problemOf(t, errOf(identity.CheckProviderInput(given))); code != "preset_fixed" || !slices.Equal(pointers, want) {
 		t.Errorf("creating with fixed fields = %s at %v, want preset_fixed at %v", code, pointers, want)
@@ -208,7 +228,7 @@ func TestAnIconIsOneOfTheBundledSetAndDefaultsToThePresetsOrTheKinds(t *testing.
 	saml := samlInput()
 	google := identity.ProviderInput{Slug: "google", Preset: identity.PresetGoogle, DisplayName: "Google"}
 	chosen := validInput()
-	chosen.Icon = identity.IconKeycloak
+	chosen.Icon = new(identity.IconKeycloak)
 	for want, in := range map[identity.Icon]identity.ProviderInput{
 		identity.IconKey: validInput(), identity.IconShield: saml, identity.IconGoogle: google, identity.IconKeycloak: chosen,
 	} {
@@ -218,17 +238,18 @@ func TestAnIconIsOneOfTheBundledSetAndDefaultsToThePresetsOrTheKinds(t *testing.
 	}
 	for _, icon := range []identity.Icon{"github", "google", "yandex", "gitlab", "microsoft", "okta", "keycloak", "authentik", "key", "shield", "building"} {
 		in := validInput()
-		in.Icon = icon
+		in.Icon = &icon
 		if _, err := identity.CheckProviderInput(in); err != nil {
 			t.Errorf("icon %s = %v", icon, err)
 		}
 	}
-	bad := validInput()
-	bad.Icon = "star"
+	bad, empty := validInput(), validInput()
+	bad.Icon, empty.Icon = new(identity.Icon("star")), new(identity.Icon(""))
 	p := draft(t, validInput())
 	for name, err := range map[string]error{
-		"creating": errOf(identity.CheckProviderInput(bad)),
-		"editing":  errOf(p.CheckChange(identity.ProviderChange{Icon: new(identity.Icon(""))})),
+		"creating":             errOf(identity.CheckProviderInput(bad)),
+		"creating with none":   errOf(identity.CheckProviderInput(empty)),
+		"editing to have none": errOf(p.CheckChange(identity.ProviderChange{Icon: new(identity.Icon(""))})),
 	} {
 		if vs := violationsOf(t, err); len(vs) != 1 || vs[0].Pointer != "/icon" || vs[0].Code != "unknown_icon" {
 			t.Errorf("%s with an unknown icon = %+v", name, vs)

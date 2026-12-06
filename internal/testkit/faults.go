@@ -81,7 +81,7 @@ func SeedProviderOfPreviousRelease(t testing.TB, pool *pgxpool.Pool, slug, kind 
 			saml_metadata_refreshed_at, saml_sign_requests, saml_name_id_format, saml_email_attribute, saml_name_attribute,
 			saml_groups_attribute, saml_sp_certificate, saml_sp_key_sealed`,
 			`'https://idp.example.com/metadata', 'https://idp.example.com', 'https://idp.example.com/sso', '{certificate}',
-			now(), true, 'unspecified', 'email', 'name', 'groups', 'certificate', 'sealed'`
+			$4, true, 'unspecified', 'email', 'name', 'groups', 'certificate', 'sealed'`
 	}
 	exec(t, pool, "seeding an auth provider of the previous release", `
 		INSERT INTO auth_providers (id, slug, kind, display_name, enabled, domains, link_by_email, auto_provision,

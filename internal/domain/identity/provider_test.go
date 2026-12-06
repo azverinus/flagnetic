@@ -52,7 +52,7 @@ func TestAWellFormedProviderIsNormalizedAndTakesItsDefaults(t *testing.T) {
 	if !slices.Equal(got.OIDC.Scopes, []string{"openid", "email", "profile"}) {
 		t.Errorf("scopes = %v", got.OIDC.Scopes)
 	}
-	if got.OIDC.Claims != (identity.Claims{Email: "email", Name: "name", Groups: "groups"}) {
+	if *got.OIDC.Claims != (identity.Claims{Email: "email", Name: "name", Groups: "groups"}) {
 		t.Errorf("claims = %+v", got.OIDC.Claims)
 	}
 }
@@ -79,7 +79,7 @@ func TestAMalformedProviderNamesEveryFieldAtOnce(t *testing.T) {
 		"a blank client ID":           {func(in *identity.ProviderInput) { in.OIDC.ClientID = new("") }, []string{"/client_id"}},
 		"a blank client secret":       {func(in *identity.ProviderInput) { in.OIDC.ClientSecret = new(secret.String{}) }, []string{"/client_secret"}},
 		"a scope with a space":        {func(in *identity.ProviderInput) { in.OIDC.Scopes = []string{"openid", "a b"} }, []string{"/scopes/1"}},
-		"a claim name over 256 bytes": {func(in *identity.ProviderInput) { in.OIDC.Claims.Groups = strings.Repeat("g", 257) }, []string{"/claims/groups"}},
+		"a claim name over 256 bytes": {func(in *identity.ProviderInput) { in.OIDC.Claims = &identity.Claims{Groups: strings.Repeat("g", 257)} }, []string{"/claims/groups"}},
 		"several at once": {
 			func(in *identity.ProviderInput) { in.Slug, in.DisplayName, in.OIDC.ClientID = "", "", new("") },
 			[]string{"/slug", "/display_name", "/client_id"},

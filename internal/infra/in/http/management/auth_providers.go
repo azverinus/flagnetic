@@ -110,9 +110,15 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 	if err := identity.ForeignFields(identity.KindOf(kind, preset), createdFields(b)); err != nil {
 		return nil, err
 	}
-	var claims AuthProviderClaimsPatch
-	if b.Claims != nil {
-		claims = *b.Claims
+	var (
+		claims *identity.Claims
+		icon   *identity.Icon
+	)
+	if c := b.Claims; c != nil {
+		claims = &identity.Claims{Email: valueOf(c.Email), Name: valueOf(c.Name), Groups: valueOf(c.Groups)}
+	}
+	if b.Icon != nil {
+		icon = new(identity.Icon(*b.Icon))
 	}
 	var clientSecret *secret.String
 	if b.ClientSecret != nil {
@@ -121,18 +127,18 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 	p, err := a.h.CreateAuthProvider.Handle(ctx, appidentity.CreateProviderCommand{
 		Request: requestOf(ctx),
 		Input: identity.ProviderInput{
-			Slug: b.Slug, Kind: kind, Preset: preset, DisplayName: b.DisplayName, Icon: identity.Icon(valueOr(b.Icon, "")),
+			Slug: b.Slug, Kind: kind, Preset: preset, DisplayName: b.DisplayName, Icon: icon,
 			Enabled: b.Enabled, Domains: valueOr(b.Domains, nil), LinkByEmail: valueOr(b.LinkByEmail, false), AutoProvision: valueOr(b.AutoProvision, false),
 			OIDC: identity.OIDCInput{
 				Issuer: b.Issuer, ClientID: b.ClientId, ClientSecret: clientSecret,
 				Scopes:               valueOr(b.Scopes, nil),
-				Claims:               identity.Claims{Email: valueOf(claims.Email), Name: valueOf(claims.Name), Groups: valueOf(claims.Groups)},
+				Claims:               claims,
 				RequireVerifiedEmail: valueOr(b.RequireVerifiedEmail, true),
 			},
 			SAML: identity.SAMLInput{
 				MetadataURL: b.IdpMetadataUrl, MetadataXML: b.IdpMetadataXml, SignRequests: valueOr(b.SignRequests, true),
 				NameIDFormat: string(valueOr(b.NameIdFormat, "")),
-				Claims:       identity.Claims{Email: valueOf(claims.Email), Name: valueOf(claims.Name), Groups: valueOf(claims.Groups)},
+				Claims:       valueOr(claims, identity.Claims{}),
 			},
 		},
 	})

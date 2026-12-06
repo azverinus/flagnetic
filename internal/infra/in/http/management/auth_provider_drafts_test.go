@@ -135,7 +135,7 @@ func TestAPresetFixesWhatItKnowsOfTheProvider(t *testing.T) {
 		"/issuer": func(b *management.AuthProviderCreate) { b.Issuer = ptr("https://accounts.google.com") },
 		"/scopes": func(b *management.AuthProviderCreate) { b.Scopes = &[]string{"openid"} },
 		"/claims": func(b *management.AuthProviderCreate) {
-			b.Claims = &management.AuthProviderClaimsPatch{Email: ptr("mail")}
+			b.Claims = &management.AuthProviderClaimsPatch{}
 		},
 	} {
 		body := google

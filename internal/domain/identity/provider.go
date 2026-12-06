@@ -102,8 +102,8 @@ type ProviderInput struct {
 	Kind        Kind
 	Preset      Preset
 	DisplayName string
-	// Icon left empty takes its default.
-	Icon Icon
+	// Icon left nil takes its default.
+	Icon *Icon
 	// Enabled left nil enables a complete provider and leaves one that still
 	// lacks something a disabled draft.
 	Enabled       *bool
@@ -121,9 +121,10 @@ type OIDCInput struct {
 	Issuer       *string
 	ClientID     *string
 	ClientSecret *secret.String
-	// Scopes and the claim names left empty take their defaults.
+	// Scopes, Claims left nil and the claim names left empty take their
+	// defaults.
 	Scopes               []string
-	Claims               Claims
+	Claims               *Claims
 	RequireVerifiedEmail bool
 }
 
@@ -227,10 +228,10 @@ func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
 		v = append(v, errUnsupportedKind)
 	}
 	in.DisplayName = checkDisplayName(&v, in.DisplayName)
-	if in.Icon == "" {
-		in.Icon = DefaultIcon(in.Kind, in.Preset)
+	if in.Icon == nil {
+		in.Icon = new(DefaultIcon(in.Kind, in.Preset))
 	}
-	checkIcon(&v, in.Icon)
+	checkIcon(&v, *in.Icon)
 	if in.Domains != nil {
 		in.Domains = checkDomains(&v, in.Domains)
 	}
@@ -274,7 +275,7 @@ func checkOIDCInput(v *violations, in OIDCInput) (OIDCInput, error) {
 		checkClientSecret(v, *in.ClientSecret)
 	}
 	in.Scopes = checkScopes(v, in.Scopes)
-	in.Claims = checkClaims(v, withDefaultClaims(in.Claims))
+	in.Claims = new(checkClaims(v, withDefaultClaims(valueOf(in.Claims))))
 	return in, schemeErr
 }
 
@@ -430,7 +431,7 @@ func (p Provider) clone() Provider {
 // its client secret sealed as sealed, empty when in gives none. in must have passed CheckProviderInput.
 func New(providerID ProviderID, in ProviderInput, sealed string, now time.Time) Provider {
 	p := Provider{
-		ID: providerID, Slug: in.Slug, Kind: in.Kind, Preset: in.Preset, DisplayName: in.DisplayName, Icon: in.Icon,
+		ID: providerID, Slug: in.Slug, Kind: in.Kind, Preset: in.Preset, DisplayName: in.DisplayName, Icon: valueOf(in.Icon),
 		Domains: slices.Clone(in.Domains), LinkByEmail: in.LinkByEmail, AutoProvision: in.AutoProvision,
 		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
@@ -443,7 +444,7 @@ func New(providerID ProviderID, in ProviderInput, sealed string, now time.Time) 
 	if in.Kind == KindOIDC {
 		p.OIDC = &OIDC{
 			Issuer: valueOf(in.OIDC.Issuer), ClientID: valueOf(in.OIDC.ClientID), SealedClientSecret: sealed, Scopes: in.OIDC.Scopes,
-			Claims: in.OIDC.Claims, RequireVerifiedEmail: in.OIDC.RequireVerifiedEmail,
+			Claims: valueOf(in.OIDC.Claims), RequireVerifiedEmail: in.OIDC.RequireVerifiedEmail,
 		}
 	}
 	return p

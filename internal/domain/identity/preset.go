@@ -108,14 +108,14 @@ func (in ProviderInput) withPreset() (ProviderInput, error) {
 	if in.OIDC.Scopes != nil {
 		given = append(given, "scopes")
 	}
-	if in.OIDC.Claims != (Claims{}) {
+	if in.OIDC.Claims != nil {
 		given = append(given, "claims")
 	}
 	if err := presetFixed(in.Preset, given...); err != nil {
 		return in, err
 	}
 	in.Kind = rules.kind
-	in.OIDC.Issuer, in.OIDC.Scopes, in.OIDC.Claims = &rules.issuer, slices.Clone(rules.scopes), rules.claims
+	in.OIDC.Issuer, in.OIDC.Scopes, in.OIDC.Claims = &rules.issuer, slices.Clone(rules.scopes), &rules.claims
 	return in, nil
 }
 
