@@ -79,8 +79,6 @@ describe("the project's audit log", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("Mira Kovač")).toBeVisible();
-    // The facets are the toolbar's: no panel and no panel opener.
-    expect(screen.queryByRole("navigation", { name: "Filters" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Action" }));
     const actions = screen.getByRole("group", { name: "Action" });
     await user.click(within(actions).getByRole("checkbox", { name: "Switched on" }));

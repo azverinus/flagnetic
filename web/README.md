@@ -4,23 +4,24 @@ The console is a React single-page app in `apps/console`, built into the Flagnet
 
 ## The shell
 
-Every signed-in screen has the same frame:
+Every signed-in screen has the same frame of two zones:
 
 1. **The sidebar** floats at the left: the project switcher, then every screen of the project in groups (Project: Overview, Flags, Segments, Experiments, Change requests; Activity: Audit log, Event volume), then two folding groups, Settings (the project's settings screens) and Instance (instance admins only), then the account row. A folding group opens by itself while one of its screens is open and otherwise remembers whether the member left it open. The sidebar shows what the member may open and nothing else; groups never appear in addresses. Under 768 px it becomes a drawer; folded, it is an icon rail.
-2. **The context panel** (optional, 256 px) holds the choices that change what a whole list or object shows, on the screens that still declare one: lists with many facets and an object's environments. The screens of the project's settings, of the personal settings and of the instance declare none, and neither audit log does: their facets are the toolbar's. Under 1024 px the panel becomes a sheet opened from the header.
-3. **The page** sits in a frame beside the sidebar, under a header with the sidebar toggle and the breadcrumb. It is composed from the primitives below and is the only zone a screen author writes.
+2. **The page** sits in a frame beside the sidebar, under a header with the sidebar toggle and the breadcrumb. It is composed from the primitives below and is the only zone a screen author writes. A choice that changes what the whole page shows belongs to the page itself, in the places the next table names; nothing beside the page holds one.
 
 ## Where a second-level choice goes
 
-| The choice                                                                          | Goes to                                                                                                                   |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                                                                           |
-| Which part of one page (personal settings; a webhook's Settings and Deliveries)     | Page-level tabs in the address (`TabLinks`)                                                                               |
-| Which object-wide dimension (a flag's or experiment's environment)                  | `EnvironmentPicker` above a list, `EnvironmentBar` under an object's tabs (`PanelEnvironment` on a panel not yet removed) |
-| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's toolbar row (a "Views" group on a panel not yet removed)                               |
-| Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet (`PanelFacet` and its kin on a panel not yet removed)                     |
-| Search and sort                                                                     | Always the list's `Toolbar`                                                                                               |
-| Two to four views of one card's content (an environment's SDK keys and SDKs)        | Tabs inside the page                                                                                                      |
+| The choice                                                                          | Goes to                                                                       |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Which screen of an area (project settings, instance)                                | The sidebar, a link in the area's folding group                               |
+| Which part of one page (personal settings; a flag's or an environment's tabs)       | Page-level tabs in the address (`TabLinks`)                                   |
+| Which environment a list shows (the flags list)                                     | An `EnvironmentPicker` above the list                                         |
+| Which environment an object shows (a flag's or an experiment's)                     | The `EnvironmentBar` under the object's tabs                                  |
+| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's `Toolbar`                                  |
+| Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet                               |
+| A period (the dates of a log, the days of a chart)                                  | An `OptionPicker` among the list's facets, a `DayRangePicker` above the chart |
+| Search and sort                                                                     | The list's `Toolbar`, or a `SortHeader` on the column                         |
+| Two to four views of one card's content                                             | `Tabs` inside the card                                                        |
 
 Facets apply at once and write the same search parameter as before. A list's saved slices are _views_; the word never names an exposure.
 
@@ -53,18 +54,6 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
   <CardHeader title={t`Prerequisites`} description={t`Flags that must serve first.`} />
   <CardContent>…</CardContent>
 </Card>
-```
-
-**`ContextPanel`** with `PanelGroup`, `PanelLink`, `PanelEnvironment`, `PanelFacet`, `PanelChecklist` and `PanelFacts` fills the second zone.
-
-```tsx
-<ContextPanel label={t`Flags`}>
-  <PanelGroup label={t`Views`}>
-    <PanelLink to="/projects/$projectKey/flags" params={{ projectKey }}>
-      <Trans>All flags</Trans>
-    </PanelLink>
-  </PanelGroup>
-</ContextPanel>
 ```
 
 **`TabLinks`** (`components/ui/tabs.tsx`): page-level tabs that are links, so each part of the page has its own address; the current one is marked as the current page, and a tab may carry a `count`. `Tabs` is the same pill for views inside one card.
@@ -190,7 +179,7 @@ const { environment, choose } = useEnvironmentInAddress(project, environments);
 />
 ```
 
-**`Toolbar`**: one row with search, then the facets, then "Reset" while any facet is set, then the list's own controls at the end (`actions`). A screen that still has a context panel passes the panel's opener among its facets and its facets in force as `chips`.
+**`Toolbar`**: one row with search, then the facets, then "Reset" while any facet is set, then the list's own controls at the end (`actions`).
 
 ```tsx
 const reset = useSearchFacetsReset(["type", "tag"]);
@@ -240,6 +229,8 @@ const reset = useSearchFacetsReset(["type", "tag"]);
 ```
 
 **`Table`**: the list's table, with tabular numbers.
+
+**`SortHeader`** (`sort-header.tsx`): a column's header as the button that sorts the list by it, or as a menu when the column sorts several ways; pass the column's order to `Table`'s `sorted` so the header carries `aria-sort`.
 
 **`Lamp`**: the state lamp, a filled dot when an environment serves the flag and a hollow one when it does not, always followed by the word. Use it where an environment's serving state is named and nowhere else; protection is a lock beside the name.
 
@@ -293,7 +284,7 @@ Type is Geist and Geist Mono, bundled by the build (no request leaves the instan
 - A page description appears only where it adds to the title.
 - Sentence case everywhere. No uppercase styling.
 - An empty list shows its create action in the empty state only.
-- Use the terms of `docs/glossary.md` verbatim: _context panel_, _state lamp_, _view_ (never for an exposure).
+- Use the terms of `docs/glossary.md` verbatim: _state lamp_, _view_ (never for an exposure).
 
 ## Running and checking
 

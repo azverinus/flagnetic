@@ -306,8 +306,6 @@ test.describe("the flags list", () => {
 
     await expect(keys).toHaveText(["checkout.button", "checkout.copy", "search.limit"]);
     await expect(page.getByText("1–3 of 3 flags")).toBeVisible();
-    // The facets are in the toolbar; no panel holds them.
-    await expect(page.getByRole("navigation", { name: "Views and filters" })).toHaveCount(0);
 
     await page.getByRole("searchbox", { name: "Search" }).fill("checkout");
     await expect(page).toHaveURL(/q=checkout/);

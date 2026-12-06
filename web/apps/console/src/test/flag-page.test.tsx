@@ -213,7 +213,7 @@ describe("the flag's address", () => {
 });
 
 describe("the flag's header", () => {
-  it("names the flag with its key, type, owner, lifetime and tags, and has no side panel", async () => {
+  it("names the flag with its key, type, owner, lifetime and tags", async () => {
     fakeServer(shell());
     await renderRoute(path("/environments"));
 
@@ -223,7 +223,6 @@ describe("the flag's header", () => {
     expect(await screen.findByText("Ada Lovelace")).toBeVisible();
     expect(screen.getByText(/^Temporary until/)).toHaveTextContent("2027");
     expect(screen.getByText("payments")).toBeVisible();
-    expect(screen.queryByRole("complementary", { name: "Environments and details" })).toBeNull();
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", path("/settings"));
     const tabs = screen.getByRole("navigation", { name: "Flag" });
     expect(

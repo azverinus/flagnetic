@@ -24,7 +24,7 @@ const screenClassRules = [
   {
     pattern: classToken("uppercase"),
     message:
-      "The console has no uppercase styling: write the label in sentence case, and use <PanelGroup label> or a card title for a group name.",
+      "The console has no uppercase styling: write the label in sentence case. A group's name is a <CardHeader title>, a <FacetFilter label> or a <SegmentedControl label>.",
   },
 ];
 

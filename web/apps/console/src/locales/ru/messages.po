@@ -2432,10 +2432,6 @@ msgstr "Закрыть тестер"
 msgid "Code"
 msgstr "Код"
 
-#: src/components/ui/context-panel.tsx
-msgid "Collapse the panel"
-msgstr "Свернуть контекстную панель"
-
 #: src/components/ui/sidebar.tsx
 msgid "Collapse the sidebar"
 msgstr "Свернуть боковую панель"
@@ -4056,10 +4052,6 @@ msgstr "Всё в проекте удаляется разом, его SDK-кл�
 msgid "Exhausted"
 msgstr "Попытки исчерпаны"
 
-#: src/components/ui/context-panel.tsx
-msgid "Expand the panel"
-msgstr "Развернуть контекстную панель"
-
 #: src/components/ui/sidebar.tsx
 msgid "Expand the sidebar"
 msgstr "Развернуть боковую панель"
@@ -4283,10 +4275,6 @@ msgstr "Поле"
 #: src/components/webhook-deliveries.tsx
 msgid "Filter the deliveries"
 msgstr "Фильтр доставок"
-
-#: src/components/ui/toolbar.tsx
-msgid "Filters in force"
-msgstr "Действующие фильтры"
 
 #: src/components/experiment-exposures.tsx
 msgid "Final check pending: this is the check the stop took on <0/>, over the exposures rolled up by then. It is replaced once every exposure received before the stop has been rolled up."
@@ -7173,7 +7161,6 @@ msgstr "защищено"
 #: src/components/environment-protection.tsx
 #: src/components/protected-mark.tsx
 #: src/components/ui/environment-picker.tsx
-#: src/components/ui/panel-parts.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Protected"
 msgstr "Защищено"
@@ -7474,10 +7461,6 @@ msgstr "Удалить тег {tag}"
 #: src/lib/problem-messages.ts
 msgid "Remove the control character. Text holds visible characters, tabs and line breaks only."
 msgstr "Уберите управляющий символ. В тексте допустимы видимые символы, табуляции и переводы строк."
-
-#: src/components/ui/toolbar.tsx
-msgid "Remove the filter {label}"
-msgstr "Убрать фильтр {label}"
 
 #: src/components/sink-editor.tsx
 msgid "Remove the header {name}"
