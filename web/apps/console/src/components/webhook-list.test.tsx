@@ -59,6 +59,8 @@ describe("the project's webhooks", () => {
     expect(bot).toHaveTextContent("Enabled");
     expect(bot).toHaveTextContent("2 event types");
     expect(bot).toHaveTextContent("https://hooks.example.com/flagnetic");
+    // A long URL is cut on one line, readable in full on hover.
+    expect(within(bot).getByTitle("https://hooks.example.com/flagnetic")).toHaveClass("truncate");
     const chat = screen.getByRole("row", { name: /Chat/ });
     expect(chat).toHaveTextContent("Disabled after persistent failure");
     expect(chat).toHaveTextContent("25");

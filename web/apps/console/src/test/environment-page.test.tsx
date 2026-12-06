@@ -276,6 +276,9 @@ describe("the Flags tab", () => {
     ).not.toBeChecked();
     expect(row).toHaveTextContent("Ada Lovelace");
     expect(row).toHaveTextContent("payments");
+    // The flag's column is held in view and cuts a long name short.
+    expect(within(row).getByText("New checkout")).toHaveClass("truncate");
+    expect(within(row).getAllByRole("cell")[0]).toHaveClass("sticky");
     expect(screen.getByText("1–2 of 2 flags")).toBeVisible();
     expect(new URL(listRequest(server)!.url).searchParams.get("environment")).toBe("staging");
   });

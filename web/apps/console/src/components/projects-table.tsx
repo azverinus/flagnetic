@@ -43,7 +43,13 @@ export function ProjectsTable({ caption, projects, loading, empty }: ProjectsTab
       {
         id: "key",
         header: t`Key`,
-        cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
+        // A key has no spaces, so it is cut on one line rather than broken at
+        // every hyphen into a column of fragments.
+        cell: ({ row }) => (
+          <code className="block max-w-60 truncate font-mono text-xs" title={row.original.key}>
+            {row.original.key}
+          </code>
+        ),
       },
       {
         id: "flags",

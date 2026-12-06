@@ -118,7 +118,7 @@ function Environments() {
         cell: ({ row }) => {
           const { key } = row.original;
           return (
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1">
               {ordering ? (
                 <button
                   type="button"
@@ -148,7 +148,8 @@ function Environments() {
               <Link
                 to="/projects/$project/environments/$environment"
                 params={{ project, environment: row.original.key }}
-                className="font-medium underline-offset-4 hover:underline"
+                title={row.original.name}
+                className="truncate font-medium underline-offset-4 hover:underline"
               >
                 {row.original.name}
               </Link>
@@ -159,7 +160,13 @@ function Environments() {
       {
         id: "key",
         header: t`Key`,
-        cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
+        // A key has no spaces, so it is cut on one line rather than broken at
+        // every hyphen into a column of fragments.
+        cell: ({ row }) => (
+          <code className="block max-w-60 truncate font-mono text-xs" title={row.original.key}>
+            {row.original.key}
+          </code>
+        ),
       },
       {
         id: "protected",
