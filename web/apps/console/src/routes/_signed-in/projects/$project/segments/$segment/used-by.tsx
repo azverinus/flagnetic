@@ -47,12 +47,12 @@ function SegmentUsedBy() {
               to="/projects/$project/flags/$flag/targeting"
               params={{ project, flag: row.original.key }}
               search={row.original.environment ? { environment: row.original.environment } : {}}
-              className="font-mono text-[12.5px] underline-offset-4 hover:underline"
+              className="font-mono text-xs underline-offset-4 hover:underline"
             >
               {row.original.key}
             </Link>
           ) : (
-            <code className="font-mono text-[12.5px]">{row.original.key}</code>
+            <code className="font-mono text-xs">{row.original.key}</code>
           ),
       },
       {

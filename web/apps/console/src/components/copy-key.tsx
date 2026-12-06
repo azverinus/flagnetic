@@ -21,7 +21,7 @@ export function CopyKey({ value }: { value: string }) {
   };
   return (
     <span className="inline-flex min-w-0 items-center gap-0.5">
-      <code className="truncate font-mono text-[12.5px] text-foreground">{value}</code>
+      <code className="truncate font-mono text-xs text-foreground">{value}</code>
       <Button
         variant="ghost"
         size="icon"

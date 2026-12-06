@@ -123,7 +123,7 @@ function FlagEnvironments() {
                   key={experiment}
                   to="/projects/$project/experiments/$experiment"
                   params={{ project, experiment }}
-                  className="font-mono text-[12.5px] underline-offset-4 hover:underline"
+                  className="font-mono text-xs underline-offset-4 hover:underline"
                 >
                   {experiment}
                 </Link>

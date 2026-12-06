@@ -269,10 +269,10 @@ function DetailsCard({ experiment }: { experiment: Experiment }) {
       <CardContent>
         <KeyValue named>
           <KeyValueItem term={<Trans>Inclusion salt</Trans>}>
-            <code className="font-mono text-[12.5px] break-all">{experiment.inclusion_salt}</code>
+            <code className="font-mono text-xs break-all">{experiment.inclusion_salt}</code>
           </KeyValueItem>
           <KeyValueItem term={<Trans>Variation salt</Trans>}>
-            <code className="font-mono text-[12.5px] break-all">{experiment.variation_salt}</code>
+            <code className="font-mono text-xs break-all">{experiment.variation_salt}</code>
           </KeyValueItem>
           <KeyValueItem term={<Trans>Created</Trans>}>
             {creator ? (

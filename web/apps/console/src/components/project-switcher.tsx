@@ -51,7 +51,7 @@ export function ProjectSwitcher() {
         <button
           type="button"
           className={cn(
-            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-raised",
+            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-foreground/[0.05]",
             collapsed && "justify-center px-0",
           )}
         >

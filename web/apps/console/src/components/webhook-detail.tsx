@@ -198,7 +198,7 @@ function WebhookFrame({
         title={webhook.name}
         badge={<WebhookStateBadge webhook={webhook} />}
         meta={[
-          <code key="url" className="font-mono text-[12.5px] break-all text-foreground-secondary">
+          <code key="url" className="font-mono text-xs break-all text-foreground-secondary">
             {webhook.url}
           </code>,
           webhook.last_success_at ? (

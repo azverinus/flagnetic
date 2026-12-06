@@ -72,7 +72,7 @@ export function EditingBar({
     <div
       role="region"
       aria-label={t`Editing ${name}`}
-      className="sticky top-0 z-20 -mx-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-background/95 px-3 py-2 shadow-xs backdrop-blur"
+      className="sticky top-0 z-20 -mx-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-background px-3 py-2 shadow-xs"
     >
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
         <span className="text-muted-foreground">

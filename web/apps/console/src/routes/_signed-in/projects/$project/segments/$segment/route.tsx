@@ -142,7 +142,7 @@ function SegmentFrame({ project, segment }: { project: string; segment: Segment 
           ) : undefined
         }
         meta={[
-          <code key="key" className="font-mono text-[12.5px] text-foreground-secondary">
+          <code key="key" className="font-mono text-xs text-foreground-secondary">
             {key}
           </code>,
           t`${plural(conditions, { one: "# condition", other: "# conditions" })}`,

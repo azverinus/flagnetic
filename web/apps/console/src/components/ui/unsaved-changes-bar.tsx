@@ -74,7 +74,7 @@ export function UnsavedChangesBar({
           ref={bar}
           role="region"
           aria-label={t`Unsaved changes`}
-          className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-6 py-3 shadow-[0_-1px_3px_rgba(0,0,0,0.06)] backdrop-blur"
+          className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-6 py-3"
         >
           <p className="text-sm font-medium">
             {count === undefined ? (
