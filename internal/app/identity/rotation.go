@@ -40,7 +40,7 @@ func (h *RotateCertificate) Handle(ctx context.Context, cmd ProviderCommand) (Pr
 		if before.ID != current.ID {
 			// The provider was deleted and made again since the key was sealed
 			// for the first, and the key belongs to that one.
-			return before, ErrNotFound
+			return before, errProviderNotFound
 		}
 		after, startErr := before.StartRotation(next, now)
 		if startErr != nil {
