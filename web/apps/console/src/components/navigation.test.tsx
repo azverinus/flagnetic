@@ -66,7 +66,10 @@ describe("the project navigation in the sidebar", () => {
       "Flags",
       "Segments",
       "Experiments",
+      "Environments",
       "Change requests",
+      "Attributes",
+      "Unit types",
       "Audit log",
       "Event volume",
     ]);
@@ -94,9 +97,6 @@ describe("the project navigation in the sidebar", () => {
     ).toEqual([
       "/projects/checkout/settings",
       "/projects/checkout/import-export",
-      "/projects/checkout/environments",
-      "/projects/checkout/unit-types",
-      "/projects/checkout/attributes",
       "/projects/checkout/members",
       "/projects/checkout/tokens",
       "/projects/checkout/webhooks",
@@ -117,7 +117,7 @@ describe("the project navigation in the sidebar", () => {
       within(settings)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Import and export", "Environments", "Unit types", "Attributes", "Members"]);
+    ).toEqual(["Import and export", "Members"]);
   });
 
   it("gives an instance admin the instance's screens in a folding group of their own", async () => {

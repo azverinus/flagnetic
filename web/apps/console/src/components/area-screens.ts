@@ -54,7 +54,11 @@ export const instanceArea = msg`Instance`;
 
 export type SettingsScreen = ProjectScreen;
 
-/** The project's daily screens, in the order the sidebar lists them. */
+/**
+ * The screens a project's work is done in, in the order the sidebar lists
+ * them: the ones opened daily first, the ones set up once and looked up
+ * later last.
+ */
 export const dailyScreens = [
   {
     to: "/projects/$project",
@@ -77,9 +81,27 @@ export const dailyScreens = [
     permission: "project.read",
   },
   {
+    to: "/projects/$project/environments",
+    label: msg`Environments`,
+    icon: ServerIcon,
+    permission: "project.read",
+  },
+  {
     to: "/projects/$project/change-requests",
     label: msg`Change requests`,
     icon: GitPullRequestArrowIcon,
+    permission: "project.read",
+  },
+  {
+    to: "/projects/$project/attributes",
+    label: msg`Attributes`,
+    icon: TagsIcon,
+    permission: "project.read",
+  },
+  {
+    to: "/projects/$project/unit-types",
+    label: msg`Unit types`,
+    icon: BoxesIcon,
     permission: "project.read",
   },
 ] satisfies ProjectScreen[];
@@ -115,24 +137,6 @@ const projectSettingsScreens = [
     to: "/projects/$project/import-export",
     label: msg`Import and export`,
     icon: ArrowLeftRightIcon,
-    permission: "project.read",
-  },
-  {
-    to: "/projects/$project/environments",
-    label: msg`Environments`,
-    icon: ServerIcon,
-    permission: "project.read",
-  },
-  {
-    to: "/projects/$project/unit-types",
-    label: msg`Unit types`,
-    icon: BoxesIcon,
-    permission: "project.read",
-  },
-  {
-    to: "/projects/$project/attributes",
-    label: msg`Attributes`,
-    icon: TagsIcon,
     permission: "project.read",
   },
   {

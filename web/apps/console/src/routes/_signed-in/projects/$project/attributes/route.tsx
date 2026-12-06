@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { projectSettingsArea } from "@/components/area-screens";
 import {
   AttributeForm,
   NewAttributeButton,
@@ -23,7 +22,6 @@ import { attributesQuery, discoveredAttributesQuery } from "@/lib/queries";
 export const Route = createFileRoute("/_signed-in/projects/$project/attributes")({
   staticData: {
     crumb: msg`Attributes`,
-    area: projectSettingsArea,
   },
   component: Attributes,
 });
