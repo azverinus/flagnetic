@@ -480,7 +480,7 @@ func TestNothingIsMailedToAnEmailInAnEnforcedDomain(t *testing.T) {
 	t.Parallel()
 	in := startResetInstance(t, testkit.MailpitOpen)
 	body := corporate(providerSlug())
-	body.Domains = []string{"corp.example"}
+	body.Domains = &[]string{"corp.example"}
 	corp := createProvider(t, in.session(t), body).Slug
 	settings := do(in.admin.GetAuthSettingsWithResponse(t.Context())).JSON200
 	if settings == nil {

@@ -503,8 +503,8 @@ func TestAdminBootstrapRefusesAWeakPasswordBeforeCreatingAnything(t *testing.T) 
 func lockEveryoneOut(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	in, err := identity.CheckProviderInput(identity.ProviderInput{
-		Slug: "broken", Kind: identity.KindOIDC, DisplayName: "Broken", Enabled: true, Domains: []string{"corp.example"},
-		OIDC: identity.OIDCInput{Issuer: "https://idp.invalid", ClientID: "flagnetic", ClientSecret: secret.New("unused")},
+		Slug: "broken", Kind: identity.KindOIDC, DisplayName: "Broken", Enabled: new(true), Domains: []string{"corp.example"},
+		OIDC: identity.OIDCInput{Issuer: new("https://idp.invalid"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("unused"))},
 	})
 	if err != nil {
 		t.Fatal(err)

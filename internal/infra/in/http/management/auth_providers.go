@@ -46,21 +46,37 @@ func spCertificatesOut(c identity.SAML) []SPCertificate {
 	return out
 }
 
+// given returns a pointer to s, nil for the empty string a draft holds for
+// what it was not given yet.
+func given(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 // authProviderOut returns p as the API answers it, never with its secret.
-func (a *api) authProviderOut(p identity.Provider) AuthProvider {
+func (a *api) authProviderOut(v appidentity.ProviderView) AuthProvider {
+	p := v.Provider
 	out := AuthProvider{
 		Id: p.ID.Bytes(), Slug: p.Slug, Kind: AuthProviderKind(p.Kind), DisplayName: p.DisplayName, Enabled: p.Enabled, Domains: p.Domains,
 		LinkByEmail: p.LinkByEmail, AutoProvision: p.AutoProvision, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		Version: p.Version,
+		Version: p.Version, Icon: AuthProviderIcon(p.Icon), EnabledAt: p.EnabledAt, Complete: p.Complete(), Missing: p.Missing(),
+		MemberCount: v.Usage.Members, LastSignInAt: v.Usage.LastSignInAt,
+	}
+	if p.Preset != "" {
+		out.Preset = new(AuthProviderPreset(p.Preset))
 	}
 	if o := p.OIDC; o != nil {
-		out.Issuer, out.ClientId, out.ClientSecretSet = &o.Issuer, &o.ClientID, new(true)
+		out.Issuer, out.ClientId, out.ClientSecretSet = given(o.Issuer), given(o.ClientID), new(o.SealedClientSecret != "")
 		out.Scopes, out.RequireVerifiedEmail = &o.Scopes, &o.RequireVerifiedEmail
 		out.Claims = &AuthProviderClaims{Email: o.Claims.Email, Name: o.Claims.Name, Groups: o.Claims.Groups}
 	}
 	if c := p.SAML; c != nil {
-		out.IdpEntityId, out.IdpSsoUrl = &c.IDP.EntityID, &c.IDP.SSOURL
-		out.IdpCertificates, out.IdpMetadataRefreshedAt = new(idpCertificatesOut(c.IDP)), &c.RefreshedAt
+		if c.IDP.EntityID != "" {
+			out.IdpEntityId, out.IdpSsoUrl = &c.IDP.EntityID, &c.IDP.SSOURL
+			out.IdpCertificates, out.IdpMetadataRefreshedAt = new(idpCertificatesOut(c.IDP)), &c.RefreshedAt
+		}
 		out.SignRequests, out.NameIdFormat = &c.SignRequests, new(SAMLNameIDFormat(c.NameIDFormat))
 		out.Claims = &AuthProviderClaims{Email: c.Claims.Email, Name: c.Claims.Name, Groups: c.Claims.Groups}
 		if c.MetadataURL != "" {
@@ -90,26 +106,31 @@ func (a *api) ListAuthProviders(ctx context.Context, _ ListAuthProvidersRequestO
 // CreateAuthProvider adds an auth provider.
 func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequestObject) (CreateAuthProviderResponseObject, error) {
 	b := *req.Body
-	if err := identity.ForeignFields(identity.Kind(b.Kind), createdFields(b)); err != nil {
+	kind, preset := identity.Kind(valueOr(b.Kind, "")), identity.Preset(valueOr(b.Preset, ""))
+	if err := identity.ForeignFields(identity.KindOf(kind, preset), createdFields(b)); err != nil {
 		return nil, err
 	}
 	var claims AuthProviderClaimsPatch
 	if b.Claims != nil {
 		claims = *b.Claims
 	}
+	var clientSecret *secret.String
+	if b.ClientSecret != nil {
+		clientSecret = new(secret.New(*b.ClientSecret))
+	}
 	p, err := a.h.CreateAuthProvider.Handle(ctx, appidentity.CreateProviderCommand{
 		Request: requestOf(ctx),
 		Input: identity.ProviderInput{
-			Slug: b.Slug, Kind: identity.Kind(b.Kind), DisplayName: b.DisplayName, Enabled: valueOr(b.Enabled, true),
-			Domains: b.Domains, LinkByEmail: valueOr(b.LinkByEmail, false), AutoProvision: valueOr(b.AutoProvision, false),
+			Slug: b.Slug, Kind: kind, Preset: preset, DisplayName: b.DisplayName, Icon: identity.Icon(valueOr(b.Icon, "")),
+			Enabled: b.Enabled, Domains: valueOr(b.Domains, nil), LinkByEmail: valueOr(b.LinkByEmail, false), AutoProvision: valueOr(b.AutoProvision, false),
 			OIDC: identity.OIDCInput{
-				Issuer: valueOf(b.Issuer), ClientID: valueOf(b.ClientId), ClientSecret: secret.New(valueOf(b.ClientSecret)),
+				Issuer: b.Issuer, ClientID: b.ClientId, ClientSecret: clientSecret,
 				Scopes:               valueOr(b.Scopes, nil),
 				Claims:               identity.Claims{Email: valueOf(claims.Email), Name: valueOf(claims.Name), Groups: valueOf(claims.Groups)},
 				RequireVerifiedEmail: valueOr(b.RequireVerifiedEmail, true),
 			},
 			SAML: identity.SAMLInput{
-				MetadataURL: valueOf(b.IdpMetadataUrl), MetadataXML: valueOf(b.IdpMetadataXml), SignRequests: valueOr(b.SignRequests, true),
+				MetadataURL: b.IdpMetadataUrl, MetadataXML: b.IdpMetadataXml, SignRequests: valueOr(b.SignRequests, true),
 				NameIDFormat: string(valueOr(b.NameIdFormat, "")),
 				Claims:       identity.Claims{Email: valueOf(claims.Email), Name: valueOf(claims.Name), Groups: valueOf(claims.Groups)},
 			},
@@ -158,6 +179,9 @@ func (a *api) UpdateAuthProvider(ctx context.Context, req UpdateAuthProviderRequ
 		DisplayName: b.DisplayName, Domains: b.Domains, LinkByEmail: b.LinkByEmail, AutoProvision: b.AutoProvision,
 		Issuer: b.Issuer, ClientID: b.ClientId, Scopes: b.Scopes, RequireVerifiedEmail: b.RequireVerifiedEmail,
 		IDPMetadataURL: b.IdpMetadataUrl, IDPMetadataXML: b.IdpMetadataXml, SignRequests: b.SignRequests,
+	}
+	if b.Icon != nil {
+		change.Icon = new(identity.Icon(*b.Icon))
 	}
 	if b.NameIdFormat != nil {
 		change.NameIDFormat = new(string(*b.NameIdFormat))

@@ -167,22 +167,6 @@ func InvitationProviders(providers []Provider, email, enforced string) []Provide
 	return out
 }
 
-// VouchesForEmail reports whether email's domain is one of the provider's;
-// a subdomain is not the domain.
-func (p Provider) VouchesForEmail(email string) bool {
-	at := strings.LastIndexByte(email, '@')
-	if at <= 0 {
-		return false
-	}
-	domain := FoldEmail(email[at+1:])
-	for _, d := range p.Domains {
-		if d == domain {
-			return true
-		}
-	}
-	return false
-}
-
 // MemberName is the display name a provisioned member gets: the provider's
 // name claim, else the email.
 func (c VerifiedClaims) MemberName() string {

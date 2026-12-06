@@ -15,10 +15,10 @@ import (
 
 func validInput() identity.ProviderInput {
 	return identity.ProviderInput{
-		Slug: "corp", Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: true,
+		Slug: "corp", Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: new(true),
 		Domains: []string{"example.com"},
 		OIDC: identity.OIDCInput{
-			Issuer: "https://idp.example.com", ClientID: "flagnetic", ClientSecret: secret.New("s3cret-value"),
+			Issuer: new("https://idp.example.com"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("s3cret-value")),
 			RequireVerifiedEmail: true,
 		},
 	}
@@ -67,21 +67,21 @@ func TestAMalformedProviderNamesEveryFieldAtOnce(t *testing.T) {
 		"a slug of 65 characters":      {func(in *identity.ProviderInput) { in.Slug = "a" + strings.Repeat("b", 64) }, []string{"/slug"}},
 		"another kind":                 {func(in *identity.ProviderInput) { in.Kind = "ldap" }, []string{"/kind"}},
 		"a blank display name":         {func(in *identity.ProviderInput) { in.DisplayName = " " }, []string{"/display_name"}},
-		"no domain":                    {func(in *identity.ProviderInput) { in.Domains = nil }, []string{"/domains"}},
+		"no domain":                    {func(in *identity.ProviderInput) { in.Domains = []string{} }, []string{"/domains"}},
 		"an email in place of a domain": {
 			func(in *identity.ProviderInput) { in.Domains = []string{"example.com", "a@example.com"} }, []string{"/domains/1"},
 		},
 		"a domain of one label":       {func(in *identity.ProviderInput) { in.Domains = []string{"localhost"} }, []string{"/domains/0"}},
-		"a relative issuer":           {func(in *identity.ProviderInput) { in.OIDC.Issuer = "idp.example.com" }, []string{"/issuer"}},
-		"an issuer with a query":      {func(in *identity.ProviderInput) { in.OIDC.Issuer = "https://idp.example.com/?a=b" }, []string{"/issuer"}},
-		"an issuer with credentials":  {func(in *identity.ProviderInput) { in.OIDC.Issuer = "https://u:p@idp.example.com" }, []string{"/issuer"}},
-		"an issuer of another scheme": {func(in *identity.ProviderInput) { in.OIDC.Issuer = "ftp://idp.example.com" }, []string{"/issuer"}},
-		"a blank client ID":           {func(in *identity.ProviderInput) { in.OIDC.ClientID = "" }, []string{"/client_id"}},
-		"no client secret":            {func(in *identity.ProviderInput) { in.OIDC.ClientSecret = secret.String{} }, []string{"/client_secret"}},
+		"a relative issuer":           {func(in *identity.ProviderInput) { in.OIDC.Issuer = new("idp.example.com") }, []string{"/issuer"}},
+		"an issuer with a query":      {func(in *identity.ProviderInput) { in.OIDC.Issuer = new("https://idp.example.com/?a=b") }, []string{"/issuer"}},
+		"an issuer with credentials":  {func(in *identity.ProviderInput) { in.OIDC.Issuer = new("https://u:p@idp.example.com") }, []string{"/issuer"}},
+		"an issuer of another scheme": {func(in *identity.ProviderInput) { in.OIDC.Issuer = new("ftp://idp.example.com") }, []string{"/issuer"}},
+		"a blank client ID":           {func(in *identity.ProviderInput) { in.OIDC.ClientID = new("") }, []string{"/client_id"}},
+		"a blank client secret":       {func(in *identity.ProviderInput) { in.OIDC.ClientSecret = new(secret.String{}) }, []string{"/client_secret"}},
 		"a scope with a space":        {func(in *identity.ProviderInput) { in.OIDC.Scopes = []string{"openid", "a b"} }, []string{"/scopes/1"}},
 		"a claim name over 256 bytes": {func(in *identity.ProviderInput) { in.OIDC.Claims.Groups = strings.Repeat("g", 257) }, []string{"/claims/groups"}},
 		"several at once": {
-			func(in *identity.ProviderInput) { in.Slug, in.DisplayName, in.OIDC.ClientID = "", "", "" },
+			func(in *identity.ProviderInput) { in.Slug, in.DisplayName, in.OIDC.ClientID = "", "", new("") },
 			[]string{"/slug", "/display_name", "/client_id"},
 		},
 	} {
@@ -111,7 +111,7 @@ func TestAnIssuerMustBeHTTPSExceptOnALoopbackAddress(t *testing.T) {
 		"http://0.0.0.0:8080":          true,
 	} {
 		in := validInput()
-		in.OIDC.Issuer = issuer
+		in.OIDC.Issuer = &issuer
 		_, err := identity.CheckProviderInput(in)
 		if !insecure {
 			if err != nil {
@@ -127,7 +127,7 @@ func TestAnIssuerMustBeHTTPSExceptOnALoopbackAddress(t *testing.T) {
 
 func TestAMalformedFieldIsRefusedBeforeAnInsecureIssuer(t *testing.T) {
 	in := validInput()
-	in.OIDC.Issuer = "http://idp.example.com"
+	in.OIDC.Issuer = new("http://idp.example.com")
 	in.Slug = "Bad"
 	if code, _ := problemOf(t, errOf(identity.CheckProviderInput(in))); code != "invalid_auth_provider" {
 		t.Errorf("refused as %q", code)
@@ -235,7 +235,7 @@ func TestSameIgnoresTheSealedSecretAndNothingElse(t *testing.T) {
 func TestEnablingAndDisablingMoveTheVersionOnlyWhenTheyChangeTheProvider(t *testing.T) {
 	p := newProvider(t)
 	now := p.CreatedAt.Add(time.Hour)
-	if same, changed := p.Enable(now); changed || same.Version != 1 {
+	if same, changed, err := p.Enable(now); err != nil || changed || same.Version != 1 {
 		t.Errorf("enabling an enabled provider: %+v %v", same, changed)
 	}
 	off, changed := p.Disable(now)
@@ -245,8 +245,8 @@ func TestEnablingAndDisablingMoveTheVersionOnlyWhenTheyChangeTheProvider(t *test
 	if again, again2 := off.Disable(now); again2 || again.Version != 2 {
 		t.Errorf("disabling a disabled provider: %+v %v", again, again2)
 	}
-	on, changed := off.Enable(now.Add(time.Hour))
-	if !changed || !on.Enabled || on.Version != 3 {
+	on, changed, err := off.Enable(now.Add(time.Hour))
+	if err != nil || !changed || !on.Enabled || on.Version != 3 {
 		t.Errorf("enabled = %+v %v", on, changed)
 	}
 }

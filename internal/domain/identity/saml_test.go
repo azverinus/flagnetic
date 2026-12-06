@@ -12,8 +12,8 @@ import (
 
 func samlInput() identity.ProviderInput {
 	return identity.ProviderInput{
-		Slug: "corp-saml", Kind: identity.KindSAML, DisplayName: "Corporate SAML", Enabled: true, Domains: []string{"example.com"},
-		SAML: identity.SAMLInput{MetadataURL: "https://idp.example.com/metadata", SignRequests: true},
+		Slug: "corp-saml", Kind: identity.KindSAML, DisplayName: "Corporate SAML", Enabled: new(true), Domains: []string{"example.com"},
+		SAML: identity.SAMLInput{MetadataURL: new("https://idp.example.com/metadata"), SignRequests: true},
 	}
 }
 
@@ -36,19 +36,19 @@ func TestAMalformedSAMLProviderNamesEveryFieldAtOnce(t *testing.T) {
 		code     string
 		pointers []string
 	}{
-		"no metadata": {func(in *identity.ProviderInput) { in.SAML.MetadataURL = "" }, "invalid_auth_provider", []string{"/idp_metadata_url"}},
+		"a blank metadata URL": {func(in *identity.ProviderInput) { in.SAML.MetadataURL = new("") }, "invalid_auth_provider", []string{"/idp_metadata_url"}},
 		"both metadata": {
-			func(in *identity.ProviderInput) { in.SAML.MetadataXML = "<a/>" }, "invalid_auth_provider", []string{"/idp_metadata_xml"},
+			func(in *identity.ProviderInput) { in.SAML.MetadataXML = new("<a/>") }, "invalid_auth_provider", []string{"/idp_metadata_xml"},
 		},
 		"a relative metadata URL": {
-			func(in *identity.ProviderInput) { in.SAML.MetadataURL = "idp.example.com/metadata" }, "invalid_auth_provider", []string{"/idp_metadata_url"},
+			func(in *identity.ProviderInput) { in.SAML.MetadataURL = new("idp.example.com/metadata") }, "invalid_auth_provider", []string{"/idp_metadata_url"},
 		},
 		"a metadata URL with credentials": {
-			func(in *identity.ProviderInput) { in.SAML.MetadataURL = "https://u:p@idp.example.com/metadata" }, "invalid_auth_provider", []string{"/idp_metadata_url"},
+			func(in *identity.ProviderInput) { in.SAML.MetadataURL = new("https://u:p@idp.example.com/metadata") }, "invalid_auth_provider", []string{"/idp_metadata_url"},
 		},
 		"a document over a megabyte": {
 			func(in *identity.ProviderInput) {
-				in.SAML.MetadataURL, in.SAML.MetadataXML = "", strings.Repeat("x", 1<<20+1)
+				in.SAML.MetadataURL, in.SAML.MetadataXML = nil, new(strings.Repeat("x", 1<<20+1))
 			}, "invalid_auth_provider", []string{"/idp_metadata_xml"},
 		},
 		"an unknown name identifier format": {
@@ -58,7 +58,7 @@ func TestAMalformedSAMLProviderNamesEveryFieldAtOnce(t *testing.T) {
 			func(in *identity.ProviderInput) { in.SAML.Claims = identity.Claims{Email: strings.Repeat("e", 257)} }, "invalid_auth_provider", []string{"/claims/email"},
 		},
 		"a plain http metadata URL": {
-			func(in *identity.ProviderInput) { in.SAML.MetadataURL = "http://idp.example.com/metadata" }, "insecure_url", []string{"/idp_metadata_url"},
+			func(in *identity.ProviderInput) { in.SAML.MetadataURL = new("http://idp.example.com/metadata") }, "insecure_url", []string{"/idp_metadata_url"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestAMalformedSAMLProviderNamesEveryFieldAtOnce(t *testing.T) {
 		})
 	}
 	in := samlInput()
-	in.SAML.MetadataURL = "http://127.0.0.1:8080/metadata"
+	in.SAML.MetadataURL = new("http://127.0.0.1:8080/metadata")
 	if _, err := identity.CheckProviderInput(in); err != nil {
 		t.Errorf("a loopback http metadata URL: %v", err)
 	}

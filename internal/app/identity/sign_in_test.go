@@ -60,7 +60,7 @@ func newSignIn(t *testing.T, base *url.URL) signInSetup {
 			Opener: secret.NewKeyring(secret.New(testkit.SecretKey)), Audit: testkit.Record(pool), Clock: c,
 			IDs: id.NewSource(c), Random: rand.Reader, BaseURL: base,
 		},
-		provider: p, outside: outside, clock: c,
+		provider: p.Provider, outside: outside, clock: c,
 	}
 }
 

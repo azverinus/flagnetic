@@ -17,46 +17,43 @@ func NewRotateCertificate(d ProviderDeps) *RotateCertificate { return &RotateCer
 // auth_provider.certificate_rotation_started with the certificates' fingerprints
 // and never a key. A provider that is not SAML is refused 422 not_saml, one
 // whose rotation is pending 409 rotation_pending.
-func (h *RotateCertificate) Handle(ctx context.Context, cmd ProviderCommand) (identity.Provider, error) {
+func (h *RotateCertificate) Handle(ctx context.Context, cmd ProviderCommand) (ProviderView, error) {
 	// A refusal is judged before a key pair is made, which takes a moment, and
 	// again under the provider's lock, which decides.
 	now := h.d.now()
 	current, err := providerOf(ctx, h.d.Store, cmd.Slug)
 	if err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	if _, err = current.StartRotation(identity.SPKey{}, now); err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	next, err := sealSPKey(h.d.SPKeys, h.d.Sealer, current.ID, now)
 	if err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
-	var out identity.Provider
-	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
+	return h.d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
 		before, lockErr := lockProvider(ctx, h.d.Store, cmd.Slug)
 		if lockErr != nil {
-			return lockErr
+			return before, lockErr
 		}
 		if before.ID != current.ID {
 			// The provider was deleted and made again since the key was sealed
 			// for the first, and the key belongs to that one.
-			return ErrNotFound
+			return before, ErrNotFound
 		}
 		after, startErr := before.StartRotation(next, now)
 		if startErr != nil {
-			return startErr
+			return before, startErr
 		}
 		if after, startErr = rebindProvider(h.d.Sealer, after); startErr != nil {
-			return startErr
+			return before, startErr
 		}
 		if storeErr := h.d.Store.UpdateProvider(ctx, after); storeErr != nil {
-			return storeErr
+			return before, storeErr
 		}
-		out = after
-		return h.d.record(ctx, now, cmd.Request, "auth_provider.certificate_rotation_started", &before, &after)
+		return after, h.d.record(ctx, now, cmd.Request, "auth_provider.certificate_rotation_started", &before, &after)
 	})
-	return out, err
 }
 
 // CompleteCertificateRotation completes the rotation of a SAML provider's SP
@@ -72,26 +69,23 @@ func NewCompleteCertificateRotation(d ProviderDeps) *CompleteCertificateRotation
 // and records auth_provider.certificate_rotation_completed. A provider that is
 // not SAML is refused 422 not_saml, one with no rotation pending 409
 // no_rotation_pending.
-func (h *CompleteCertificateRotation) Handle(ctx context.Context, cmd ProviderCommand) (identity.Provider, error) {
+func (h *CompleteCertificateRotation) Handle(ctx context.Context, cmd ProviderCommand) (ProviderView, error) {
 	now := h.d.now()
-	var out identity.Provider
-	err := h.d.Tx.Within(ctx, func(ctx context.Context) error {
+	return h.d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
 		before, err := lockProvider(ctx, h.d.Store, cmd.Slug)
 		if err != nil {
-			return err
+			return before, err
 		}
 		after, err := before.CompleteRotation(now)
 		if err != nil {
-			return err
+			return before, err
 		}
 		if after, err = rebindProvider(h.d.Sealer, after); err != nil {
-			return err
+			return before, err
 		}
 		if err = h.d.Store.UpdateProvider(ctx, after); err != nil {
-			return err
+			return before, err
 		}
-		out = after
-		return h.d.record(ctx, now, cmd.Request, "auth_provider.certificate_rotation_completed", &before, &after)
+		return after, h.d.record(ctx, now, cmd.Request, "auth_provider.certificate_rotation_completed", &before, &after)
 	})
-	return out, err
 }

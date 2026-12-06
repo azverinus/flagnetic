@@ -23,7 +23,7 @@ func providerSlug() string { return "p" + strings.ToLower(rand.Text()[:12]) }
 
 func corporate(slug string) management.AuthProviderCreate {
 	return management.AuthProviderCreate{
-		Slug: slug, Kind: management.AuthProviderKindOidc, DisplayName: "Corporate SSO", Domains: []string{"example.com"},
+		Slug: slug, Kind: new(management.AuthProviderKindOidc), DisplayName: "Corporate SSO", Domains: &[]string{"example.com"},
 		Issuer: ptr("https://idp.example.com/realms/corp"), ClientId: ptr("flagnetic"), ClientSecret: ptr("client-secret-" + rand.Text()),
 	}
 }
@@ -90,7 +90,7 @@ func TestCreatingAnAuthProviderAnswersItWithoutItsSecretAndWithTheRedirectURIToR
 	admin := testkit.InstanceAdminSession(t, srv)
 	slug := providerSlug()
 	body := corporate(slug)
-	body.Domains = []string{" Example.COM ", "corp.example.org"}
+	body.Domains = &[]string{" Example.COM ", "corp.example.org"}
 
 	p := createProvider(t, admin, body)
 
@@ -188,11 +188,16 @@ func TestAnAuthProviderIsRefusedForEachRuleItBreaks(t *testing.T) {
 	}{
 		"a slug starting with a digit": {func(b *management.AuthProviderCreate) { b.Slug = "1corp" }, "invalid_auth_provider", "/slug"},
 		"an uppercase slug":            {func(b *management.AuthProviderCreate) { b.Slug = "Corp" }, "invalid_auth_provider", "/slug"},
-		"another kind":                 {func(b *management.AuthProviderCreate) { b.Kind = "ldap" }, "invalid_auth_provider", "/kind"},
-		"no domain":                    {func(b *management.AuthProviderCreate) { b.Domains = nil }, "invalid", "/domains"},
-		"an email as a domain":         {func(b *management.AuthProviderCreate) { b.Domains = []string{"a@example.com"} }, "invalid_auth_provider", "/domains/0"},
+		"another kind":                 {func(b *management.AuthProviderCreate) { b.Kind = new(management.AuthProviderKind("ldap")) }, "invalid_auth_provider", "/kind"},
+		"neither a kind nor a preset":  {func(b *management.AuthProviderCreate) { b.Kind = nil }, "invalid_auth_provider", "/kind"},
+		"an empty list of domains":     {func(b *management.AuthProviderCreate) { b.Domains = &[]string{} }, "invalid_auth_provider", "/domains"},
+		"a mask of a top-level domain": {func(b *management.AuthProviderCreate) { b.Domains = &[]string{"*.com"} }, "invalid_auth_provider", "/domains/0"},
+		"an unknown icon":              {func(b *management.AuthProviderCreate) { b.Icon = new(management.AuthProviderIcon("star")) }, "invalid_auth_provider", "/icon"},
+		"an unknown preset":            {func(b *management.AuthProviderCreate) { b.Preset = new(management.AuthProviderPreset("github")) }, "invalid_auth_provider", "/preset"},
+		"an email as a domain":         {func(b *management.AuthProviderCreate) { b.Domains = &[]string{"a@example.com"} }, "invalid_auth_provider", "/domains/0"},
 		"a relative issuer":            {func(b *management.AuthProviderCreate) { b.Issuer = ptr("idp.example.com") }, "invalid_auth_provider", "/issuer"},
-		"no client secret":             {func(b *management.AuthProviderCreate) { b.ClientSecret = nil }, "invalid_auth_provider", "/client_secret"},
+		"a blank client ID":            {func(b *management.AuthProviderCreate) { b.ClientId = ptr("") }, "invalid_auth_provider", "/client_id"},
+		"a blank client secret":        {func(b *management.AuthProviderCreate) { b.ClientSecret = ptr("") }, "invalid_auth_provider", "/client_secret"},
 		"a plain http issuer":          {func(b *management.AuthProviderCreate) { b.Issuer = ptr("http://idp.example.com") }, "insecure_url", "/issuer"},
 		"a plain http issuer on a private network": {
 			func(b *management.AuthProviderCreate) { b.Issuer = ptr("http://10.0.0.5:8080") }, "insecure_url", "/issuer",
@@ -330,7 +335,7 @@ func TestEnablingAndDisablingAnAuthProviderChangesWhatSignInOffers(t *testing.T)
 		t.Fatalf("GET /auth/methods = %d: %s", methods.StatusCode(), methods.Body)
 	}
 	i := slices.IndexFunc(methods.JSON200.Providers, func(m management.AuthMethodProvider) bool { return m.Slug == slug })
-	if i < 0 || methods.JSON200.Providers[i] != (management.AuthMethodProvider{Slug: slug, DisplayName: "Corporate SSO", Kind: management.AuthProviderKindOidc}) {
+	if i < 0 || methods.JSON200.Providers[i] != (management.AuthMethodProvider{Slug: slug, DisplayName: "Corporate SSO", Kind: management.AuthProviderKindOidc, Icon: management.AuthProviderIconKey}) {
 		t.Fatalf("an enabled provider is offered as %+v", methods.JSON200.Providers)
 	}
 	if strings.Contains(string(methods.Body), "idp.example.com") {

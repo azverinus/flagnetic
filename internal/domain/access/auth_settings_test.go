@@ -92,6 +92,7 @@ func TestEnforcedDomainsAreNamedOnceWithAProvider(t *testing.T) {
 	}{
 		"an empty domain":       {[]access.EnforcedDomain{{Domain: " ", Provider: "corp"}}, []string{"/sso_enforced_domains/0/domain invalid_domain"}},
 		"an email for a domain": {[]access.EnforcedDomain{{Domain: "ann@corp.example", Provider: "corp"}}, []string{"/sso_enforced_domains/0/domain invalid_domain"}},
+		"a domain mask":         {[]access.EnforcedDomain{{Domain: "*.corp.example", Provider: "corp"}}, []string{"/sso_enforced_domains/0/domain invalid_domain"}},
 		"a domain with a space": {[]access.EnforcedDomain{{Domain: "corp example", Provider: "corp"}}, []string{"/sso_enforced_domains/0/domain invalid_domain"}},
 		"a domain named twice, whatever its case": {
 			[]access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}, {Domain: "CORP.Example.", Provider: "other"}},

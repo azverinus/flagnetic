@@ -74,10 +74,10 @@ func deps(t *testing.T, refs ...appidentity.ProviderReference) appidentity.Provi
 
 func input() identity.ProviderInput {
 	return identity.ProviderInput{
-		Slug: "p" + strings.ToLower(rand.Text()[:10]), Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: true,
+		Slug: "p" + strings.ToLower(rand.Text()[:10]), Kind: identity.KindOIDC, DisplayName: "Corporate SSO", Enabled: new(true),
 		Domains: []string{"example.com"},
 		OIDC: identity.OIDCInput{
-			Issuer: "https://idp.example.com", ClientID: "flagnetic", ClientSecret: secret.New("client-secret-" + rand.Text()),
+			Issuer: new("https://idp.example.com"), ClientID: new("flagnetic"), ClientSecret: new(secret.New("client-secret-" + rand.Text())),
 			RequireVerifiedEmail: true,
 		},
 	}
@@ -205,7 +205,7 @@ func TestACertificateRotationBindsTheKeysOfItsProvider(t *testing.T) {
 	keyring := secret.NewKeyring(secret.New(testkit.SecretKey))
 	raw := input()
 	raw.Kind, raw.OIDC = identity.KindSAML, identity.OIDCInput{}
-	raw.SAML = identity.SAMLInput{MetadataXML: "<EntityDescriptor/>", SignRequests: true}
+	raw.SAML = identity.SAMLInput{MetadataXML: new("<EntityDescriptor/>"), SignRequests: true}
 	in, err := identity.CheckProviderInput(raw)
 	if err != nil {
 		t.Fatal(err)

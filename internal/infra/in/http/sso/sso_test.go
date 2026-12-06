@@ -83,7 +83,7 @@ func (e env) create(t *testing.T, p provider) string {
 	t.Helper()
 	testkit.RecordSecret(p.clientSecret)
 	body := management.AuthProviderCreate{
-		Slug: cmp.Or(p.slug, slug()), Kind: management.AuthProviderKindOidc, DisplayName: cmp.Or(p.displayName, "Corporate SSO"), Domains: p.domains,
+		Slug: cmp.Or(p.slug, slug()), Kind: new(management.AuthProviderKindOidc), DisplayName: cmp.Or(p.displayName, "Corporate SSO"), Domains: &p.domains,
 		Issuer: &p.issuer, ClientId: &p.clientID, ClientSecret: &p.clientSecret,
 		LinkByEmail: &p.linkByEmail, AutoProvision: &p.autoProvision,
 	}

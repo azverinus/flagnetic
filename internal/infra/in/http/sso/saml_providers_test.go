@@ -144,8 +144,8 @@ func TestASAMLProviderIsRefusedForEachRuleItsMetadataBreaks(t *testing.T) {
 			},
 			http.StatusUnprocessableEntity, "invalid_auth_provider", "/idp_metadata_xml", "metadata_conflict",
 		},
-		"neither": {
-			func(b *management.AuthProviderCreate) { b.IdpMetadataUrl = nil },
+		"a blank URL": {
+			func(b *management.AuthProviderCreate) { b.IdpMetadataUrl = ptr("") },
 			http.StatusUnprocessableEntity, "invalid_auth_provider", "/idp_metadata_url", "metadata_required",
 		},
 		"a plain http URL away from loopback": {
@@ -210,7 +210,7 @@ func TestASAMLProviderIsRefusedForEachRuleItsMetadataBreaks(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := management.AuthProviderCreate{
-				Slug: slug(), Kind: management.AuthProviderKindSaml, DisplayName: "Corporate SAML", Domains: []string{"example.com"},
+				Slug: slug(), Kind: new(management.AuthProviderKindSaml), DisplayName: "Corporate SAML", Domains: &[]string{"example.com"},
 				IdpMetadataUrl: ptr(idp.MetadataURL),
 			}
 			tc.change(&body)

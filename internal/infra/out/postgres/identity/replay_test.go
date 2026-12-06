@@ -22,8 +22,8 @@ func samlProvider(t *testing.T, store *pgidentity.Store) identity.Provider {
 	now := testkit.Start
 	in, err := identity.CheckProviderInput(identity.ProviderInput{
 		Slug: "saml-" + strings.ToLower(rand.Text()[:10]), Kind: identity.KindSAML,
-		DisplayName: "SAML", Enabled: true, Domains: []string{"example.com"},
-		SAML: identity.SAMLInput{MetadataURL: "https://idp.example.com/metadata", SignRequests: true},
+		DisplayName: "SAML", Enabled: new(true), Domains: []string{"example.com"},
+		SAML: identity.SAMLInput{MetadataURL: new("https://idp.example.com/metadata"), SignRequests: true},
 	})
 	if err != nil {
 		t.Fatal(err)
