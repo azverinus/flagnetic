@@ -10,6 +10,7 @@ import { QueryError } from "@/components/query-error";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListFooter } from "@/components/ui/list-footer";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { environmentsQuery, segmentUsagesQuery } from "@/lib/queries";
 import { ruleLabel, usedByFlags } from "@/lib/segments";
@@ -44,6 +45,7 @@ function SegmentUsedBy() {
         cell: ({ row }) =>
           row.original.kind === "flag" ? (
             <Link
+              {...opensRow}
               to="/projects/$project/flags/$flag/targeting"
               params={{ project, flag: row.original.key }}
               search={row.original.environment ? { environment: row.original.environment } : {}}

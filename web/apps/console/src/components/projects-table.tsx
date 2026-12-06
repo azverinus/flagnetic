@@ -5,6 +5,7 @@ import { type ReactNode, useMemo } from "react";
 
 import { Table, type TableColumn } from "@/components/ui/table";
 import { OneLine } from "@/components/ui/one-line";
+import { opensRow } from "@/components/ui/row-open";
 import { formatNumber } from "@/i18n/format";
 
 export type ProjectsTableProps = {
@@ -29,6 +30,7 @@ export function ProjectsTable({ caption, projects, loading, empty }: ProjectsTab
         cell: ({ row }) => (
           <span className="flex flex-col">
             <Link
+              {...opensRow}
               to="/projects/$project"
               params={{ project: row.original.key }}
               className="font-medium hover:underline"

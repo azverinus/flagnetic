@@ -52,6 +52,34 @@ export function grantCandidates(
   return candidates.sort((a, b) => a.email.localeCompare(b.email));
 }
 
+/** A member as a project's list shows them, with whether they are known to be an instance admin. */
+export type ListedMember = ProjectMember & { instance_admin: boolean };
+
+/**
+ * The members a project's list shows: those holding a grant there and, for
+ * a caller who may read every member of the instance, its active instance
+ * admins, who hold every permission in the project without a grant. By
+ * email, as the server lists either.
+ */
+export function listedMembers(
+  projectMembers: readonly ProjectMember[],
+  instanceMembers: readonly Member[] = [],
+): ListedMember[] {
+  const admins = new Map(
+    instanceMembers
+      .filter((member) => member.instance_admin && member.status === "active")
+      .map((member) => [member.id, member]),
+  );
+  const listed = projectMembers.map((member) => ({
+    ...member,
+    instance_admin: admins.delete(member.member),
+  }));
+  for (const { id, email, display_name, status } of admins.values()) {
+    listed.push({ member: id, email, display_name, status, grants: [], instance_admin: true });
+  }
+  return listed.sort((a, b) => a.email.localeCompare(b.email));
+}
+
 /**
  * The names of the members the console knows in a project, by identifier,
  * for saying who made a grant or a token: the members holding a grant

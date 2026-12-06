@@ -14,6 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { opensRow } from "@/components/ui/row-open";
 import { cn } from "@/lib/cn";
 import type { TableColumn } from "@/components/ui/table";
 import { useListMutation } from "@/lib/mutations";
@@ -53,15 +54,23 @@ export type RowActionProps = {
   onClick: () => void;
   /** Why the row's server refuses this action whoever asks; the button is then shown off with it. */
   refused?: string;
+  /** Whether the action opens what the row is about, so a click anywhere in the row does it too. */
+  opens?: boolean;
 };
 
 /**
  * One action of a row, as an icon button, in the column `withRowActions`
  * adds only for a caller holding the permission the actions need.
  */
-export function RowAction({ label, icon: Icon, onClick, refused }: RowActionProps) {
+export function RowAction({ label, icon: Icon, onClick, refused, opens = false }: RowActionProps) {
   const button = (
-    <Button variant="ghost" size="icon" aria-label={label} onClick={onClick}>
+    <Button
+      {...(opens ? opensRow : undefined)}
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      onClick={onClick}
+    >
       <Icon aria-hidden />
     </Button>
   );

@@ -21,6 +21,7 @@ import {
 import { ListFooter } from "@/components/ui/list-footer";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -401,6 +402,7 @@ function ChangeRequestsTable({
           return (
             <span className="flex min-w-0 flex-col">
               <Link
+                {...opensRow}
                 to="/projects/$project/change-requests/$changeRequest"
                 params={{ project, changeRequest: id }}
                 className="truncate font-medium hover:underline"

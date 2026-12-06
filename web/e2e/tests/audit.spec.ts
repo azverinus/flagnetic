@@ -145,6 +145,12 @@ test("project audit log: filters, the entry with its before and after, and pagin
   );
   await expectNoSeriousViolations(page, "audit entry");
 
+  // A click anywhere in the row opens the entry, not only one on its link.
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await entries(page).nth(1).getByRole("cell").last().click();
+  await expect(sheet).toContainText('"Pre-production"');
+
   // The entry's address is shareable: a reload opens it again, filters kept.
   await page.reload();
   await expect(page.getByRole("dialog", { name: "Audit entry" })).toContainText('"Pre-production"');

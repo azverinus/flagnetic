@@ -242,6 +242,10 @@ msgid "{holder} no longer holds {role} in this project and keeps their other rol
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/members.tsx
+msgid "{holder} no longer holds any role in this project and can still do everything in it as an instance admin."
+msgstr ""
+
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "{holder} no longer holds any role in this project and leaves its members. They stay a member of the instance."
 msgstr ""
 
@@ -4214,6 +4218,10 @@ msgstr ""
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr ""
 
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Every permission, without a grant"
+msgstr ""
+
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "Every project of the instance."
 msgstr ""
@@ -4836,10 +4844,6 @@ msgstr ""
 msgid "Grant a role to {name}"
 msgstr ""
 
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Grant members of the instance the roles their work in it needs, or invite someone by email."
-msgstr ""
-
 #: src/lib/audit.ts
 msgid "Grant removed"
 msgstr ""
@@ -5111,6 +5115,7 @@ msgstr ""
 #: src/components/personal-header.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Instance admin"
 msgstr ""
 
@@ -6576,10 +6581,6 @@ msgstr ""
 
 #: src/components/webhook-list.tsx
 msgid "No webhook yet."
-msgstr ""
-
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Nobody holds a role in this project yet."
 msgstr ""
 
 #. An audit entry's value before a creation or after a deletion.
@@ -11613,7 +11614,7 @@ msgid "Who every mail comes from: one address, optionally with a name, such as F
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Who holds a role in this project."
+msgid "Who holds a role in this project. Instance admins can do everything in it without one."
 msgstr ""
 
 #: src/components/member-actions.tsx
@@ -11677,6 +11678,11 @@ msgstr ""
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 msgid "Yes"
+msgstr ""
+
+#: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "You"
 msgstr ""
 
 #: src/lib/sso-errors.ts

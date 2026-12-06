@@ -242,6 +242,10 @@ msgid "{holder} no longer holds {role} in this project and keeps their other rol
 msgstr "{holder} no longer holds {role} in this project and keeps their other roles here."
 
 #: src/routes/_signed-in/projects/$project/members.tsx
+msgid "{holder} no longer holds any role in this project and can still do everything in it as an instance admin."
+msgstr "{holder} no longer holds any role in this project and can still do everything in it as an instance admin."
+
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "{holder} no longer holds any role in this project and leaves its members. They stay a member of the instance."
 msgstr "{holder} no longer holds any role in this project and leaves its members. They stay a member of the instance."
 
@@ -4214,6 +4218,10 @@ msgstr "Every flag's configuration here and the environment's SDK keys are delet
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "Every new API token must have an expiry; none may live forever"
 
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Every permission, without a grant"
+msgstr "Every permission, without a grant"
+
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "Every project of the instance."
 msgstr "Every project of the instance."
@@ -4836,10 +4844,6 @@ msgstr "Grant a role"
 msgid "Grant a role to {name}"
 msgstr "Grant a role to {name}"
 
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Grant members of the instance the roles their work in it needs, or invite someone by email."
-msgstr "Grant members of the instance the roles their work in it needs, or invite someone by email."
-
 #: src/lib/audit.ts
 msgid "Grant removed"
 msgstr "Grant removed"
@@ -5111,6 +5115,7 @@ msgstr "Instance"
 #: src/components/personal-header.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Instance admin"
 msgstr "Instance admin"
 
@@ -6577,10 +6582,6 @@ msgstr "No way to sign in is enabled on this instance. Ask its operator."
 #: src/components/webhook-list.tsx
 msgid "No webhook yet."
 msgstr "No webhook yet."
-
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Nobody holds a role in this project yet."
-msgstr "Nobody holds a role in this project yet."
 
 #. An audit entry's value before a creation or after a deletion.
 #: src/components/audit-entry-sheet.tsx
@@ -11613,8 +11614,8 @@ msgid "Who every mail comes from: one address, optionally with a name, such as F
 msgstr "Who every mail comes from: one address, optionally with a name, such as Flagnetic <flags@example.com>"
 
 #: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Who holds a role in this project."
-msgstr "Who holds a role in this project."
+msgid "Who holds a role in this project. Instance admins can do everything in it without one."
+msgstr "Who holds a role in this project. Instance admins can do everything in it without one."
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."
@@ -11678,6 +11679,11 @@ msgstr "Writes that would change what SDKs receive from {name} are refused until
 #: src/components/sink-screen.tsx
 msgid "Yes"
 msgstr "Yes"
+
+#: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "You"
+msgstr "You"
 
 #: src/lib/sso-errors.ts
 msgid "You are deactivated here. Ask an instance admin to reactivate you."

@@ -228,7 +228,13 @@ const reset = useSearchFacetsReset(["type", "tag"]);
 />
 ```
 
-**`Table`**: the list's table, with tabular numbers.
+**`Table`**: the list's table, with tabular numbers. Where a row has a page, a sheet or a dialog of its own, spread `opensRow` (`row-open.ts`) on the link or button that opens it: a click anywhere in the row then presses it, other controls in the row keep their own clicks, and the link stays what the keyboard and a screen reader use. Never put a click handler on the row itself.
+
+```tsx
+<Link {...opensRow} to="/projects/$project/flags/$flag" params={{ project, flag: flag.key }}>
+  {flag.name}
+</Link>
+```
 
 **`SortHeader`** (`sort-header.tsx`): a column's header as the button that sorts the list by it, or as a menu when the column sorts several ways; pass the column's order to `Table`'s `sorted` so the header carries `aria-sort`.
 
