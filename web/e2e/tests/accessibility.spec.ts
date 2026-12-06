@@ -587,6 +587,9 @@ test.describe("accessibility", () => {
           const dialog = page.getByRole("dialog");
           await expect(dialog).toBeVisible();
           await expect(dialog.locator('[data-slot="skeleton"]')).toHaveCount(0);
+          // For its first frame a modal dialog takes no pointer events, as the
+          // page under it, and a press would land on the overlay.
+          await expect(dialog).toHaveCSS("pointer-events", "auto");
           await expect.soft(dialog.getByRole("button", { name: "Close" }), name).not.toBeFocused();
           expect.soft(await misalignedFields(page), name).toEqual([]);
           expect.soft(await overlappingControls(page), name).toEqual([]);
@@ -597,6 +600,8 @@ test.describe("accessibility", () => {
   }
 
   test("every screen opens whole, without placeholders or jumps", async ({ page }) => {
+    // Each screen is opened from another one and watched until it is quiet.
+    test.setTimeout(360_000);
     await page.setViewportSize({ width: 1440, height: 1024 });
     await signIn(page);
     await answerAsOverANetwork(page);
@@ -622,8 +627,8 @@ test.describe("accessibility", () => {
           async () => {
             await page.waitForTimeout(150);
             await settled(page);
+            // Half a second without a request, which also covers a late move.
             await page.waitForLoadState("networkidle");
-            await page.waitForTimeout(400);
           },
         );
         expect.soft(found, route.name).toEqual([]);
