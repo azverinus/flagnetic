@@ -14,6 +14,7 @@ import { createQueryClient } from "./lib/query-client";
 import { stringifySearch } from "./lib/search-params";
 import { listenForSessionChange, onSessionChangedElsewhere, onSessionEnded } from "./lib/signed-in";
 import { applyTheme, readTheme } from "./lib/theme";
+import { loadTypefaces } from "./lib/typefaces";
 import { routeTree } from "./routeTree.gen";
 
 const queryClient = createQueryClient(i18n);
@@ -54,13 +55,16 @@ listenForSessionChange(
 
 async function start() {
   applyTheme(readTheme());
-  await activateLocale(
-    resolveLocale({
-      stored: storedLocale(),
-      browser: navigator.languages,
-      instanceDefault: instanceDefaultLocale(),
-    }),
-  );
+  await Promise.all([
+    activateLocale(
+      resolveLocale({
+        stored: storedLocale(),
+        browser: navigator.languages,
+        instanceDefault: instanceDefaultLocale(),
+      }),
+    ),
+    loadTypefaces(),
+  ]);
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <I18nProvider i18n={i18n}>

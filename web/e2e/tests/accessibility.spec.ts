@@ -645,6 +645,8 @@ test.describe("accessibility", () => {
       await test.step(name, async () => {
         await page.goto(path(seeded));
         await settled(page);
+        // What the screen under the dialog still reads is not the dialog's.
+        await page.waitForLoadState("networkidle");
         const opener = page.getByRole("button", { name: button, exact: true }).first();
         const found = await unsteadiness(
           page,

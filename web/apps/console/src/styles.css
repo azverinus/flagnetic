@@ -89,8 +89,9 @@
 
 /*
  * Geist and Geist Mono, variable, Latin and Cyrillic only, served by the
- * binary: an instance may have no route to a font host. The unicode ranges
- * make the browser fetch a subset only when a page uses it.
+ * binary: an instance may have no route to a font host. The console loads
+ * all four files before its first screen, since one that arrived later
+ * would move the text already shown.
  */
 @font-face {
   font-family: "Geist Variable";
