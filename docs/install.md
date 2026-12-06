@@ -7,7 +7,7 @@ description: "Docker Compose, Kubernetes or the binary, TLS and a reverse proxy,
 
 Flagnetic is one binary, `flagnetic`, with the web console built in, and PostgreSQL is the only thing it needs. This guide installs it with Docker Compose or as a binary, puts it behind TLS and a reverse proxy, sizes its PostgreSQL connections and upgrades it. [Operations](operations.md) covers running it once it is up, and the [configuration reference](configuration.md) lists every setting.
 
-Flagnetic 0.6 is a developer preview: try it, build against it, and do not run it where an outage would hurt. See [what 0.x promises](sdks/compatibility.md#what-0x-promises) before you rely on it.
+Until 1.0, Flagnetic is a developer preview: try it, build against it, and do not run it where an outage would hurt. See [what 0.x promises](sdks/compatibility.md#what-0x-promises) before you rely on it.
 
 ## What you need
 
@@ -29,9 +29,11 @@ docker compose up -d
 
 Compose reads the secret key from `.env` and refuses to start without it. The server image is `ghcr.io/azverinus/flagnetic`, for `linux/amd64` and `linux/arm64`, with build provenance and an SBOM ([how to verify it](verify.md)). The compose file pulls `latest`; to pin a release, add it to `.env` before `docker compose up -d`:
 
+<!-- x-release-please-start-version -->
 ```bash
-echo "FLAGNETIC_VERSION=0.6.0" >> .env
+echo "FLAGNETIC_VERSION=0.8.0" >> .env
 ```
+<!-- x-release-please-end -->
 
 `docker compose build` builds the image from your checkout instead.
 
@@ -83,19 +85,23 @@ helm install flagnetic oci://ghcr.io/azverinus/charts/flagnetic -n flagnetic \
 
 From the release image, for Linux (add `--platform linux/arm64` to `docker create` for ARM):
 
+<!-- x-release-please-start-version -->
 ```bash
-docker create --name flagnetic-binary ghcr.io/azverinus/flagnetic:0.6.0
+docker create --name flagnetic-binary ghcr.io/azverinus/flagnetic:0.8.0
 docker cp flagnetic-binary:/usr/local/bin/flagnetic ./flagnetic
 docker rm flagnetic-binary
 ```
+<!-- x-release-please-end -->
 
 Or built from source, for any platform Go supports, with Go, Node.js, pnpm and [Task](https://taskfile.dev):
 
+<!-- x-release-please-start-version -->
 ```bash
-git clone --branch v0.6.0 https://github.com/azverinus/flagnetic.git
+git clone --branch v0.8.0 https://github.com/azverinus/flagnetic.git
 cd flagnetic
 task build        # the console, then bin/flagnetic embedding it
 ```
+<!-- x-release-please-end -->
 
 The console is inside the binary: there is nothing else to deploy beside it. `flagnetic version` prints its version.
 
