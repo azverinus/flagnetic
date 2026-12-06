@@ -242,6 +242,10 @@ msgid "{holder} no longer holds {role} in this project and keeps their other rol
 msgstr "У участника {holder} больше не будет роли «{role}» в этом проекте; остальные его роли здесь сохранятся."
 
 #: src/routes/_signed-in/projects/$project/members.tsx
+msgid "{holder} no longer holds any role in this project and can still do everything in it as an instance admin."
+msgstr "{holder} больше не имеет ролей в этом проекте, но по-прежнему может делать в нём всё как администратор инстанса."
+
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "{holder} no longer holds any role in this project and leaves its members. They stay a member of the instance."
 msgstr "У участника {holder} не останется ролей в этом проекте, и он выйдет из числа его участников. Участником инстанса он останется."
 
@@ -4214,6 +4218,10 @@ msgstr "Вместе с ним удаляются конфигурации вс�
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "У каждого нового API-токена должен быть срок действия: бессрочных токенов не будет"
 
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "Every permission, without a grant"
+msgstr "Все права, без выданной роли"
+
 #: src/routes/_signed-in/admin/projects.tsx
 msgid "Every project of the instance."
 msgstr "Все проекты инстанса."
@@ -4836,10 +4844,6 @@ msgstr "Выдать роль"
 msgid "Grant a role to {name}"
 msgstr "Выдать роль участнику {name}"
 
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Grant members of the instance the roles their work in it needs, or invite someone by email."
-msgstr "Выдайте участникам инстанса роли, нужные для работы в проекте, или пригласите кого-нибудь по почте."
-
 #: src/lib/audit.ts
 msgid "Grant removed"
 msgstr "Роль отозвана"
@@ -5111,6 +5115,7 @@ msgstr "Инстанс"
 #: src/components/personal-header.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Instance admin"
 msgstr "Администратор инстанса"
 
@@ -6577,10 +6582,6 @@ msgstr "На этом инстансе не включён ни один спо�
 #: src/components/webhook-list.tsx
 msgid "No webhook yet."
 msgstr "Вебхуков пока нет."
-
-#: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Nobody holds a role in this project yet."
-msgstr "В этом проекте пока ни у кого нет роли."
 
 #. An audit entry's value before a creation or after a deletion.
 #: src/components/audit-entry-sheet.tsx
@@ -11613,8 +11614,8 @@ msgid "Who every mail comes from: one address, optionally with a name, such as F
 msgstr "От кого приходит каждое письмо: один адрес, при необходимости с именем, например Flagnetic <flags@example.com>"
 
 #: src/routes/_signed-in/projects/$project/members.tsx
-msgid "Who holds a role in this project."
-msgstr "У кого есть роль в этом проекте."
+msgid "Who holds a role in this project. Instance admins can do everything in it without one."
+msgstr "У кого есть роль в этом проекте. Администраторы инстанса могут делать в нём всё и без роли."
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."
@@ -11678,6 +11679,11 @@ msgstr "Операции записи, меняющие то, что SDK пол�
 #: src/components/sink-screen.tsx
 msgid "Yes"
 msgstr "Да"
+
+#: src/routes/_signed-in/admin/members/index.tsx
+#: src/routes/_signed-in/projects/$project/members.tsx
+msgid "You"
+msgstr "Вы"
 
 #: src/lib/sso-errors.ts
 msgid "You are deactivated here. Ask an instance admin to reactivate you."

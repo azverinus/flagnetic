@@ -44,7 +44,11 @@ test.describe("project members and their grants", () => {
     const projectKey = await seedProject("members-grants");
     const linus = await seedMember("linus", "Linus Torvalds", "harness-penguin-kernel-1991");
     await openMembers(page, projectKey);
-    await expect(page.getByText("Nobody holds a role in this project yet.")).toBeVisible();
+    // An instance admin holds no grant here and is listed all the same.
+    const self = memberRow(page, admin.email);
+    await expect(self).toContainText("You");
+    await expect(self).toContainText("Instance admin");
+    await expect(self).toContainText("Every permission, without a grant");
 
     await page.getByRole("button", { name: "Grant a role", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Grant a role", exact: true });
@@ -111,7 +115,8 @@ test.describe("project members and their grants", () => {
     const last = page.getByRole("dialog", { name: "Remove Maintainer from Linus Torvalds" });
     await expect(last).toContainText("They stay a member of the instance.");
     await last.getByRole("button", { name: "Remove grant" }).click();
-    await expect(page.getByText("Nobody holds a role in this project yet.")).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await expect(self).toBeVisible();
   });
 
   test("refuses a role to a deactivated member, in the member's words", async ({ page }) => {
@@ -147,7 +152,9 @@ test.describe("project members and their grants", () => {
     await grant(projectKey, linus.id, "viewer");
     await openMembers(page, projectKey, olga);
 
+    await expect(memberRow(page, "Olga Owner")).toContainText("You");
     // The instance admin who made the grants holds none here, which Olga cannot read past.
+    await expect(memberRow(page, admin.email)).toHaveCount(0);
     await expect(memberRow(page, "Linus Torvalds")).toContainText(
       "by a member without a grant here",
     );

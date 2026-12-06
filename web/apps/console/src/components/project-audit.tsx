@@ -5,6 +5,7 @@ import { Link, type LinkProps, type RegisteredRouter, useParams } from "@tanstac
 import { type ComponentProps, useMemo } from "react";
 
 import type { EntryLinkComponent, Place } from "@/components/audit-log";
+import { opensRow } from "@/components/ui/row-open";
 import { validateProjectAuditSearch } from "@/lib/audit";
 import { environmentsQuery } from "@/lib/queries";
 
@@ -62,6 +63,7 @@ export function ProjectAuditEntryLink({
   const { project } = useParams({ from: "/_signed-in/projects/$project" });
   return (
     <Link
+      {...opensRow}
       to="/projects/$project/audit/$entry"
       params={{ project, entry: entry.id }}
       search={search}

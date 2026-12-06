@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EnvironmentName } from "@/components/ui/environment-picker";
 import { Lamp } from "@/components/ui/lamp";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { formatNumber } from "@/i18n/format";
 import { describeServe } from "@/lib/conditions";
@@ -163,6 +164,7 @@ function FlagEnvironments() {
             <span className="flex justify-end gap-1">
               <Button variant="ghost" size="sm" asChild>
                 <Link
+                  {...opensRow}
                   to="/projects/$project/flags/$flag/targeting"
                   params={{ project, flag: flag.key }}
                   search={{ environment: environment.key }}

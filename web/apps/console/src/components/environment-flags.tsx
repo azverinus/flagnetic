@@ -27,6 +27,7 @@ import {
   useSearchFacetsReset,
 } from "@/components/ui/facet-filter";
 import { ListFooter } from "@/components/ui/list-footer";
+import { opensRow } from "@/components/ui/row-open";
 import { StateCell } from "@/components/ui/state-cell";
 import { Switch } from "@/components/ui/switch";
 import { Table, type TableColumn } from "@/components/ui/table";
@@ -308,6 +309,7 @@ function EnvironmentFlagsTable({
           // Held in view at a bounded width, as on the flags list, so a long
           // name or key is cut short rather than stacking a line per word.
           <Link
+            {...opensRow}
             to="/projects/$project/flags/$flag/targeting"
             params={{ project, flag: row.original.key }}
             search={{ environment: key }}

@@ -2,7 +2,13 @@ import type { ProjectMember } from "@flagnetic/api";
 import { useQuery, useSuspenseQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
-import { type GrantCandidates, grantCandidates, memberNames } from "./project-members";
+import {
+  type GrantCandidates,
+  grantCandidates,
+  type ListedMember,
+  listedMembers,
+  memberNames,
+} from "./project-members";
 import { meQuery, membersQuery, projectMembersQuery } from "./queries";
 
 /** A read that failed, with a way to try it again. */
@@ -11,6 +17,12 @@ export type ReadFailure = { error: unknown; retry: () => void };
 export type KnownMembers = {
   /** The members holding a grant in the project, with their grants. */
   projectMembers: UseQueryResult<ProjectMember[]>;
+  /**
+   * The members the project's list shows: those and, for an instance
+   * admin, the instance admins without a grant there; none until every
+   * list they come from is read.
+   */
+  listed: ListedMember[] | undefined;
   /** Whether the caller is an instance admin, who reads every member of the instance. */
   instanceAdmin: boolean;
   /**
@@ -50,6 +62,14 @@ export function useKnownMembers(project: string): KnownMembers {
     [settled, projectMembers.data, known],
   );
 
+  const listed = useMemo(
+    () =>
+      projectMembers.data && (known || !instanceAdmin)
+        ? listedMembers(projectMembers.data, known)
+        : undefined,
+    [projectMembers.data, known, instanceAdmin],
+  );
+
   // The candidates come from one list: the instance's for an instance
   // admin, the project's for anyone else.
   const source = instanceAdmin ? instanceMembers : projectMembers;
@@ -59,7 +79,7 @@ export function useKnownMembers(project: string): KnownMembers {
       ? { status: "pending" }
       : { status: "success", members: grantCandidates(projectMembers.data ?? [], known) };
 
-  return { projectMembers, instanceAdmin, names, failure, candidates };
+  return { projectMembers, listed, instanceAdmin, names, failure, candidates };
 }
 
 /** A member's name by identifier, as far as the caller can know it. */

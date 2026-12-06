@@ -31,6 +31,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { FlagTags } from "@/components/flag-tags";
+import { opensRow } from "@/components/ui/row-open";
 import { useCan } from "@/lib/access";
 import { environmentLabel } from "@/lib/environments";
 import {
@@ -530,6 +531,7 @@ function FlagsTable({
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 items-center gap-2">
               <Link
+                {...opensRow}
                 to="/projects/$project/flags/$flag/targeting"
                 params={{ project, flag: row.original.key }}
                 search={{ environment }}

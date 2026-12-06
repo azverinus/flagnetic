@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { opensRow } from "@/components/ui/row-open";
 import type { WebhookScope } from "@/lib/webhooks";
 
 /** The link to one subscription's page, in the project's settings or the instance area. */
@@ -16,11 +17,12 @@ export function WebhookLink({
   children: ReactNode;
 }) {
   return scope === "instance" ? (
-    <Link to="/admin/webhooks/$webhook" params={{ webhook }} className={className}>
+    <Link {...opensRow} to="/admin/webhooks/$webhook" params={{ webhook }} className={className}>
       {children}
     </Link>
   ) : (
     <Link
+      {...opensRow}
       to="/projects/$project/webhooks/$webhook"
       params={{ project: scope.project, webhook }}
       className={className}
