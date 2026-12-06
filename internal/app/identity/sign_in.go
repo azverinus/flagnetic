@@ -29,7 +29,8 @@ const (
 	CodeSSOFailed FailureCode = "sso_failed"
 	// CodeIDPError: the identity provider refused the sign-in itself.
 	CodeIDPError FailureCode = "idp_error"
-	// CodeMemberNotFound: no member matches the person.
+	// CodeMemberNotFound: no member matches the person, and their address is
+	// not what refuses them.
 	CodeMemberNotFound FailureCode = "member_not_found"
 	// CodeMemberDeactivated: the member was deactivated.
 	CodeMemberDeactivated FailureCode = "member_deactivated"
@@ -43,6 +44,9 @@ const (
 	// CodeSSORequired: the person's email domain is enforced to another
 	// provider, which the failure names.
 	CodeSSORequired FailureCode = "sso_required"
+	// CodeEmailNotAllowed: the person's address, which the failure names, is
+	// outside the provider's domains, and they are linked to no member.
+	CodeEmailNotAllowed FailureCode = "email_not_allowed"
 	// CodeGroupNotAllowed: the provider, which the failure names, requires
 	// groups and the person claims none of them.
 	CodeGroupNotAllowed FailureCode = "group_not_allowed"
@@ -63,6 +67,9 @@ type SignInFailure struct {
 	// Provider is the slug of the provider to sign in through instead, for
 	// CodeSSORequired, or of the one that refused, for CodeGroupNotAllowed.
 	Provider string
+	// Email is the address the person used, for CodeEmailNotAllowed: somebody
+	// with several accounts at the provider sees which one was refused.
+	Email string
 }
 
 func (f *SignInFailure) Error() string {
@@ -555,7 +562,9 @@ type SignedIn struct {
 // unresolved refuses a person no rule lets in; completion turns it into a
 // failure code once its unit of work has rolled back.
 type unresolved struct {
-	err    error
+	err error
+	// email is the address the person claimed.
+	email  string
 	member MemberRecord
 	// known is whether the person is that member: linked to them, or holding their
 	// email where the provider vouches for it. A member merely named by an
@@ -580,7 +589,9 @@ func (u *unresolved) Unwrap() error { return u.err }
 // time: another browser changes nothing. Then, in one transaction, it
 // resolves the verified person to a member, provisions or links as the
 // provider allows, and opens the session. A person who matches no member who
-// may sign in is SignInFailure member_not_found or member_deactivated; one
+// may sign in is SignInFailure member_not_found or member_deactivated, or
+// email_not_allowed, naming their address, when it is outside the provider's
+// domains; one
 // whose email's domain is enforced to another provider is sso_required,
 // naming it; one in none of the groups the provider requires is
 // group_not_allowed, whoever they are, linked already or not.
@@ -649,6 +660,8 @@ func (h *CompleteSignIn) refuse(ctx context.Context, p identity.Provider, u *unr
 		refusal = u.err
 	case errors.Is(u.err, identity.ErrMemberDeactivated):
 		refusal = fail(CodeMemberDeactivated, u.err)
+	case errors.Is(u.err, identity.ErrEmailNotAllowed):
+		refusal = &SignInFailure{Code: CodeEmailNotAllowed, Email: u.email, Cause: u.err}
 	default:
 		refusal = fail(CodeMemberNotFound, u.err)
 	}
@@ -752,7 +765,7 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	}
 	res, err := identity.Resolve(in)
 	if err != nil {
-		return secret.String{}, &unresolved{err: err, member: member, known: known}
+		return secret.String{}, &unresolved{err: err, email: claims.Email, member: member, known: known}
 	}
 	// A sign-in without a groups claim of a member the provider claimed groups
 	// for before stores an empty claim. The member is asked whichever way
