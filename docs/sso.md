@@ -253,7 +253,7 @@ A member signed in proves again who they are through a provider they hold an ide
 - The provider is asked to authenticate the person anew, whatever session they hold there: an OIDC provider with `prompt=login` and `max_age=0`, a SAML one with `ForceAuthn`. An answer that says the person authenticated before the attempt started (`auth_time`, `AuthnInstant`), less two minutes of clock skew, is refused `sso_failed`. An answer that does not say when is accepted, so how strong the proof is depends on the provider honouring the request.
 - **Google** documents no `prompt=login`. It is asked with `prompt=select_account`, so the person chooses their account and Google may not ask for its password again.
 - The subject must be an identity of the member signed in already. Another member's identity, or a subject linked to nobody, is refused `attempt_mismatch`, whatever its email: nothing is linked or provisioned, and no group mapping runs.
-- `return_to` falls back to `/settings`, and a failure lands on `/settings?error=<code>`, as a link's does: `attempt_mismatch`, `sso_failed`, `idp_error`, or `sso_required` with the `provider` when the member's email domain is enforced to another one.
+- `return_to` falls back to `/settings`, and a failure after the start lands on `/settings?error=<code>` where a link's does: `attempt_mismatch`, `sso_failed`, `idp_error`, or `sso_required` with the `provider` when the member's email domain is enforced to another one.
 
 A re-authentication is recorded as `auth.reauthenticated` with its `method` and `provider`.
 
@@ -278,7 +278,7 @@ If the enforced provider breaks, or local login is off and no provider works, an
 
 ## Sign-in errors
 
-Every failure of a sign-in redirects to `/sign-in?error=<code>`; a link and a re-authentication land on `/settings?error=<code>`:
+Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link](#linking-and-unlinking-identities) or a [re-authentication](#re-authenticating-through-a-provider) lands on `/settings?error=<code>` once the instance has identified its attempt, and on the sign-in page before that:
 
 | Code | Meaning | What to do |
 |---|---|---|

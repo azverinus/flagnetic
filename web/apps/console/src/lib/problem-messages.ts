@@ -470,7 +470,7 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
         : i18n._(msg`The value is out of range.`);
     }
     case "invalid_credentials":
-      // Only a password change names a field with it: the current password.
+      // Changing the password and re-authenticating name a field with it: the current password.
       return i18n._(msg`That is not your current password.`);
     case "unknown_member":
       return i18n._(msg`Choose one of the offered members.`);

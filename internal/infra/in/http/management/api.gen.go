@@ -9042,7 +9042,7 @@ type ClientInterface interface {
 	// password does not sign the caller in, it does not re-authenticate
 	// them either: 403 `local_login_disabled` while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who linked an identity re-authenticates
+	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -9066,7 +9066,7 @@ type ClientInterface interface {
 	// password does not sign the caller in, it does not re-authenticate
 	// them either: 403 `local_login_disabled` while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who linked an identity re-authenticates
+	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -13907,7 +13907,7 @@ func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSON
 // password does not sign the caller in, it does not re-authenticate
 // them either: 403 `local_login_disabled` while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who linked an identity re-authenticates
+// an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -13941,7 +13941,7 @@ func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string,
 // password does not sign the caller in, it does not re-authenticate
 // them either: 403 `local_login_disabled` while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who linked an identity re-authenticates
+// an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -31668,7 +31668,7 @@ type ClientWithResponsesInterface interface {
 	// password does not sign the caller in, it does not re-authenticate
 	// them either: 403 `local_login_disabled` while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who linked an identity re-authenticates
+	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -31692,7 +31692,7 @@ type ClientWithResponsesInterface interface {
 	// password does not sign the caller in, it does not re-authenticate
 	// them either: 403 `local_login_disabled` while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who linked an identity re-authenticates
+	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -53705,7 +53705,7 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 // password does not sign the caller in, it does not re-authenticate
 // them either: 403 `local_login_disabled` while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who linked an identity re-authenticates
+// an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -53735,7 +53735,7 @@ func (c *ClientWithResponses) ReauthenticateWithBodyWithResponse(ctx context.Con
 // password does not sign the caller in, it does not re-authenticate
 // them either: 403 `local_login_disabled` while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who linked an identity re-authenticates
+// an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.

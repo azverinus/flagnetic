@@ -1027,7 +1027,7 @@ export const changeMyPassword = <ThrowOnError extends boolean = false>(
  * password does not sign the caller in, it does not re-authenticate
  * them either: 403 `local_login_disabled` while local login is
  * disabled, and 403 `sso_required`, naming the provider, for an email in
- * an enforced domain. A caller who linked an identity re-authenticates
+ * an enforced domain. A caller who holds an identity may re-authenticate
  * through its auth provider instead, by sending the browser to
  * `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
  * `auth.reauthenticated`. Only a session may do this.

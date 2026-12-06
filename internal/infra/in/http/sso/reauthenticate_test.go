@@ -255,6 +255,15 @@ func TestAMemberReauthenticatesThroughASAMLProvider(t *testing.T) {
 	signedInAt := c.Now()
 	c.Advance(20 * time.Minute)
 
+	// The provider created this member, who never set a password.
+	res, err := b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: "no-password-was-ever-set"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := res.ApplicationproblemJSON422; p == nil || p.Code != "invalid_credentials" {
+		t.Errorf("a password from a member who holds none = %d %s, want 422 invalid_credentials", res.StatusCode(), res.Body)
+	}
+
 	// begin starts a re-authentication and holds it at the identity provider.
 	begin := func(t *testing.T) samlTrip {
 		t.Helper()
@@ -300,11 +309,15 @@ func TestAnEnforcedMemberReauthenticatesThroughTheirProviderOnly(t *testing.T) {
 	}
 	proved := authenticatedAt(t, at.b)
 
-	res, err := at.b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: m.Password})
-	if err != nil {
-		t.Fatal(err)
+	// Refused before the password is looked at, so a wrong one is told, and
+	// counted, no differently.
+	for what, password := range map[string]string{"the right password": m.Password, "a wrong password": "not-" + m.Password} {
+		res, err := at.b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: password})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRefused(t, "re-authenticating with "+what, res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "sso_required", corp)
 	}
-	wantRefused(t, "re-authenticating with a password", res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "sso_required", corp)
 	v := e.reauthenticate(t, otherIDP, at.b, other, "ann-elsewhere", nil)
 	wantSettings(t, v, "sso_required")
 	if v.Query("provider") != corp {

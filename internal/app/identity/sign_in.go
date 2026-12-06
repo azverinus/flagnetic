@@ -73,8 +73,8 @@ func (f *SignInFailure) Unwrap() error { return f.Cause }
 
 func fail(code FailureCode, cause error) error { return &SignInFailure{Code: code, Cause: cause} }
 
-// RequireSSO refuses a sign-in or link of an email whose domain is enforced
-// to another provider, naming that one.
+// RequireSSO refuses a sign-in, link or re-authentication of an email whose
+// domain is enforced to another provider, naming that one.
 func RequireSSO(provider string) error {
 	return &SignInFailure{Code: CodeSSORequired, Provider: provider,
 		Cause: errors.New("the email's domain is enforced to the auth provider " + provider)}
