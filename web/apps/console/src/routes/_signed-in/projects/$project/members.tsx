@@ -161,7 +161,7 @@ function Members() {
   }, [canManage, i18n, names, t]);
 
   const grantRole = (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap justify-center gap-2">
       <Can permission={permission} whenMissing="disable">
         <Button variant="outline" onClick={() => setInviting(true)}>
           <MailIcon aria-hidden />

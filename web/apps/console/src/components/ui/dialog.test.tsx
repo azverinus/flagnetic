@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activateForTests, renderWithProviders } from "@/test/render";
 
 import { Button } from "./button";
-import { Dialog, type DialogSize } from "./dialog";
+import { Dialog, DialogActions, type DialogSize } from "./dialog";
 import { DialogForm } from "./dialog-form";
 import { Sheet } from "./sheet";
 
@@ -64,6 +64,21 @@ describe("a dialog", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
+  });
+
+  it("pins its actions to its very bottom while the body scrolls", () => {
+    renderWithProviders(
+      <Dialog open onOpenChange={() => undefined} title="New flag">
+        <DialogActions>
+          <Button>Create</Button>
+        </DialogActions>
+      </Dialog>,
+    );
+
+    // The body keeps its bottom padding clear of a sticky box, so the bar
+    // sticks that far below the edge, or fields would show under it.
+    const bar = screen.getByRole("button", { name: "Create" }).parentElement!;
+    expect(bar).toHaveClass("sticky", "-bottom-6", "-mb-6", "max-sm:-bottom-4", "max-sm:-mb-4");
   });
 
   it("has a close button named for a screen reader", async () => {

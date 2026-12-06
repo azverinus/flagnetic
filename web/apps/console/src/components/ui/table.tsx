@@ -121,10 +121,14 @@ export function Table<T extends RowData>({
   const wrapper = useRef<HTMLDivElement>(null);
   const captionId = useId();
   const [scrolls, setScrolls] = useState(false);
+  const [shownWidth, setShownWidth] = useState<number>();
   useEffect(() => {
     const element = wrapper.current;
     if (!element) return;
-    const measure = () => setScrolls(element.scrollWidth > element.clientWidth);
+    const measure = () => {
+      setScrolls(element.scrollWidth > element.clientWidth);
+      setShownWidth(element.clientWidth);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -183,8 +187,16 @@ export function Table<T extends RowData>({
             ))
           ) : table.getRowModel().rows.length === 0 ? (
             <tr>
-              <td colSpan={width} className="px-3 py-8 text-center text-muted-foreground">
-                {empty ?? <Trans>Nothing here yet.</Trans>}
+              <td colSpan={width} className="p-0">
+                {/* Held at the left of the part in view and as wide as it,
+                    so a table wider than its card still centres the text
+                    where it can be read. */}
+                <div
+                  className="sticky left-0 px-3 py-8 text-center text-muted-foreground"
+                  style={scrolls && shownWidth ? { width: shownWidth } : undefined}
+                >
+                  {empty ?? <Trans>Nothing here yet.</Trans>}
+                </div>
               </td>
             </tr>
           ) : (

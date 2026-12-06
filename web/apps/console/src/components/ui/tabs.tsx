@@ -6,8 +6,13 @@ import type { ReactNode } from "react";
 import { formatNumber } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 
-/** The muted pill that holds a row of tabs, as wide as its tabs. */
-export const tabListClassName = "flex h-10 w-max items-center gap-1 rounded-lg bg-muted p-1";
+/**
+ * The pill the tabs sit in: one row as wide as its tabs, scrolling
+ * sideways if it must, and on a phone wrapping onto a second row instead,
+ * so no tab is cut mid-word at the screen's edge.
+ */
+export const tabListClassName =
+  "flex h-10 w-max items-center gap-1 rounded-lg bg-muted p-1 max-sm:h-auto max-sm:w-auto max-sm:flex-wrap";
 
 /** One tab: muted until open, then lifted onto the page's surface. */
 export const tabClassName =

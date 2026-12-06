@@ -16,6 +16,9 @@ describe("a page header", () => {
     const heading = screen.getByRole("heading", { level: 1, name: title });
     expect(heading).toHaveClass("truncate");
     expect(heading).toHaveAttribute("title", title);
+    // The title and its badge claim 16rem before the actions share the row,
+    // so on a phone the actions wrap under it instead of cutting it short.
+    expect(heading.parentElement).toHaveClass("flex-[1_1_16rem]");
   });
 
   it("holds its breadcrumb, description and actions, the actions wrapping at one height", () => {

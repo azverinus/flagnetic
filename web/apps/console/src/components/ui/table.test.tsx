@@ -87,6 +87,23 @@ describe("a table", () => {
     }
   });
 
+  it("centres what would be here in the part in view while the table is wider", () => {
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    try {
+      renderWithProviders(
+        <Table caption="Projects" columns={columns} data={[]} empty="No projects yet." />,
+      );
+
+      const message = screen.getByText("No projects yet.");
+      expect(message).toHaveClass("sticky", "left-0", "text-center");
+      expect(message).toHaveStyle({ width: "400px" });
+    } finally {
+      scrollWidth.mockRestore();
+      clientWidth.mockRestore();
+    }
+  });
+
   it("is no tab stop while everything fits", () => {
     renderWithProviders(<Table caption="Projects" columns={columns} data={rows} />);
 
