@@ -15,6 +15,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { OneLine } from "@/components/ui/one-line";
 import { WebhookDisabledBanner } from "@/components/webhook-disabled-banner";
 import { WebhookEditor } from "@/components/webhook-editor";
 import { WebhookLink, useWebhookNavigation } from "@/components/webhook-link";
@@ -73,12 +74,7 @@ export function WebhookList({ scope }: { scope: WebhookScope }) {
             >
               {row.original.name}
             </WebhookLink>
-            <code
-              className="block max-w-80 truncate font-mono text-xs text-muted-foreground"
-              title={row.original.url}
-            >
-              {row.original.url}
-            </code>
+            <OneLine text={row.original.url} size="lg" mono className="text-muted-foreground" />
           </span>
         ),
       },

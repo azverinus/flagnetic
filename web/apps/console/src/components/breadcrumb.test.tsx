@@ -50,12 +50,10 @@ describe("Breadcrumb", () => {
 
     const page = await screen.findByText("Flags");
     expect(page).toHaveAttribute("aria-current", "page");
-    // The crumb of the page never shrinks for a long name before it; only
-    // its own length, past most of the row, is cut.
-    expect(page.closest("li")).toHaveClass("shrink-0", "max-w-[70%]");
-    // An earlier crumb gives way first, down to its chevron and an ellipsis.
+    // An earlier crumb gives way first, a hundred times faster than the
+    // page's own, down to its chevron and an ellipsis.
+    expect(page.closest("li")).toHaveClass("shrink");
     const before = screen.getByRole("link", { name: /A very long name/ }).closest("li");
-    expect(before).toHaveClass("min-w-8", "max-w-64");
-    expect(before).not.toHaveClass("shrink-0");
+    expect(before).toHaveClass("min-w-8", "shrink-[100]");
   });
 });

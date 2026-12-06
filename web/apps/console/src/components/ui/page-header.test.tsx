@@ -56,6 +56,11 @@ describe("a page header", () => {
     const line = screen.getByText("checkout-redesign").closest("p")!;
     expect(line).toHaveTextContent("checkout-redesignBooleanOwner: Ada");
     expect(line.querySelectorAll("[aria-hidden]")).toHaveLength(2);
+    // Each separator travels with the fact after it, so a line that wraps
+    // never ends on a dot.
+    const dot = line.querySelector("[aria-hidden]")!;
+    expect(dot.nextElementSibling).toHaveTextContent("Boolean");
+    expect(dot.parentElement).toHaveClass("whitespace-nowrap");
   });
 
   it("draws no line of facts without any", () => {

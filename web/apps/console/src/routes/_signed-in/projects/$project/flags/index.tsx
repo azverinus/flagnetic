@@ -30,6 +30,7 @@ import { EnvironmentStrip, StateCell } from "@/components/ui/state-cell";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
+import { FlagTags } from "@/components/flag-tags";
 import { useCan } from "@/lib/access";
 import { environmentLabel } from "@/lib/environments";
 import {
@@ -477,38 +478,6 @@ function StaleBadge({ reasons }: { reasons: readonly StaleReason[] }) {
 /** How many of a flag's tags a row shows before counting the rest. */
 const tagsShown = 2;
 
-function Tags({ tags }: { tags: readonly string[] }) {
-  const { t } = useLingui();
-  if (tags.length === 0) return null;
-  const rest = tags.slice(tagsShown);
-  const more = rest.length;
-  return (
-    <ul aria-label={t`Tags`} className="flex flex-wrap items-center gap-1">
-      {tags.slice(0, tagsShown).map((tag) => (
-        <li key={tag}>
-          <Badge
-            variant="muted"
-            className="inline-block max-w-40 truncate align-middle"
-            title={tag}
-          >
-            {tag}
-          </Badge>
-        </li>
-      ))}
-      {more > 0 ? (
-        <li>
-          <Tooltip content={rest.join(", ")}>
-            <Badge variant="muted" tabIndex={0}>
-              <span aria-hidden>+{more}</span>
-              <span className="sr-only">{t`${plural(more, { one: "# more tag", other: "# more tags" })}`}</span>
-            </Badge>
-          </Tooltip>
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
 function FlagsTable({
   project,
   search,
@@ -601,7 +570,11 @@ function FlagsTable({
         header: t`Owner`,
         cell: ({ row }) => (owners ? madeBy(i18n, owners, row.original.owner) : null),
       },
-      { id: "tags", header: t`Tags`, cell: ({ row }) => <Tags tags={row.original.tags} /> },
+      {
+        id: "tags",
+        header: t`Tags`,
+        cell: ({ row }) => <FlagTags tags={row.original.tags} shown={tagsShown} />,
+      },
       {
         id: "updated",
         header: () => (

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { EllipsisIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -111,13 +111,15 @@ export function PageHeader({
       </div>
       {facts.length > 0 ? (
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          {/* Each separator is held to the fact after it, so a line that
+              wraps starts a fact with its dot rather than ending on one. */}
           {facts.map((fact, index) => (
-            <Fragment key={index}>
+            <span key={index} className="flex min-w-0 items-center gap-2 whitespace-nowrap">
               {index > 0 ? (
                 <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/60" />
               ) : null}
-              <span className="flex min-w-0 items-center gap-1.5">{fact}</span>
-            </Fragment>
+              <span className="flex min-w-0 items-center gap-1.5 whitespace-normal">{fact}</span>
+            </span>
           ))}
         </p>
       ) : null}

@@ -47,6 +47,7 @@ import { ListFooter } from "@/components/ui/list-footer";
 import { PageHeader } from "@/components/ui/page-header";
 import { SwitchField } from "@/components/ui/switch-field";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { OneLine } from "@/components/ui/one-line";
 import { formatDay, formatNumber } from "@/i18n/format";
 import { useCan, useMissingPermissionReason } from "@/lib/access";
 import type { Permission } from "@/lib/access-names";
@@ -162,11 +163,7 @@ function Environments() {
         header: t`Key`,
         // A key has no spaces, so it is cut on one line rather than broken at
         // every hyphen into a column of fragments.
-        cell: ({ row }) => (
-          <code className="block max-w-60 truncate font-mono text-xs" title={row.original.key}>
-            {row.original.key}
-          </code>
-        ),
+        cell: ({ row }) => <OneLine text={row.original.key} mono />,
       },
       {
         id: "protected",

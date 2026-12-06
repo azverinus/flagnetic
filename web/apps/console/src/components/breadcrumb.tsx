@@ -62,12 +62,12 @@ export function Breadcrumb() {
             <li
               key={crumb.id}
               // The page's own crumb says where the member is, so a long
-              // name before it gives way first: each earlier crumb is
-              // capped and shrinks down to its chevron and an ellipsis,
-              // while the last keeps its length up to most of the row.
+              // name before it gives way first: each earlier crumb shrinks
+              // a hundred times faster, down to its chevron and an
+              // ellipsis, and the last is cut only once they are.
               className={cn(
-                "flex items-center gap-1",
-                last ? "max-w-[70%] min-w-0 shrink-0" : "max-w-64 min-w-8",
+                "flex min-w-0 items-center gap-1",
+                last ? "shrink" : "min-w-8 shrink-[100]",
               )}
             >
               {index > 0 ? (
