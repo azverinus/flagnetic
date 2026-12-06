@@ -69,7 +69,8 @@ func (h *StartLink) Handle(ctx context.Context, cmd StartLinkCommand) (Started, 
 
 // link completes a link attempt: in the session that started it, the verified
 // subject becomes an identity of the member who started it, whatever its
-// email, unless it is in none of the groups the provider requires. A browser whose session is not that one links nothing.
+// email, unless it is in none of the groups the provider requires. A browser
+// whose session is not that one links nothing.
 func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt identity.Attempt, cmd CompleteCommand) (SignedIn, error) {
 	member, session, ok, err := h.d.Sessions.SessionOf(ctx, cmd.SessionCookie)
 	if err != nil {
@@ -79,17 +80,21 @@ func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt 
 		return SignedIn{}, fail(CodeAttemptMismatch, errors.New("the session that started the link is not the one completing it"))
 	}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		held, holdErr := h.holdProvider(ctx, p.Slug)
+		if holdErr != nil {
+			return holdErr
+		}
 		m, found, lockErr := h.d.Members.LockMember(ctx, member)
 		if lockErr != nil || !found || m.Status != identity.MemberActive {
 			// A member who cannot sign in holds no session, so this is a race
 			// with their deactivation: nothing is linked.
 			return cmp.Or(lockErr, errors.New("the member who started the link cannot sign in"))
 		}
-		if enforcedErr := refuseEnforced(ctx, h.d.Members, p, m.Email); enforcedErr != nil {
+		if enforcedErr := refuseEnforced(ctx, h.d.Members, held, m.Email); enforcedErr != nil {
 			return enforcedErr
 		}
 		claims := *attempt.Claims
-		if groupErr := refuseOutsideGroups(p, claims); groupErr != nil {
+		if groupErr := refuseOutsideGroups(held, claims); groupErr != nil {
 			return groupErr
 		}
 		existing, lookupErr := h.d.Identities.IdentityBySubject(ctx, p.ID, claims.Subject)

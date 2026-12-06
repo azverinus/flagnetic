@@ -315,12 +315,17 @@ func TestAMemberReauthenticatesThroughASAMLProvider(t *testing.T) {
 func TestAnEnforcedMemberReauthenticatesThroughTheirProviderOnly(t *testing.T) {
 	idp, otherIDP := testkit.StartForgingIDP(t), testkit.StartForgingIDP(t)
 	e := startIsolated(t)
-	corp, other := e.forged(t, idp, noFallback("example.com")), e.forged(t, otherIDP, noFallback("elsewhere.example"))
+	corp := e.forged(t, idp, noFallback("example.com"))
+	other := e.forged(t, otherIDP, func(p *provider) {
+		noFallback("elsewhere.example")(p)
+		p.requiredGroups = []string{"eng"}
+	})
 	m := testkit.NewMember(t, e.pool, testkit.WithEmail("ann@example.com"))
 	at := memberAt{Member: m, b: testkit.NewBrowser(t, e.srv.URL)}
 	at.b.SignIn(t, m.Email, m.Password)
 	e.link(t, idp, at.b, corp, "ann-at-corp", nil)
-	e.link(t, otherIDP, at.b, other, "ann-elsewhere", nil)
+	inGroup := map[string]any{"groups": []string{"eng"}}
+	wantSettings(t, e.linkClaiming(t, otherIDP, at.b, other, map[string]any{"sub": "ann-elsewhere", "groups": inGroup["groups"]}, nil), "")
 	enforce(t, e.session(t), "example.com", corp)
 	idp.NextClaims(map[string]any{"email": m.Email, "sub": "ann-at-corp"})
 	if v := e.signIn(t, at.b, corp, "", e.opts()); signedIn(t, at.b) == nil {
@@ -337,10 +342,14 @@ func TestAnEnforcedMemberReauthenticatesThroughTheirProviderOnly(t *testing.T) {
 		}
 		wantRefused(t, "re-authenticating with "+what, res.StatusCode(), res.Body, res.ApplicationproblemJSON403, http.StatusForbidden, "sso_required", corp)
 	}
-	v := e.reauthenticate(t, otherIDP, at.b, other, "ann-elsewhere", nil)
-	wantSettings(t, v, "sso_required")
-	if v.Query("provider") != corp {
-		t.Errorf("the refusal names the provider %q, want %q", v.Query("provider"), corp)
+	// Outside the groups the other provider requires, they are told the same:
+	// joining one would not let them in there.
+	for what, claims := range map[string]map[string]any{"in a required group": inGroup, "outside the required groups": nil} {
+		v := e.reauthenticate(t, otherIDP, at.b, other, "ann-elsewhere", claims)
+		wantSettings(t, v, "sso_required")
+		if v.Query("provider") != corp {
+			t.Errorf("%s, the refusal names the provider %q, want %q", what, v.Query("provider"), corp)
+		}
 	}
 	e.wantUnproved(t, at, proved)
 	if v := e.reauthenticate(t, idp, at.b, corp, "ann-at-corp", nil); v.Query("error") != "" {

@@ -166,6 +166,36 @@ func TestSCIMProvisionsAMemberWhateverGroupsAreRequired(t *testing.T) {
 	e.forgedPerson(t, idp, slug, address, map[string]any{"groups": []string{"eng"}})
 }
 
+// visitWhileRequiring visits completion in b while an edit under way requires
+// the group of slug, and returns where the visit ends once the edit is made.
+func (e env) visitWhileRequiring(t *testing.T, b *testkit.Browser, completion *url.URL, slug, group string) testkit.Visit {
+	t.Helper()
+	if !strings.HasPrefix(completion.Path, "/sso/complete/") {
+		t.Fatalf("the visit reached %s before completing", completion)
+	}
+	var (
+		wg   sync.WaitGroup
+		done testkit.Visit
+	)
+	err := postgres.NewTransactor(e.pool).Within(t.Context(), func(ctx context.Context) error {
+		store := pgidentity.NewStore(e.pool)
+		p, err := store.LockProvider(ctx, slug)
+		if err != nil {
+			return err
+		}
+		wg.Go(func() { done = b.Visit(t, completion.String(), e.opts()) })
+		// The completion reads the provider as it was and waits for its lock.
+		testkit.WaitForLockWaits(t, e.pool, 1)
+		p.RequiredGroups, p.Version = []string{group}, p.Version+1
+		return store.UpdateProvider(ctx, p)
+	})
+	wg.Wait()
+	if err != nil {
+		t.Fatalf("the edit of the provider: %v", err)
+	}
+	return done
+}
+
 // A sign-in waits for an edit of its provider that is under way, and is then
 // held to the groups the edit requires.
 func TestASignInCompletedWhileAGroupIsRequiredIsHeldToIt(t *testing.T) {
@@ -179,29 +209,31 @@ func TestASignInCompletedWhileAGroupIsRequiredIsHeldToIt(t *testing.T) {
 	o.Stop = func(u *url.URL) bool { return strings.HasPrefix(u.Path, "/sso/complete/") }
 	held := e.signIn(t, b, slug, "", o)
 
-	var (
-		wg   sync.WaitGroup
-		done testkit.Visit
-	)
-	err := postgres.NewTransactor(e.pool).Within(t.Context(), func(ctx context.Context) error {
-		store := pgidentity.NewStore(e.pool)
-		p, err := store.LockProvider(ctx, slug)
-		if err != nil {
-			return err
-		}
-		wg.Go(func() { done = b.Visit(t, held.URL.String(), e.opts()) })
-		// The sign-in reads the provider as it was and waits for its lock.
-		time.Sleep(300 * time.Millisecond)
-		p.RequiredGroups, p.Version = []string{"eng"}, p.Version+1
-		return store.UpdateProvider(ctx, p)
-	})
-	wg.Wait()
-	if err != nil {
-		t.Fatalf("the edit of the provider: %v", err)
-	}
-	wantError(t, done, b, "group_not_allowed")
+	wantError(t, e.visitWhileRequiring(t, b, held.URL, slug, "eng"), b, "group_not_allowed")
 	if n := e.memberCount(t, email); n != 0 {
 		t.Errorf("%d members provisioned for a person who was refused", n)
+	}
+}
+
+// So does a link: an identity linked past the edit would be one the provider
+// does not admit.
+func TestALinkCompletedWhileAGroupIsRequiredIsHeldToIt(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	m := e.passwordMember(t)
+	idp.NextClaims(map[string]any{"email": uniqueEmail(), "sub": "sub-" + m.Email, "groups": []string{"ops"}})
+	res, err := m.b.LinkMyIdentityWithResponse(t.Context(), slug, management.IdentityLinkStart{})
+	if err != nil || res.JSON200 == nil {
+		t.Fatalf("starting the link = %v, %v: %s", res.StatusCode(), err, res.Body)
+	}
+	o := e.opts()
+	o.Stop = func(u *url.URL) bool { return strings.HasPrefix(u.Path, "/sso/complete/") }
+	held := m.b.Visit(t, res.JSON200.StartUrl, o)
+
+	wantGroupRefused(t, e.visitWhileRequiring(t, m.b, held.URL, slug, "eng"), "/settings", slug)
+	if got := methodsOf(t, m.b).Identities; len(got) != 0 {
+		t.Errorf("linked %+v, want nothing", got)
 	}
 }
 
