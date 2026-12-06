@@ -242,6 +242,8 @@ const reset = useSearchFacetsReset(["type", "tag"]);
 
 **`Badge`**: lifecycle words (Draft, Running, Archived) in the secondary role; a semantic colour only where the state asks for action.
 
+**`OneLine`**: a name, key or URL held to one line at a set width (`sm`, `md`, `lg`) and cut with an ellipsis, whole in `title`; `mono` for a key. It is how a table cell or a badge caps a value a person typed.
+
 **`Moment`** (`components/moment.tsx`): a date and time in the member's language. `relative` reads as how long ago up to seven days; the full time is always in `title`. `full` is the exact time in mono, for records such as the audit log.
 
 **`FormPage`, `Field`, `SettingsSection`, `EmptyState`, `Details`** cover forms, settings blocks, an empty list and an inline "Details" disclosure.
