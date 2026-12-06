@@ -40,7 +40,7 @@ func newSCIMSetup(t *testing.T) scimSetup {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return p
+		return p.Provider
 	}
 	pool := testkit.Pool(t)
 	keyring := secret.NewKeyring(secret.New(testkit.SecretKey))

@@ -156,13 +156,14 @@ func TestMetadataThatCannotBeUsedSaysWhy(t *testing.T) {
 		"a certificate that cannot be read": {
 			document("https://idp.example.com", good, strings.Replace(key, "%s", "Z2FyYmFnZQ==", 1)), "invalid_metadata",
 		},
-		"no entity ID":   {document("", good, goodKey), "invalid_metadata"},
-		"no service":     {document("https://idp.example.com", "", goodKey), "no_redirect_binding"},
-		"no key":         {document("https://idp.example.com", good, ""), "no_signing_certificate"},
-		"not XML":        {[]byte("not xml"), "invalid_metadata"},
-		"a DOCTYPE":      {append([]byte(`<!DOCTYPE a [<!ENTITY x "y">]>`), document("https://idp.example.com", good, goodKey)...), "invalid_metadata"},
-		"an instruction": {append([]byte(`<?xml-stylesheet href="x"?>`), document("https://idp.example.com", good, goodKey)...), "invalid_metadata"},
-		"another root":   {[]byte(`<html xmlns="urn:oasis:names:tc:SAML:2.0:metadata"/>`), "invalid_metadata"},
+		"no entity ID":      {document("", good, goodKey), "invalid_metadata"},
+		"a blank entity ID": {document(" ", good, goodKey), "invalid_metadata"},
+		"no service":        {document("https://idp.example.com", "", goodKey), "no_redirect_binding"},
+		"no key":            {document("https://idp.example.com", good, ""), "no_signing_certificate"},
+		"not XML":           {[]byte("not xml"), "invalid_metadata"},
+		"a DOCTYPE":         {append([]byte(`<!DOCTYPE a [<!ENTITY x "y">]>`), document("https://idp.example.com", good, goodKey)...), "invalid_metadata"},
+		"an instruction":    {append([]byte(`<?xml-stylesheet href="x"?>`), document("https://idp.example.com", good, goodKey)...), "invalid_metadata"},
+		"another root":      {[]byte(`<html xmlns="urn:oasis:names:tc:SAML:2.0:metadata"/>`), "invalid_metadata"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.Parse(tc.raw)

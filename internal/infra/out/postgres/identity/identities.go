@@ -112,6 +112,53 @@ func (s *Store) HasIdentities(ctx context.Context, provider identity.ProviderID)
 	return found, nil
 }
 
+const providerUsage = `SELECT provider_id, count(DISTINCT member_id), max(last_sign_in_at) FROM identities`
+
+func scanUsage(row pgx.Row) (identity.ProviderID, appidentity.ProviderUsage, error) {
+	var (
+		u        appidentity.ProviderUsage
+		provider [16]byte
+	)
+	if err := row.Scan(&provider, &u.Members, &u.LastSignInAt); err != nil {
+		return identity.ProviderID{}, u, err
+	}
+	if u.LastSignInAt != nil {
+		u.LastSignInAt = new(u.LastSignInAt.UTC())
+	}
+	return id.FromBytes[identity.Provider](provider), u, nil
+}
+
+// ProviderUsage returns how much each provider that has identities is used, in
+// one query.
+func (s *Store) ProviderUsage(ctx context.Context) (map[identity.ProviderID]appidentity.ProviderUsage, error) {
+	rows, err := s.db(ctx).Query(ctx, providerUsage+` GROUP BY provider_id`)
+	if err != nil {
+		return nil, fmt.Errorf("reading the usage of the auth providers: %w", err)
+	}
+	defer rows.Close()
+	out := map[identity.ProviderID]appidentity.ProviderUsage{}
+	for rows.Next() {
+		provider, u, err := scanUsage(rows)
+		if err != nil {
+			return nil, fmt.Errorf("reading the usage of an auth provider: %w", err)
+		}
+		out[provider] = u
+	}
+	return out, rows.Err()
+}
+
+// UsageOfProvider returns how much provider is used.
+func (s *Store) UsageOfProvider(ctx context.Context, provider identity.ProviderID) (appidentity.ProviderUsage, error) {
+	_, u, err := scanUsage(s.db(ctx).QueryRow(ctx, providerUsage+` WHERE provider_id = $1 GROUP BY provider_id`, provider.Bytes()))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return u, nil
+	}
+	if err != nil {
+		return u, fmt.Errorf("reading the usage of an auth provider: %w", err)
+	}
+	return u, nil
+}
+
 // ProviderUses names "identities" when any identity is linked through
 // provider, and "SCIM tokens" while it holds a token not revoked.
 func (s *Store) ProviderUses(ctx context.Context, provider identity.ProviderID) ([]string, error) {

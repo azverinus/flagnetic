@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/governance"
@@ -69,12 +68,35 @@ type ProviderStore interface {
 	// UpdateProvider stores p in place of the provider with its identifier:
 	// everything an edit changes, and the sealed client secret.
 	UpdateProvider(ctx context.Context, p identity.Provider) error
-	// SetProviderEnabled stores p's enabled flag, update time and version.
+	// SetProviderEnabled stores p's enabled flag, the time it was enabled, its
+	// update time and its version.
 	SetProviderEnabled(ctx context.Context, p identity.Provider) error
 	DeleteProvider(ctx context.Context, provider identity.ProviderID) error
 	// HasIdentities reports whether any identity is linked through provider,
 	// reading in the unit of work ctx carries.
 	HasIdentities(ctx context.Context, provider identity.ProviderID) (bool, error)
+	// ProviderUsage returns how much each provider that has identities is
+	// used, read at once for all of them.
+	ProviderUsage(ctx context.Context) (map[identity.ProviderID]ProviderUsage, error)
+	// UsageOfProvider returns how much provider is used, reading in the unit
+	// of work ctx carries.
+	UsageOfProvider(ctx context.Context, provider identity.ProviderID) (ProviderUsage, error)
+}
+
+// ProviderUsage is how much an auth provider is used.
+type ProviderUsage struct {
+	// Members is how many members hold an identity at the provider.
+	Members int
+	// LastSignInAt is when one of those identities last signed in, nil when
+	// none ever did.
+	LastSignInAt *time.Time
+}
+
+// ProviderView is an auth provider as an instance admin sees it: how it is
+// configured and how much it is used.
+type ProviderView struct {
+	identity.Provider
+	Usage ProviderUsage
 }
 
 // ProviderReference is something that depends on an auth provider, such as
@@ -185,6 +207,25 @@ func (d ProviderDeps) settingsUses(ctx context.Context, p identity.Provider, rul
 	return append(uses, usedByOnlyWayIn), nil
 }
 
+// change runs fn, which changes a provider and returns it, in a unit of work
+// and answers the provider with its usage as that unit of work sees it.
+func (d ProviderDeps) change(ctx context.Context, fn func(ctx context.Context) (identity.Provider, error)) (ProviderView, error) {
+	var out ProviderView
+	err := d.Tx.Within(ctx, func(ctx context.Context) error {
+		p, err := fn(ctx)
+		if err != nil {
+			return err
+		}
+		out.Provider = p
+		out.Usage, err = d.Store.UsageOfProvider(ctx, p.ID)
+		return err
+	})
+	if err != nil {
+		return ProviderView{}, err
+	}
+	return out, nil
+}
+
 func (d ProviderDeps) now() time.Time { return d.Clock.Now().UTC().Truncate(time.Microsecond) }
 
 // requireBaseURL refuses a write to a provider while the instance does not
@@ -221,14 +262,29 @@ func providerValues(p identity.Provider) map[string]any {
 	v := map[string]any{
 		"id": p.ID.String(), "slug": p.Slug, "kind": string(p.Kind), "display_name": p.DisplayName, "enabled": p.Enabled,
 		"domains": p.Domains, "link_by_email": p.LinkByEmail, "auto_provision": p.AutoProvision,
+		"icon": string(p.Icon), "complete": p.Complete(), "missing": p.Missing(),
+	}
+	if p.Preset != "" {
+		v["preset"] = string(p.Preset)
+	}
+	if p.EnabledAt != nil {
+		v["enabled_at"] = p.EnabledAt.UTC().Format(time.RFC3339)
 	}
 	if o := p.OIDC; o != nil {
-		v["issuer"], v["client_id"], v["client_secret"] = o.Issuer, o.ClientID, redacted
+		// A draft has no value for what it was not given yet.
+		if o.Issuer != "" {
+			v["issuer"] = o.Issuer
+		}
+		if o.ClientID != "" {
+			v["client_id"] = o.ClientID
+		}
+		if o.SealedClientSecret != "" {
+			v["client_secret"] = redacted
+		}
 		v["scopes"], v["require_verified_email"] = o.Scopes, o.RequireVerifiedEmail
 		v["claims"] = map[string]any{"email": o.Claims.Email, "name": o.Claims.Name, "groups": o.Claims.Groups}
 	}
 	if c := p.SAML; c != nil {
-		v["idp_entity_id"], v["idp_sso_url"] = c.IDP.EntityID, c.IDP.SSOURL
 		v["sign_requests"], v["name_id_format"] = c.SignRequests, c.NameIDFormat
 		v["claims"] = map[string]any{"email": c.Claims.Email, "name": c.Claims.Name, "groups": c.Claims.Groups}
 		// The instance's own certificates are named by fingerprint: enough to
@@ -238,6 +294,10 @@ func providerValues(p identity.Provider) map[string]any {
 			spCerts = append(spCerts, cert.SHA256)
 		}
 		v["sp_certificates"], v["rotation_pending"] = spCerts, c.RotationPending()
+		if c.IDP.EntityID == "" {
+			return v
+		}
+		v["idp_entity_id"], v["idp_sso_url"] = c.IDP.EntityID, c.IDP.SSOURL
 		certs := make([]string, 0, len(c.IDP.Certificates))
 		for _, info := range c.IDP.CertificateInfos() {
 			certs = append(certs, info.SHA256)
@@ -282,9 +342,21 @@ type ListProviders struct{ store ProviderStore }
 // NewListProviders returns the query.
 func NewListProviders(store ProviderStore) *ListProviders { return &ListProviders{store: store} }
 
-// Handle returns every provider, ordered by display name.
-func (h *ListProviders) Handle(ctx context.Context) ([]identity.Provider, error) {
-	return h.store.Providers(ctx)
+// Handle returns every provider with its usage, ordered by display name.
+func (h *ListProviders) Handle(ctx context.Context) ([]ProviderView, error) {
+	list, err := h.store.Providers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	usage, err := h.store.ProviderUsage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProviderView, len(list))
+	for i, p := range list {
+		out[i] = ProviderView{Provider: p, Usage: usage[p.ID]}
+	}
+	return out, nil
 }
 
 // GetProvider answers one auth provider.
@@ -293,9 +365,14 @@ type GetProvider struct{ store ProviderStore }
 // NewGetProvider returns the query.
 func NewGetProvider(store ProviderStore) *GetProvider { return &GetProvider{store: store} }
 
-// Handle returns the provider with slug, or not_found.
-func (h *GetProvider) Handle(ctx context.Context, slug string) (identity.Provider, error) {
-	return providerOf(ctx, h.store, slug)
+// Handle returns the provider with slug and its usage, or not_found.
+func (h *GetProvider) Handle(ctx context.Context, slug string) (ProviderView, error) {
+	p, err := providerOf(ctx, h.store, slug)
+	if err != nil {
+		return ProviderView{}, err
+	}
+	usage, err := h.store.UsageOfProvider(ctx, p.ID)
+	return ProviderView{Provider: p, Usage: usage}, err
 }
 
 // ListEnabledProviders answers the providers the sign-in page offers.
@@ -324,44 +401,66 @@ type CreateProvider struct{ d ProviderDeps }
 func NewCreateProvider(d ProviderDeps) *CreateProvider { return &CreateProvider{d: d} }
 
 // Handle checks the provider, seals its client secret, stores it and records
-// auth_provider.created without the secret.
-func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) (identity.Provider, error) {
+// auth_provider.created without the secret. A provider that still lacks
+// something is stored as a disabled draft, unless it was asked to be enabled.
+func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	in, err := identity.CheckProviderInput(cmd.Input)
 	if err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	now := h.d.now()
 	var p identity.Provider
 	pid := id.New[identity.Provider](h.d.IDs)
 	if in.Kind == identity.KindSAML {
-		if p, err = h.newSAML(ctx, pid, in, now); err != nil {
+		p, err = h.newSAML(ctx, pid, in, now)
+	} else {
+		p, err = h.newOIDC(pid, in, now)
+	}
+	if err != nil {
+		return ProviderView{}, err
+	}
+	return h.d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
+		if txErr := h.d.Store.CreateProvider(ctx, p); txErr != nil {
+			return p, txErr
+		}
+		return p, h.d.record(ctx, now, cmd.Request, "auth_provider.created", nil, &p)
+	})
+}
+
+// newOIDC returns the OIDC provider in names, its client secret sealed when it
+// gives one.
+func (h *CreateProvider) newOIDC(pid identity.ProviderID, in identity.ProviderInput, now time.Time) (identity.Provider, error) {
+	sealed := ""
+	if in.OIDC.ClientSecret != nil {
+		var err error
+		if sealed, err = h.d.Sealer.Seal(secret.PurposeOIDCClientSecret, []byte(in.OIDC.ClientSecret.Reveal()), providerSecretBinding(pid)); err != nil {
 			return identity.Provider{}, err
 		}
-	} else {
-		sealed, sealErr := h.d.Sealer.Seal(secret.PurposeOIDCClientSecret, []byte(in.OIDC.ClientSecret.Reveal()), providerSecretBinding(pid))
-		if sealErr != nil {
-			return identity.Provider{}, sealErr
-		}
-		p = identity.New(pid, in, sealed, now)
 	}
-	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		if txErr := h.d.Store.CreateProvider(ctx, p); txErr != nil {
-			return txErr
-		}
-		return h.d.record(ctx, now, cmd.Request, "auth_provider.created", nil, &p)
-	})
-	return p, err
+	return identity.New(pid, in, sealed, now), nil
 }
 
 // newSAML returns the SAML provider in names: its identity provider's metadata
-// read, a key pair generated and its private key sealed.
+// read when it gives any, a key pair generated and its private key sealed. A
+// draft has its key pair from the start: registering the instance at the
+// identity provider, which comes first, can ask for the certificate.
 func (h *CreateProvider) newSAML(ctx context.Context, pid identity.ProviderID, in identity.ProviderInput, now time.Time) (identity.Provider, error) {
-	meta, err := readIDPMetadata(ctx, h.d.SAML, in.SAML.MetadataURL, in.SAML.MetadataXML)
-	if err != nil {
-		return identity.Provider{}, err
+	var meta identity.IDPMetadata
+	if in.SAML.HasMetadata() {
+		var metadataURL, metadataXML string
+		if in.SAML.MetadataURL != nil {
+			metadataURL = *in.SAML.MetadataURL
+		}
+		if in.SAML.MetadataXML != nil {
+			metadataXML = *in.SAML.MetadataXML
+		}
+		var err error
+		if meta, err = readIDPMetadata(ctx, h.d.SAML, metadataURL, metadataXML); err != nil {
+			return identity.Provider{}, err
+		}
 	}
 	sp, err := sealSPKey(h.d.SPKeys, h.d.Sealer, pid, now)
 	if err != nil {
@@ -389,13 +488,13 @@ func NewUpdateProvider(d ProviderDeps) *UpdateProvider { return &UpdateProvider{
 // new client secret, and records auth_provider.updated; an edit that changes
 // nothing stores and records nothing. Enabling and disabling are operations
 // of their own.
-func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) (identity.Provider, error) {
+func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	if cmd.Change.ClientSecret != nil {
 		if err := identity.CheckClientSecret(*cmd.Change.ClientSecret); err != nil {
-			return identity.Provider{}, err
+			return ProviderView{}, err
 		}
 	}
 	// New metadata is read before the unit of work: a fetch must not hold the
@@ -404,48 +503,46 @@ func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) 
 	if cmd.Change.MetadataChanged() {
 		current, err := providerOf(ctx, h.d.Store, cmd.Slug)
 		if err != nil {
-			return identity.Provider{}, err
+			return ProviderView{}, err
 		}
 		checked, err := current.CheckChange(cmd.Change)
 		if err != nil {
-			return identity.Provider{}, err
+			return ProviderView{}, err
 		}
 		read, err := readIDPMetadata(ctx, h.d.SAML, checked.SAML.MetadataURL, checked.SAML.MetadataXML)
 		if err != nil {
-			return identity.Provider{}, err
+			return ProviderView{}, err
 		}
 		meta = &read
 	}
 	now := h.d.now()
-	var out identity.Provider
-	err := h.d.Tx.Within(ctx, func(ctx context.Context) error {
+	return h.d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
 		rules, err := h.d.Settings.LockProviderSettings(ctx, cmd.Slug)
 		if err != nil {
-			return err
+			return identity.Provider{}, err
 		}
 		before, err := lockProvider(ctx, h.d.Store, cmd.Slug)
 		if err != nil {
-			return err
+			return before, err
 		}
-		out = before
 		if err = precondition.Check(cmd.Expected, before.Version); err != nil {
-			return err
+			return before, err
 		}
 		// Sealed once the provider is locked: the secret is bound to its row.
 		var sealed string
 		if cmd.Change.ClientSecret != nil {
 			if sealed, err = h.d.Sealer.Seal(secret.PurposeOIDCClientSecret, []byte(cmd.Change.ClientSecret.Reveal()),
 				providerSecretBinding(before.ID)); err != nil {
-				return err
+				return before, err
 			}
 		}
 		after, err := before.CheckChange(cmd.Change)
 		if err != nil {
-			return err
+			return before, err
 		}
 		for _, d := range rules.EnforcedDomains {
-			if !slices.Contains(after.Domains, d) {
-				return providerInUse("an enforced domain names this provider, which would no longer vouch for it; lift the enforcement first",
+			if !after.VouchesForDomain(d) {
+				return before, providerInUse("an enforced domain names this provider, which would no longer vouch for it; lift the enforcement first",
 					[]string{usedByEnforcedDomains})
 			}
 		}
@@ -455,32 +552,30 @@ func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) 
 			// a linked subject would sign in as the member who linked it.
 			linked, linkedErr := h.d.Store.HasIdentities(ctx, before.ID)
 			if linkedErr != nil {
-				return linkedErr
+				return before, linkedErr
 			}
 			if linked {
-				return errIdentitiesLinked
+				return before, errIdentitiesLinked
 			}
 		}
 		if meta != nil && after.SAML != nil {
 			after = after.WithIDPMetadata(*meta, now)
 		}
 		if sealed == "" && meta == nil && after.Same(before) {
-			return nil
+			return before, nil
 		}
 		if sealed != "" {
 			after.OIDC.SealedClientSecret = sealed
 		}
 		if after, err = rebindProvider(h.d.Sealer, after); err != nil {
-			return err
+			return before, err
 		}
 		after.UpdatedAt, after.Version = now, before.Version+1
 		if err = h.d.Store.UpdateProvider(ctx, after); err != nil {
-			return err
+			return before, err
 		}
-		out = after
-		return h.d.record(ctx, now, cmd.Request, "auth_provider.updated", &before, &after)
+		return after, h.d.record(ctx, now, cmd.Request, "auth_provider.updated", &before, &after)
 	})
-	return out, err
 }
 
 // ProviderCommand names the provider Slug, acted on in Request.
@@ -496,10 +591,11 @@ type EnableProvider struct{ d ProviderDeps }
 func NewEnableProvider(d ProviderDeps) *EnableProvider { return &EnableProvider{d: d} }
 
 // Handle enables the provider and records auth_provider.enabled; an enabled
-// provider is returned as it is and nothing is recorded.
-func (h *EnableProvider) Handle(ctx context.Context, cmd ProviderCommand) (identity.Provider, error) {
+// provider is returned as it is and nothing is recorded. One that lacks
+// something is refused provider_incomplete.
+func (h *EnableProvider) Handle(ctx context.Context, cmd ProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
-		return identity.Provider{}, err
+		return ProviderView{}, err
 	}
 	return setEnabled(ctx, h.d, cmd, true)
 }
@@ -516,53 +612,53 @@ func NewDisableProvider(d ProviderDeps) *DisableProvider { return &DisableProvid
 // nothing is recorded. A provider an enforced domain names, or the only
 // enabled one while local login is disabled, is refused provider_in_use:
 // nobody could sign in where the settings send them.
-func (h *DisableProvider) Handle(ctx context.Context, cmd ProviderCommand) (identity.Provider, error) {
+func (h *DisableProvider) Handle(ctx context.Context, cmd ProviderCommand) (ProviderView, error) {
 	return setEnabled(ctx, h.d, cmd, false)
 }
 
-func setEnabled(ctx context.Context, d ProviderDeps, cmd ProviderCommand, enabled bool) (identity.Provider, error) {
+func setEnabled(ctx context.Context, d ProviderDeps, cmd ProviderCommand, enabled bool) (ProviderView, error) {
 	now := d.now()
-	var out identity.Provider
-	err := d.Tx.Within(ctx, func(ctx context.Context) error {
+	return d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
 		rules, err := d.Settings.LockProviderSettings(ctx, cmd.Slug)
 		if err != nil {
-			return err
+			return identity.Provider{}, err
 		}
 		before, err := lockProvider(ctx, d.Store, cmd.Slug)
 		if err != nil {
-			return err
+			return before, err
 		}
 		if !enabled {
 			uses, usesErr := d.settingsUses(ctx, before, rules)
 			if usesErr != nil {
-				return usesErr
+				return before, usesErr
 			}
 			if len(uses) > 0 {
-				return providerInUse("people are sent to this provider: lift the enforcement of its domains, or enable local login or another provider, first", uses)
+				return before, providerInUse("people are sent to this provider: lift the enforcement of its domains, or enable local login or another provider, first", uses)
 			}
 		}
 		after, changed := before.Disable(now)
 		action := "auth_provider.disabled"
 		if enabled {
-			after, changed = before.Enable(now)
+			if after, changed, err = before.Enable(now); err != nil {
+				return before, err
+			}
 			action = "auth_provider.enabled"
 		}
-		if out = after; !changed {
-			return nil
+		if !changed {
+			return before, nil
 		}
 		if err = d.Store.SetProviderEnabled(ctx, after); err != nil {
-			return err
+			return before, err
 		}
 		if !enabled {
 			// A session the provider opened would otherwise outlive the
 			// switch that stops its sign-ins.
 			if _, err = d.Settings.RevokeProviderSessions(ctx, cmd.Slug, now); err != nil {
-				return err
+				return before, err
 			}
 		}
-		return d.record(ctx, now, cmd.Request, action, &before, &after)
+		return after, d.record(ctx, now, cmd.Request, action, &before, &after)
 	})
-	return out, err
 }
 
 // DeleteProvider deletes an auth provider.

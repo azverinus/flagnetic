@@ -2472,6 +2472,10 @@ msgid "Choose JSON lines or Parquet."
 msgstr "Выберите JSON lines или Parquet."
 
 #: src/lib/problem-messages.ts
+msgid "Choose one of the offered icons."
+msgstr "Выберите один из предложенных значков."
+
+#: src/lib/problem-messages.ts
 msgid "Choose one of the offered languages."
 msgstr "Выберите один из предложенных языков."
 
@@ -2482,6 +2486,10 @@ msgstr "Выберите одного из предложенных участн
 #: src/lib/problem-messages.ts
 msgid "Choose one of the offered name identifier formats."
 msgstr "Выберите один из предложенных форматов NameID."
+
+#: src/lib/problem-messages.ts
+msgid "Choose one of the offered presets."
+msgstr "Выберите один из предложенных вариантов."
 
 #: src/lib/problem-messages.ts
 msgid "Choose one of the offered projects."
@@ -2593,11 +2601,13 @@ msgstr "Клиентский"
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client ID"
 msgstr "ID клиента"
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Client secret"
 msgstr "Секрет клиента"
 
@@ -3431,6 +3441,7 @@ msgstr "Домен {number}"
 #: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Domains"
 msgstr "Домены"
 
@@ -4512,6 +4523,15 @@ msgstr "Загружать по URL"
 msgid "Field"
 msgstr "Поле"
 
+#. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first: {fields}."
+msgstr "Сначала заполните то, чего не хватает провайдеру: {fields}."
+
+#: src/lib/problem-messages.ts
+msgid "Fill in what the provider still lacks first."
+msgstr "Сначала заполните то, чего не хватает провайдеру."
+
 #: src/components/webhook-deliveries.tsx
 msgid "Filter the deliveries"
 msgstr "Фильтр доставок"
@@ -5271,6 +5291,7 @@ msgstr "Выпустить ссылку"
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Issuer"
 msgstr "Issuer"
 
@@ -5970,6 +5991,7 @@ msgstr "Сливает документ проекта с этим проект�
 
 #: src/components/saml-provider-detail.tsx
 #: src/components/saml-provider-form.tsx
+#: src/lib/problem-messages.ts
 msgid "Metadata"
 msgstr "Метаданные"
 
@@ -10235,6 +10257,14 @@ msgstr "Этим участником управляет провайдер, п�
 #: src/components/scim-tokens.tsx
 msgid "The provider whose members and groups the token reaches; it cannot be changed later"
 msgstr "Провайдер, чьих участников и группы затрагивает токен; позже его нельзя изменить"
+
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes some of these fields. Leave them as they are."
+msgstr "Часть этих полей задана для этого провайдера заранее. Оставьте их без изменений."
+
+#: src/lib/problem-messages.ts
+msgid "The provider's preset fixes this field, so it cannot be changed."
+msgstr "Это поле задано для этого провайдера заранее, изменить его нельзя."
 
 #: src/components/auth-provider-detail.tsx
 msgid "The redirect URI is built from the instance's public address (FLAGNETIC_BASE_URL), which is not set. Set it, and the address shows here."
