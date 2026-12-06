@@ -194,6 +194,23 @@
   }
 }
 
+/*
+ * A navigation waiting for its screen's data: nothing for the first
+ * quarter of a second, then a line that slows down as it nears the end.
+ */
+.navigation-progress {
+  transform-origin: left;
+  animation: navigation-progress 1.5s cubic-bezier(0.1, 0.7, 0.3, 1) 250ms both;
+}
+@keyframes navigation-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
 /* A member who asked for less motion gets none of ours. */
 @media (prefers-reduced-motion: reduce) {
   *,

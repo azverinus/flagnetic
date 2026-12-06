@@ -8,6 +8,7 @@ import { AuditEntrySheet } from "@/components/audit-entry-sheet";
 import { validateAuditSearch } from "@/lib/audit";
 import { ApiError } from "@/lib/errors";
 import { auditEntriesQuery, projectAuditEntryQuery, projectsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 type EntrySearch = {
   /** The key of the project the entry belongs to, when it belongs to one that still exists. */
@@ -27,6 +28,12 @@ export const Route = createFileRoute("/_signed-in/admin/audit/$entry")({
     typeof search.project_key === "string" && search.project_key !== ""
       ? { project_key: search.project_key }
       : {},
+  loader: ({ context, params: { entry }, location }) => {
+    const { project_key } = location.search as Record<string, unknown>;
+    return readAhead(context, (read) => [
+      project_key !== undefined && read(projectAuditEntryQuery(String(project_key), entry)),
+    ]);
+  },
   component: InstanceAuditEntry,
 });
 

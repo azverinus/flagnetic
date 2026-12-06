@@ -50,12 +50,28 @@ import {
 } from "@/lib/flags";
 import { madeBy } from "@/lib/project-members";
 import { environmentsQuery, flagChoicesQuery, flagsQuery } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { staleReasonName, staleReasons } from "@/lib/stale-flags";
-import { useEnvironmentInAddress } from "@/lib/use-environment-in-address";
+import { useEnvironmentInAddress, shownEnvironment } from "@/lib/use-environment-in-address";
 import { useKnownMembers } from "@/lib/use-known-members";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/")({
   validateSearch: validateFlagsSearch,
+  loader: ({ context, params: { project }, location }) => {
+    const search = validateFlagsSearch(location.search as Record<string, unknown>);
+    return readAhead(context, (read) => [
+      read(environmentsQuery(project)).then((environments) =>
+        read(
+          flagsQuery(
+            project,
+            inEnvironment(search, shownEnvironment(project, environments, search.environment)),
+          ),
+        ),
+      ),
+      read(flagChoicesQuery(project)),
+      ...readKnownMembers(read, project, context.member),
+    ]);
+  },
   component: Flags,
 });
 

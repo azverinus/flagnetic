@@ -38,7 +38,10 @@ import {
   segmentQuery,
   segmentsQuery,
   segmentUsagesQuery,
+  attributesQuery,
+  unitTypesQuery,
 } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import {
   placeSegmentRefusal,
   proposesChange,
@@ -57,6 +60,12 @@ import { useNewerArrival } from "@/lib/use-form-conflict";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/segments/$segment/definition")({
   staticData: { crumb: msg`Definition` },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(attributesQuery(project)),
+      read(unitTypesQuery(project)),
+      read(environmentsQuery(project)),
+    ]),
   component: SegmentDefinition,
 });
 

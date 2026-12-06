@@ -17,7 +17,14 @@ import {
   resultsEnvironments,
   validateExperimentResultsSearch,
 } from "@/lib/experiment-health";
-import { environmentsQuery } from "@/lib/queries";
+import {
+  environmentsQuery,
+  experimentConflictsQuery,
+  experimentExposuresQuery,
+  experimentQuery,
+  experimentTimelineQuery,
+} from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { useNowPassing } from "@/lib/use-now";
 
 export const Route = createFileRoute(
@@ -25,6 +32,28 @@ export const Route = createFileRoute(
 )({
   staticData: { crumb: msg`Results` },
   validateSearch: validateExperimentResultsSearch,
+  loader: ({ context, params: { project, experiment }, location }) => {
+    const search = validateExperimentResultsSearch(location.search as Record<string, unknown>);
+    return readAhead(context, (read) => [
+      Promise.all([
+        read(experimentQuery(project, experiment)),
+        read(environmentsQuery(project)),
+      ]).then(([{ environments: holding }, environments]) => {
+        const offered = resultsEnvironments(
+          environments.map(({ key }) => key),
+          holding,
+        );
+        const shown = resultsEnvironment(offered, search.environment) ?? offered[0];
+        if (shown === undefined) return undefined;
+        const { from, to } = rangeOf(new Date(), dayRangeOf(search));
+        return Promise.all([
+          read(experimentExposuresQuery(project, experiment, shown)),
+          read(experimentTimelineQuery(project, experiment, shown, { from, to })),
+          read(experimentConflictsQuery(project, experiment, shown)),
+        ]);
+      }),
+    ]);
+  },
   component: ExperimentResultsTab,
 });
 

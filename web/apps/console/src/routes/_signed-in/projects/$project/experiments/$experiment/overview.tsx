@@ -26,13 +26,30 @@ import {
   experimentExposuresQuery,
   experimentStartedQuery,
   flagQuery,
+  experimentQuery,
 } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { useNowPassing } from "@/lib/use-now";
 
 export const Route = createFileRoute(
   "/_signed-in/projects/$project/experiments/$experiment/overview",
 )({
   staticData: { crumb: msg`Overview` },
+  loader: ({ context, params: { project, experiment } }) =>
+    readAhead(context, (read) => [
+      read(environmentsQuery(project)),
+      read(experimentQuery(project, experiment)).then(({ id, flag, started_at, environments }) =>
+        Promise.all([
+          read(flagQuery(project, flag)),
+          started_at && read(experimentStartedQuery(project, id)),
+          environments.length > 0 &&
+            read(experimentAlertsQuery(project, experiment, { active: true })),
+          ...environments.map((environment) =>
+            read(experimentExposuresQuery(project, experiment, environment)),
+          ),
+        ]),
+      ),
+    ]),
   component: ExperimentOverview,
 });
 

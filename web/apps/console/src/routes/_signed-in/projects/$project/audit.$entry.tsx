@@ -7,9 +7,12 @@ import { AuditEntrySheet } from "@/components/audit-entry-sheet";
 import { useEnvironmentName } from "@/components/project-audit";
 import { validateProjectAuditSearch } from "@/lib/audit";
 import { projectAuditEntryQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 /** One entry of the project's audit log, over the log, the filters kept. */
 export const Route = createFileRoute("/_signed-in/projects/$project/audit/$entry")({
+  loader: ({ context, params: { project, entry } }) =>
+    readAhead(context, (read) => [read(projectAuditEntryQuery(project, entry))]),
   component: ProjectAuditEntry,
 });
 

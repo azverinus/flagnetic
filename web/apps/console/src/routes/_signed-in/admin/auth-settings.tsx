@@ -8,10 +8,14 @@ import { AuthSettingsForm } from "@/components/auth-settings-form";
 import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { authProvidersQuery } from "@/lib/auth-providers";
 import { authSettingsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/auth-settings")({
   staticData: { crumb: msg`Auth settings` },
+  loader: ({ context }) =>
+    readAhead(context, (read) => [read(authSettingsQuery), read(authProvidersQuery)]),
   component: AuthSettingsPage,
 });
 

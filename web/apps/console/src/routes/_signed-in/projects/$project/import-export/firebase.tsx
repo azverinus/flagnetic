@@ -6,9 +6,13 @@ import { PermissionGate } from "@/components/can";
 import { FirebaseWizard } from "@/components/firebase-wizard";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { environmentsQuery, unitTypesQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/import-export/firebase")({
   staticData: { crumb: msg`Import from Firebase` },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [read(environmentsQuery(project)), read(unitTypesQuery(project))]),
   component: FirebaseImport,
 });
 

@@ -23,11 +23,22 @@ import { formatDateTime } from "@/i18n/format";
 import { changeRequestKindName, diffBasis } from "@/lib/change-requests";
 import { ApiError } from "@/lib/errors";
 import { changeRequestQuery, environmentsQuery, flagQuery, segmentQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute(
   "/_signed-in/projects/$project/change-requests/$changeRequest",
 )({
   staticData: { crumb: msg`Change request` },
+  loader: ({ context, params: { project, changeRequest } }) =>
+    readAhead(context, (read) => [
+      read(changeRequestQuery(project, changeRequest)).then(({ flag, segment }) =>
+        Promise.all([
+          flag !== undefined && read(flagQuery(project, flag)),
+          segment !== undefined && read(segmentQuery(project, segment)),
+        ]),
+      ),
+      read(environmentsQuery(project)),
+    ]),
   component: ChangeRequestDetail,
 });
 

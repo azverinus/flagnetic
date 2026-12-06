@@ -2,6 +2,8 @@ import { msg } from "@lingui/core/macro";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { WebhookLayout } from "@/components/webhook-detail";
+import { readAhead } from "@/lib/read-ahead";
+import { webhookQuery } from "@/lib/webhooks";
 
 /**
  * One instance subscription as a page: its header, then the tabs
@@ -9,6 +11,8 @@ import { WebhookLayout } from "@/components/webhook-detail";
  */
 export const Route = createFileRoute("/_signed-in/admin/webhooks/$webhook")({
   staticData: { crumb: msg`Webhook` },
+  loader: ({ context, params: { webhook } }) =>
+    readAhead(context, (read) => [read(webhookQuery("instance", webhook))]),
   component: InstanceWebhook,
 });
 

@@ -3,9 +3,21 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FlagHistory } from "@/components/flag-history";
 import { validateFlagHistorySearch } from "@/lib/flag-detail";
 import { useFlagPage } from "@/lib/flag-page";
+import { environmentsQuery, flagHistoryQuery, flagQuery, projectMembersQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/history")({
   validateSearch: validateFlagHistorySearch,
+  loader: ({ context, params: { project, flag }, location }) => {
+    const facets = validateFlagHistorySearch(location.search as Record<string, unknown>);
+    return readAhead(context, (read) => [
+      read(flagQuery(project, flag)).then(({ id }) =>
+        read(flagHistoryQuery(project, id, undefined, facets)),
+      ),
+      read(environmentsQuery(project)),
+      read(projectMembersQuery(project)),
+    ]);
+  },
   component: FlagHistoryTab,
 });
 

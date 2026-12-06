@@ -11,6 +11,23 @@ export type EnvironmentInAddressOptions = {
 };
 
 /**
+ * The environment a page of a project opens on: the one the address
+ * names, else the one this browser showed last in the project, else the
+ * first in the project's order.
+ */
+export function shownEnvironment(
+  project: string,
+  environments: readonly Pick<Environment, "key">[],
+  asked: string | undefined,
+): string | undefined {
+  return resolveEnvironment(
+    environments.map((environment) => environment.key),
+    asked,
+    lastEnvironment(project),
+  );
+}
+
+/**
  * The environment a page of a project shows, held in the `environment`
  * search parameter, so a reload or a shared link opens it again: the one
  * the address names, else the one this browser showed last in the project,
@@ -27,13 +44,7 @@ export function useEnvironmentInAddress(
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
   const asked = typeof search.environment === "string" ? search.environment : undefined;
-  const environment = environments
-    ? resolveEnvironment(
-        environments.map((env) => env.key),
-        asked,
-        lastEnvironment(project),
-      )
-    : asked;
+  const environment = environments ? shownEnvironment(project, environments, asked) : asked;
   const known = environments !== undefined;
   const resetKeys = resets.join("\u0000");
 

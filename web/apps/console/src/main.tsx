@@ -22,6 +22,8 @@ const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: "intent",
+  // A route's loader only fills the query cache, which knows what is stale.
+  defaultPreloadStaleTime: 0,
   scrollRestoration: true,
   stringifySearch,
 });

@@ -36,6 +36,7 @@ import { FlagPageContext } from "@/lib/flag-page";
 import { dayOf, flagTypeName } from "@/lib/flags";
 import { lastEnvironment } from "@/lib/preferences";
 import { environmentsQuery, flagQuery } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { useNameOf } from "@/lib/use-known-members";
 
 /**
@@ -45,6 +46,12 @@ import { useNameOf } from "@/lib/use-known-members";
  */
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag")({
   staticData: { crumb: { param: "flag", switcher: FlagSwitcher } },
+  loader: ({ context, params: { project, flag } }) =>
+    readAhead(context, (read) => [
+      read(flagQuery(project, flag)),
+      read(environmentsQuery(project)),
+      ...readKnownMembers(read, project, context.member),
+    ]),
   component: FlagLayout,
 });
 

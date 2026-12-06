@@ -34,7 +34,14 @@ import {
 import { ifMatch } from "@/lib/http";
 import { memberName } from "@/lib/members";
 import { madeBy } from "@/lib/project-members";
-import { experimentQuery, experimentsQueryKey } from "@/lib/queries";
+import {
+  experimentQuery,
+  experimentsQueryKey,
+  flagChoicesQuery,
+  projectMembersQuery,
+  unitTypesQuery,
+} from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { diffExperiments } from "@/lib/structural-diff";
 import { useExperimentChoices } from "@/lib/use-experiment-choices";
 import { useFormConflict, useNewerArrival } from "@/lib/use-form-conflict";
@@ -44,6 +51,12 @@ export const Route = createFileRoute(
   "/_signed-in/projects/$project/experiments/$experiment/settings",
 )({
   staticData: { crumb: msg`Settings` },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(flagChoicesQuery(project)),
+      read(unitTypesQuery(project)),
+      read(projectMembersQuery(project)),
+    ]),
   component: ExperimentSettings,
 });
 

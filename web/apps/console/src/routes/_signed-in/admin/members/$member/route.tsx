@@ -17,6 +17,7 @@ import { TabLinks } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/errors";
 import { memberName } from "@/lib/members";
 import { memberQuery, meQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import type { Member } from "@flagnetic/api";
 
 /**
@@ -27,6 +28,8 @@ import type { Member } from "@flagnetic/api";
  */
 export const Route = createFileRoute("/_signed-in/admin/members/$member")({
   staticData: { crumb: msg`Member` },
+  loader: ({ context, params: { member } }) =>
+    readAhead(context, (read) => [read(memberQuery(member))]),
   component: MemberLayout,
 });
 

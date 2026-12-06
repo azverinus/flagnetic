@@ -14,9 +14,11 @@ import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
 import { projectsQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/projects")({
   staticData: { crumb: msg`Projects` },
+  loader: ({ context }) => readAhead(context, (read) => [read(projectsQuery)]),
   component: InstanceProjects,
 });
 

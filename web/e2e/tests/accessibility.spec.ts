@@ -31,14 +31,16 @@ import {
   overlappingControls,
   sidewaysOverflow,
 } from "../support/layout";
+import { answerAsOverANetwork, follow, unsteadiness } from "../support/steadiness";
 
 /**
  * The accessibility sweep: axe on every routed screen in light and dark
  * with no serious or critical violation, no screen scrolling sideways from
  * 390 px up, no control covered by another at any width from 390 px up,
  * fields side by side that line up, and content that stops at 1600 px on a
- * wide screen. The dialogs that create something are opened and checked
- * too, since no address leads to most of them. It runs over a
+ * wide screen. Every screen opens whole, without placeholders and without
+ * moving once painted. The dialogs that create something are opened and
+ * checked too, since no address leads to most of them. It runs over a
  * stress seed: long names and keys, many environments and tags, a long
  * webhook URL and a long change request title. Each screen is checked
  * softly, so one run lists every failure instead of the first.
@@ -593,6 +595,65 @@ test.describe("accessibility", () => {
       }
     });
   }
+
+  test("every screen opens whole, without placeholders or jumps", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await signIn(page);
+    await answerAsOverANetwork(page);
+    for (const route of signedIn) {
+      await test.step(route.name, async () => {
+        const path = route.path(seeded);
+        // From another screen of the same project or of none, which reads
+        // little, so the screen's own reads are the ones it waits for. It
+        // shares no crumb with the screen: one that makes room for the next
+        // crumb is the breadcrumb at work, not a jump.
+        const exchange = `/projects/${seeded.project}/import-export`;
+        const start = path.startsWith(exchange)
+          ? `/projects/${seeded.project}/settings`
+          : path.startsWith("/projects/")
+            ? exchange
+            : "/settings/profile";
+        await page.goto(path === start ? "/" : start);
+        await settled(page);
+        await page.waitForLoadState("networkidle");
+        const found = await unsteadiness(
+          page,
+          () => follow(page, path),
+          async () => {
+            await page.waitForTimeout(150);
+            await settled(page);
+            await page.waitForLoadState("networkidle");
+            await page.waitForTimeout(400);
+          },
+        );
+        expect.soft(found, route.name).toEqual([]);
+      });
+    }
+  });
+
+  test("every create dialog opens whole, without placeholders or jumps", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await signIn(page);
+    await answerAsOverANetwork(page);
+    for (const { path, button } of dialogs) {
+      const name = `${button} on ${path(seeded)}`;
+      await test.step(name, async () => {
+        await page.goto(path(seeded));
+        await settled(page);
+        const opener = page.getByRole("button", { name: button, exact: true }).first();
+        const found = await unsteadiness(
+          page,
+          () => opener.click(),
+          async () => {
+            await expect(page.getByRole("dialog")).toBeVisible();
+            await page.waitForTimeout(600);
+            await settled(page);
+          },
+        );
+        expect.soft(found, name).toEqual([]);
+      });
+    }
+  });
 
   test("content stops at 1600 px on a 1920 px screen", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });

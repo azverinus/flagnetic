@@ -3,7 +3,8 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { InvitationAcceptance } from "@/components/invitation-acceptance";
 import { SignedOutLayout } from "@/components/signed-out-layout";
-import { meQuery } from "@/lib/queries";
+import { meQuery, invitationQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { announceSessionChange } from "@/lib/signed-in";
 
 /**
@@ -11,6 +12,8 @@ import { announceSessionChange } from "@/lib/signed-in";
  * in: the invited person sets their first password and is signed in.
  */
 export const Route = createFileRoute("/invitations/$secret")({
+  loader: ({ context, params: { secret } }) =>
+    readAhead(context, (read) => [read(invitationQuery(secret))]),
   component: InvitationPage,
 });
 

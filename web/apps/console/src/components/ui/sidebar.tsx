@@ -188,6 +188,7 @@ export function SidebarTrigger() {
       <Button
         variant="ghost"
         size="icon"
+        className="shrink-0"
         aria-label={t`Open the sidebar`}
         aria-expanded={drawerOpen}
         onClick={() => setDrawerOpen(true)}
@@ -200,6 +201,7 @@ export function SidebarTrigger() {
     <Button
       variant="ghost"
       size="icon"
+      className="shrink-0"
       aria-label={collapsed ? t`Expand the sidebar` : t`Collapse the sidebar`}
       aria-expanded={!collapsed}
       onClick={toggleCollapsed}

@@ -10,9 +10,15 @@ import { Button } from "@/components/ui/button";
 import { DangerZone, DangerZoneRow } from "@/components/ui/danger-zone";
 import { protectedWhereOn } from "@/lib/environments";
 import { useFlagPage } from "@/lib/flag-page";
-import { environmentsQuery } from "@/lib/queries";
+import { environmentsQuery, projectMembersQuery } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/settings")({
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      read(environmentsQuery(project)),
+      read(projectMembersQuery(project)),
+    ]),
   component: FlagSettings,
 });
 

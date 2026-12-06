@@ -22,11 +22,23 @@ import {
   flagExperimentsQuery,
   segmentsQuery,
   unitTypesQuery,
+  flagWaitingQuery,
 } from "@/lib/queries";
+import { readAhead } from "@/lib/read-ahead";
 import { useEnvironmentInAddress } from "@/lib/use-environment-in-address";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag/targeting")({
   validateSearch: validateFlagTargetingSearch,
+  loader: ({ context, params: { project, flag } }) =>
+    readAhead(context, (read) => [
+      read(environmentsQuery(project)),
+      read(unitTypesQuery(project)),
+      read(attributesQuery(project)),
+      read(segmentsQuery(project)),
+      read(flagChoicesQuery(project)),
+      read(flagExperimentsQuery(project, flag)),
+      read(flagWaitingQuery(project, flag)),
+    ]),
   component: FlagTargeting,
 });
 

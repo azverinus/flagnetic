@@ -10,7 +10,8 @@ import { ProjectTokenList } from "@/components/project-token-list";
 import { QueryError } from "@/components/query-error";
 import { AccessContext } from "@/lib/access";
 import { tokenPolicy } from "@/lib/personal-tokens";
-import { meQuery } from "@/lib/queries";
+import { meQuery, projectMeQuery, projectTokensQuery } from "@/lib/queries";
+import { readAhead, readKnownMembers } from "@/lib/read-ahead";
 import { useKnownMembers } from "@/lib/use-known-members";
 import { projectSettingsArea } from "@/components/area-screens";
 
@@ -19,6 +20,13 @@ export const Route = createFileRoute("/_signed-in/projects/$project/tokens")({
     crumb: msg`Project tokens`,
     area: projectSettingsArea,
   },
+  loader: ({ context, params: { project } }) =>
+    readAhead(context, (read) => [
+      ...readKnownMembers(read, project, context.member),
+      read(projectMeQuery(project)).then(({ permissions }) =>
+        permissions.includes("project_token.manage") ? read(projectTokensQuery(project)) : [],
+      ),
+    ]),
   component: ProjectTokens,
 });
 
