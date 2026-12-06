@@ -66,6 +66,29 @@ describe("a dialog", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("starts on the first control to fill, not on the close button", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Opener />);
+
+    await user.click(screen.getByRole("button", { name: "Open" }));
+
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+  });
+
+  it("passes over a read-only control and starts on the chosen option of a group", () => {
+    renderWithProviders(
+      <Dialog open onOpenChange={() => undefined} title="New provider">
+        <input aria-label="Key" readOnly value="acme" />
+        <fieldset>
+          <input type="radio" name="kind" aria-label="OIDC" />
+          <input type="radio" name="kind" aria-label="SAML" defaultChecked />
+        </fieldset>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole("radio", { name: "SAML" })).toHaveFocus();
+  });
+
   it("pins its actions to its very bottom while the body scrolls", () => {
     renderWithProviders(
       <Dialog open onOpenChange={() => undefined} title="New flag">

@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { overlayClassName } from "@/components/ui/overlay";
 import { cn } from "@/lib/cn";
 import {
   rememberSidebarCollapsed,
@@ -125,7 +126,7 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
     return (
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
+          <DialogPrimitive.Overlay className={overlayClassName} />
           <DialogPrimitive.Content
             {...focus}
             aria-describedby={undefined}

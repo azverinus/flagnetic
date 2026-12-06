@@ -121,7 +121,7 @@ export function ExperimentAssignmentLookup({
           />
         </Field>
         {/* Level with the input, below its label, whether or not an error follows it. */}
-        <Button type="submit" variant="outline" className="mt-7">
+        <Button type="submit" variant="outline" className="mt-6">
           <Trans>Look up</Trans>
         </Button>
       </form>

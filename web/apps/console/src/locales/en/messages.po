@@ -9233,10 +9233,6 @@ msgstr "Subscription"
 msgid "Succeeded"
 msgstr "Succeeded"
 
-#: src/components/mail-settings.tsx
-msgid "Such as smtp.example.com"
-msgstr "Such as smtp.example.com"
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Summary"
 msgstr "Summary"
@@ -11447,6 +11443,10 @@ msgstr "Webhook subscription updated"
 #: src/routes/_signed-in/projects/$project/webhooks/route.tsx
 msgid "Webhooks"
 msgstr "Webhooks"
+
+#: src/components/weights-input.tsx
+msgid "Weight (%)"
+msgstr "Weight (%)"
 
 #: src/components/weights-input.tsx
 msgid "Weight of variation {n} (%)"

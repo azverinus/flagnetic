@@ -111,11 +111,12 @@ export function WeightsInput({
                   ))}
                 </Select>
               </Field>
-              <Field
-                label={<Trans>Weight of variation {n} (%)</Trans>}
-                error={issueAt(index, "weight")}
-              >
+              <Field label={<Trans>Weight (%)</Trans>} error={issueAt(index, "weight")}>
                 <Input
+                  // The whole name wraps in this narrow column and would push the
+                  // input below the variation's, so only assistive technology
+                  // is told which variation the weight is of.
+                  aria-label={t`Weight of variation ${n} (%)`}
                   autoComplete="off"
                   inputMode="decimal"
                   className="font-mono"
@@ -128,7 +129,7 @@ export function WeightsInput({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="mt-7"
+                className="mt-6"
                 aria-label={t`Remove variation ${n}`}
                 disabled={disabled}
                 onClick={() => onChange(rows.filter((_, at) => at !== index))}

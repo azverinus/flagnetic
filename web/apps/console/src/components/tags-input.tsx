@@ -80,7 +80,7 @@ export function TagsInput({ value, onChange, onBlur, disabled, ...input }: TagsI
         {...input}
         autoComplete="off"
         disabled={disabled}
-        className="h-7 min-w-24 flex-1 rounded-sm bg-transparent px-1 text-sm"
+        className="h-6.5 min-w-24 flex-1 rounded-sm bg-transparent px-1 text-sm"
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={onKeyDown}

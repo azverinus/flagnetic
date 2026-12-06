@@ -9233,10 +9233,6 @@ msgstr "Подписка"
 msgid "Succeeded"
 msgstr "Доставлена"
 
-#: src/components/mail-settings.tsx
-msgid "Such as smtp.example.com"
-msgstr "Например, smtp.example.com"
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Summary"
 msgstr "Сводка"
@@ -11447,6 +11443,10 @@ msgstr "Подписка на вебхук изменена"
 #: src/routes/_signed-in/projects/$project/webhooks/route.tsx
 msgid "Webhooks"
 msgstr "Вебхуки"
+
+#: src/components/weights-input.tsx
+msgid "Weight (%)"
+msgstr "Вес (%)"
 
 #: src/components/weights-input.tsx
 msgid "Weight of variation {n} (%)"

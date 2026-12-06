@@ -282,7 +282,7 @@ Type is Geist and Geist Mono, bundled by the build (no request leaves the instan
 ## Copy
 
 - Every string a member reads is a Lingui message with its `ru-RU` translation, in the same change.
-- A hint is one sentence of at most 120 characters. Longer content that matters goes under a `Details` disclosure; a hint that restates its label is deleted.
+- A hint is one sentence of at most 120 characters. It stands under its control, never between the label and the control, so that fields side by side line up. Longer content that matters goes under a `Details` disclosure; a hint that restates its label is deleted.
 - A page description appears only where it adds to the title.
 - Sentence case everywhere. No uppercase styling.
 - An empty list shows its create action in the empty state only.

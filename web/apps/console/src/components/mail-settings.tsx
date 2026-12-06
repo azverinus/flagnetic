@@ -253,7 +253,6 @@ function MailSettingsForm({
             <div className="grid gap-4 lg:grid-cols-[1fr_7.5rem_1fr]">
               <Field
                 label={<Trans>Host</Trans>}
-                hint={<Trans>Such as smtp.example.com</Trans>}
                 error={errors.host?.message}
                 refusal={refusal}
                 pointer={pointerOf.host}

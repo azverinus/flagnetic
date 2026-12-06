@@ -233,9 +233,6 @@ function CreateFlagForm({ project, onCancel }: { project: string; onCancel: () =
             <span aria-hidden className="text-sm leading-none font-medium">
               <Trans>Type</Trans>
             </span>
-            <p className="text-sm text-muted-foreground">
-              <Trans>The type of every value the flag serves; it never changes</Trans>
-            </p>
             <SegmentedControl
               label={t`Type`}
               options={flagTypes.map((option) => ({
@@ -248,6 +245,9 @@ function CreateFlagForm({ project, onCancel }: { project: string; onCancel: () =
                 if (chosen.success) field.onChange(chosen.data);
               }}
             />
+            <p className="text-sm text-muted-foreground">
+              <Trans>The type of every value the flag serves; it never changes</Trans>
+            </p>
             {typeError ? <p className="text-sm text-destructive">{typeError}</p> : null}
           </div>
         )}

@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 
 /**
  * Layout checks of the accessibility sweep, run in the page: nothing scrolls
- * sideways, no control sits under another, and a wide screen's content stops
- * at the page's cap.
+ * sideways, no control sits under another, fields side by side line up, and
+ * a wide screen's content stops at the page's cap.
  */
 
 /** How far the page is wider than the window, in pixels; zero or less when it is not. */
@@ -107,6 +107,44 @@ export async function overlappingControls(page: Page): Promise<string[]> {
       }
       failures.push(`${describe(el)} is covered by ${describe(hit)}`);
     }
+    return failures;
+  });
+}
+
+/**
+ * The fields side by side whose controls do not start on one line: labels
+ * at one height in one row, with a control under each, must have their
+ * controls at one height too. A control beside its label, such as a switch,
+ * is not part of such a row. A few pixels are let through, since the input
+ * of a composed control, such as one for tags, sits inside its border; a
+ * line of text between a label and its control is 20. One line each, naming
+ * the two fields.
+ */
+export async function misalignedFields(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    type Labelled = { name: string; row: Element; top: number; control: number };
+    const fields: Labelled[] = [];
+    for (const label of document.querySelectorAll("label")) {
+      const { control } = label;
+      const row = label.parentElement?.parentElement;
+      if (!control || !row || label.contains(control)) continue;
+      if (!label.checkVisibility() || !control.checkVisibility()) continue;
+      if (label.closest('[inert], [aria-hidden="true"]')) continue;
+      const at = label.getBoundingClientRect();
+      const box = control.getBoundingClientRect();
+      if (box.top < at.bottom) continue;
+      const name = (label.textContent ?? "").trim();
+      fields.push({ name, row, top: at.top, control: box.top });
+    }
+    const failures: string[] = [];
+    fields.forEach((field, index) => {
+      const beside = fields
+        .slice(0, index)
+        .find((other) => other.row === field.row && Math.abs(other.top - field.top) <= 1);
+      if (!beside) return;
+      const apart = Math.round(Math.abs(beside.control - field.control));
+      if (apart > 8) failures.push(`"${beside.name}" and "${field.name}" are ${apart}px apart`);
+    });
     return failures;
   });
 }
