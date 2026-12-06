@@ -23,7 +23,7 @@ func (e env) createKeycloak(t *testing.T, kc *testkit.Keycloak, change func(*man
 func (e env) createSAMLAt(t *testing.T, metadataURL string, change func(*management.AuthProviderCreate)) management.AuthProvider {
 	t.Helper()
 	body := management.AuthProviderCreate{
-		Slug: slug(), Kind: management.AuthProviderKindSaml, DisplayName: "Keycloak", Domains: []string{"saml.example.com"},
+		Slug: slug(), Kind: new(management.AuthProviderKindSaml), DisplayName: "Keycloak", Domains: &[]string{"saml.example.com"},
 		IdpMetadataUrl: &metadataURL, AutoProvision: ptr(true),
 	}
 	if change != nil {

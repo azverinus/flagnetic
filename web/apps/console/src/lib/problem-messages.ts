@@ -260,6 +260,20 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
             msg`The provider is still in use. Disable it instead: that stops its sign-ins and keeps its members, identities and grants.`,
           );
     }
+    case "provider_incomplete": {
+      const fields = missingFields(i18n, error);
+      return fields
+        ? i18n._(
+            msg({
+              message: `Fill in what the provider still lacks first: ${fields}.`,
+              comment:
+                "{fields} is a list of field labels of the auth provider's form, joined as the language joins a list.",
+            }),
+          )
+        : i18n._(msg`Fill in what the provider still lacks first.`);
+    }
+    case "preset_fixed":
+      return i18n._(msg`The provider's preset fixes some of these fields. Leave them as they are.`);
     case "provider_identities_linked":
       return i18n._(
         msg`Members have identities linked at this provider. Changing its issuer or entity ID could let another person sign in as one of them. Unlink those identities first, or create a new provider.`,
@@ -358,6 +372,33 @@ export function referenceNames(i18n: I18n, error: ApiError): string[] {
 function referenceList(i18n: I18n, error: ApiError): string | undefined {
   const named = referenceNames(i18n, error);
   if (named.length === 0) return undefined;
+  return new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(named);
+}
+
+/**
+ * The fields a `provider_incomplete` refusal says the provider lacks, by the
+ * labels its form gives them and joined as the member's language joins a
+ * list; a field this console does not know is shown as it came.
+ */
+function missingFields(i18n: I18n, error: ApiError): string | undefined {
+  const missing = error.problem.missing;
+  if (!Array.isArray(missing) || missing.length === 0) return undefined;
+  const named = missing.map((field) => {
+    switch (field) {
+      case "issuer":
+        return i18n._(msg`Issuer`);
+      case "client_id":
+        return i18n._(msg`Client ID`);
+      case "client_secret":
+        return i18n._(msg`Client secret`);
+      case "idp_metadata":
+        return i18n._(msg`Metadata`);
+      case "domains":
+        return i18n._(msg`Domains`);
+      default:
+        return String(field);
+    }
+  });
   return new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(named);
 }
 
@@ -649,6 +690,12 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
       return i18n._(msg`The metadata holds no signing certificate to check responses with.`);
     case "unknown_name_id_format":
       return i18n._(msg`Choose one of the offered name identifier formats.`);
+    case "unknown_icon":
+      return i18n._(msg`Choose one of the offered icons.`);
+    case "unsupported_preset":
+      return i18n._(msg`Choose one of the offered presets.`);
+    case "preset_fixed":
+      return i18n._(msg`The provider's preset fixes this field, so it cannot be changed.`);
     case "invalid_client_id":
       return i18n._(msg`Enter a client ID of 1 to 512 characters.`);
     case "invalid_client_secret":

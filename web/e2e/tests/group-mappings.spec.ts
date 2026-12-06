@@ -211,7 +211,8 @@ test.describe("group mappings and where grants come from", () => {
     await expect(mappings(page).getByRole("status")).toHaveText("Granted 0, removed 1.");
 
     await page.goto(`/projects/${project}/members`);
-    await expect(page.getByText("Nobody holds a role in this project yet.")).toBeVisible();
+    await expect(memberRow(page, admin.email)).toBeVisible();
+    await expect(memberRow(page, dexUsers.vera.name)).toHaveCount(0);
   });
 
   test.afterAll(async () => {

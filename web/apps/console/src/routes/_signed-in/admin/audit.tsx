@@ -11,6 +11,7 @@ import { AuditLog } from "@/components/audit-log";
 import { DownloadAudit } from "@/components/download-audit";
 import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { validateAuditSearch } from "@/lib/audit";
 import { projectsQuery } from "@/lib/queries";
 
@@ -93,6 +94,7 @@ function InstanceAuditEntryLink({
   const projectKey = entry.project_id ? projectKeys?.get(entry.project_id) : undefined;
   return (
     <Link
+      {...opensRow}
       to="/admin/audit/$entry"
       params={{ entry: entry.id }}
       search={(current: Record<string, unknown>) => ({

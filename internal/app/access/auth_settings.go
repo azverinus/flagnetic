@@ -64,19 +64,20 @@ func (h *GetAuthSettings) Handle(ctx context.Context) (access.AuthSettings, erro
 }
 
 // EnforcementProvider is an auth provider as enforcing a domain to it asks:
-// whether it is enabled and the domains it vouches for.
+// whether it is enabled and vouches for the domain.
 type EnforcementProvider struct {
 	Enabled bool
-	// Domains are the email domains the provider vouches for, lowercase.
-	Domains []string
+	// Vouches is whether the domain is one of the provider's, named by itself
+	// or covered by a mask.
+	Vouches bool
 }
 
 // EnforcementProviders is what the access context asks of the identity
 // context about the auth providers enforced domains name.
 type EnforcementProviders interface {
-	// EnforcementProvider returns the provider with the slug; false when
-	// none has it.
-	EnforcementProvider(ctx context.Context, slug string) (EnforcementProvider, bool, error)
+	// EnforcementProvider returns the provider with the slug as enforcing
+	// domain to it asks; false when none has the slug.
+	EnforcementProvider(ctx context.Context, slug, domain string) (EnforcementProvider, bool, error)
 }
 
 // UpdateAuthSettings replaces the auth settings.
@@ -195,7 +196,7 @@ func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []acces
 	var vs []apperrors.Violation
 	for i, d := range domains {
 		at := "/sso_enforced_domains/" + strconv.Itoa(i)
-		p, found, err := h.d.Providers.EnforcementProvider(ctx, d.Provider)
+		p, found, err := h.d.Providers.EnforcementProvider(ctx, d.Provider, d.Domain)
 		switch {
 		case err != nil:
 			return err
@@ -204,7 +205,7 @@ func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []acces
 		case !p.Enabled:
 			vs = append(vs, apperrors.Violation{Pointer: at + "/provider", Code: "provider_disabled",
 				Detail: "the auth provider is disabled; enable it first"})
-		case !slices.Contains(p.Domains, d.Domain):
+		case !p.Vouches:
 			vs = append(vs, apperrors.Violation{Pointer: at + "/domain", Code: "not_provider_domain",
 				Detail: "the auth provider does not vouch for this domain; add it to the provider's domains first"})
 		}

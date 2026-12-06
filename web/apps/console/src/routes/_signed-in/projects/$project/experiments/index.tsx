@@ -23,6 +23,7 @@ import {
 import { ListFooter } from "@/components/ui/list-footer";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -399,6 +400,7 @@ function ExperimentsTable({
         cell: ({ row }) => (
           <span className="flex min-w-0 flex-col">
             <Link
+              {...opensRow}
               to="/projects/$project/experiments/$experiment/overview"
               params={{ project, experiment: row.original.key }}
               className="truncate font-medium underline-offset-4 hover:underline"

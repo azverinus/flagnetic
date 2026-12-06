@@ -20,6 +20,33 @@ export const zSignInRequest = z.object({
 export const zAuthProviderKind = z.enum(["oidc", "saml"]);
 
 /**
+ * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
+ * absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
+ * scopes and claims.
+ *
+ */
+export const zAuthProviderPreset = z.enum(["google"]);
+
+/**
+ * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+ * `shield` for a SAML one.
+ *
+ */
+export const zAuthProviderIcon = z.enum([
+  "github",
+  "google",
+  "yandex",
+  "gitlab",
+  "microsoft",
+  "okta",
+  "keycloak",
+  "authentik",
+  "key",
+  "shield",
+  "building",
+]);
+
+/**
  * The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
  * the instance reads of a person. A SAML provider reads the email from the NameID when its format is
  * `emailAddress`, else from the attribute named here.
@@ -66,8 +93,13 @@ export const zAuthProvider = z.object({
   id: z.uuid(),
   slug: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
   kind: zAuthProviderKind,
+  preset: zAuthProviderPreset.optional(),
   display_name: z.string(),
+  icon: zAuthProviderIcon,
   enabled: z.boolean(),
+  enabled_at: z.iso.datetime().optional(),
+  complete: z.boolean(),
+  missing: z.array(z.string()),
   domains: z.array(z.string()),
   link_by_email: z.boolean(),
   auto_provision: z.boolean(),
@@ -90,6 +122,8 @@ export const zAuthProvider = z.object({
   metadata_url: z.string().optional(),
   sp_certificates: z.array(zSpCertificate).optional(),
   rotation_pending: z.boolean().optional(),
+  member_count: z.int(),
+  last_sign_in_at: z.iso.datetime().optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   version: z.coerce
@@ -132,17 +166,20 @@ export const zAuthProviderList = z.object({
 });
 
 /**
- * A provider of kind `oidc` is created from `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` from `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
+ * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
+ * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
+ * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
  * field of the other kind is refused 422.
  *
  */
 export const zAuthProviderCreate = z.object({
   slug: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
-  kind: zAuthProviderKind,
+  kind: zAuthProviderKind.optional(),
+  preset: zAuthProviderPreset.optional(),
   display_name: z.string(),
+  icon: zAuthProviderIcon.optional(),
   enabled: z.boolean().optional(),
-  domains: z.array(z.string()),
+  domains: z.array(z.string()).optional(),
   link_by_email: z.boolean().optional(),
   auto_provision: z.boolean().optional(),
   issuer: z.string().optional(),
@@ -160,6 +197,7 @@ export const zAuthProviderCreate = z.object({
  */
 export const zAuthProviderPatch = z.object({
   display_name: z.string().optional(),
+  icon: zAuthProviderIcon.optional(),
   domains: z.array(z.string()).optional(),
   link_by_email: z.boolean().optional(),
   auto_provision: z.boolean().optional(),
@@ -198,6 +236,7 @@ export const zAuthMethodProvider = z.object({
   slug: z.string(),
   display_name: z.string(),
   kind: zAuthProviderKind,
+  icon: zAuthProviderIcon,
 });
 
 export const zAuthMethods = z.object({
@@ -1064,6 +1103,7 @@ export const zProblem = z.object({
   references: z.array(zReference).optional(),
   provider: z.string().optional(),
   used_by: z.array(z.string()).optional(),
+  missing: z.array(z.string()).optional(),
   failure: z.string().optional(),
   failure_status: z.int().optional(),
   failure_code: z.string().optional(),
@@ -3080,17 +3120,20 @@ export const zProjectDocument = z.object({
 });
 
 /**
- * A provider of kind `oidc` is created from `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` from `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
+ * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
+ * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
+ * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
  * field of the other kind is refused 422.
  *
  */
 export const zAuthProviderCreateWritable = z.object({
   slug: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
-  kind: zAuthProviderKind,
+  kind: zAuthProviderKind.optional(),
+  preset: zAuthProviderPreset.optional(),
   display_name: z.string(),
+  icon: zAuthProviderIcon.optional(),
   enabled: z.boolean().optional(),
-  domains: z.array(z.string()),
+  domains: z.array(z.string()).optional(),
   link_by_email: z.boolean().optional(),
   auto_provision: z.boolean().optional(),
   issuer: z.string().optional(),
@@ -3110,6 +3153,7 @@ export const zAuthProviderCreateWritable = z.object({
  */
 export const zAuthProviderPatchWritable = z.object({
   display_name: z.string().optional(),
+  icon: zAuthProviderIcon.optional(),
   domains: z.array(z.string()).optional(),
   link_by_email: z.boolean().optional(),
   auto_provision: z.boolean().optional(),

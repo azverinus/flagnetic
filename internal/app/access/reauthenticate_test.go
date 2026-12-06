@@ -76,7 +76,7 @@ func TestAReauthenticationHeldWhileWhatItProvesChangesIsRefused(t *testing.T) {
 		}, "session_expired"},
 		"local login is switched off": {func(t *testing.T, _ testkit.Member, _ access.Session) {
 			t.Helper()
-			if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }, "corp.example"); err != nil {
+			if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }); err != nil {
 				t.Fatal(err)
 			}
 		}, "local_login_disabled"},

@@ -48,6 +48,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SwitchField } from "@/components/ui/switch-field";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { OneLine } from "@/components/ui/one-line";
+import { opensRow } from "@/components/ui/row-open";
 import { formatDay, formatNumber } from "@/i18n/format";
 import { useCan, useMissingPermissionReason } from "@/lib/access";
 import type { Permission } from "@/lib/access-names";
@@ -147,6 +148,7 @@ function Environments() {
                 </button>
               ) : null}
               <Link
+                {...opensRow}
                 to="/projects/$project/environments/$environment"
                 params={{ project, environment: row.original.key }}
                 title={row.original.name}

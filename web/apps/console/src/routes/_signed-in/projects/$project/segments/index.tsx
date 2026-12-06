@@ -18,6 +18,7 @@ import { FacetFilter, useSearchFacet, useSearchFacetsReset } from "@/components/
 import { ListFooter } from "@/components/ui/list-footer";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { formatNumber } from "@/i18n/format";
@@ -170,6 +171,7 @@ function SegmentsTable({
         cell: ({ row }) => (
           <span className="flex flex-col">
             <Link
+              {...opensRow}
               to="/projects/$project/segments/$segment/definition"
               params={{ project, segment: row.original.key }}
               className="font-medium underline-offset-4 hover:underline"

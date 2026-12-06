@@ -79,10 +79,12 @@ func (e *MetadataError) Error() string { return e.Detail }
 // SAML is what an auth provider of kind SAML is configured with.
 type SAML struct {
 	// MetadataURL is where the identity provider's metadata is fetched from,
-	// MetadataXML the document pasted in its place: exactly one is set.
+	// MetadataXML the document pasted in its place: exactly one is set, or
+	// neither on a draft that was given none yet.
 	MetadataURL string
 	MetadataXML string
-	// IdP is what the metadata said when it was last read, at RefreshedAt.
+	// IDP is what the metadata said when it was last read, at RefreshedAt;
+	// both are zero while there is none.
 	IDP         IDPMetadata
 	RefreshedAt time.Time
 	// SignRequests is whether AuthnRequests are signed with the instance's
@@ -105,9 +107,9 @@ type SAML struct {
 
 // SAMLInput is the SAML part of a provider's creation.
 type SAMLInput struct {
-	// MetadataURL or MetadataXML, exactly one.
-	MetadataURL  string
-	MetadataXML  string
+	// MetadataURL or MetadataXML, one of them or neither yet.
+	MetadataURL  *string
+	MetadataXML  *string
 	SignRequests bool
 	// NameIDFormat and the claim names left empty take their defaults.
 	NameIDFormat string
@@ -123,16 +125,62 @@ type SPKey struct {
 }
 
 // NewSAML returns the provider in names, of kind SAML, as its first version
-// made at now. in must have passed CheckProviderInput.
+// made at now. idp is what the metadata in gives says, zero when in gives none.
+// in must have passed CheckProviderInput.
 func NewSAML(providerID ProviderID, in ProviderInput, idp IDPMetadata, sp SPKey, now time.Time) Provider {
 	p := New(providerID, in, "", now)
 	p.OIDC = nil
 	p.SAML = &SAML{
-		MetadataURL: in.SAML.MetadataURL, MetadataXML: in.SAML.MetadataXML, IDP: idp, RefreshedAt: now,
+		MetadataURL: valueOf(in.SAML.MetadataURL), MetadataXML: valueOf(in.SAML.MetadataXML), IDP: idp,
 		SignRequests: in.SAML.SignRequests, NameIDFormat: in.SAML.NameIDFormat, Claims: in.SAML.Claims,
 		SPCertificate: sp.CertificatePEM, SealedSPKey: sp.SealedKey,
 	}
+	if in.SAML.HasMetadata() {
+		p.SAML.RefreshedAt = now
+	}
 	return p
+}
+
+// HasMetadata reports whether in says where the identity provider's metadata
+// comes from.
+func (in SAMLInput) HasMetadata() bool { return in.MetadataURL != nil || in.MetadataXML != nil }
+
+// checkSAMLInput returns in normalized with its defaults, noting each malformed
+// field, and the refusal of a metadata URL that is not https.
+func checkSAMLInput(v *violations, in SAMLInput) (SAMLInput, error) {
+	var schemeErr error
+	if in.HasMetadata() {
+		metadataURL, metadataXML := checkMetadataSource(v, valueOf(in.MetadataURL), valueOf(in.MetadataXML))
+		in.MetadataURL, in.MetadataXML = nonBlank(metadataURL), nonBlank(metadataXML)
+		schemeErr = checkMetadataScheme(metadataURL)
+	}
+	in.NameIDFormat = checkNameIDFormat(v, in.NameIDFormat)
+	in.Claims = checkClaims(v, withDefaultClaims(in.Claims))
+	return in, schemeErr
+}
+
+func nonBlank(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// change applies what change names of a SAML provider to s, noting each
+// malformed field, and returns the refusal of a metadata URL that is not
+// https.
+func (s *SAML) change(v *violations, change ProviderChange) error {
+	if change.MetadataChanged() {
+		s.MetadataURL, s.MetadataXML = checkMetadataSource(v, valueOf(change.IDPMetadataURL), valueOf(change.IDPMetadataXML))
+	}
+	if change.SignRequests != nil {
+		s.SignRequests = *change.SignRequests
+	}
+	if change.NameIDFormat != nil {
+		s.NameIDFormat = checkNameIDFormat(v, *change.NameIDFormat)
+	}
+	s.Claims = checkClaims(v, change.Claims.applied(s.Claims))
+	return checkMetadataScheme(s.MetadataURL)
 }
 
 // WithIDPMetadata returns p with what its identity provider's metadata says

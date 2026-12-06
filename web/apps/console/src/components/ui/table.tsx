@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import { type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+import { rowOpenProps } from "@/components/ui/row-open";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 
@@ -87,7 +88,8 @@ const loadingRows = 3;
  * the page; while loading it shows placeholder rows and says it is busy,
  * and without rows it shows what would be here. While it is wider than its
  * wrapper the wrapper takes the keyboard focus, named by the caption, so a
- * keyboard user can scroll rows that hold nothing focusable.
+ * keyboard user can scroll rows that hold nothing focusable. A row whose
+ * link or button carries `opensRow` opens from a click anywhere in it.
  */
 export function Table<T extends RowData>({
   columns,
@@ -207,8 +209,13 @@ export function Table<T extends RowData>({
               return (
                 <tr
                   key={row.id}
+                  {...rowOpenProps}
                   {...extra}
-                  className={cn("group/row border-b bg-card hover:bg-raised", extra.className)}
+                  className={cn(
+                    "group/row border-b bg-card hover:bg-raised",
+                    rowOpenProps.className,
+                    extra.className,
+                  )}
                 >
                   {row.getAllCells().map((cell, index) => (
                     <td key={cell.id} className={cn("h-11 px-3 py-2 align-middle", sticky(index))}>

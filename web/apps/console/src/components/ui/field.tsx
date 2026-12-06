@@ -16,11 +16,11 @@ type ControlProps = {
 
 export type FieldProps = {
   label: ReactNode;
-  /** A sentence under the label saying what the field takes. */
+  /** A sentence under the control saying what the field takes. */
   hint?: ReactNode;
   /**
    * What matters beyond the one-sentence hint, such as a command or a side
-   * effect: folded under the control, closed until opened.
+   * effect: folded under the hint, closed until opened.
    */
   details?: ReactNode;
   /** An error the form found itself, such as a required field left empty. */
@@ -42,8 +42,10 @@ function violationText(i18n: I18n, refusal: ApiError, pointer: string): string |
 }
 
 /**
- * One form field: the label above, then the hint, the control and the
- * error, at one spacing. The control is wired to all three, so a screen
+ * One form field: the label, the control, then the hint and the error, at
+ * one spacing. Nothing stands between the label and the control, so fields
+ * side by side keep their controls on one line whichever of them has a hint
+ * and however long it is. The control is wired to all three, so a screen
  * reader names it by the label and reads the hint and the error with it.
  */
 export function Field({
@@ -69,22 +71,22 @@ export function Field({
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <Label htmlFor={id}>{label}</Label>
-      {hint ? (
-        <p id={hintId} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
       {cloneElement(children, {
         id,
         "aria-describedby": describedBy || undefined,
         "aria-invalid": message ? true : undefined,
       })}
-      {details ? <Details>{details}</Details> : null}
+      {hint ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {message ? (
         <p id={errorId} className="text-sm text-destructive">
           {message}
         </p>
       ) : null}
+      {details ? <Details>{details}</Details> : null}
     </div>
   );
 }

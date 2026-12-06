@@ -8,6 +8,7 @@ import {
   grantOrigin,
   grantSourceLabel,
   invitationExpired,
+  listedMembers,
   madeBy,
   memberNames,
   ssoGrantRemovalReason,
@@ -34,6 +35,37 @@ describe("the members a role is granted to", () => {
 
   it("are the project's own members for anyone else", () => {
     expect(grantCandidates([projectMember], undefined).map((c) => c.id)).toEqual(["m2"]);
+  });
+});
+
+describe("the members a project's list shows", () => {
+  const admin = (id: string, email: string, status = "active") =>
+    ({ ...instanceMember(id, email), instance_admin: true, status }) as Member;
+
+  it("add the active instance admins without a grant, by email", () => {
+    const listed = listedMembers(
+      [projectMember],
+      [
+        admin("m3", "zoe@example.com"),
+        admin("m1", "ada@example.com"),
+        admin("m4", "bob@example.com", "deactivated"),
+        instanceMember("m5", "eve@example.com"),
+      ],
+    );
+    expect(listed.map((m) => [m.member, m.instance_admin])).toEqual([
+      ["m1", true],
+      ["m2", false],
+      ["m3", true],
+    ]);
+  });
+
+  it("name an instance admin holding a grant once", () => {
+    const listed = listedMembers([projectMember], [admin("m2", "linus@example.com")]);
+    expect(listed).toEqual([{ ...projectMember, instance_admin: true }]);
+  });
+
+  it("are the members holding a grant for anyone who cannot read the instance's", () => {
+    expect(listedMembers([projectMember])).toEqual([{ ...projectMember, instance_admin: false }]);
   });
 });
 

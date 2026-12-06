@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WeightsInput } from "@/components/weights-input";
+import { cn } from "@/lib/cn";
 import {
   evenWeights,
   type ExperimentField,
@@ -93,7 +94,8 @@ export function ExperimentFields({
   };
 
   return (
-    <div className="flex w-full measure-form flex-col gap-5">
+    // A page's form keeps to a readable width; a dialog has set its own.
+    <div className={cn("flex w-full flex-col gap-5", base && "measure-form")}>
       {reason ? (
         <p
           role="status"
@@ -117,6 +119,9 @@ export function ExperimentFields({
       >
         <Input
           autoComplete="off"
+          // The fields appear once the flags are read, after the dialog that
+          // creates an experiment has placed the focus.
+          autoFocus={base === undefined}
           className="font-mono"
           value={values.key}
           disabled={disabled || base !== undefined}
@@ -199,71 +204,77 @@ export function ExperimentFields({
           disabled={off("variations")}
         />
       )}
-      <Field
-        label={<Trans>Traffic allocation (%)</Trans>}
-        hint={
-          <Trans>
-            The share of units included in the experiment; the others get what the flag's other
-            rules serve
-          </Trans>
-        }
-        error={issue("traffic_allocation")}
-        refusal={refusal}
-        pointer="/traffic_allocation"
-        className="w-56"
-      >
-        <Input
-          autoComplete="off"
-          inputMode="decimal"
-          className="font-mono"
-          value={values.traffic_allocation}
-          disabled={off("traffic_allocation")}
-          onChange={(event) => set({ traffic_allocation: event.target.value })}
-        />
-      </Field>
-      <Field
-        label={<Trans>Expected end</Trans>}
-        hint={<Trans>The day the experiment is expected to have its answer</Trans>}
-        error={issue("expected_end_at")}
-        refusal={refusal}
-        pointer="/expected_end_at"
-        className="w-56"
-      >
-        <Input
-          type="date"
-          value={values.expected_end_at}
-          disabled={off("expected_end_at")}
-          onChange={(event) => set({ expected_end_at: event.target.value })}
-        />
-      </Field>
-      <Field
-        label={<Trans>Owner</Trans>}
-        hint={<Trans>The member accountable for the experiment</Trans>}
-        error={issue("owner")}
-        refusal={refusal}
-        pointer="/owner"
-      >
-        <Select
-          value={values.owner}
-          disabled={off("owner")}
-          onValueChange={(owner) => set({ owner })}
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <Field
+          label={<Trans>Traffic allocation (%)</Trans>}
+          hint={
+            <Trans>
+              The share of units included in the experiment; the others get what the flag's other
+              rules serve
+            </Trans>
+          }
+          error={issue("traffic_allocation")}
+          refusal={refusal}
+          pointer="/traffic_allocation"
         >
-          {owners.map((owner) => (
-            <SelectItem key={owner.value} value={owner.value}>
-              {owner.label}
-            </SelectItem>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        label={<Trans>Tags</Trans>}
-        hint={<Trans>Press Enter after each tag</Trans>}
-        error={issue("tags")}
-        refusal={refusal}
-        pointer="/tags"
-      >
-        <TagsInput value={values.tags} disabled={off("tags")} onChange={(tags) => set({ tags })} />
-      </Field>
+          <Input
+            autoComplete="off"
+            inputMode="decimal"
+            className="font-mono"
+            value={values.traffic_allocation}
+            disabled={off("traffic_allocation")}
+            onChange={(event) => set({ traffic_allocation: event.target.value })}
+          />
+        </Field>
+        <Field
+          label={<Trans>Expected end</Trans>}
+          hint={<Trans>The day the experiment is expected to have its answer</Trans>}
+          error={issue("expected_end_at")}
+          refusal={refusal}
+          pointer="/expected_end_at"
+        >
+          <Input
+            type="date"
+            value={values.expected_end_at}
+            disabled={off("expected_end_at")}
+            onChange={(event) => set({ expected_end_at: event.target.value })}
+          />
+        </Field>
+      </div>
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <Field
+          label={<Trans>Owner</Trans>}
+          hint={<Trans>The member accountable for the experiment</Trans>}
+          error={issue("owner")}
+          refusal={refusal}
+          pointer="/owner"
+        >
+          <Select
+            value={values.owner}
+            disabled={off("owner")}
+            onValueChange={(owner) => set({ owner })}
+          >
+            {owners.map((owner) => (
+              <SelectItem key={owner.value} value={owner.value}>
+                {owner.label}
+              </SelectItem>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label={<Trans>Tags</Trans>}
+          hint={<Trans>Press Enter after each tag</Trans>}
+          error={issue("tags")}
+          refusal={refusal}
+          pointer="/tags"
+        >
+          <TagsInput
+            value={values.tags}
+            disabled={off("tags")}
+            onChange={(tags) => set({ tags })}
+          />
+        </Field>
+      </div>
     </div>
   );
 }

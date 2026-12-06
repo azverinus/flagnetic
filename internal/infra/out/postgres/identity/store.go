@@ -36,7 +36,7 @@ const providerColumns = `id, slug, kind, display_name, enabled, domains, link_by
 	oidc_require_verified_email, saml_metadata_url, saml_metadata_xml, saml_idp_entity_id, saml_idp_sso_url,
 	saml_idp_certificates, saml_metadata_refreshed_at, saml_sign_requests, saml_name_id_format, saml_email_attribute,
 	saml_name_attribute, saml_groups_attribute, saml_sp_certificate, saml_sp_key_sealed, saml_sp_next_certificate,
-	saml_sp_next_key_sealed, created_at, updated_at, version`
+	saml_sp_next_key_sealed, preset, icon, enabled_at, created_at, updated_at, version`
 
 func scanProvider(row pgx.Row) (identity.Provider, error) {
 	var (
@@ -58,16 +58,31 @@ func scanProvider(row pgx.Row) (identity.Provider, error) {
 		samlGroups                *string
 		samlSPCert, samlSPKey     *string
 		samlNextCert, samlNextKey *string
+		preset, icon              *string
+		enabledAt                 *time.Time
 		createdAt, updatedAt      time.Time
 	)
 	if err := row.Scan(&pid, &p.Slug, &kind, &p.DisplayName, &p.Enabled, &p.Domains, &p.LinkByEmail, &p.AutoProvision,
 		&issuer, &clientID, &sealed, &scopes, &emailClaim, &nameClaim, &groupsClaim, &requireVerified, &samlURL, &samlXML,
 		&samlEntity, &samlSSO, &samlCerts, &samlRefreshed, &samlSign, &samlFormat, &samlEmail, &samlName, &samlGroups,
-		&samlSPCert, &samlSPKey, &samlNextCert, &samlNextKey, &createdAt, &updatedAt, &p.Version); err != nil {
+		&samlSPCert, &samlSPKey, &samlNextCert, &samlNextKey, &preset, &icon, &enabledAt, &createdAt, &updatedAt, &p.Version); err != nil {
 		return p, err
 	}
 	p.ID, p.Kind = id.FromBytes[identity.Provider](pid), identity.Kind(kind)
 	p.CreatedAt, p.UpdatedAt = createdAt.UTC(), updatedAt.UTC()
+	p.Preset, p.Icon = identity.Preset(deref(preset)), identity.Icon(deref(icon))
+	// While an upgrade rolls out, a replica of the previous release creates
+	// and enables providers without writing these columns, and disables one
+	// without clearing the time it was enabled.
+	if p.Icon == "" {
+		p.Icon = identity.DefaultIcon(p.Kind, p.Preset)
+	}
+	if p.Enabled {
+		p.EnabledAt = new(p.UpdatedAt)
+		if enabledAt != nil {
+			p.EnabledAt = new(enabledAt.UTC())
+		}
+	}
 	if p.Kind == identity.KindOIDC {
 		p.OIDC = &identity.OIDC{
 			Issuer: *issuer, ClientID: *clientID, SealedClientSecret: *sealed, Scopes: scopes,
@@ -173,7 +188,8 @@ func (s *Store) LockProvider(ctx context.Context, slug string) (identity.Provide
 }
 
 // oidcArgs are a provider's OIDC columns as query arguments, nulls for a
-// provider of another kind.
+// provider of another kind. What a draft lacks is stored empty, not null: a
+// replica of the previous release reads these columns as always set.
 func oidcArgs(p identity.Provider) []any {
 	o := p.OIDC
 	if o == nil {
@@ -184,13 +200,18 @@ func oidcArgs(p identity.Provider) []any {
 }
 
 // samlArgs are a provider's SAML columns as query arguments, nulls for a
-// provider of another kind.
+// provider of another kind. What a draft lacks of the identity provider is
+// stored empty, as oidcArgs does, the time it was read as the zero time.
 func samlArgs(p identity.Provider) []any {
 	c := p.SAML
 	if c == nil {
 		return make([]any, 15)
 	}
-	return []any{nonEmpty(c.MetadataURL), nonEmpty(c.MetadataXML), c.IDP.EntityID, c.IDP.SSOURL, c.IDP.Certificates, c.RefreshedAt,
+	certificates := c.IDP.Certificates
+	if certificates == nil {
+		certificates = []string{}
+	}
+	return []any{nonEmpty(c.MetadataURL), nonEmpty(c.MetadataXML), c.IDP.EntityID, c.IDP.SSOURL, certificates, c.RefreshedAt,
 		c.SignRequests, c.NameIDFormat, c.Claims.Email, c.Claims.Name, c.Claims.Groups, c.SPCertificate, c.SealedSPKey,
 		nonEmpty(c.NextSPCertificate), nonEmpty(c.NextSealedSPKey)}
 }
@@ -200,11 +221,11 @@ func (s *Store) CreateProvider(ctx context.Context, p identity.Provider) error {
 	args := append([]any{p.ID.Bytes(), p.Slug, string(p.Kind), p.DisplayName, p.Enabled, p.Domains, p.LinkByEmail,
 		p.AutoProvision}, oidcArgs(p)...)
 	args = append(args, samlArgs(p)...)
-	args = append(args, p.CreatedAt, p.UpdatedAt, p.Version)
+	args = append(args, nonEmpty(string(p.Preset)), string(p.Icon), p.EnabledAt, p.CreatedAt, p.UpdatedAt, p.Version)
 	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO auth_providers (`+providerColumns+`)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-		        $26, $27, $28, $29, $30, $31, $32, $33, $34)`, args...)
+		        $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37)`, args...)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "auth_providers_slug_key" {
 		return errSlugTaken.WithCause(err)
@@ -216,11 +237,13 @@ func (s *Store) CreateProvider(ctx context.Context, p identity.Provider) error {
 }
 
 // UpdateProvider stores what an edit changes of p: everything but its slug,
-// kind and enabled flag.
+// kind, preset and whether it is enabled. The time it was enabled is stored as
+// it was read: for a provider a replica of the previous release enabled that is
+// its update time, which the edit moves.
 func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 	args := append([]any{p.ID.Bytes(), p.DisplayName, p.Domains, p.LinkByEmail, p.AutoProvision}, oidcArgs(p)...)
 	args = append(args, samlArgs(p)...)
-	args = append(args, p.UpdatedAt, p.Version)
+	args = append(args, string(p.Icon), p.EnabledAt, p.UpdatedAt, p.Version)
 	_, err := s.db(ctx).Exec(ctx, `
 		UPDATE auth_providers
 		SET display_name = $2, domains = $3, link_by_email = $4, auto_provision = $5, oidc_issuer = $6,
@@ -230,7 +253,7 @@ func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 		    saml_idp_certificates = $18, saml_metadata_refreshed_at = $19, saml_sign_requests = $20,
 		    saml_name_id_format = $21, saml_email_attribute = $22, saml_name_attribute = $23,
 		    saml_groups_attribute = $24, saml_sp_certificate = $25, saml_sp_key_sealed = $26, saml_sp_next_certificate = $27,
-		    saml_sp_next_key_sealed = $28, updated_at = $29, version = $30
+		    saml_sp_next_key_sealed = $28, icon = $29, enabled_at = $30, updated_at = $31, version = $32
 		WHERE id = $1`, args...)
 	if err != nil {
 		return fmt.Errorf("updating an auth provider: %w", err)
@@ -238,10 +261,11 @@ func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 	return nil
 }
 
-// SetProviderEnabled stores p's enabled flag, update time and version.
+// SetProviderEnabled stores p's enabled flag, the time it was enabled, its
+// update time and its version.
 func (s *Store) SetProviderEnabled(ctx context.Context, p identity.Provider) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE auth_providers SET enabled = $2, updated_at = $3, version = $4 WHERE id = $1`,
-		p.ID.Bytes(), p.Enabled, p.UpdatedAt, p.Version)
+	_, err := s.db(ctx).Exec(ctx, `UPDATE auth_providers SET enabled = $2, enabled_at = $3, updated_at = $4, version = $5 WHERE id = $1`,
+		p.ID.Bytes(), p.Enabled, p.EnabledAt, p.UpdatedAt, p.Version)
 	if err != nil {
 		return fmt.Errorf("enabling or disabling an auth provider: %w", err)
 	}

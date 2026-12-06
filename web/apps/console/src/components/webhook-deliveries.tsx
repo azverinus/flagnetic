@@ -118,6 +118,7 @@ export function WebhookDeliveries({
           <RowAction
             label={t`Open the ${type} delivery`}
             icon={EyeIcon}
+            opens
             onClick={() => onSearch({ ...search, delivery: delivery.id })}
           />
           <RowAction

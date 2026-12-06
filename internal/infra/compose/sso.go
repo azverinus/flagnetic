@@ -193,7 +193,7 @@ type enforcementProviders struct{ store *pgidentity.Store }
 
 var _ appaccess.EnforcementProviders = enforcementProviders{}
 
-func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug string) (appaccess.EnforcementProvider, bool, error) {
+func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug, domain string) (appaccess.EnforcementProvider, bool, error) {
 	p, err := e.store.Provider(ctx, slug)
 	if errors.Is(err, appidentity.ErrNotFound) {
 		return appaccess.EnforcementProvider{}, false, nil
@@ -201,7 +201,7 @@ func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug stri
 	if err != nil {
 		return appaccess.EnforcementProvider{}, false, err
 	}
-	return appaccess.EnforcementProvider{Enabled: p.Enabled, Domains: p.Domains}, true, nil
+	return appaccess.EnforcementProvider{Enabled: p.Enabled, Vouches: p.VouchesForDomain(domain)}, true, nil
 }
 
 // providerSettings lets the identity context read what the auth settings,

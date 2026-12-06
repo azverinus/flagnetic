@@ -84,6 +84,51 @@ func (e AttributeType) Valid() bool {
 	}
 }
 
+// Defines values for AuthProviderIcon.
+const (
+	AuthProviderIconAuthentik AuthProviderIcon = "authentik"
+	AuthProviderIconBuilding  AuthProviderIcon = "building"
+	AuthProviderIconGithub    AuthProviderIcon = "github"
+	AuthProviderIconGitlab    AuthProviderIcon = "gitlab"
+	AuthProviderIconGoogle    AuthProviderIcon = "google"
+	AuthProviderIconKey       AuthProviderIcon = "key"
+	AuthProviderIconKeycloak  AuthProviderIcon = "keycloak"
+	AuthProviderIconMicrosoft AuthProviderIcon = "microsoft"
+	AuthProviderIconOkta      AuthProviderIcon = "okta"
+	AuthProviderIconShield    AuthProviderIcon = "shield"
+	AuthProviderIconYandex    AuthProviderIcon = "yandex"
+)
+
+// Valid indicates whether the value is a known member of the AuthProviderIcon enum.
+func (e AuthProviderIcon) Valid() bool {
+	switch e {
+	case AuthProviderIconAuthentik:
+		return true
+	case AuthProviderIconBuilding:
+		return true
+	case AuthProviderIconGithub:
+		return true
+	case AuthProviderIconGitlab:
+		return true
+	case AuthProviderIconGoogle:
+		return true
+	case AuthProviderIconKey:
+		return true
+	case AuthProviderIconKeycloak:
+		return true
+	case AuthProviderIconMicrosoft:
+		return true
+	case AuthProviderIconOkta:
+		return true
+	case AuthProviderIconShield:
+		return true
+	case AuthProviderIconYandex:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuthProviderKind.
 const (
 	AuthProviderKindOidc AuthProviderKind = "oidc"
@@ -96,6 +141,21 @@ func (e AuthProviderKind) Valid() bool {
 	case AuthProviderKindOidc:
 		return true
 	case AuthProviderKindSaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthProviderPreset.
+const (
+	AuthProviderPresetGoogle AuthProviderPreset = "google"
+)
+
+// Valid indicates whether the value is a known member of the AuthProviderPreset enum.
+func (e AuthProviderPreset) Valid() bool {
+	switch e {
+	case AuthProviderPresetGoogle:
 		return true
 	default:
 		return false
@@ -1448,6 +1508,10 @@ type AuditEntryList struct {
 type AuthMethodProvider struct {
 	DisplayName string `json:"display_name"`
 
+	// Icon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+	// `shield` for a SAML one.
+	Icon AuthProviderIcon `json:"icon"`
+
 	// Kind The protocol the provider speaks.
 	Kind AuthProviderKind `json:"kind"`
 	Slug string           `json:"slug"`
@@ -1480,29 +1544,43 @@ type AuthProvider struct {
 	// Claims The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
 	// the instance reads of a person. A SAML provider reads the email from the NameID when its format is
 	// `emailAddress`, else from the attribute named here.
-	Claims   *AuthProviderClaims `json:"claims,omitempty"`
-	ClientId *string             `json:"client_id,omitempty"`
+	Claims *AuthProviderClaims `json:"claims,omitempty"`
+
+	// ClientId OIDC only; absent on a draft that has none yet.
+	ClientId *string `json:"client_id,omitempty"`
 
 	// ClientSecretSet Whether a client secret is stored; the secret itself is never answered.
-	ClientSecretSet *bool     `json:"client_secret_set,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	ClientSecretSet *bool `json:"client_secret_set,omitempty"`
+
+	// Complete Whether nothing is missing, so the provider can be enabled. An enabled provider is always complete.
+	Complete  bool      `json:"complete"`
+	CreatedAt time.Time `json:"created_at"`
 
 	// DisplayName What the sign-in button says, 1 to 200 characters.
 	DisplayName string `json:"display_name"`
 
-	// Domains The email domains the provider vouches for, lowercase.
+	// Domains The email domains the provider vouches for, lowercase, each a domain or a mask such as `*.example.com`
+	// for every subdomain of `example.com`. Empty on a draft that names none yet.
 	Domains []string `json:"domains"`
 	Enabled bool     `json:"enabled"`
 
+	// EnabledAt When the provider was last enabled; absent while it is disabled.
+	EnabledAt *time.Time `json:"enabled_at,omitempty"`
+
 	// EntityId SAML only: the instance's entity ID for the provider, which is its metadata address; absent while
 	// the instance has no `FLAGNETIC_BASE_URL`.
-	EntityId *string            `json:"entity_id,omitempty"`
-	Id       openapi_types.UUID `json:"id"`
+	EntityId *string `json:"entity_id,omitempty"`
+
+	// Icon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+	// `shield` for a SAML one.
+	Icon AuthProviderIcon   `json:"icon"`
+	Id   openapi_types.UUID `json:"id"`
 
 	// IdpCertificates SAML only: the certificates the identity provider signs with, read from its metadata.
 	IdpCertificates *[]IdPCertificate `json:"idp_certificates,omitempty"`
 
-	// IdpEntityId SAML only, read from the identity provider's metadata.
+	// IdpEntityId SAML only, read from the identity provider's metadata; absent, as everything read from it, on a draft
+	// that has none yet.
 	IdpEntityId *string `json:"idp_entity_id,omitempty"`
 
 	// IdpMetadataRefreshedAt SAML only: when the identity provider's metadata was last read, at creation, on an edit of its source or by the daily refresh.
@@ -1515,20 +1593,36 @@ type AuthProvider struct {
 	// IdpSsoUrl SAML only: the identity provider's HTTP-Redirect single sign-on address, read from its metadata.
 	IdpSsoUrl *string `json:"idp_sso_url,omitempty"`
 
-	// Issuer The OIDC provider's issuer URL.
+	// Issuer The OIDC provider's issuer URL; absent on a draft that has none yet.
 	Issuer *string `json:"issuer,omitempty"`
 
 	// Kind The protocol the provider speaks.
 	Kind AuthProviderKind `json:"kind"`
 
+	// LastSignInAt When a member last signed in through an identity at the provider; absent when none has.
+	LastSignInAt *time.Time `json:"last_sign_in_at,omitempty"`
+
 	// LinkByEmail Whether a sign-in whose email is in `domains` is linked to the existing member with that email.
 	LinkByEmail bool `json:"link_by_email"`
+
+	// MemberCount How many members hold an identity at the provider.
+	MemberCount int `json:"member_count"`
 
 	// MetadataUrl SAML only: where the instance serves its metadata, to import into the identity provider.
 	MetadataUrl *string `json:"metadata_url,omitempty"`
 
+	// Missing What the provider needs before it can be enabled: `issuer`, `client_id` and `client_secret` (OIDC),
+	// `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
+	// complete.
+	Missing []string `json:"missing"`
+
 	// NameIdFormat The format of the subject identifier requested of a SAML identity provider.
 	NameIdFormat *SAMLNameIDFormat `json:"name_id_format,omitempty"`
+
+	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
+	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
+	// scopes and claims.
+	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RedirectUri OIDC only: the redirect URI to register at the identity provider, built from
 	// `FLAGNETIC_BASE_URL`; absent while the instance has none.
@@ -1575,8 +1669,9 @@ type AuthProviderClaimsPatch struct {
 	Name   *string `json:"name,omitempty"`
 }
 
-// AuthProviderCreate A provider of kind `oidc` is created from `issuer`, `client_id`, `client_secret` and its optional OIDC
-// fields; one of kind `saml` from `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
+// AuthProviderCreate `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
+// later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
+// fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
 // field of the other kind is refused 422.
 type AuthProviderCreate struct {
 	// AutoProvision Default false.
@@ -1587,12 +1682,18 @@ type AuthProviderCreate struct {
 	ClientId     *string                  `json:"client_id,omitempty"`
 	ClientSecret *string                  `json:"client_secret,omitempty"`
 	DisplayName  string                   `json:"display_name"`
-	Domains      []string                 `json:"domains"`
 
-	// Enabled Default true.
+	// Domains At least one when sent, each a domain or a mask such as `*.example.com`.
+	Domains *[]string `json:"domains,omitempty"`
+
+	// Enabled Default true for a complete provider, false for one that lacks something.
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// IdpMetadataUrl SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Exactly one of this and `idp_metadata_xml`.
+	// Icon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+	// `shield` for a SAML one.
+	Icon *AuthProviderIcon `json:"icon,omitempty"`
+
+	// IdpMetadataUrl SAML: where the identity provider's metadata is fetched from, `https` or `http` on a loopback address, at most 1 MiB. Not with `idp_metadata_xml`.
 	IdpMetadataUrl *string `json:"idp_metadata_url,omitempty"`
 
 	// IdpMetadataXml SAML: the identity provider's metadata, pasted, at most 1 MiB.
@@ -1602,13 +1703,18 @@ type AuthProviderCreate struct {
 	Issuer *string `json:"issuer,omitempty"`
 
 	// Kind The protocol the provider speaks.
-	Kind AuthProviderKind `json:"kind"`
+	Kind *AuthProviderKind `json:"kind,omitempty"`
 
 	// LinkByEmail Default false.
 	LinkByEmail *bool `json:"link_by_email,omitempty"`
 
 	// NameIdFormat The format of the subject identifier requested of a SAML identity provider.
 	NameIdFormat *SAMLNameIDFormat `json:"name_id_format,omitempty"`
+
+	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
+	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
+	// scopes and claims.
+	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RequireVerifiedEmail Default true.
 	RequireVerifiedEmail *bool `json:"require_verified_email,omitempty"`
@@ -1620,6 +1726,10 @@ type AuthProviderCreate struct {
 	SignRequests *bool  `json:"sign_requests,omitempty"`
 	Slug         string `json:"slug"`
 }
+
+// AuthProviderIcon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+// `shield` for a SAML one.
+type AuthProviderIcon string
 
 // AuthProviderKind The protocol the provider speaks.
 type AuthProviderKind string
@@ -1638,7 +1748,13 @@ type AuthProviderPatch struct {
 	ClientId     *string                  `json:"client_id,omitempty"`
 	ClientSecret *string                  `json:"client_secret,omitempty"`
 	DisplayName  *string                  `json:"display_name,omitempty"`
-	Domains      *[]string                `json:"domains,omitempty"`
+
+	// Domains At least one, each a domain or a mask such as `*.example.com`.
+	Domains *[]string `json:"domains,omitempty"`
+
+	// Icon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
+	// `shield` for a SAML one.
+	Icon *AuthProviderIcon `json:"icon,omitempty"`
 
 	// IdpMetadataUrl SAML: fetch the identity provider's metadata from here instead; the metadata is read again.
 	IdpMetadataUrl *string `json:"idp_metadata_url,omitempty"`
@@ -1654,6 +1770,11 @@ type AuthProviderPatch struct {
 	Scopes               *[]string         `json:"scopes,omitempty"`
 	SignRequests         *bool             `json:"sign_requests,omitempty"`
 }
+
+// AuthProviderPreset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
+// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
+// scopes and claims.
+type AuthProviderPreset string
 
 // AuthProviderTest What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
 // provider.
@@ -3802,6 +3923,9 @@ type Problem struct {
 	// FailureStatus The HTTP status the target answered, for `sink_not_ready`, when it answered.
 	FailureStatus *int `json:"failure_status,omitempty"`
 
+	// Missing The fields an auth provider lacks, for `provider_incomplete`, as its own `missing` names them.
+	Missing *[]string `json:"missing,omitempty"`
+
 	// Permission The permission the caller lacks, for `forbidden`, or the role's permission the caller lacks, for `role_not_allowed`.
 	Permission *string `json:"permission,omitempty"`
 
@@ -5171,7 +5295,7 @@ type SmtpSettingsUpdate struct {
 
 // SsoEnforcedDomain An email domain sent to one auth provider.
 type SsoEnforcedDomain struct {
-	// Domain The domain, such as `example.com`, stored lowercase; its subdomains are not included. It must be one of the provider's domains.
+	// Domain The domain, such as `example.com`, stored lowercase; its subdomains are not included, and it is never a mask. The provider must vouch for it, as one of the provider's domains or a subdomain one of its masks covers.
 	Domain string `json:"domain"`
 
 	// Provider The slug of the enabled auth provider its people sign in through.
@@ -8445,12 +8569,26 @@ type ClientInterface interface {
 
 	// CreateAuthProviderWithBody Add an auth provider
 	//
-	// Adds an identity provider members can sign in through. It vouches only
-	// for the email domains it names (`domains`, at least one, lowercased).
+	// Adds an identity provider members can sign in through. `kind` (or
+	// `preset`), `display_name` and `slug` are enough: a provider that lacks
+	// something is created as a disabled draft, whose `missing` names what it
+	// still needs, and is completed with `PATCH` and then enabled. A complete
+	// one is created enabled unless `enabled` is false. Asking for `enabled:
+	// true` while something is missing is 422 `provider_incomplete`, with the
+	// fields in `missing`. What is sent must be valid, on a draft too.
+	//
+	// A `preset` sets the kind and fixes the fields that are the same for
+	// everyone: for `google` the issuer, the scopes and the claims. Naming one
+	// of them is 422 `preset_fixed`, its violations naming each.
+	//
+	// The provider vouches only for the email domains it names (`domains`,
+	// lowercased), each a domain or a mask: `*.example.com` covers every
+	// subdomain of `example.com` and not `example.com` itself. The star is the
+	// whole leftmost label of a name with at least two more.
 	// The client secret is sealed and never read back. The answer carries the
 	// `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-	// (SAML) to register at the identity provider. A SAML provider's metadata
-	// is fetched or read now, and a key pair for the instance to present to it
+	// (SAML) to register at the identity provider. A SAML provider's metadata,
+	// when given, is fetched or read now, and a key pair for the instance to present to it
 	// is generated and sealed; metadata that cannot be used is 422
 	// `invalid_auth_provider` (violation `no_redirect_binding` when the
 	// identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -8467,12 +8605,26 @@ type ClientInterface interface {
 
 	// CreateAuthProvider Add an auth provider
 	//
-	// Adds an identity provider members can sign in through. It vouches only
-	// for the email domains it names (`domains`, at least one, lowercased).
+	// Adds an identity provider members can sign in through. `kind` (or
+	// `preset`), `display_name` and `slug` are enough: a provider that lacks
+	// something is created as a disabled draft, whose `missing` names what it
+	// still needs, and is completed with `PATCH` and then enabled. A complete
+	// one is created enabled unless `enabled` is false. Asking for `enabled:
+	// true` while something is missing is 422 `provider_incomplete`, with the
+	// fields in `missing`. What is sent must be valid, on a draft too.
+	//
+	// A `preset` sets the kind and fixes the fields that are the same for
+	// everyone: for `google` the issuer, the scopes and the claims. Naming one
+	// of them is 422 `preset_fixed`, its violations naming each.
+	//
+	// The provider vouches only for the email domains it names (`domains`,
+	// lowercased), each a domain or a mask: `*.example.com` covers every
+	// subdomain of `example.com` and not `example.com` itself. The star is the
+	// whole leftmost label of a name with at least two more.
 	// The client secret is sealed and never read back. The answer carries the
 	// `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-	// (SAML) to register at the identity provider. A SAML provider's metadata
-	// is fetched or read now, and a key pair for the instance to present to it
+	// (SAML) to register at the identity provider. A SAML provider's metadata,
+	// when given, is fetched or read now, and a key pair for the instance to present to it
 	// is generated and sealed; metadata that cannot be used is 422
 	// `invalid_auth_provider` (violation `no_redirect_binding` when the
 	// identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -8508,15 +8660,18 @@ type ClientInterface interface {
 
 	// UpdateAuthProviderWithBody Edit an auth provider
 	//
-	// Changes any property but `slug` and `kind`; each absent one is left as
-	// it is, a sent `client_secret` replaces the stored one, and a `claims`
+	// Changes any property but `slug`, `kind` and `preset`; each absent one is
+	// left as it is, and none is emptied, so a draft is completed in as many
+	// edits as it takes and a complete provider stays complete. Naming a field
+	// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 	// member names only the claims to rename. The stored client secret stays
 	// only for the `issuer` and `client_id` it was given for: an edit that
 	// changes either without sending `client_secret` is refused
 	// `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 	// is changed with `enable` and `disable`. Refused as a creation is, and
-	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-	// drops a domain enforced to the provider: lift the enforcement first.
+	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+	// domains no longer cover one enforced to the provider: lift the
+	// enforcement first.
 	// Changing the `issuer` of an OIDC provider, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
 	// identities linked at it is 409 `provider_identities_linked`: a subject
@@ -8532,15 +8687,18 @@ type ClientInterface interface {
 
 	// UpdateAuthProvider Edit an auth provider
 	//
-	// Changes any property but `slug` and `kind`; each absent one is left as
-	// it is, a sent `client_secret` replaces the stored one, and a `claims`
+	// Changes any property but `slug`, `kind` and `preset`; each absent one is
+	// left as it is, and none is emptied, so a draft is completed in as many
+	// edits as it takes and a complete provider stays complete. Naming a field
+	// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 	// member names only the claims to rename. The stored client secret stays
 	// only for the `issuer` and `client_id` it was given for: an edit that
 	// changes either without sending `client_secret` is refused
 	// `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 	// is changed with `enable` and `disable`. Refused as a creation is, and
-	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-	// drops a domain enforced to the provider: lift the enforcement first.
+	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+	// domains no longer cover one enforced to the provider: lift the
+	// enforcement first.
 	// Changing the `issuer` of an OIDC provider, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
 	// identities linked at it is 409 `provider_identities_linked`: a subject
@@ -8569,7 +8727,8 @@ type ClientInterface interface {
 	// EnableAuthProvider Enable an auth provider
 	//
 	// Offers the provider on the sign-in page. Refused 422
-	// `base_url_required` as a creation is. An enabled provider is answered
+	// `base_url_required` as a creation is, and 409 `provider_incomplete`,
+	// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
 	// as it is. Audited `auth_provider.enabled`.
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/enable (the `EnableAuthProvider` operationId).
@@ -8682,7 +8841,9 @@ type ClientInterface interface {
 	// enabled or not, and answers what it found. Refused 502
 	// `provider_unreachable` with the `failure` when the provider does not
 	// answer, answers anything but a document, names another issuer, or its
-	// metadata cannot be used. Nothing is stored.
+	// metadata cannot be used, and 409 `provider_incomplete`, with the
+	// fields in `missing`, for a draft that has no issuer or metadata yet.
+	// Nothing is stored.
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
 	TestAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12940,12 +13101,26 @@ func (c *Client) ListAuthProviders(ctx context.Context, reqEditors ...RequestEdi
 
 // CreateAuthProviderWithBody Add an auth provider
 //
-// Adds an identity provider members can sign in through. It vouches only
-// for the email domains it names (`domains`, at least one, lowercased).
+// Adds an identity provider members can sign in through. `kind` (or
+// `preset`), `display_name` and `slug` are enough: a provider that lacks
+// something is created as a disabled draft, whose `missing` names what it
+// still needs, and is completed with `PATCH` and then enabled. A complete
+// one is created enabled unless `enabled` is false. Asking for `enabled:
+// true` while something is missing is 422 `provider_incomplete`, with the
+// fields in `missing`. What is sent must be valid, on a draft too.
+//
+// A `preset` sets the kind and fixes the fields that are the same for
+// everyone: for `google` the issuer, the scopes and the claims. Naming one
+// of them is 422 `preset_fixed`, its violations naming each.
+//
+// The provider vouches only for the email domains it names (`domains`,
+// lowercased), each a domain or a mask: `*.example.com` covers every
+// subdomain of `example.com` and not `example.com` itself. The star is the
+// whole leftmost label of a name with at least two more.
 // The client secret is sealed and never read back. The answer carries the
 // `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-// (SAML) to register at the identity provider. A SAML provider's metadata
-// is fetched or read now, and a key pair for the instance to present to it
+// (SAML) to register at the identity provider. A SAML provider's metadata,
+// when given, is fetched or read now, and a key pair for the instance to present to it
 // is generated and sealed; metadata that cannot be used is 422
 // `invalid_auth_provider` (violation `no_redirect_binding` when the
 // identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -12972,12 +13147,26 @@ func (c *Client) CreateAuthProviderWithBody(ctx context.Context, contentType str
 
 // CreateAuthProvider Add an auth provider
 //
-// Adds an identity provider members can sign in through. It vouches only
-// for the email domains it names (`domains`, at least one, lowercased).
+// Adds an identity provider members can sign in through. `kind` (or
+// `preset`), `display_name` and `slug` are enough: a provider that lacks
+// something is created as a disabled draft, whose `missing` names what it
+// still needs, and is completed with `PATCH` and then enabled. A complete
+// one is created enabled unless `enabled` is false. Asking for `enabled:
+// true` while something is missing is 422 `provider_incomplete`, with the
+// fields in `missing`. What is sent must be valid, on a draft too.
+//
+// A `preset` sets the kind and fixes the fields that are the same for
+// everyone: for `google` the issuer, the scopes and the claims. Naming one
+// of them is 422 `preset_fixed`, its violations naming each.
+//
+// The provider vouches only for the email domains it names (`domains`,
+// lowercased), each a domain or a mask: `*.example.com` covers every
+// subdomain of `example.com` and not `example.com` itself. The star is the
+// whole leftmost label of a name with at least two more.
 // The client secret is sealed and never read back. The answer carries the
 // `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-// (SAML) to register at the identity provider. A SAML provider's metadata
-// is fetched or read now, and a key pair for the instance to present to it
+// (SAML) to register at the identity provider. A SAML provider's metadata,
+// when given, is fetched or read now, and a key pair for the instance to present to it
 // is generated and sealed; metadata that cannot be used is 422
 // `invalid_auth_provider` (violation `no_redirect_binding` when the
 // identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -13043,15 +13232,18 @@ func (c *Client) GetAuthProvider(ctx context.Context, provider AuthProviderSlug,
 
 // UpdateAuthProviderWithBody Edit an auth provider
 //
-// Changes any property but `slug` and `kind`; each absent one is left as
-// it is, a sent `client_secret` replaces the stored one, and a `claims`
+// Changes any property but `slug`, `kind` and `preset`; each absent one is
+// left as it is, and none is emptied, so a draft is completed in as many
+// edits as it takes and a complete provider stays complete. Naming a field
+// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 // member names only the claims to rename. The stored client secret stays
 // only for the `issuer` and `client_id` it was given for: an edit that
 // changes either without sending `client_secret` is refused
 // `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 // is changed with `enable` and `disable`. Refused as a creation is, and
-// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-// drops a domain enforced to the provider: lift the enforcement first.
+// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+// domains no longer cover one enforced to the provider: lift the
+// enforcement first.
 // Changing the `issuer` of an OIDC provider, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
 // identities linked at it is 409 `provider_identities_linked`: a subject
@@ -13077,15 +13269,18 @@ func (c *Client) UpdateAuthProviderWithBody(ctx context.Context, provider AuthPr
 
 // UpdateAuthProvider Edit an auth provider
 //
-// Changes any property but `slug` and `kind`; each absent one is left as
-// it is, a sent `client_secret` replaces the stored one, and a `claims`
+// Changes any property but `slug`, `kind` and `preset`; each absent one is
+// left as it is, and none is emptied, so a draft is completed in as many
+// edits as it takes and a complete provider stays complete. Naming a field
+// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 // member names only the claims to rename. The stored client secret stays
 // only for the `issuer` and `client_id` it was given for: an edit that
 // changes either without sending `client_secret` is refused
 // `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 // is changed with `enable` and `disable`. Refused as a creation is, and
-// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-// drops a domain enforced to the provider: lift the enforcement first.
+// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+// domains no longer cover one enforced to the provider: lift the
+// enforcement first.
 // Changing the `issuer` of an OIDC provider, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
 // identities linked at it is 409 `provider_identities_linked`: a subject
@@ -13134,7 +13329,8 @@ func (c *Client) DisableAuthProvider(ctx context.Context, provider AuthProviderS
 // EnableAuthProvider Enable an auth provider
 //
 // Offers the provider on the sign-in page. Refused 422
-// `base_url_required` as a creation is. An enabled provider is answered
+// `base_url_required` as a creation is, and 409 `provider_incomplete`,
+// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
 // as it is. Audited `auth_provider.enabled`.
 //
 // Corresponds with POST /instance/auth-providers/{provider}/enable (the `EnableAuthProvider` operationId).
@@ -13317,7 +13513,9 @@ func (c *Client) ListAuthProviderScimGroups(ctx context.Context, provider AuthPr
 // enabled or not, and answers what it found. Refused 502
 // `provider_unreachable` with the `failure` when the provider does not
 // answer, answers anything but a document, names another issuer, or its
-// metadata cannot be used. Nothing is stored.
+// metadata cannot be used, and 409 `provider_incomplete`, with the
+// fields in `missing`, for a draft that has no issuer or metadata yet.
+// Nothing is stored.
 //
 // Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
 func (c *Client) TestAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31033,12 +31231,26 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthProviderWithBodyWithResponse Add an auth provider
 	//
-	// Adds an identity provider members can sign in through. It vouches only
-	// for the email domains it names (`domains`, at least one, lowercased).
+	// Adds an identity provider members can sign in through. `kind` (or
+	// `preset`), `display_name` and `slug` are enough: a provider that lacks
+	// something is created as a disabled draft, whose `missing` names what it
+	// still needs, and is completed with `PATCH` and then enabled. A complete
+	// one is created enabled unless `enabled` is false. Asking for `enabled:
+	// true` while something is missing is 422 `provider_incomplete`, with the
+	// fields in `missing`. What is sent must be valid, on a draft too.
+	//
+	// A `preset` sets the kind and fixes the fields that are the same for
+	// everyone: for `google` the issuer, the scopes and the claims. Naming one
+	// of them is 422 `preset_fixed`, its violations naming each.
+	//
+	// The provider vouches only for the email domains it names (`domains`,
+	// lowercased), each a domain or a mask: `*.example.com` covers every
+	// subdomain of `example.com` and not `example.com` itself. The star is the
+	// whole leftmost label of a name with at least two more.
 	// The client secret is sealed and never read back. The answer carries the
 	// `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-	// (SAML) to register at the identity provider. A SAML provider's metadata
-	// is fetched or read now, and a key pair for the instance to present to it
+	// (SAML) to register at the identity provider. A SAML provider's metadata,
+	// when given, is fetched or read now, and a key pair for the instance to present to it
 	// is generated and sealed; metadata that cannot be used is 422
 	// `invalid_auth_provider` (violation `no_redirect_binding` when the
 	// identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -31055,12 +31267,26 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthProviderWithResponse Add an auth provider
 	//
-	// Adds an identity provider members can sign in through. It vouches only
-	// for the email domains it names (`domains`, at least one, lowercased).
+	// Adds an identity provider members can sign in through. `kind` (or
+	// `preset`), `display_name` and `slug` are enough: a provider that lacks
+	// something is created as a disabled draft, whose `missing` names what it
+	// still needs, and is completed with `PATCH` and then enabled. A complete
+	// one is created enabled unless `enabled` is false. Asking for `enabled:
+	// true` while something is missing is 422 `provider_incomplete`, with the
+	// fields in `missing`. What is sent must be valid, on a draft too.
+	//
+	// A `preset` sets the kind and fixes the fields that are the same for
+	// everyone: for `google` the issuer, the scopes and the claims. Naming one
+	// of them is 422 `preset_fixed`, its violations naming each.
+	//
+	// The provider vouches only for the email domains it names (`domains`,
+	// lowercased), each a domain or a mask: `*.example.com` covers every
+	// subdomain of `example.com` and not `example.com` itself. The star is the
+	// whole leftmost label of a name with at least two more.
 	// The client secret is sealed and never read back. The answer carries the
 	// `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-	// (SAML) to register at the identity provider. A SAML provider's metadata
-	// is fetched or read now, and a key pair for the instance to present to it
+	// (SAML) to register at the identity provider. A SAML provider's metadata,
+	// when given, is fetched or read now, and a key pair for the instance to present to it
 	// is generated and sealed; metadata that cannot be used is 422
 	// `invalid_auth_provider` (violation `no_redirect_binding` when the
 	// identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -31100,15 +31326,18 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthProviderWithBodyWithResponse Edit an auth provider
 	//
-	// Changes any property but `slug` and `kind`; each absent one is left as
-	// it is, a sent `client_secret` replaces the stored one, and a `claims`
+	// Changes any property but `slug`, `kind` and `preset`; each absent one is
+	// left as it is, and none is emptied, so a draft is completed in as many
+	// edits as it takes and a complete provider stays complete. Naming a field
+	// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 	// member names only the claims to rename. The stored client secret stays
 	// only for the `issuer` and `client_id` it was given for: an edit that
 	// changes either without sending `client_secret` is refused
 	// `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 	// is changed with `enable` and `disable`. Refused as a creation is, and
-	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-	// drops a domain enforced to the provider: lift the enforcement first.
+	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+	// domains no longer cover one enforced to the provider: lift the
+	// enforcement first.
 	// Changing the `issuer` of an OIDC provider, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
 	// identities linked at it is 409 `provider_identities_linked`: a subject
@@ -31124,15 +31353,18 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthProviderWithResponse Edit an auth provider
 	//
-	// Changes any property but `slug` and `kind`; each absent one is left as
-	// it is, a sent `client_secret` replaces the stored one, and a `claims`
+	// Changes any property but `slug`, `kind` and `preset`; each absent one is
+	// left as it is, and none is emptied, so a draft is completed in as many
+	// edits as it takes and a complete provider stays complete. Naming a field
+	// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 	// member names only the claims to rename. The stored client secret stays
 	// only for the `issuer` and `client_id` it was given for: an edit that
 	// changes either without sending `client_secret` is refused
 	// `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 	// is changed with `enable` and `disable`. Refused as a creation is, and
-	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-	// drops a domain enforced to the provider: lift the enforcement first.
+	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+	// domains no longer cover one enforced to the provider: lift the
+	// enforcement first.
 	// Changing the `issuer` of an OIDC provider, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
 	// identities linked at it is 409 `provider_identities_linked`: a subject
@@ -31163,7 +31395,8 @@ type ClientWithResponsesInterface interface {
 	// EnableAuthProviderWithResponse Enable an auth provider
 	//
 	// Offers the provider on the sign-in page. Refused 422
-	// `base_url_required` as a creation is. An enabled provider is answered
+	// `base_url_required` as a creation is, and 409 `provider_incomplete`,
+	// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
 	// as it is. Audited `auth_provider.enabled`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -31286,7 +31519,9 @@ type ClientWithResponsesInterface interface {
 	// enabled or not, and answers what it found. Refused 502
 	// `provider_unreachable` with the `failure` when the provider does not
 	// answer, answers anything but a document, names another issuer, or its
-	// metadata cannot be used. Nothing is stored.
+	// metadata cannot be used, and 409 `provider_incomplete`, with the
+	// fields in `missing`, for a draft that has no issuer or metadata yet.
+	// Nothing is stored.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -36734,6 +36969,8 @@ type EnableAuthProviderResponse struct {
 	ApplicationproblemJSON403 *Forbidden
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *Invalid
 	// Headers200 the parsed response headers for an HTTP 200 response
@@ -36760,6 +36997,11 @@ func (r EnableAuthProviderResponse) GetApplicationproblemJSON403() *Forbidden {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r EnableAuthProviderResponse) GetApplicationproblemJSON404() *NotFound {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r EnableAuthProviderResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
@@ -37241,6 +37483,8 @@ type TestAuthProviderResponse struct {
 	ApplicationproblemJSON403 *Forbidden
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON502 the response for an HTTP 502 `application/problem+json` response
 	ApplicationproblemJSON502 *BadGateway
 	// Headers401 the parsed response headers for an HTTP 401 response
@@ -37265,6 +37509,11 @@ func (r TestAuthProviderResponse) GetApplicationproblemJSON403() *Forbidden {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r TestAuthProviderResponse) GetApplicationproblemJSON404() *NotFound {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TestAuthProviderResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON502 returns the response for an HTTP 502 `application/problem+json` response
@@ -52848,12 +53097,26 @@ func (c *ClientWithResponses) ListAuthProvidersWithResponse(ctx context.Context,
 
 // CreateAuthProviderWithBodyWithResponse Add an auth provider
 //
-// Adds an identity provider members can sign in through. It vouches only
-// for the email domains it names (`domains`, at least one, lowercased).
+// Adds an identity provider members can sign in through. `kind` (or
+// `preset`), `display_name` and `slug` are enough: a provider that lacks
+// something is created as a disabled draft, whose `missing` names what it
+// still needs, and is completed with `PATCH` and then enabled. A complete
+// one is created enabled unless `enabled` is false. Asking for `enabled:
+// true` while something is missing is 422 `provider_incomplete`, with the
+// fields in `missing`. What is sent must be valid, on a draft too.
+//
+// A `preset` sets the kind and fixes the fields that are the same for
+// everyone: for `google` the issuer, the scopes and the claims. Naming one
+// of them is 422 `preset_fixed`, its violations naming each.
+//
+// The provider vouches only for the email domains it names (`domains`,
+// lowercased), each a domain or a mask: `*.example.com` covers every
+// subdomain of `example.com` and not `example.com` itself. The star is the
+// whole leftmost label of a name with at least two more.
 // The client secret is sealed and never read back. The answer carries the
 // `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-// (SAML) to register at the identity provider. A SAML provider's metadata
-// is fetched or read now, and a key pair for the instance to present to it
+// (SAML) to register at the identity provider. A SAML provider's metadata,
+// when given, is fetched or read now, and a key pair for the instance to present to it
 // is generated and sealed; metadata that cannot be used is 422
 // `invalid_auth_provider` (violation `no_redirect_binding` when the
 // identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -52876,12 +53139,26 @@ func (c *ClientWithResponses) CreateAuthProviderWithBodyWithResponse(ctx context
 
 // CreateAuthProviderWithResponse Add an auth provider
 //
-// Adds an identity provider members can sign in through. It vouches only
-// for the email domains it names (`domains`, at least one, lowercased).
+// Adds an identity provider members can sign in through. `kind` (or
+// `preset`), `display_name` and `slug` are enough: a provider that lacks
+// something is created as a disabled draft, whose `missing` names what it
+// still needs, and is completed with `PATCH` and then enabled. A complete
+// one is created enabled unless `enabled` is false. Asking for `enabled:
+// true` while something is missing is 422 `provider_incomplete`, with the
+// fields in `missing`. What is sent must be valid, on a draft too.
+//
+// A `preset` sets the kind and fixes the fields that are the same for
+// everyone: for `google` the issuer, the scopes and the claims. Naming one
+// of them is 422 `preset_fixed`, its violations naming each.
+//
+// The provider vouches only for the email domains it names (`domains`,
+// lowercased), each a domain or a mask: `*.example.com` covers every
+// subdomain of `example.com` and not `example.com` itself. The star is the
+// whole leftmost label of a name with at least two more.
 // The client secret is sealed and never read back. The answer carries the
 // `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
-// (SAML) to register at the identity provider. A SAML provider's metadata
-// is fetched or read now, and a key pair for the instance to present to it
+// (SAML) to register at the identity provider. A SAML provider's metadata,
+// when given, is fetched or read now, and a key pair for the instance to present to it
 // is generated and sealed; metadata that cannot be used is 422
 // `invalid_auth_provider` (violation `no_redirect_binding` when the
 // identity provider offers no HTTP-Redirect sign-on service), and one that
@@ -52939,15 +53216,18 @@ func (c *ClientWithResponses) GetAuthProviderWithResponse(ctx context.Context, p
 
 // UpdateAuthProviderWithBodyWithResponse Edit an auth provider
 //
-// Changes any property but `slug` and `kind`; each absent one is left as
-// it is, a sent `client_secret` replaces the stored one, and a `claims`
+// Changes any property but `slug`, `kind` and `preset`; each absent one is
+// left as it is, and none is emptied, so a draft is completed in as many
+// edits as it takes and a complete provider stays complete. Naming a field
+// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 // member names only the claims to rename. The stored client secret stays
 // only for the `issuer` and `client_id` it was given for: an edit that
 // changes either without sending `client_secret` is refused
 // `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 // is changed with `enable` and `disable`. Refused as a creation is, and
-// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-// drops a domain enforced to the provider: lift the enforcement first.
+// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+// domains no longer cover one enforced to the provider: lift the
+// enforcement first.
 // Changing the `issuer` of an OIDC provider, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
 // identities linked at it is 409 `provider_identities_linked`: a subject
@@ -52969,15 +53249,18 @@ func (c *ClientWithResponses) UpdateAuthProviderWithBodyWithResponse(ctx context
 
 // UpdateAuthProviderWithResponse Edit an auth provider
 //
-// Changes any property but `slug` and `kind`; each absent one is left as
-// it is, a sent `client_secret` replaces the stored one, and a `claims`
+// Changes any property but `slug`, `kind` and `preset`; each absent one is
+// left as it is, and none is emptied, so a draft is completed in as many
+// edits as it takes and a complete provider stays complete. Naming a field
+// the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
 // member names only the claims to rename. The stored client secret stays
 // only for the `issuer` and `client_id` it was given for: an edit that
 // changes either without sending `client_secret` is refused
 // `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
 // is changed with `enable` and `disable`. Refused as a creation is, and
-// 409 `provider_in_use` (`used_by` naming `enforced domains`) when it
-// drops a domain enforced to the provider: lift the enforcement first.
+// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
+// domains no longer cover one enforced to the provider: lift the
+// enforcement first.
 // Changing the `issuer` of an OIDC provider, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
 // identities linked at it is 409 `provider_identities_linked`: a subject
@@ -53020,7 +53303,8 @@ func (c *ClientWithResponses) DisableAuthProviderWithResponse(ctx context.Contex
 // EnableAuthProviderWithResponse Enable an auth provider
 //
 // Offers the provider on the sign-in page. Refused 422
-// `base_url_required` as a creation is. An enabled provider is answered
+// `base_url_required` as a creation is, and 409 `provider_incomplete`,
+// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
 // as it is. Audited `auth_provider.enabled`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -53185,7 +53469,9 @@ func (c *ClientWithResponses) ListAuthProviderScimGroupsWithResponse(ctx context
 // enabled or not, and answers what it found. Refused 502
 // `provider_unreachable` with the `failure` when the provider does not
 // answer, answers anything but a document, names another issuer, or its
-// metadata cannot be used. Nothing is stored.
+// metadata cannot be used, and 409 `provider_incomplete`, with the
+// fields in `missing`, for a draft that has no issuer or metadata yet.
+// Nothing is stored.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60057,6 +60343,13 @@ func ParseEnableAuthProviderResponse(rsp *http.Response) (*EnableAuthProviderRes
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest Invalid
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -60529,6 +60822,13 @@ func ParseTestAuthProviderResponse(rsp *http.Response) (*TestAuthProviderRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest BadGateway
@@ -86013,6 +86313,22 @@ func (response EnableAuthProvider404ApplicationProblemPlusJSONResponse) VisitEna
 	return err
 }
 
+type EnableAuthProvider409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EnableAuthProvider409ApplicationProblemPlusJSONResponse) VisitEnableAuthProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type EnableAuthProvider422ApplicationProblemPlusJSONResponse struct {
 	InvalidApplicationProblemPlusJSONResponse
 }
@@ -86633,6 +86949,22 @@ func (response TestAuthProvider404ApplicationProblemPlusJSONResponse) VisitTestA
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAuthProvider409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response TestAuthProvider409ApplicationProblemPlusJSONResponse) VisitTestAuthProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

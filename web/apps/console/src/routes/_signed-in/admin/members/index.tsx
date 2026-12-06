@@ -6,7 +6,7 @@ import {
 } from "@flagnetic/api";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { UserPlusIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
@@ -25,6 +25,7 @@ import { FacetFilter, useSearchFacet, useSearchFacetsReset } from "@/components/
 import { ListFooter } from "@/components/ui/list-footer";
 import { Page } from "@/components/ui/page";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Toolbar } from "@/components/ui/toolbar";
 import { formatNumber } from "@/i18n/format";
@@ -32,6 +33,7 @@ import { unwrap } from "@/lib/errors";
 import { memberName, memberStatuses, memberStatusName, validateMemberSearch } from "@/lib/members";
 import {
   memberSearchQuery,
+  meQuery,
   projectInvitationsQuery,
   projectsQuery,
   rolesQuery,
@@ -141,6 +143,8 @@ function MembersTable({
   empty: ReactNode;
 }) {
   const { i18n, t } = useLingui();
+  const { data: me } = useSuspenseQuery(meQuery);
+  const self = me.member?.id;
   const columns = useMemo<TableColumn<Member>[]>(
     () => [
       {
@@ -155,12 +159,18 @@ function MembersTable({
               <span className="flex min-w-0 flex-col">
                 <span className="flex flex-wrap items-center gap-2">
                   <Link
+                    {...opensRow}
                     to="/admin/members/$member"
                     params={{ member: row.original.id }}
                     className="font-medium hover:underline"
                   >
                     {name}
                   </Link>
+                  {row.original.id === self ? (
+                    <Badge>
+                      <Trans>You</Trans>
+                    </Badge>
+                  ) : null}
                   {row.original.instance_admin ? (
                     <Badge variant="muted">
                       <Trans>Instance admin</Trans>
@@ -194,7 +204,7 @@ function MembersTable({
         cell: ({ row }) => <Moment value={row.original.last_sign_in_at} relative />,
       },
     ],
-    [i18n, t],
+    [i18n, self, t],
   );
   return (
     <Card list>

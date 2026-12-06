@@ -205,7 +205,7 @@ func (a *api) GetAuthMethods(ctx context.Context, req GetAuthMethodsRequestObjec
 }
 
 func authMethodProvider(p identity.Provider) AuthMethodProvider {
-	return AuthMethodProvider{Slug: p.Slug, DisplayName: p.DisplayName, Kind: AuthProviderKind(p.Kind)}
+	return AuthMethodProvider{Slug: p.Slug, DisplayName: p.DisplayName, Kind: AuthProviderKind(p.Kind), Icon: AuthProviderIcon(p.Icon)}
 }
 
 // enforcedProvider returns the provider with the slug among the enabled ones,

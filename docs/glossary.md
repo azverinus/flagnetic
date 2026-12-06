@@ -94,11 +94,15 @@ A signed-in member proving again who they are, because an action needs it and th
 _Avoid_: step-up, sudo mode, elevation
 
 **Auth provider**:
-One configured identity provider a member can sign in through, an OIDC or SAML integration, vouching for the email domains it names. Its slug names it in a "sign in with" button and in its own redirect, ACS and metadata addresses; it owns its identities, its group mappings, its SCIM tokens and the members and grants they make.
+One configured identity provider a member can sign in through, an OIDC or SAML integration, vouching for the email domains it names. Its slug names it in its own redirect, ACS and metadata addresses, and its name and icon mark its "sign in with" button. It may start as a draft, disabled and lacking part of its configuration, and is enabled only once nothing is missing. It owns its identities, its group mappings, its SCIM tokens and the members and grants they make.
 _Avoid_: SSO connection, identity source
 
+**Provider preset**:
+A known identity provider (Google) whose issuer, scopes and claims the release fixes, so that an auth provider made from it needs only the client's credentials and who may sign in. It is chosen when the provider is created and never changes.
+_Avoid_: template, social login, built-in provider
+
 **Provider domain**:
-An email domain an auth provider vouches for, the part of an address after the `@`, compared without case; a subdomain is not its parent. Only an email in a provider domain accepts an invitation through the provider, is linked to an existing member by email, is provisioned on a first sign-in or has its member adopted by the provider's SCIM token, and an email domain can be enforced only to a provider that names it. A person whose identity is already linked, or whose subject is a provisioned member's external ID, signs in whatever their email says.
+An email domain an auth provider vouches for, the part of an address after the `@`, compared without case: either exact (`acme.com`, which leaves out its subdomains) or a mask for every subdomain (`*.acme.com`, which leaves out `acme.com` itself). Only an email in a provider domain accepts an invitation through the provider, is linked to an existing member by email, is provisioned on a first sign-in or has its member adopted by the provider's SCIM token, and an email domain can be enforced only to a provider whose domains cover it. A person whose identity is already linked, or whose subject is a provisioned member's external ID, signs in whatever their email says.
 _Avoid_: allowed domain, tenant domain, email whitelist
 
 **SSO enforcement**:

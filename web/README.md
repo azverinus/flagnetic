@@ -228,7 +228,13 @@ const reset = useSearchFacetsReset(["type", "tag"]);
 />
 ```
 
-**`Table`**: the list's table, with tabular numbers.
+**`Table`**: the list's table, with tabular numbers. Where a row has a page, a sheet or a dialog of its own, spread `opensRow` (`row-open.ts`) on the link or button that opens it: a click anywhere in the row then presses it, other controls in the row keep their own clicks, and the link stays what the keyboard and a screen reader use. Never put a click handler on the row itself.
+
+```tsx
+<Link {...opensRow} to="/projects/$project/flags/$flag" params={{ project, flag: flag.key }}>
+  {flag.name}
+</Link>
+```
 
 **`SortHeader`** (`sort-header.tsx`): a column's header as the button that sorts the list by it, or as a menu when the column sorts several ways; pass the column's order to `Table`'s `sorted` so the header carries `aria-sort`.
 
@@ -282,7 +288,7 @@ Type is Geist and Geist Mono, bundled by the build (no request leaves the instan
 ## Copy
 
 - Every string a member reads is a Lingui message with its `ru-RU` translation, in the same change.
-- A hint is one sentence of at most 120 characters. Longer content that matters goes under a `Details` disclosure; a hint that restates its label is deleted.
+- A hint is one sentence of at most 120 characters. It stands under its control, never between the label and the control, so that fields side by side line up. Longer content that matters goes under a `Details` disclosure; a hint that restates its label is deleted.
 - A page description appears only where it adds to the title.
 - Sentence case everywhere. No uppercase styling.
 - An empty list shows its create action in the empty state only.

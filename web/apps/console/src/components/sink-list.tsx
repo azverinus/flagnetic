@@ -18,6 +18,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { formatLag } from "@/i18n/format";
 import { kindName, lastDelivery, sinkApi, sinksKey, sinksQuery } from "@/lib/sinks";
@@ -60,6 +61,7 @@ export function SinkList({
         header: t`Name`,
         cell: ({ row }) => (
           <Link
+            {...opensRow}
             to="/projects/$project/sinks/$sink"
             params={{ project, sink: row.original.id }}
             className="font-medium hover:underline"
