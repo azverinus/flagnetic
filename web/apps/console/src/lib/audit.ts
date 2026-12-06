@@ -254,6 +254,9 @@ const actionLabels: Record<string, MessageDescriptor> = {
   "api_token.created": msg`API token created`,
   "api_token.revoked": msg`API token revoked`,
   "session.revoked": msg`Session ended`,
+  "passkey.registered": msg`Passkey registered`,
+  "passkey.renamed": msg`Passkey renamed`,
+  "passkey.removed": msg`Passkey removed`,
   "password.changed": msg`Password changed`,
   "password.removed": msg`Password removed`,
   "password.reset_requested": msg`Password reset requested`,
@@ -310,6 +313,7 @@ const entityKindLabels: Record<string, MessageDescriptor> = {
   grant: msg({ message: "Grant", comment: "A kind of entity in the audit log." }),
   api_token: msg({ message: "API token", comment: "A kind of entity in the audit log." }),
   session: msg({ message: "Session", comment: "A kind of entity in the audit log." }),
+  passkey: msg({ message: "Passkey", comment: "A kind of entity in the audit log." }),
   auth_settings: msg({
     message: "Authentication settings",
     comment: "A kind of entity in the audit log.",

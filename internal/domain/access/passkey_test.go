@@ -130,6 +130,16 @@ func TestACeremonyBelongsToTheBrowserItsCookieIsIn(t *testing.T) {
 	}
 }
 
+func TestACeremonyIsNeverBegunWithoutItsRandomness(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("a ceremony began with a challenge shorter than its random source owed")
+		}
+	}()
+	access.NewCeremony(id.FromBytes[access.Ceremony]([16]byte{2}), access.CeremonyRegister, id.FromBytes[access.Member]([16]byte{1}),
+		time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC), bytes.NewReader(make([]byte, 63)))
+}
+
 func TestRemovingAPasskeyKeepsAWayIn(t *testing.T) {
 	at := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	for name, tt := range map[string]struct {

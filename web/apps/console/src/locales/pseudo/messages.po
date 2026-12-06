@@ -7190,6 +7190,23 @@ msgstr ""
 msgid "Part"
 msgstr ""
 
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Passkey"
+msgstr ""
+
+#: src/lib/audit.ts
+msgid "Passkey registered"
+msgstr ""
+
+#: src/lib/audit.ts
+msgid "Passkey removed"
+msgstr ""
+
+#: src/lib/audit.ts
+msgid "Passkey renamed"
+msgstr ""
+
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx

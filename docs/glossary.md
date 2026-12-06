@@ -89,8 +89,12 @@ _Avoid_: SCIM secret, provisioning key
 A member's sign-in to the UI, held server-side and referred to by an httpOnly cookie. Every browser sign-in, whatever the method, ends in one; it ends at sign-out, revocation or timeout. It remembers when the member last proved who they are.
 _Avoid_: JWT, auth cookie, session token
 
+**Passkey**:
+A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It proves who the member is when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
+_Avoid_: security key (one kind of device that holds passkeys), WebAuthn credential, biometric login
+
 **Re-authentication**:
-A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with the password or through an auth provider, and opens no new session.
+A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with a passkey, with the password by a member who holds no passkey, or through an auth provider, and opens no new session.
 _Avoid_: step-up, sudo mode, elevation
 
 **Auth provider**:

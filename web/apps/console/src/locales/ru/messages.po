@@ -7190,6 +7190,23 @@ msgstr "Файлы Parquet всегда сжимаются zstd"
 msgid "Part"
 msgstr "Часть"
 
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Passkey"
+msgstr "Passkey"
+
+#: src/lib/audit.ts
+msgid "Passkey registered"
+msgstr "Passkey зарегистрирован"
+
+#: src/lib/audit.ts
+msgid "Passkey removed"
+msgstr "Passkey удалён"
+
+#: src/lib/audit.ts
+msgid "Passkey renamed"
+msgstr "Passkey переименован"
+
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx
