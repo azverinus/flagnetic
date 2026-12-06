@@ -135,6 +135,9 @@ describe("the flags list", () => {
       "Production (protected) · Off",
     ]);
     expect(within(row).getByText("+1")).toBeVisible();
+    // A tag stays on one line, cut when long, so the column never narrows
+    // to a tower of hyphenated pieces.
+    expect(within(row).getByText("web")).toHaveClass("truncate", "max-w-40");
     expect(screen.getByRole("button", { name: /Environment: Staging/ })).toBeVisible();
     expect(screen.getByText("1–2 of 2 flags")).toBeVisible();
   });

@@ -486,7 +486,9 @@ function Tags({ tags }: { tags: readonly string[] }) {
     <ul aria-label={t`Tags`} className="flex flex-wrap items-center gap-1">
       {tags.slice(0, tagsShown).map((tag) => (
         <li key={tag}>
-          <Badge variant="muted">{tag}</Badge>
+          <Badge variant="muted" className="inline-block max-w-40 truncate align-middle" title={tag}>
+            {tag}
+          </Badge>
         </li>
       ))}
       {more > 0 ? (
