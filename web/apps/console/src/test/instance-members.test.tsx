@@ -112,6 +112,38 @@ describe("creating a member with a password", () => {
     await user.click(within(shown).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(document.body).not.toHaveTextContent(password));
   });
+
+  it("reads the projects again when they get a role, as each counts its members", async () => {
+    const server = fakeServer({
+      ...shell,
+      "GET /projects": reply({ items: [{ key: "checkout", name: "Checkout", member_count: 1 }] }),
+      "GET /members": reply({ items: [grace] }),
+      "GET /roles": reply({ items: [{ name: "viewer", permissions: ["project.read"] }] }),
+      "POST /members": { status: 201, body: { member: { ...alan, status: "active" } } },
+    });
+    await renderRoute("/admin/members", admin());
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Invite member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    await user.type(within(dialog).getByLabelText("Email"), alan.email);
+    await user.type(within(dialog).getByLabelText("Display name"), alan.display_name);
+    await user.click(within(dialog).getByRole("radio", { name: /Set a password/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Generate" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Project" }));
+    await user.click(await screen.findByRole("option", { name: "Checkout" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Role" }));
+    await user.click(await screen.findByRole("option", { name: /Viewer/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Create member" }));
+
+    await screen.findByRole("dialog", { name: "Alan Turing can sign in" });
+    const created = server.requests.findIndex((request) => request.method === "POST");
+    expect(await server.requests[created]!.json()).toMatchObject({
+      grant: { project: "checkout", role: "viewer" },
+    });
+    const readAfter = server.requests.slice(created + 1).map((r) => new URL(r.url).pathname);
+    expect(readAfter.some((path) => path.endsWith("/projects"))).toBe(true);
+  });
 });
 
 describe("a member's page", () => {

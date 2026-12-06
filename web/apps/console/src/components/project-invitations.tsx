@@ -24,7 +24,7 @@ import { unwrap } from "@/lib/errors";
 import { memberName } from "@/lib/members";
 import { forgetsSecret } from "@/lib/mutations";
 import { grantableRoles, invitationExpired, madeBy } from "@/lib/project-members";
-import { projectInvitationsQuery, projectMembersQuery } from "@/lib/queries";
+import { projectInvitationsQuery, projectsQuery } from "@/lib/queries";
 import { useNowPassing } from "@/lib/use-now";
 
 /**
@@ -33,8 +33,9 @@ import { useNowPassing } from "@/lib/use-now";
  * link, which lives only in the dialog that shows it. The mutation is
  * dropped once it answers, and with no cache time the mutation cache
  * forgets it, answer included. A member created with a password is handed
- * on with it, and holds their role already, so the project's members are
- * read again.
+ * on with it, and holds their role already, so every read of the projects
+ * is made again: the project's members, and how many the projects list
+ * counts.
  */
 function useProjectInvite(project: string, onInvited: (issued: IssuedMember) => void) {
   const queryClient = useQueryClient();
@@ -45,8 +46,10 @@ function useProjectInvite(project: string, onInvited: (issued: IssuedMember) => 
     meta: { toast: false },
     onSuccess: async (answer, { password }) => {
       await queryClient.invalidateQueries({
-        queryKey: (password === undefined ? projectInvitationsQuery : projectMembersQuery)(project)
-          .queryKey,
+        queryKey:
+          password === undefined
+            ? projectInvitationsQuery(project).queryKey
+            : projectsQuery.queryKey,
       });
       invite.reset();
       onInvited({ ...answer, password });

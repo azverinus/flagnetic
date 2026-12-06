@@ -104,6 +104,7 @@ describe("inviting to a project", () => {
       roles.flatMap((role) => role.permissions),
     );
     queryClient.setQueryData(["projects", "checkout", "members"], []);
+    queryClient.setQueryData(["projects"], []);
     await user.type(screen.getByLabelText("Email"), "grace@example.com");
     await user.type(screen.getByLabelText("Display name"), "Grace Hopper");
     await user.click(screen.getByRole("radio", { name: /Set a password/ }));
@@ -123,6 +124,8 @@ describe("inviting to a project", () => {
     expect(queryClient.getQueryState(["projects", "checkout", "members"])?.isInvalidated).toBe(
       true,
     );
+    // The projects list counts each project's active members.
+    expect(queryClient.getQueryState(["projects"])?.isInvalidated).toBe(true);
     // The password was in the variables, and nothing keeps them.
     await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
   });

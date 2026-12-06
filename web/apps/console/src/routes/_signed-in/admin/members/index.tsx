@@ -28,7 +28,6 @@ import { memberName, memberStatuses, memberStatusName, validateMemberSearch } fr
 import {
   memberSearchQuery,
   projectInvitationsQuery,
-  projectMembersQuery,
   projectsQuery,
   rolesQuery,
 } from "@/lib/queries";
@@ -233,10 +232,15 @@ function InviteDialog({
     onSuccess: async (answer, body) => {
       await queryClient.invalidateQueries({ queryKey: ["members"] });
       // An invitation granting a role lists its member among the project's
-      // invited members; one created with a password holds the role already.
+      // invited members; one created with a password holds the role already,
+      // so they are among its members and in the count the projects list shows.
       if (body.grant) {
-        const list = body.password === undefined ? projectInvitationsQuery : projectMembersQuery;
-        await queryClient.invalidateQueries({ queryKey: list(body.grant.project).queryKey });
+        await queryClient.invalidateQueries({
+          queryKey:
+            body.password === undefined
+              ? projectInvitationsQuery(body.grant.project).queryKey
+              : projectsQuery.queryKey,
+        });
       }
       // The link, or the password, lives in the dialog that shows it, never in the
       // mutation's state: reset detaches the mutation, and with no cache
