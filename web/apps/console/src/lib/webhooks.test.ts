@@ -1,11 +1,14 @@
 import type { Webhook, WebhookEventTypeInfo } from "@flagnetic/api";
 import { i18n } from "@lingui/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { activateForTests } from "@/test/render";
 
 import {
   bodyOf,
   deliveryQueryOf,
   describeEvents,
+  eventDescription,
   eventGroups,
   fieldOfRefusal,
   formOf,
@@ -49,6 +52,25 @@ describe("the event picker's groups", () => {
       ["segment", 1],
       ["webhook", 1],
     ]);
+  });
+});
+
+describe("an event type's description", () => {
+  afterEach(() => activateForTests("en"));
+
+  it("is written by the console in the member's language for a type it knows", () => {
+    const created = { type: "flag.created", description: "Anything the server says." };
+
+    expect(eventDescription(i18n, created)).toBe("A flag was created.");
+    activateForTests("ru");
+    expect(eventDescription(i18n, created)).toBe("Флаг создан.");
+  });
+
+  it("is the server's for a type added after this build", () => {
+    activateForTests("ru");
+    expect(
+      eventDescription(i18n, { type: "flag.teleported", description: "A flag moved." }),
+    ).toBe("A flag moved.");
   });
 });
 

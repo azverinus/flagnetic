@@ -319,7 +319,7 @@ msgstr "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgid "{members, plural, one {# member} other {# members}}"
 msgstr "{members, plural, one {# member} other {# members}}"
 
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/components/flag-tags.tsx
 msgid "{more, plural, one {# more tag} other {# more tags}}"
 msgstr "{more, plural, one {# more tag} other {# more tags}}"
 
@@ -739,6 +739,34 @@ msgstr "A chain of prerequisites has at most 5 steps: {path}."
 msgid "A chain of prerequisites has at most 5 steps."
 msgstr "A chain of prerequisites has at most 5 steps."
 
+#: src/lib/webhooks.ts
+msgid "A change request was applied."
+msgstr "A change request was applied."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved with a time to apply it at."
+msgstr "A change request was approved with a time to apply it at."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved."
+msgstr "A change request was approved."
+
+#: src/lib/webhooks.ts
+msgid "A change request was cancelled."
+msgstr "A change request was cancelled."
+
+#: src/lib/webhooks.ts
+msgid "A change request was opened for review."
+msgstr "A change request was opened for review."
+
+#: src/lib/webhooks.ts
+msgid "A change request was rejected."
+msgstr "A change request was rejected."
+
+#: src/lib/webhooks.ts
+msgid "A change request was superseded by a change to what it was based on."
+msgstr "A change request was superseded by a change to what it was based on."
+
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "A change to a protected environment is proposed as a change request from the flag's configuration."
 msgstr "A change to a protected environment is proposed as a change request from the flag's configuration."
@@ -788,6 +816,38 @@ msgstr "A flag has at most 50 tags."
 msgid "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 msgstr "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 
+#: src/lib/webhooks.ts
+msgid "A flag was archived or deleted."
+msgstr "A flag was archived or deleted."
+
+#: src/lib/webhooks.ts
+msgid "A flag was created."
+msgstr "A flag was created."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment with the kill switch."
+msgstr "A flag was switched off in an environment with the kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment, other than by the kill switch."
+msgstr "A flag was switched off in an environment, other than by the kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched on in an environment."
+msgstr "A flag was switched on in an environment."
+
+#: src/lib/webhooks.ts
+msgid "A flag's configuration in an environment was reverted to an earlier version."
+msgstr "A flag's configuration in an environment was reverted to an earlier version."
+
+#: src/lib/webhooks.ts
+msgid "A flag's definition changed, or the flag was restored."
+msgstr "A flag's definition changed, or the flag was restored."
+
+#: src/lib/webhooks.ts
+msgid "A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment."
+msgstr "A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment."
+
 #: src/components/sink-editor.tsx
 msgid "A folder in the bucket the files are written under, without slashes at either end"
 msgstr "A folder in the bucket the files are written under, without slashes at either end"
@@ -808,6 +868,10 @@ msgstr "A JSON or YAML file, such as an export of this or another project"
 msgid "A key never changes once it is set."
 msgstr "A key never changes once it is set."
 
+#: src/lib/webhooks.ts
+msgid "A member was granted a role in the project."
+msgstr "A member was granted a role in the project."
+
 #: src/components/auth-settings-form.tsx
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr "A member who forgot their password asks for a password reset by mail from the sign-in page"
@@ -818,6 +882,10 @@ msgstr "A member who forgot their password asks for a password reset by mail fro
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr "A member without a grant here"
+
+#: src/lib/webhooks.ts
+msgid "A member's grant of a role in the project was removed."
+msgstr "A member's grant of a role in the project was removed."
 
 #: src/components/segment-create-dialog.tsx
 msgid "A named set of conditions that the rules of every flag can target by name. Conditions are added on its page."
@@ -908,6 +976,10 @@ msgstr "A project token does what its role allows in this project, narrowed to i
 msgid "A project token never approves or rejects change requests."
 msgstr "A project token never approves or rejects change requests."
 
+#: src/lib/webhooks.ts
+msgid "A project's configuration was created or changed by an import of a project document."
+msgstr "A project's configuration was created or changed by an import of a project document."
+
 #: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "A protected environment cannot be deleted: stop protecting it first."
@@ -975,9 +1047,21 @@ msgstr "A running experiment is checked every 10 minutes for a sample-ratio mism
 msgid "A running experiment is stopped with a decision before it is archived."
 msgstr "A running experiment is stopped with a decision before it is archived."
 
+#: src/lib/webhooks.ts
+msgid "A running experiment passed its expected end."
+msgstr "A running experiment passed its expected end."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment saw no exposures in an environment for a day."
+msgstr "A running experiment saw no exposures in an environment for a day."
+
 #: src/lib/problem-messages.ts
 msgid "A running experiment's traffic allocation can only grow."
 msgstr "A running experiment's traffic allocation can only grow."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment's traffic allocation grew."
+msgstr "A running experiment's traffic allocation grew."
 
 #: src/components/sink-editor.tsx
 msgid "A scheme, a host and a port, such as https://s3.example.com; leave empty for AWS S3"
@@ -995,6 +1079,10 @@ msgstr "A scope is a word without spaces."
 msgid "A secret is stored and never shown again; leave it empty to keep it"
 msgstr "A secret is stored and never shown again; leave it empty to keep it"
 
+#: src/lib/webhooks.ts
+msgid "A segment changed."
+msgstr "A segment changed."
+
 #: src/components/segment-fields.tsx
 msgid "A segment has at most {maxConditionsText} conditions."
 msgstr "A segment has at most {maxConditionsText} conditions."
@@ -1006,6 +1094,14 @@ msgstr "A segment is the same in every environment"
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr "A segment names a group of contexts once, for the rules of every flag."
+
+#: src/lib/webhooks.ts
+msgid "A segment was created."
+msgstr "A segment was created."
+
+#: src/lib/webhooks.ts
+msgid "A segment was deleted."
+msgstr "A segment was deleted."
 
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
@@ -1023,9 +1119,21 @@ msgstr "A session ends this long after it opened, however much it is used"
 msgid "A session ends this long after its last request"
 msgstr "A session ends this long after its last request"
 
+#: src/lib/webhooks.ts
+msgid "A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed."
+msgstr "A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed."
+
+#: src/lib/webhooks.ts
+msgid "A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again."
+msgstr "A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again."
+
 #: src/lib/problem-messages.ts
 msgid "A sink's kind cannot be changed. Create a new sink of the other kind."
 msgstr "A sink's kind cannot be changed. Create a new sink of the other kind."
+
+#: src/lib/webhooks.ts
+msgid "A sink's oldest undelivered row came within the loss warning of the edge of retention."
+msgstr "A sink's oldest undelivered row came within the loss warning of the edge of retention."
 
 #: src/components/saml-provider-form.tsx
 msgid "A subdomain is not included. An email counts as verified, and linking and creating members apply, only inside these domains."
@@ -1043,6 +1151,10 @@ msgstr "A tag has at most 64 characters."
 #: src/components/flag-create-dialog.tsx
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "A temporary flag is meant to be removed once its change is released; a permanent one stays"
+
+#: src/lib/webhooks.ts
+msgid "A test call sent on demand to check a receiver."
+msgstr "A test call sent on demand to check a receiver."
 
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
@@ -1386,6 +1498,18 @@ msgstr "An experiment has at most 50 tags."
 msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 msgstr "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 
+#: src/lib/webhooks.ts
+msgid "An experiment started."
+msgstr "An experiment started."
+
+#: src/lib/webhooks.ts
+msgid "An experiment stopped."
+msgstr "An experiment stopped."
+
+#: src/lib/webhooks.ts
+msgid "An experiment was archived."
+msgstr "An experiment was archived."
+
 #: src/components/sign-in-methods.tsx
 msgid "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
 msgstr "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
@@ -1418,6 +1542,14 @@ msgstr "An override serves the unit its variation."
 msgid "An override serves this unit ID; rules are not consulted."
 msgstr "An override serves this unit ID; rules are not consulted."
 
+#: src/lib/webhooks.ts
+msgid "An SDK key was created; its value is never sent."
+msgstr "An SDK key was created; its value is never sent."
+
+#: src/lib/webhooks.ts
+msgid "An SDK key was revoked."
+msgstr "An SDK key was revoked."
+
 #: src/components/segment-sentence.tsx
 msgid "and"
 msgstr "and"
@@ -1434,6 +1566,10 @@ msgstr "Another member already has this email address. Grant them a role instead
 #: src/lib/experiments.ts
 msgid "Another row has this variation."
 msgstr "Another row has this variation."
+
+#: src/lib/webhooks.ts
+msgid "Another subscription of the project was disabled by the platform after failing persistently."
+msgstr "Another subscription of the project was disabled by the platform after failing persistently."
 
 #: src/lib/flags.ts
 msgid "Another variation has this key."
@@ -7798,6 +7934,10 @@ msgstr "Resume"
 msgid "Retention dropped events before this sink delivered them. Dismiss each gap once you have seen it."
 msgstr "Retention dropped events before this sink delivered them. Dismiss each gap once you have seen it."
 
+#: src/lib/webhooks.ts
+msgid "Retention dropped rows a sink had not delivered; a gap records them."
+msgstr "Retention dropped rows a sink had not delivered; a gap records them."
+
 #: src/components/sink-recovery.tsx
 msgid "Retention drops raw events once they are older than the retention window, whether or not every sink has delivered them. A gap says which were lost; dismissing it only stops it counting towards the warnings."
 msgstr "Retention drops raw events once they are older than the retention window, whether or not every sink has delivered them. A gap says which were lost; dismissing it only stops it counting towards the warnings."
@@ -9192,6 +9332,7 @@ msgstr "Tag removed: <0>{tag}</0>."
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
+#: src/components/flag-tags.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tags"
@@ -10152,6 +10293,14 @@ msgstr "The ruleset is the document a server SDK downloads from this environment
 msgid "The ruleset of each of these environments changes at once:"
 msgstr "The ruleset of each of these environments changes at once:"
 
+#: src/lib/webhooks.ts
+msgid "The sample ratio check cleared its alert."
+msgstr "The sample ratio check cleared its alert."
+
+#: src/lib/webhooks.ts
+msgid "The sample ratio check raised an alert for an experiment in an environment."
+msgstr "The sample ratio check raised an alert for an experiment in an environment."
+
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduled application failed"
 msgstr "The scheduled application failed"
@@ -10159,6 +10308,10 @@ msgstr "The scheduled application failed"
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
 msgstr "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
+
+#: src/lib/webhooks.ts
+msgid "The scheduler stopped retrying a scheduled change request that failed to apply."
+msgstr "The scheduler stopped retrying a scheduled change request that failed to apply."
 
 #: src/components/change-request-timeline.tsx
 msgid "The scheduler stopped trying to apply it"
@@ -10277,6 +10430,10 @@ msgstr "The SMTP server is removed."
 #: src/components/mail-settings.tsx
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
+
+#: src/lib/webhooks.ts
+msgid "The stale flags digest, sent weekly or on demand."
+msgstr "The stale flags digest, sent weekly or on demand."
 
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
@@ -11001,6 +11158,10 @@ msgstr "Units matching this rule are assigned to the variations by the experimen
 #: src/components/rule-editor.tsx
 msgid "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
 msgstr "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
+
+#: src/lib/webhooks.ts
+msgid "Units were exposed to more than one variation of an experiment."
+msgstr "Units were exposed to more than one variation of an experiment."
 
 #: src/components/sdk-inventory.tsx
 #: src/components/session-list.tsx

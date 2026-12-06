@@ -319,7 +319,7 @@ msgstr "{live, plural, one {Отозвать # сессию} few {Отозват
 msgid "{members, plural, one {# member} other {# members}}"
 msgstr "{members, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
 
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/components/flag-tags.tsx
 msgid "{more, plural, one {# more tag} other {# more tags}}"
 msgstr "{more, plural, one {ещё # тег} few {ещё # тега} many {ещё # тегов} other {ещё # тега}}"
 
@@ -739,6 +739,34 @@ msgstr "Цепочка prerequisites — не длиннее 5 шагов: {path
 msgid "A chain of prerequisites has at most 5 steps."
 msgstr "Цепочка prerequisites — не длиннее 5 шагов."
 
+#: src/lib/webhooks.ts
+msgid "A change request was applied."
+msgstr "Запрос на изменение применён."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved with a time to apply it at."
+msgstr "Запрос на изменение одобрен со временем применения."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved."
+msgstr "Запрос на изменение одобрен."
+
+#: src/lib/webhooks.ts
+msgid "A change request was cancelled."
+msgstr "Запрос на изменение отменён."
+
+#: src/lib/webhooks.ts
+msgid "A change request was opened for review."
+msgstr "Запрос на изменение открыт на ревью."
+
+#: src/lib/webhooks.ts
+msgid "A change request was rejected."
+msgstr "Запрос на изменение отклонён."
+
+#: src/lib/webhooks.ts
+msgid "A change request was superseded by a change to what it was based on."
+msgstr "Запрос на изменение неактуален: изменилось то, на чём он основан."
+
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "A change to a protected environment is proposed as a change request from the flag's configuration."
 msgstr "Изменение в защищённом окружении предлагается как запрос на изменение — из конфигурации флага."
@@ -788,6 +816,38 @@ msgstr "У флага не более 50 тегов."
 msgid "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 msgstr "Флаг появится здесь, когда переживёт ожидаемую дату удаления, перестанет вычисляться, лишится владельца, завершит rollout или останется с просроченным экспериментом."
 
+#: src/lib/webhooks.ts
+msgid "A flag was archived or deleted."
+msgstr "Флаг архивирован или удалён."
+
+#: src/lib/webhooks.ts
+msgid "A flag was created."
+msgstr "Флаг создан."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment with the kill switch."
+msgstr "Флаг выключен в окружении через kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment, other than by the kill switch."
+msgstr "Флаг выключен в окружении не через kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched on in an environment."
+msgstr "Флаг включён в окружении."
+
+#: src/lib/webhooks.ts
+msgid "A flag's configuration in an environment was reverted to an earlier version."
+msgstr "Настройки флага в окружении откачены к прежней версии."
+
+#: src/lib/webhooks.ts
+msgid "A flag's definition changed, or the flag was restored."
+msgstr "Определение флага изменилось или флаг восстановлен."
+
+#: src/lib/webhooks.ts
+msgid "A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment."
+msgstr "В окружении изменились правила флага, rollout, overrides, prerequisites, вариант для остальных или вариант при выключении."
+
 #: src/components/sink-editor.tsx
 msgid "A folder in the bucket the files are written under, without slashes at either end"
 msgstr "Папка в бакете, в которую пишутся файлы, без слэшей по краям"
@@ -808,6 +868,10 @@ msgstr "Файл JSON или YAML, например экспорт этого и
 msgid "A key never changes once it is set."
 msgstr "Ключ, однажды заданный, больше не меняется."
 
+#: src/lib/webhooks.ts
+msgid "A member was granted a role in the project."
+msgstr "Участнику выдана роль в проекте."
+
 #: src/components/auth-settings-form.tsx
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr "Участник, забывший пароль, запрашивает сброс пароля по почте со страницы входа"
@@ -818,6 +882,10 @@ msgstr "Участник, забывший пароль, запрашивает 
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr "Участник без роли в этом проекте"
+
+#: src/lib/webhooks.ts
+msgid "A member's grant of a role in the project was removed."
+msgstr "У участника отозвана роль в проекте."
 
 #: src/components/segment-create-dialog.tsx
 msgid "A named set of conditions that the rules of every flag can target by name. Conditions are added on its page."
@@ -908,6 +976,10 @@ msgstr "Токен проекта может то, что разрешает е�
 msgid "A project token never approves or rejects change requests."
 msgstr "Токен проекта никогда не одобряет и не отклоняет запросы на изменение."
 
+#: src/lib/webhooks.ts
+msgid "A project's configuration was created or changed by an import of a project document."
+msgstr "Настройки проекта созданы или изменены импортом документа проекта."
+
 #: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "A protected environment cannot be deleted: stop protecting it first."
@@ -975,9 +1047,21 @@ msgstr "Запущенный эксперимент проверяется ка�
 msgid "A running experiment is stopped with a decision before it is archived."
 msgstr "Запущенный эксперимент сначала останавливают с решением, а потом отправляют в архив."
 
+#: src/lib/webhooks.ts
+msgid "A running experiment passed its expected end."
+msgstr "Запущенный эксперимент идёт дольше ожидаемого срока."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment saw no exposures in an environment for a day."
+msgstr "У запущенного эксперимента в окружении не было показов за сутки."
+
 #: src/lib/problem-messages.ts
 msgid "A running experiment's traffic allocation can only grow."
 msgstr "Охват запущенного эксперимента можно только увеличивать."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment's traffic allocation grew."
+msgstr "Охват запущенного эксперимента вырос."
 
 #: src/components/sink-editor.tsx
 msgid "A scheme, a host and a port, such as https://s3.example.com; leave empty for AWS S3"
@@ -995,6 +1079,10 @@ msgstr "Область доступа — слово без пробелов."
 msgid "A secret is stored and never shown again; leave it empty to keep it"
 msgstr "Секрет хранится и больше не показывается; оставьте поле пустым, чтобы не менять его"
 
+#: src/lib/webhooks.ts
+msgid "A segment changed."
+msgstr "Сегмент изменён."
+
 #: src/components/segment-fields.tsx
 msgid "A segment has at most {maxConditionsText} conditions."
 msgstr "В сегменте не больше {maxConditionsText} условий."
@@ -1006,6 +1094,14 @@ msgstr "Сегмент одинаков во всех окружениях"
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr "Сегмент один раз задаёт группу контекстов для правил всех флагов."
+
+#: src/lib/webhooks.ts
+msgid "A segment was created."
+msgstr "Сегмент создан."
+
+#: src/lib/webhooks.ts
+msgid "A segment was deleted."
+msgstr "Сегмент удалён."
 
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
@@ -1023,9 +1119,21 @@ msgstr "Через столько времени после входа сесс�
 msgid "A session ends this long after its last request"
 msgstr "Через столько времени после последнего запроса сессия завершается"
 
+#: src/lib/webhooks.ts
+msgid "A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed."
+msgstr "Приёмник остановился после нескольких недоставленных пакетов подряд и ничего не доставляет, пока его не возобновят."
+
+#: src/lib/webhooks.ts
+msgid "A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again."
+msgstr "Доставки приёмника начали падать; отправляется один раз, пока каждый поток приёмника снова не доставит данные."
+
 #: src/lib/problem-messages.ts
 msgid "A sink's kind cannot be changed. Create a new sink of the other kind."
 msgstr "Вид приёмника изменить нельзя. Создайте новый приёмник другого вида."
+
+#: src/lib/webhooks.ts
+msgid "A sink's oldest undelivered row came within the loss warning of the edge of retention."
+msgstr "Самая старая недоставленная строка приёмника приблизилась к концу срока хранения ближе порога предупреждения о потере."
 
 #: src/components/saml-provider-form.tsx
 msgid "A subdomain is not included. An email counts as verified, and linking and creating members apply, only inside these domains."
@@ -1043,6 +1151,10 @@ msgstr "Тег — не более 64 символов."
 #: src/components/flag-create-dialog.tsx
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "Временный флаг удаляют, когда изменение выпущено; постоянный остаётся"
+
+#: src/lib/webhooks.ts
+msgid "A test call sent on demand to check a receiver."
+msgstr "Тестовый вызов по запросу для проверки получателя."
 
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
@@ -1386,6 +1498,18 @@ msgstr "У эксперимента не больше 50 тегов."
 msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 msgstr "Эксперимент требует внимания, когда он идёт дольше ожидаемого окончания, у него есть неподтверждённый алерт или он остановлен, а SDK всё ещё вычисляют его флаг."
 
+#: src/lib/webhooks.ts
+msgid "An experiment started."
+msgstr "Эксперимент запущен."
+
+#: src/lib/webhooks.ts
+msgid "An experiment stopped."
+msgstr "Эксперимент остановлен."
+
+#: src/lib/webhooks.ts
+msgid "An experiment was archived."
+msgstr "Эксперимент архивирован."
+
 #: src/components/sign-in-methods.tsx
 msgid "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
 msgstr "Привязанная учётная запись — это учётная запись, под которой вас знает провайдер идентификации. Вход через привязанного провайдера открывает ваш аккаунт здесь; учётная запись у отключённого провайдера не позволяет войти, пока провайдера не включат снова."
@@ -1418,6 +1542,14 @@ msgstr "Override отдаёт юниту его вариант."
 msgid "An override serves this unit ID; rules are not consulted."
 msgstr "Для этого ID юнита действует override; правила не проверяются."
 
+#: src/lib/webhooks.ts
+msgid "An SDK key was created; its value is never sent."
+msgstr "Создан ключ SDK; его значение никогда не отправляется."
+
+#: src/lib/webhooks.ts
+msgid "An SDK key was revoked."
+msgstr "Ключ SDK отозван."
+
 #: src/components/segment-sentence.tsx
 msgid "and"
 msgstr "и"
@@ -1434,6 +1566,10 @@ msgstr "Этот адрес почты уже есть у другого уча�
 #: src/lib/experiments.ts
 msgid "Another row has this variation."
 msgstr "Этот вариант уже есть в другой строке."
+
+#: src/lib/webhooks.ts
+msgid "Another subscription of the project was disabled by the platform after failing persistently."
+msgstr "Платформа отключила другую подписку проекта после затяжных ошибок."
 
 #: src/lib/flags.ts
 msgid "Another variation has this key."
@@ -7798,6 +7934,10 @@ msgstr "Возобновить"
 msgid "Retention dropped events before this sink delivered them. Dismiss each gap once you have seen it."
 msgstr "События удалены по истечении срока хранения раньше, чем этот приёмник их доставил. Скройте каждый пропуск, когда ознакомитесь с ним."
 
+#: src/lib/webhooks.ts
+msgid "Retention dropped rows a sink had not delivered; a gap records them."
+msgstr "По сроку хранения удалены строки, которые приёмник не доставил; они записаны как пропуск."
+
 #: src/components/sink-recovery.tsx
 msgid "Retention drops raw events once they are older than the retention window, whether or not every sink has delivered them. A gap says which were lost; dismissing it only stops it counting towards the warnings."
 msgstr "Сырые события удаляются по истечении срока хранения независимо от того, доставили ли их все приёмники. Пропуск показывает, какие события потеряны; скрытый пропуск лишь перестаёт учитываться в предупреждениях."
@@ -9192,6 +9332,7 @@ msgstr "Удалён тег <0>{tag}</0>."
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
+#: src/components/flag-tags.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tags"
@@ -10152,6 +10293,14 @@ msgstr "Ruleset — это документ, который серверный S
 msgid "The ruleset of each of these environments changes at once:"
 msgstr "Ruleset каждого из этих окружений изменится сразу:"
 
+#: src/lib/webhooks.ts
+msgid "The sample ratio check cleared its alert."
+msgstr "Проверка SRM сняла алерт."
+
+#: src/lib/webhooks.ts
+msgid "The sample ratio check raised an alert for an experiment in an environment."
+msgstr "Проверка SRM подняла алерт по эксперименту в окружении."
+
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduled application failed"
 msgstr "Применение по расписанию не удалось"
@@ -10159,6 +10308,10 @@ msgstr "Применение по расписанию не удалось"
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
 msgstr "Планировщик остановился после {attempts} неудачных попыток и больше не пробует. Отмените этот запрос на изменение и скопируйте его, чтобы предложить снова."
+
+#: src/lib/webhooks.ts
+msgid "The scheduler stopped retrying a scheduled change request that failed to apply."
+msgstr "Планировщик прекратил повторять запланированный запрос на изменение, который не удалось применить."
 
 #: src/components/change-request-timeline.tsx
 msgid "The scheduler stopped trying to apply it"
@@ -10277,6 +10430,10 @@ msgstr "SMTP-сервер удалён."
 #: src/components/mail-settings.tsx
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr "SMTP-сервер, через который инстанс отправляет почту: приглашения, письма для сброса пароля и уведомления об отключённых вебхуках."
+
+#: src/lib/webhooks.ts
+msgid "The stale flags digest, sent weekly or on demand."
+msgstr "Сводка устаревших флагов, раз в неделю или по запросу."
 
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
@@ -11001,6 +11158,10 @@ msgstr "Юнитам, подходящим под это правило, вар�
 #: src/components/rule-editor.tsx
 msgid "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
 msgstr "Юниты вне процента переходят к следующему правилу, а при увеличении процента все уже попавшие юниты остаются."
+
+#: src/lib/webhooks.ts
+msgid "Units were exposed to more than one variation of an experiment."
+msgstr "Юниты увидели больше одного варианта эксперимента."
 
 #: src/components/sdk-inventory.tsx
 #: src/components/session-list.tsx
