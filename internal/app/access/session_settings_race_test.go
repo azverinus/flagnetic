@@ -52,7 +52,7 @@ func (s staleSettings) AuthSettings(context.Context) (access.AuthSettings, error
 
 // updateAuthSettings stores change applied to the settings in force, as an
 // instance admin does, and restores the settings when the test ends.
-func updateAuthSettings(t *testing.T, change func(*access.AuthSettings), domain string) error {
+func updateAuthSettings(t *testing.T, change func(*access.AuthSettings)) error {
 	t.Helper()
 	pool := testkit.Pool(t)
 	store := pgaccess.NewStore(pool)
@@ -125,7 +125,7 @@ func TestASignInHeldWhileLocalLoginIsSwitchedOffOpensNoSession(t *testing.T) {
 		result <- err
 	}()
 	<-v.verified
-	if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }, "corp.example"); err != nil {
+	if err := updateAuthSettings(t, func(s *access.AuthSettings) { s.LocalLoginEnabled = false }); err != nil {
 		t.Fatal(err)
 	}
 	close(v.release)
@@ -167,7 +167,7 @@ func TestASingleSignOnSessionOpenedWhileItsDomainIsEnforcedToAnotherProviderIsEn
 		wg.Go(func() {
 			enforced = updateAuthSettings(t, func(s *access.AuthSettings) {
 				s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: domain, Provider: other}}
-			}, domain)
+			})
 		})
 		// The change waits for this unit of work, which holds the settings
 		// shared, however long it takes to commit.
@@ -201,7 +201,7 @@ func TestASingleSignOnSignInStartedUnderStaleSettingsIsRefusedOnceTheDomainIsEnf
 	sso := appaccess.NewSSO(store, staleSettings{before}, testkit.Record(pool), c, id.NewSource(c), rand.Reader, bytes.Repeat([]byte{1}, 32))
 	if err = updateAuthSettings(t, func(s *access.AuthSettings) {
 		s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: domain, Provider: other}}
-	}, domain); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	err = postgres.NewTransactor(pool).Within(t.Context(), func(ctx context.Context) error {
