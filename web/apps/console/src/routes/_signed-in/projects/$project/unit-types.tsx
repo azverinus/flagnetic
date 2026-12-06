@@ -48,12 +48,10 @@ import { unitTypesQuery } from "@/lib/queries";
 import { useNewerVersionNotice } from "@/lib/change-stream";
 import { readAhead } from "@/lib/read-ahead";
 import { useFormConflict } from "@/lib/use-form-conflict";
-import { projectSettingsArea } from "@/components/area-screens";
 
 export const Route = createFileRoute("/_signed-in/projects/$project/unit-types")({
   staticData: {
     crumb: msg`Unit types`,
-    area: projectSettingsArea,
   },
   loader: ({ context, params: { project } }) =>
     readAhead(context, (read) => [read(unitTypesQuery(project))]),

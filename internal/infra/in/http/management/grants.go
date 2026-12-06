@@ -8,6 +8,7 @@ import (
 	appaccess "github.com/azverinus/flagnetic/internal/app/access"
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/shared/id"
+	"github.com/azverinus/flagnetic/internal/shared/secret"
 )
 
 // projectRefOf returns the project the seam found for the request ctx
@@ -70,8 +71,20 @@ func (a *api) DeleteGrant(ctx context.Context, req DeleteGrantRequestObject) (De
 }
 
 // InviteProjectMember invites someone to the project with a role and
-// answers their one-time link.
+// answers their one-time link, or creates them there with the password the
+// request holds.
 func (a *api) InviteProjectMember(ctx context.Context, req InviteProjectMemberRequestObject) (InviteProjectMemberResponseObject, error) {
+	if p := req.Body.Password; p != nil {
+		m, err := a.h.CreateMember.Handle(ctx, appaccess.CreateMemberCommand{
+			Caller: callerOf(ctx), Email: req.Body.Email, DisplayName: req.Body.DisplayName, Password: secret.New(*p),
+			Grant:   &appaccess.NewMemberGrant{Project: projectRefOf(ctx), Role: access.RoleName(req.Body.Role), Pointer: "/role"},
+			Request: requestOf(ctx),
+		})
+		if err != nil {
+			return nil, err
+		}
+		return InviteProjectMember201JSONResponse{Member: memberOf(m)}, nil
+	}
 	res, err := a.h.InviteToProject.Handle(ctx, appaccess.InviteToProjectCommand{
 		Caller: callerOf(ctx), Project: projectRefOf(ctx), Email: req.Body.Email, DisplayName: req.Body.DisplayName,
 		Role: access.RoleName(req.Body.Role), Request: requestOf(ctx),

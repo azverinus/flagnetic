@@ -7,6 +7,7 @@ import {
   managementClient,
   must,
   openInstanceScreen,
+  openProjectScreen,
   openProjectSetting,
   seedProject,
   sidebarGroup,
@@ -40,9 +41,6 @@ const instanceNavigation = (page: Page) =>
 const settingsScreens = [
   "General",
   "Import and export",
-  "Environments",
-  "Unit types",
-  "Attributes",
   "Members",
   "Project tokens",
   "Webhooks",
@@ -193,13 +191,15 @@ test.describe("the project shell", () => {
   test("names where the member is, from the route tree", async ({ page }) => {
     await openProject(page, seededProject);
 
-    await openProjectSetting(page, "Environments");
-
-    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(breadcrumb).toContainText(seededProject.name);
-    await expect(breadcrumb).toContainText("Project settings");
-    await expect(breadcrumb).toContainText("Environments");
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("listitem");
+    await openProjectScreen(page, "Environments");
     await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/environments$`));
+    await expect(crumbs).toHaveText([seededProject.name, "Environments"]);
+
+    // A settings screen is named under its area.
+    await openProjectSetting(page, "Members");
+    await expect(page).toHaveURL(new RegExp(`/projects/${seededProject.key}/members$`));
+    await expect(crumbs).toHaveText([seededProject.name, "Project settings", "Members"]);
   });
 
   test("renders not found inside the shell for a project key nobody has", async ({ page }) => {
@@ -264,14 +264,48 @@ test.describe("the sidebar", () => {
     await expect(settings).toHaveAttribute("aria-expanded", "false");
 
     // One of its screens opens it, whatever the member last chose.
-    await page.goto(`/projects/${seededProject.key}/environments`);
-    await expect(page.getByRole("heading", { name: "Environments", level: 1 })).toBeVisible();
+    await page.goto(`/projects/${seededProject.key}/members`);
+    await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     await expect(
-      settingsNavigation(page).getByRole("link", { name: "Environments", exact: true }),
+      settingsNavigation(page).getByRole("link", { name: "Members", exact: true }),
     ).toHaveAttribute("aria-current", "page");
     // The instance's group is the instance admin's, folded on a project's screen.
     await expect(sidebarGroup(page, "Instance")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("lists what the project is built from beside its flags, the settings left folded", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await openProject(page, seededProject);
+    await expect(projectNavigation(page).getByRole("link")).toHaveText([
+      "Overview",
+      "Flags",
+      "Segments",
+      "Experiments",
+      "Environments",
+      /^Change requests/,
+      "Attributes",
+      "Unit types",
+      "Audit log",
+      "Event volume",
+    ]);
+
+    // An environment's own page keeps its screen current.
+    await page.goto(`/projects/${seededProject.key}/environments/production`);
+    await expect(
+      projectNavigation(page).getByRole("link", { name: "Environments", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(sidebarGroup(page, "Settings")).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebarGroup(page, "Instance")).toHaveAttribute("aria-expanded", "false");
+
+    // With both groups folded a laptop's window shows every screen at once.
+    const scrolls = await projectNavigation(page).evaluate((navigation) => {
+      const column = navigation.parentElement!;
+      return column.scrollHeight > column.clientHeight;
+    });
+    expect(scrolls).toBe(false);
   });
 
   test("invites a member with no remembered project to choose one", async ({ page }) => {
@@ -336,9 +370,6 @@ test.describe("what a role may do", () => {
     await sidebarGroup(page, "Settings").click();
     await expect(settingsNavigation(page).getByRole("link")).toHaveText([
       "Import and export",
-      "Environments",
-      "Unit types",
-      "Attributes",
       "Members",
     ]);
     await expect(instanceNavigation(page)).toHaveCount(0);
@@ -747,18 +778,18 @@ test.describe("the settings areas", () => {
   }) => {
     await openProject(page, seededProject);
 
-    await openProjectSetting(page, "Environments");
+    await openProjectSetting(page, "Import and export");
 
     const screens = settingsNavigation(page);
     await expect(screens.getByRole("link")).toHaveText(settingsScreens);
-    await expect(screens.getByRole("link", { name: "Environments" })).toHaveAttribute(
+    await expect(screens.getByRole("link", { name: "Import and export" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    // An environment's own page keeps its screen current.
-    await page.goto(`/projects/${seededProject.key}/environments/production`);
+    // A page below a settings screen keeps that screen current.
+    await page.goto(`/projects/${seededProject.key}/import-export/firebase`);
     await expect(sidebarGroup(page, "Settings")).toHaveAttribute("aria-expanded", "true");
-    await expect(screens.getByRole("link", { name: "Environments" })).toHaveAttribute(
+    await expect(screens.getByRole("link", { name: "Import and export" })).toHaveAttribute(
       "aria-current",
       "page",
     );
