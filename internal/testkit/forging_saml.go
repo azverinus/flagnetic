@@ -117,6 +117,8 @@ type SAMLAssertion struct {
 	// Until, when not zero, is when the assertion's validity ends, from now:
 	// negative for a validity that ended already.
 	Until time.Duration
+	// AuthenticatedAgo is how long before the answer the person authenticated.
+	AuthenticatedAgo time.Duration
 	// EncryptTo is the certificate, PEM encoded, the assertion is encrypted to.
 	EncryptTo []byte
 }
@@ -128,6 +130,8 @@ type SAMLRequest struct {
 	// Signed is whether the request's query carried a signature that verified
 	// against a certificate of the service provider's metadata.
 	Signed bool
+	// ForceAuthn is whether the request asks to authenticate the person anew.
+	ForceAuthn bool
 	// Query is the raw query the browser was sent with.
 	Query string
 }
@@ -332,6 +336,7 @@ func (f *ForgingSAMLIDP) ParseRequest(t testing.TB, redirect *url.URL, spMetadat
 	req := SAMLRequest{
 		ID: el.SelectAttrValue("ID", ""), Destination: el.SelectAttrValue("Destination", ""),
 		ACS: el.SelectAttrValue("AssertionConsumerServiceURL", ""), RelayState: q.Get("RelayState"), Query: redirect.RawQuery,
+		ForceAuthn: el.SelectAttrValue("ForceAuthn", "") == "true",
 	}
 	if i := el.FindElement("./Issuer"); i != nil {
 		req.Issuer = i.Text()
@@ -544,7 +549,7 @@ func (f *ForgingSAMLIDP) assertion(now time.Time, a SAMLAssertion, issuer, audie
 		}
 	}
 	authn := e.CreateElement("saml:AuthnStatement")
-	authn.CreateAttr("AuthnInstant", now.Format(time.RFC3339))
+	authn.CreateAttr("AuthnInstant", now.Add(-a.AuthenticatedAgo).Format(time.RFC3339))
 	authn.CreateElement("saml:AuthnContext").CreateElement("saml:AuthnContextClassRef").
 		SetText("urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport")
 	return e

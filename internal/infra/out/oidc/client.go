@@ -164,7 +164,13 @@ func (c *Client) AuthorizationURL(ctx context.Context, cfg appidentity.OIDCConfi
 		return "", err
 	}
 	oc := oauthConfig(cfg, p)
-	return oc.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce", nonce), oauth2.S256ChallengeOption(codeVerifier)), nil
+	params := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", nonce), oauth2.S256ChallengeOption(codeVerifier)}
+	if cfg.Prompt != "" {
+		// max_age also has the provider say, in auth_time, when it
+		// authenticated the person, which is what the answer is judged by.
+		params = append(params, oauth2.SetAuthURLParam("prompt", cfg.Prompt), oauth2.SetAuthURLParam("max_age", "0"))
+	}
+	return oc.AuthCodeURL(state, params...), nil
 }
 
 // Exchange trades code for tokens and verifies the ID token: signature,
@@ -204,6 +210,10 @@ func (c *Client) Exchange(ctx context.Context, cfg appidentity.OIDCConfig, code,
 	}
 	out := readClaims(claims, cfg.Claims)
 	out.Subject = idToken.Subject
+	if seconds, ok := claims["auth_time"].(float64); ok {
+		at := time.Unix(int64(seconds), 0)
+		out.AuthenticatedAt = &at
+	}
 	if out.Email == "" {
 		if info, infoErr := c.userInfo(ctx, p, token, idToken.Subject); infoErr == nil {
 			out.Email, out.EmailVerified = info.Email, info.EmailVerified

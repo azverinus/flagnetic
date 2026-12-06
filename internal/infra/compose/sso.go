@@ -95,12 +95,25 @@ func (a ssoMembers) OpenSession(ctx context.Context, s appidentity.SessionReques
 	})
 	// A domain enforced to another provider while the sign-in was under way
 	// is refused as one enforced when it began.
+	return cookie, requireSSO(err)
+}
+
+func (a ssoMembers) Reauthenticate(ctx context.Context, r appidentity.Reauthentication) error {
+	return requireSSO(a.sso.Reauthenticate(ctx, appaccess.SSOReauthentication{
+		Member: memberOf(r.Member), Session: id.FromBytes[access.Session](r.Session.Bytes()),
+		Method: signInMethodOf(r.Kind), Provider: r.Provider, RequestID: r.RequestID,
+	}))
+}
+
+// requireSSO turns the access context's sso_required into the identity
+// context's, naming the same provider; any other err is returned as it is.
+func requireSSO(err error) error {
 	if e, ok := apperrors.From(err); ok && e.Code == "sso_required" {
 		if provider, _ := e.Extensions["provider"].(string); provider != "" {
-			return secret.String{}, appidentity.RequireSSO(provider)
+			return appidentity.RequireSSO(provider)
 		}
 	}
-	return cookie, err
+	return err
 }
 
 func (a ssoMembers) LockInstanceAdmins(ctx context.Context) error {

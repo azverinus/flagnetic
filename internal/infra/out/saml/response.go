@@ -115,6 +115,9 @@ func verifyWith(sp *saml2.SAMLServiceProvider, cfg appidentity.SAMLConfig, encod
 		return none, errors.New("the assertion names no subject")
 	}
 	claims := identity.VerifiedClaims{Subject: strings.TrimSpace(nameID.Value)}
+	if assertion.AuthnStatement != nil {
+		claims.AuthenticatedAt = assertion.AuthnStatement.AuthnInstant
+	}
 	attributes := assertion.AttributeStatement
 	if nameID.Format == nameIDEmail {
 		claims.Email = strings.TrimSpace(nameID.Value)
