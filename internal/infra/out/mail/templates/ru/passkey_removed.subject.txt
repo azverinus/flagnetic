@@ -1,0 +1,1 @@
+Из вашего аккаунта {{if eq (len .Data.Names) 1}}удалён passkey{{else}}удалены passkey{{end}}

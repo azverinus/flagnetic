@@ -3851,6 +3851,54 @@ type OverridePut struct {
 	Variation string  `json:"variation"`
 }
 
+// Passkey A passkey a member registered. The instance holds its public key alone.
+type Passkey struct {
+	// BackedUp Whether the passkey was synced to the member's other devices when it was last used.
+	BackedUp  bool      `json:"backed_up"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// DeviceBound Whether the passkey never leaves the device or security key it was created on.
+	DeviceBound bool               `json:"device_bound"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// LastUsedAt When the passkey last proved who the member is; null when it never did since it was registered.
+	LastUsedAt *time.Time `json:"last_used_at"`
+	Name       string     `json:"name"`
+}
+
+// PasskeyAnswer The credential the browser answered the options with, as
+// `PublicKeyCredential.toJSON()` writes it.
+type PasskeyAnswer = json.RawMessage
+
+// PasskeyCreate defines model for PasskeyCreate.
+type PasskeyCreate struct {
+	// Credential The credential the browser answered the options with, as
+	// `PublicKeyCredential.toJSON()` writes it.
+	Credential PasskeyAnswer `json:"credential"`
+
+	// Name One line of at most 64 characters, not blank; `Passkey` and the platform the browser names when left out, such as `Passkey (macOS)`.
+	Name *string `json:"name,omitempty"`
+}
+
+// PasskeyCreationOptions WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, which
+// `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
+type PasskeyCreationOptions = json.RawMessage
+
+// PasskeyList defines model for PasskeyList.
+type PasskeyList struct {
+	Items []Passkey `json:"items"`
+}
+
+// PasskeyRequestOptions WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, which
+// `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
+type PasskeyRequestOptions = json.RawMessage
+
+// PasskeyUpdate defines model for PasskeyUpdate.
+type PasskeyUpdate struct {
+	// Name One line of at most 64 characters, not blank.
+	Name string `json:"name"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string `json:"current_password"`
@@ -4222,10 +4270,14 @@ type ProposedSegmentDefinition struct {
 	Private    bool        `json:"private"`
 }
 
-// Reauthentication The proof a signed-in member gives again of who they are.
+// Reauthentication The proof a signed-in member gives again of who they are; exactly one of `credential` and `password`.
 type Reauthentication struct {
-	// Password The caller's current password.
-	Password string `json:"password"`
+	// Credential The credential the browser answered the options with, as
+	// `PublicKeyCredential.toJSON()` writes it.
+	Credential *PasskeyAnswer `json:"credential,omitempty"`
+
+	// Password The caller's current password, from a caller who holds no passkey.
+	Password *string `json:"password,omitempty"`
 }
 
 // Reference defines model for Reference.
@@ -5800,6 +5852,9 @@ type Limit = int
 // MemberID defines model for MemberID.
 type MemberID = string
 
+// PasskeyID defines model for PasskeyID.
+type PasskeyID = string
+
 // ProjectKey defines model for ProjectKey.
 type ProjectKey = string
 
@@ -7024,6 +7079,12 @@ type UpdateMeJSONRequestBody = MePatch
 
 // LinkMyIdentityJSONRequestBody defines body for LinkMyIdentity for application/json ContentType.
 type LinkMyIdentityJSONRequestBody = IdentityLinkStart
+
+// RegisterMyPasskeyJSONRequestBody defines body for RegisterMyPasskey for application/json ContentType.
+type RegisterMyPasskeyJSONRequestBody = PasskeyCreate
+
+// RenameMyPasskeyJSONRequestBody defines body for RenameMyPasskey for application/json ContentType.
+type RenameMyPasskeyJSONRequestBody = PasskeyUpdate
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = PasswordChange
@@ -9154,6 +9215,102 @@ type ClientInterface interface {
 	// Corresponds with POST /me/identities/{provider}/link (the `LinkMyIdentity` operationId).
 	LinkMyIdentity(ctx context.Context, provider AuthProviderSlug, body LinkMyIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyPasskeys Your passkeys
+	//
+	// The passkeys the caller registered, the oldest first. Like every
+	// operation on passkeys it is refused 409 `passkeys_unavailable` while
+	// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+	// bound to the domain name of the instance's public address.
+	//
+	// Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
+	ListMyPasskeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterMyPasskeyWithBody Register a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /me/passkeys/options`, in the browser that asked for them,
+	// within 5 minutes and once, and registers the passkey it created.
+	// Anything else, such as a passkey created without verifying who uses
+	// the device, is refused 422 `invalid_passkey` with a violation at
+	// `/credential`, and registers nothing: start again with new options.
+	// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+	// 409 `already_exists` for one the instance holds already. The caller is
+	// told by mail, when the instance sends mail. Recorded as
+	// `passkey.registered`. Only a session may do this, and only one whose
+	// member proved who they are in the last 10 minutes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+	RegisterMyPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterMyPasskey Register a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /me/passkeys/options`, in the browser that asked for them,
+	// within 5 minutes and once, and registers the passkey it created.
+	// Anything else, such as a passkey created without verifying who uses
+	// the device, is refused 422 `invalid_passkey` with a violation at
+	// `/credential`, and registers nothing: start again with new options.
+	// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+	// 409 `already_exists` for one the instance holds already. The caller is
+	// told by mail, when the instance sends mail. Recorded as
+	// `passkey.registered`. Only a session may do this, and only one whose
+	// member proved who they are in the last 10 minutes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+	RegisterMyPasskey(ctx context.Context, body RegisterMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginMyPasskeyRegistration Begin registering a passkey
+	//
+	// Answers the WebAuthn creation options the browser creates a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+	// for a passkey that signs in on its own and verifies who uses it, on
+	// any authenticator that holds none of the caller's yet. Refused 409
+	// `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+	// do this, and only one whose member proved who they are in the last 10
+	// minutes.
+	//
+	// Corresponds with POST /me/passkeys/options (the `BeginMyPasskeyRegistration` operationId).
+	BeginMyPasskeyRegistration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveMyPasskey Remove a passkey
+	//
+	// Removes a passkey of the caller. Refused 409 `last_auth_method` when
+	// neither another passkey nor another usable way in remains. A passkey
+	// that is not the caller's is not found. The caller is told by mail, when
+	// the instance sends mail. Recorded as `passkey.removed`. Only a session
+	// may do this, and only one whose member proved who they are in the last
+	// 10 minutes.
+	//
+	// Corresponds with DELETE /me/passkeys/{passkey} (the `RemoveMyPasskey` operationId).
+	RemoveMyPasskey(ctx context.Context, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameMyPasskeyWithBody Rename a passkey
+	//
+	// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+	// name it has already changes and records nothing. A passkey that is not
+	// the caller's is not found. Only a session may do this.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+	RenameMyPasskeyWithBody(ctx context.Context, passkey PasskeyID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameMyPasskey Rename a passkey
+	//
+	// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+	// name it has already changes and records nothing. A passkey that is not
+	// the caller's is not found. Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+	RenameMyPasskey(ctx context.Context, passkey PasskeyID, body RenameMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RemoveMyPassword Remove your password
 	//
 	// Removes the caller's password, so they sign in only through the
@@ -9214,17 +9371,30 @@ type ClientInterface interface {
 
 	// ReauthenticateWithBody Prove again who you are
 	//
-	// Checks the caller's password and records that they proved who they
-	// are now: the session's `authenticated_at` moves, and for 10 minutes
-	// the operations that need a recent sign-in (refused 403
-	// `reauthentication_required` otherwise) accept it. No new session
-	// opens. The password is checked as at sign-in: a wrong one, or any
-	// from a caller who holds none, is refused 422 `invalid_credentials`
-	// with a violation at `/password` (not 401: the caller is signed in and
-	// stays so) and counts as a failure of the caller's email and address
-	// like a wrong sign-in, so it may lock them (`locked`). Where a
-	// password does not sign the caller in, it does not re-authenticate
-	// them either: 403 `local_login_disabled` while local login is
+	// Checks the caller's passkey or password, exactly one of them, and
+	// records that they proved who they are now: the session's
+	// `authenticated_at` moves, and for 10 minutes the operations that need
+	// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+	// accept it. No new session opens.
+	//
+	// A passkey answers the options of `POST /me/reauthenticate/options`,
+	// in the browser that asked for them, within 5 minutes and once.
+	// Anything else, such as a passkey of somebody else or one used without
+	// verifying who uses it, is refused 422 `invalid_credentials` with a
+	// violation at `/credential` and counts as a failure of the caller's
+	// address alone, never of their email.
+	//
+	// The password is checked as at sign-in: a wrong one, or any from a
+	// caller who holds none, is refused 422 `invalid_credentials` with a
+	// violation at `/password` (not 401: the caller is signed in and stays
+	// so) and counts as a failure of the caller's email and address like a
+	// wrong sign-in, so it may lock them (`locked`). The password of a
+	// caller who holds a passkey is refused 401 `second_factor_required`
+	// without being checked: they use the passkey. The caller stays signed
+	// in then too.
+	//
+	// What does not sign the caller in does not re-authenticate them
+	// either: 403 `local_login_disabled` for a password while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
 	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
@@ -9238,17 +9408,30 @@ type ClientInterface interface {
 
 	// Reauthenticate Prove again who you are
 	//
-	// Checks the caller's password and records that they proved who they
-	// are now: the session's `authenticated_at` moves, and for 10 minutes
-	// the operations that need a recent sign-in (refused 403
-	// `reauthentication_required` otherwise) accept it. No new session
-	// opens. The password is checked as at sign-in: a wrong one, or any
-	// from a caller who holds none, is refused 422 `invalid_credentials`
-	// with a violation at `/password` (not 401: the caller is signed in and
-	// stays so) and counts as a failure of the caller's email and address
-	// like a wrong sign-in, so it may lock them (`locked`). Where a
-	// password does not sign the caller in, it does not re-authenticate
-	// them either: 403 `local_login_disabled` while local login is
+	// Checks the caller's passkey or password, exactly one of them, and
+	// records that they proved who they are now: the session's
+	// `authenticated_at` moves, and for 10 minutes the operations that need
+	// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+	// accept it. No new session opens.
+	//
+	// A passkey answers the options of `POST /me/reauthenticate/options`,
+	// in the browser that asked for them, within 5 minutes and once.
+	// Anything else, such as a passkey of somebody else or one used without
+	// verifying who uses it, is refused 422 `invalid_credentials` with a
+	// violation at `/credential` and counts as a failure of the caller's
+	// address alone, never of their email.
+	//
+	// The password is checked as at sign-in: a wrong one, or any from a
+	// caller who holds none, is refused 422 `invalid_credentials` with a
+	// violation at `/password` (not 401: the caller is signed in and stays
+	// so) and counts as a failure of the caller's email and address like a
+	// wrong sign-in, so it may lock them (`locked`). The password of a
+	// caller who holds a passkey is refused 401 `second_factor_required`
+	// without being checked: they use the passkey. The caller stays signed
+	// in then too.
+	//
+	// What does not sign the caller in does not re-authenticate them
+	// either: 403 `local_login_disabled` for a password while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
 	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
@@ -9259,6 +9442,19 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
 	Reauthenticate(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginReauthentication Begin re-authenticating with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for one of the
+	// caller's passkeys with, and sets the cookie that binds them to this
+	// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+	// once. Refused 409 `no_passkey` for a caller who holds none, 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to, and 403 `sso_required`, naming the provider,
+	// for an email in an enforced domain. Only a session may do this.
+	//
+	// Corresponds with POST /me/reauthenticate/options (the `BeginReauthentication` operationId).
+	BeginReauthentication(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevokeMySessions Sign out every other device
 	//
@@ -9510,6 +9706,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /members/{member}/invitation (the `ReissueInvitation` operationId).
 	ReissueInvitation(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveMemberPasskeys Remove all of a member's passkeys
+	//
+	// Removes every passkey of the member, as removing each would, with one
+	// mail naming them all; for a member who holds none it does nothing.
+	//
+	// Corresponds with DELETE /members/{member}/passkeys (the `RemoveMemberPasskeys` operationId).
+	RemoveMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMemberPasskeys A member's passkeys
+	//
+	// The passkeys the member registered, as `/me/passkeys` lists them.
+	//
+	// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
+	ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveMemberPasskey Remove a member's passkey
+	//
+	// Removes a passkey of the member, for one who lost it, even when it was
+	// their last way in: issue them a password reset then. A passkey that is
+	// not the member's is not found. The member is told by mail, when the
+	// instance sends mail. Recorded as `passkey.removed` with the instance
+	// admin as its actor. An instance admin removes their own passkeys under
+	// the rules of `/me/passkeys`: from a session (`session_required`) whose
+	// member proved who they are in the last 10 minutes
+	// (`reauthentication_required`), and not the last way in
+	// (`last_auth_method`).
+	//
+	// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
+	RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssuePasswordReset Issue a password reset for a member
 	//
@@ -14060,6 +14286,172 @@ func (c *Client) LinkMyIdentity(ctx context.Context, provider AuthProviderSlug, 
 	return c.Client.Do(req)
 }
 
+// ListMyPasskeys Your passkeys
+//
+// The passkeys the caller registered, the oldest first. Like every
+// operation on passkeys it is refused 409 `passkeys_unavailable` while
+// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+// bound to the domain name of the instance's public address.
+//
+// Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
+func (c *Client) ListMyPasskeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyPasskeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterMyPasskeyWithBody Register a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /me/passkeys/options`, in the browser that asked for them,
+// within 5 minutes and once, and registers the passkey it created.
+// Anything else, such as a passkey created without verifying who uses
+// the device, is refused 422 `invalid_passkey` with a violation at
+// `/credential`, and registers nothing: start again with new options.
+// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+// 409 `already_exists` for one the instance holds already. The caller is
+// told by mail, when the instance sends mail. Recorded as
+// `passkey.registered`. Only a session may do this, and only one whose
+// member proved who they are in the last 10 minutes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+func (c *Client) RegisterMyPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterMyPasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterMyPasskey Register a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /me/passkeys/options`, in the browser that asked for them,
+// within 5 minutes and once, and registers the passkey it created.
+// Anything else, such as a passkey created without verifying who uses
+// the device, is refused 422 `invalid_passkey` with a violation at
+// `/credential`, and registers nothing: start again with new options.
+// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+// 409 `already_exists` for one the instance holds already. The caller is
+// told by mail, when the instance sends mail. Recorded as
+// `passkey.registered`. Only a session may do this, and only one whose
+// member proved who they are in the last 10 minutes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+func (c *Client) RegisterMyPasskey(ctx context.Context, body RegisterMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterMyPasskeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginMyPasskeyRegistration Begin registering a passkey
+//
+// Answers the WebAuthn creation options the browser creates a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+// for a passkey that signs in on its own and verifies who uses it, on
+// any authenticator that holds none of the caller's yet. Refused 409
+// `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+// do this, and only one whose member proved who they are in the last 10
+// minutes.
+//
+// Corresponds with POST /me/passkeys/options (the `BeginMyPasskeyRegistration` operationId).
+func (c *Client) BeginMyPasskeyRegistration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginMyPasskeyRegistrationRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMyPasskey Remove a passkey
+//
+// Removes a passkey of the caller. Refused 409 `last_auth_method` when
+// neither another passkey nor another usable way in remains. A passkey
+// that is not the caller's is not found. The caller is told by mail, when
+// the instance sends mail. Recorded as `passkey.removed`. Only a session
+// may do this, and only one whose member proved who they are in the last
+// 10 minutes.
+//
+// Corresponds with DELETE /me/passkeys/{passkey} (the `RemoveMyPasskey` operationId).
+func (c *Client) RemoveMyPasskey(ctx context.Context, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMyPasskeyRequest(c.Server, passkey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameMyPasskeyWithBody Rename a passkey
+//
+// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+// name it has already changes and records nothing. A passkey that is not
+// the caller's is not found. Only a session may do this.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+func (c *Client) RenameMyPasskeyWithBody(ctx context.Context, passkey PasskeyID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameMyPasskeyRequestWithBody(c.Server, passkey, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameMyPasskey Rename a passkey
+//
+// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+// name it has already changes and records nothing. A passkey that is not
+// the caller's is not found. Only a session may do this.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+func (c *Client) RenameMyPasskey(ctx context.Context, passkey PasskeyID, body RenameMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameMyPasskeyRequest(c.Server, passkey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RemoveMyPassword Remove your password
 //
 // Removes the caller's password, so they sign in only through the
@@ -14150,17 +14542,30 @@ func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSON
 
 // ReauthenticateWithBody Prove again who you are
 //
-// Checks the caller's password and records that they proved who they
-// are now: the session's `authenticated_at` moves, and for 10 minutes
-// the operations that need a recent sign-in (refused 403
-// `reauthentication_required` otherwise) accept it. No new session
-// opens. The password is checked as at sign-in: a wrong one, or any
-// from a caller who holds none, is refused 422 `invalid_credentials`
-// with a violation at `/password` (not 401: the caller is signed in and
-// stays so) and counts as a failure of the caller's email and address
-// like a wrong sign-in, so it may lock them (`locked`). Where a
-// password does not sign the caller in, it does not re-authenticate
-// them either: 403 `local_login_disabled` while local login is
+// Checks the caller's passkey or password, exactly one of them, and
+// records that they proved who they are now: the session's
+// `authenticated_at` moves, and for 10 minutes the operations that need
+// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+// accept it. No new session opens.
+//
+// A passkey answers the options of `POST /me/reauthenticate/options`,
+// in the browser that asked for them, within 5 minutes and once.
+// Anything else, such as a passkey of somebody else or one used without
+// verifying who uses it, is refused 422 `invalid_credentials` with a
+// violation at `/credential` and counts as a failure of the caller's
+// address alone, never of their email.
+//
+// The password is checked as at sign-in: a wrong one, or any from a
+// caller who holds none, is refused 422 `invalid_credentials` with a
+// violation at `/password` (not 401: the caller is signed in and stays
+// so) and counts as a failure of the caller's email and address like a
+// wrong sign-in, so it may lock them (`locked`). The password of a
+// caller who holds a passkey is refused 401 `second_factor_required`
+// without being checked: they use the passkey. The caller stays signed
+// in then too.
+//
+// What does not sign the caller in does not re-authenticate them
+// either: 403 `local_login_disabled` for a password while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
 // an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
@@ -14184,17 +14589,30 @@ func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string,
 
 // Reauthenticate Prove again who you are
 //
-// Checks the caller's password and records that they proved who they
-// are now: the session's `authenticated_at` moves, and for 10 minutes
-// the operations that need a recent sign-in (refused 403
-// `reauthentication_required` otherwise) accept it. No new session
-// opens. The password is checked as at sign-in: a wrong one, or any
-// from a caller who holds none, is refused 422 `invalid_credentials`
-// with a violation at `/password` (not 401: the caller is signed in and
-// stays so) and counts as a failure of the caller's email and address
-// like a wrong sign-in, so it may lock them (`locked`). Where a
-// password does not sign the caller in, it does not re-authenticate
-// them either: 403 `local_login_disabled` while local login is
+// Checks the caller's passkey or password, exactly one of them, and
+// records that they proved who they are now: the session's
+// `authenticated_at` moves, and for 10 minutes the operations that need
+// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+// accept it. No new session opens.
+//
+// A passkey answers the options of `POST /me/reauthenticate/options`,
+// in the browser that asked for them, within 5 minutes and once.
+// Anything else, such as a passkey of somebody else or one used without
+// verifying who uses it, is refused 422 `invalid_credentials` with a
+// violation at `/credential` and counts as a failure of the caller's
+// address alone, never of their email.
+//
+// The password is checked as at sign-in: a wrong one, or any from a
+// caller who holds none, is refused 422 `invalid_credentials` with a
+// violation at `/password` (not 401: the caller is signed in and stays
+// so) and counts as a failure of the caller's email and address like a
+// wrong sign-in, so it may lock them (`locked`). The password of a
+// caller who holds a passkey is refused 401 `second_factor_required`
+// without being checked: they use the passkey. The caller stays signed
+// in then too.
+//
+// What does not sign the caller in does not re-authenticate them
+// either: 403 `local_login_disabled` for a password while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
 // an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
@@ -14206,6 +14624,29 @@ func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string,
 // Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
 func (c *Client) Reauthenticate(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReauthenticateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginReauthentication Begin re-authenticating with a passkey
+//
+// Answers the WebAuthn request options the browser asks for one of the
+// caller's passkeys with, and sets the cookie that binds them to this
+// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+// once. Refused 409 `no_passkey` for a caller who holds none, 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to, and 403 `sso_required`, naming the provider,
+// for an email in an enforced domain. Only a session may do this.
+//
+// Corresponds with POST /me/reauthenticate/options (the `BeginReauthentication` operationId).
+func (c *Client) BeginReauthentication(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginReauthenticationRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14627,6 +15068,66 @@ func (c *Client) UnlinkMemberIdentity(ctx context.Context, member MemberID, iden
 // Corresponds with POST /members/{member}/invitation (the `ReissueInvitation` operationId).
 func (c *Client) ReissueInvitation(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReissueInvitationRequest(c.Server, member)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMemberPasskeys Remove all of a member's passkeys
+//
+// Removes every passkey of the member, as removing each would, with one
+// mail naming them all; for a member who holds none it does nothing.
+//
+// Corresponds with DELETE /members/{member}/passkeys (the `RemoveMemberPasskeys` operationId).
+func (c *Client) RemoveMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMemberPasskeysRequest(c.Server, member)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMemberPasskeys A member's passkeys
+//
+// The passkeys the member registered, as `/me/passkeys` lists them.
+//
+// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
+func (c *Client) ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMemberPasskeysRequest(c.Server, member)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMemberPasskey Remove a member's passkey
+//
+// Removes a passkey of the member, for one who lost it, even when it was
+// their last way in: issue them a password reset then. A passkey that is
+// not the member's is not found. The member is told by mail, when the
+// instance sends mail. Recorded as `passkey.removed` with the instance
+// admin as its actor. An instance admin removes their own passkeys under
+// the rules of `/me/passkeys`: from a session (`session_required`) whose
+// member proved who they are in the last 10 minutes
+// (`reauthentication_required`), and not the last way in
+// (`last_auth_method`).
+//
+// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
+func (c *Client) RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMemberPasskeyRequest(c.Server, member, passkey)
 	if err != nil {
 		return nil, err
 	}
@@ -21598,6 +22099,181 @@ func NewLinkMyIdentityRequestWithBody(server string, provider AuthProviderSlug, 
 	return req, nil
 }
 
+// NewListMyPasskeysRequest constructs an http.Request for the ListMyPasskeys method
+func NewListMyPasskeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/passkeys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRegisterMyPasskeyRequest calls the generic RegisterMyPasskey builder with application/json body
+func NewRegisterMyPasskeyRequest(server string, body RegisterMyPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterMyPasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterMyPasskeyRequestWithBody constructs an http.Request for the RegisterMyPasskey method, with any body, and a specified content type
+func NewRegisterMyPasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/passkeys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginMyPasskeyRegistrationRequest constructs an http.Request for the BeginMyPasskeyRegistration method
+func NewBeginMyPasskeyRegistrationRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/passkeys/options")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveMyPasskeyRequest constructs an http.Request for the RemoveMyPasskey method
+func NewRemoveMyPasskeyRequest(server string, passkey PasskeyID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "passkey", passkey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/passkeys/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRenameMyPasskeyRequest calls the generic RenameMyPasskey builder with application/json body
+func NewRenameMyPasskeyRequest(server string, passkey PasskeyID, body RenameMyPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameMyPasskeyRequestWithBody(server, passkey, "application/json", bodyReader)
+}
+
+// NewRenameMyPasskeyRequestWithBody constructs an http.Request for the RenameMyPasskey method, with any body, and a specified content type
+func NewRenameMyPasskeyRequestWithBody(server string, passkey PasskeyID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "passkey", passkey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/passkeys/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveMyPasswordRequest constructs an http.Request for the RemoveMyPassword method
 func NewRemoveMyPasswordRequest(server string) (*http.Request, error) {
 	var err error
@@ -21701,6 +22377,33 @@ func NewReauthenticateRequestWithBody(server string, contentType string, body io
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginReauthenticationRequest constructs an http.Request for the BeginReauthentication method
+func NewBeginReauthenticationRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/reauthenticate/options")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -22244,6 +22947,115 @@ func NewReissueInvitationRequest(server string, member MemberID) (*http.Request,
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveMemberPasskeysRequest constructs an http.Request for the RemoveMemberPasskeys method
+func NewRemoveMemberPasskeysRequest(server string, member MemberID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member", member, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/members/%s/passkeys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMemberPasskeysRequest constructs an http.Request for the ListMemberPasskeys method
+func NewListMemberPasskeysRequest(server string, member MemberID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member", member, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/members/%s/passkeys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveMemberPasskeyRequest constructs an http.Request for the RemoveMemberPasskey method
+func NewRemoveMemberPasskeyRequest(server string, member MemberID, passkey PasskeyID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member", member, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "passkey", passkey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/members/%s/passkeys/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -31920,6 +32732,108 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /me/identities/{provider}/link (the `LinkMyIdentity` operationId).
 	LinkMyIdentityWithResponse(ctx context.Context, provider AuthProviderSlug, body LinkMyIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkMyIdentityResponse, error)
 
+	// ListMyPasskeysWithResponse Your passkeys
+	//
+	// The passkeys the caller registered, the oldest first. Like every
+	// operation on passkeys it is refused 409 `passkeys_unavailable` while
+	// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+	// bound to the domain name of the instance's public address.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
+	ListMyPasskeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyPasskeysResponse, error)
+
+	// RegisterMyPasskeyWithBodyWithResponse Register a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /me/passkeys/options`, in the browser that asked for them,
+	// within 5 minutes and once, and registers the passkey it created.
+	// Anything else, such as a passkey created without verifying who uses
+	// the device, is refused 422 `invalid_passkey` with a violation at
+	// `/credential`, and registers nothing: start again with new options.
+	// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+	// 409 `already_exists` for one the instance holds already. The caller is
+	// told by mail, when the instance sends mail. Recorded as
+	// `passkey.registered`. Only a session may do this, and only one whose
+	// member proved who they are in the last 10 minutes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+	RegisterMyPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterMyPasskeyResponse, error)
+
+	// RegisterMyPasskeyWithResponse Register a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /me/passkeys/options`, in the browser that asked for them,
+	// within 5 minutes and once, and registers the passkey it created.
+	// Anything else, such as a passkey created without verifying who uses
+	// the device, is refused 422 `invalid_passkey` with a violation at
+	// `/credential`, and registers nothing: start again with new options.
+	// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+	// 409 `already_exists` for one the instance holds already. The caller is
+	// told by mail, when the instance sends mail. Recorded as
+	// `passkey.registered`. Only a session may do this, and only one whose
+	// member proved who they are in the last 10 minutes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+	RegisterMyPasskeyWithResponse(ctx context.Context, body RegisterMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterMyPasskeyResponse, error)
+
+	// BeginMyPasskeyRegistrationWithResponse Begin registering a passkey
+	//
+	// Answers the WebAuthn creation options the browser creates a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+	// for a passkey that signs in on its own and verifies who uses it, on
+	// any authenticator that holds none of the caller's yet. Refused 409
+	// `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+	// do this, and only one whose member proved who they are in the last 10
+	// minutes.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/passkeys/options (the `BeginMyPasskeyRegistration` operationId).
+	BeginMyPasskeyRegistrationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginMyPasskeyRegistrationResponse, error)
+
+	// RemoveMyPasskeyWithResponse Remove a passkey
+	//
+	// Removes a passkey of the caller. Refused 409 `last_auth_method` when
+	// neither another passkey nor another usable way in remains. A passkey
+	// that is not the caller's is not found. The caller is told by mail, when
+	// the instance sends mail. Recorded as `passkey.removed`. Only a session
+	// may do this, and only one whose member proved who they are in the last
+	// 10 minutes.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/passkeys/{passkey} (the `RemoveMyPasskey` operationId).
+	RemoveMyPasskeyWithResponse(ctx context.Context, passkey PasskeyID, reqEditors ...RequestEditorFn) (*RemoveMyPasskeyResponse, error)
+
+	// RenameMyPasskeyWithBodyWithResponse Rename a passkey
+	//
+	// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+	// name it has already changes and records nothing. A passkey that is not
+	// the caller's is not found. Only a session may do this.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+	RenameMyPasskeyWithBodyWithResponse(ctx context.Context, passkey PasskeyID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameMyPasskeyResponse, error)
+
+	// RenameMyPasskeyWithResponse Rename a passkey
+	//
+	// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+	// name it has already changes and records nothing. A passkey that is not
+	// the caller's is not found. Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+	RenameMyPasskeyWithResponse(ctx context.Context, passkey PasskeyID, body RenameMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameMyPasskeyResponse, error)
+
 	// RemoveMyPasswordWithResponse Remove your password
 	//
 	// Removes the caller's password, so they sign in only through the
@@ -31982,17 +32896,30 @@ type ClientWithResponsesInterface interface {
 
 	// ReauthenticateWithBodyWithResponse Prove again who you are
 	//
-	// Checks the caller's password and records that they proved who they
-	// are now: the session's `authenticated_at` moves, and for 10 minutes
-	// the operations that need a recent sign-in (refused 403
-	// `reauthentication_required` otherwise) accept it. No new session
-	// opens. The password is checked as at sign-in: a wrong one, or any
-	// from a caller who holds none, is refused 422 `invalid_credentials`
-	// with a violation at `/password` (not 401: the caller is signed in and
-	// stays so) and counts as a failure of the caller's email and address
-	// like a wrong sign-in, so it may lock them (`locked`). Where a
-	// password does not sign the caller in, it does not re-authenticate
-	// them either: 403 `local_login_disabled` while local login is
+	// Checks the caller's passkey or password, exactly one of them, and
+	// records that they proved who they are now: the session's
+	// `authenticated_at` moves, and for 10 minutes the operations that need
+	// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+	// accept it. No new session opens.
+	//
+	// A passkey answers the options of `POST /me/reauthenticate/options`,
+	// in the browser that asked for them, within 5 minutes and once.
+	// Anything else, such as a passkey of somebody else or one used without
+	// verifying who uses it, is refused 422 `invalid_credentials` with a
+	// violation at `/credential` and counts as a failure of the caller's
+	// address alone, never of their email.
+	//
+	// The password is checked as at sign-in: a wrong one, or any from a
+	// caller who holds none, is refused 422 `invalid_credentials` with a
+	// violation at `/password` (not 401: the caller is signed in and stays
+	// so) and counts as a failure of the caller's email and address like a
+	// wrong sign-in, so it may lock them (`locked`). The password of a
+	// caller who holds a passkey is refused 401 `second_factor_required`
+	// without being checked: they use the passkey. The caller stays signed
+	// in then too.
+	//
+	// What does not sign the caller in does not re-authenticate them
+	// either: 403 `local_login_disabled` for a password while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
 	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
@@ -32006,17 +32933,30 @@ type ClientWithResponsesInterface interface {
 
 	// ReauthenticateWithResponse Prove again who you are
 	//
-	// Checks the caller's password and records that they proved who they
-	// are now: the session's `authenticated_at` moves, and for 10 minutes
-	// the operations that need a recent sign-in (refused 403
-	// `reauthentication_required` otherwise) accept it. No new session
-	// opens. The password is checked as at sign-in: a wrong one, or any
-	// from a caller who holds none, is refused 422 `invalid_credentials`
-	// with a violation at `/password` (not 401: the caller is signed in and
-	// stays so) and counts as a failure of the caller's email and address
-	// like a wrong sign-in, so it may lock them (`locked`). Where a
-	// password does not sign the caller in, it does not re-authenticate
-	// them either: 403 `local_login_disabled` while local login is
+	// Checks the caller's passkey or password, exactly one of them, and
+	// records that they proved who they are now: the session's
+	// `authenticated_at` moves, and for 10 minutes the operations that need
+	// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+	// accept it. No new session opens.
+	//
+	// A passkey answers the options of `POST /me/reauthenticate/options`,
+	// in the browser that asked for them, within 5 minutes and once.
+	// Anything else, such as a passkey of somebody else or one used without
+	// verifying who uses it, is refused 422 `invalid_credentials` with a
+	// violation at `/credential` and counts as a failure of the caller's
+	// address alone, never of their email.
+	//
+	// The password is checked as at sign-in: a wrong one, or any from a
+	// caller who holds none, is refused 422 `invalid_credentials` with a
+	// violation at `/password` (not 401: the caller is signed in and stays
+	// so) and counts as a failure of the caller's email and address like a
+	// wrong sign-in, so it may lock them (`locked`). The password of a
+	// caller who holds a passkey is refused 401 `second_factor_required`
+	// without being checked: they use the passkey. The caller stays signed
+	// in then too.
+	//
+	// What does not sign the caller in does not re-authenticate them
+	// either: 403 `local_login_disabled` for a password while local login is
 	// disabled, and 403 `sso_required`, naming the provider, for an email in
 	// an enforced domain. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
@@ -32027,6 +32967,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
 	ReauthenticateWithResponse(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*ReauthenticateResponse, error)
+
+	// BeginReauthenticationWithResponse Begin re-authenticating with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for one of the
+	// caller's passkeys with, and sets the cookie that binds them to this
+	// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+	// once. Refused 409 `no_passkey` for a caller who holds none, 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to, and 403 `sso_required`, naming the provider,
+	// for an email in an enforced domain. Only a session may do this.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/reauthenticate/options (the `BeginReauthentication` operationId).
+	BeginReauthenticationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginReauthenticationResponse, error)
 
 	// RevokeMySessionsWithResponse Sign out every other device
 	//
@@ -32300,6 +33255,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /members/{member}/invitation (the `ReissueInvitation` operationId).
 	ReissueInvitationWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*ReissueInvitationResponse, error)
+
+	// RemoveMemberPasskeysWithResponse Remove all of a member's passkeys
+	//
+	// Removes every passkey of the member, as removing each would, with one
+	// mail naming them all; for a member who holds none it does nothing.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /members/{member}/passkeys (the `RemoveMemberPasskeys` operationId).
+	RemoveMemberPasskeysWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*RemoveMemberPasskeysResponse, error)
+
+	// ListMemberPasskeysWithResponse A member's passkeys
+	//
+	// The passkeys the member registered, as `/me/passkeys` lists them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
+	ListMemberPasskeysWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*ListMemberPasskeysResponse, error)
+
+	// RemoveMemberPasskeyWithResponse Remove a member's passkey
+	//
+	// Removes a passkey of the member, for one who lost it, even when it was
+	// their last way in: issue them a password reset then. A passkey that is
+	// not the member's is not found. The member is told by mail, when the
+	// instance sends mail. Recorded as `passkey.removed` with the instance
+	// admin as its actor. An instance admin removes their own passkeys under
+	// the rules of `/me/passkeys`: from a session (`session_required`) whose
+	// member proved who they are in the last 10 minutes
+	// (`reauthentication_required`), and not the last way in
+	// (`last_auth_method`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
+	RemoveMemberPasskeyWithResponse(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*RemoveMemberPasskeyResponse, error)
 
 	// IssuePasswordResetWithResponse Issue a password reset for a member
 	//
@@ -38620,6 +39611,407 @@ func (r LinkMyIdentityResponse) ContentType() string {
 	return ""
 }
 
+// ListMyPasskeysResponse401Headers the declared response headers of an HTTP 401 response for ListMyPasskeys
+type ListMyPasskeysResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type ListMyPasskeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListMyPasskeysResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyPasskeysResponse) GetJSON200() *PasskeyList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyPasskeysResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyPasskeysResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ListMyPasskeysResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyPasskeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyPasskeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyPasskeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyPasskeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RegisterMyPasskeyResponse401Headers the declared response headers of an HTTP 401 response for RegisterMyPasskey
+type RegisterMyPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RegisterMyPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Passkey
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RegisterMyPasskeyResponse401Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RegisterMyPasskeyResponse) GetJSON201() *Passkey {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r RegisterMyPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterMyPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterMyPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterMyPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterMyPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginMyPasskeyRegistrationResponse200Headers the declared response headers of an HTTP 200 response for BeginMyPasskeyRegistration
+type BeginMyPasskeyRegistrationResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginMyPasskeyRegistrationResponse401Headers the declared response headers of an HTTP 401 response for BeginMyPasskeyRegistration
+type BeginMyPasskeyRegistrationResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginMyPasskeyRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyCreationOptions
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginMyPasskeyRegistrationResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginMyPasskeyRegistrationResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginMyPasskeyRegistrationResponse) GetJSON200() *PasskeyCreationOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginMyPasskeyRegistrationResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginMyPasskeyRegistrationResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginMyPasskeyRegistrationResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginMyPasskeyRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginMyPasskeyRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginMyPasskeyRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginMyPasskeyRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RemoveMyPasskeyResponse401Headers the declared response headers of an HTTP 401 response for RemoveMyPasskey
+type RemoveMyPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RemoveMyPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RemoveMyPasskeyResponse401Headers
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RemoveMyPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RemoveMyPasskeyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RemoveMyPasskeyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RemoveMyPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMyPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMyPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMyPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMyPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RenameMyPasskeyResponse401Headers the declared response headers of an HTTP 401 response for RenameMyPasskey
+type RenameMyPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RenameMyPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Passkey
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RenameMyPasskeyResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenameMyPasskeyResponse) GetJSON200() *Passkey {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r RenameMyPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameMyPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameMyPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameMyPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameMyPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // RemoveMyPasswordResponse401Headers the declared response headers of an HTTP 401 response for RemoveMyPassword
 type RemoveMyPasswordResponse401Headers struct {
 	WWWAuthenticate *string
@@ -38810,6 +40202,8 @@ type ReauthenticateResponse struct {
 	ApplicationproblemJSON401 *Unauthenticated
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *RequestTooLarge
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -38839,6 +40233,11 @@ func (r ReauthenticateResponse) GetApplicationproblemJSON401() *Unauthenticated 
 // GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
 func (r ReauthenticateResponse) GetApplicationproblemJSON403() *Forbidden {
 	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -38884,6 +40283,82 @@ func (r ReauthenticateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReauthenticateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginReauthenticationResponse200Headers the declared response headers of an HTTP 200 response for BeginReauthentication
+type BeginReauthenticationResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginReauthenticationResponse401Headers the declared response headers of an HTTP 401 response for BeginReauthentication
+type BeginReauthenticationResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginReauthenticationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyRequestOptions
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginReauthenticationResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginReauthenticationResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginReauthenticationResponse) GetJSON200() *PasskeyRequestOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginReauthenticationResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginReauthenticationResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginReauthenticationResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginReauthenticationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginReauthenticationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginReauthenticationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginReauthenticationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39885,6 +41360,220 @@ func (r ReissueInvitationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReissueInvitationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RemoveMemberPasskeysResponse401Headers the declared response headers of an HTTP 401 response for RemoveMemberPasskeys
+type RemoveMemberPasskeysResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RemoveMemberPasskeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RemoveMemberPasskeysResponse401Headers
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RemoveMemberPasskeysResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RemoveMemberPasskeysResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RemoveMemberPasskeysResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RemoveMemberPasskeysResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMemberPasskeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMemberPasskeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMemberPasskeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMemberPasskeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListMemberPasskeysResponse401Headers the declared response headers of an HTTP 401 response for ListMemberPasskeys
+type ListMemberPasskeysResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type ListMemberPasskeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListMemberPasskeysResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMemberPasskeysResponse) GetJSON200() *PasskeyList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMemberPasskeysResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMemberPasskeysResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMemberPasskeysResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ListMemberPasskeysResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMemberPasskeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMemberPasskeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMemberPasskeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMemberPasskeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RemoveMemberPasskeyResponse401Headers the declared response headers of an HTTP 401 response for RemoveMemberPasskey
+type RemoveMemberPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type RemoveMemberPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *RemoveMemberPasskeyResponse401Headers
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RemoveMemberPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RemoveMemberPasskeyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RemoveMemberPasskeyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RemoveMemberPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMemberPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMemberPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMemberPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMemberPasskeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54066,6 +55755,150 @@ func (c *ClientWithResponses) LinkMyIdentityWithResponse(ctx context.Context, pr
 	return ParseLinkMyIdentityResponse(rsp)
 }
 
+// ListMyPasskeysWithResponse Your passkeys
+//
+// The passkeys the caller registered, the oldest first. Like every
+// operation on passkeys it is refused 409 `passkeys_unavailable` while
+// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+// bound to the domain name of the instance's public address.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
+func (c *ClientWithResponses) ListMyPasskeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyPasskeysResponse, error) {
+	rsp, err := c.ListMyPasskeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyPasskeysResponse(rsp)
+}
+
+// RegisterMyPasskeyWithBodyWithResponse Register a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /me/passkeys/options`, in the browser that asked for them,
+// within 5 minutes and once, and registers the passkey it created.
+// Anything else, such as a passkey created without verifying who uses
+// the device, is refused 422 `invalid_passkey` with a violation at
+// `/credential`, and registers nothing: start again with new options.
+// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+// 409 `already_exists` for one the instance holds already. The caller is
+// told by mail, when the instance sends mail. Recorded as
+// `passkey.registered`. Only a session may do this, and only one whose
+// member proved who they are in the last 10 minutes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+func (c *ClientWithResponses) RegisterMyPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterMyPasskeyResponse, error) {
+	rsp, err := c.RegisterMyPasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterMyPasskeyResponse(rsp)
+}
+
+// RegisterMyPasskeyWithResponse Register a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /me/passkeys/options`, in the browser that asked for them,
+// within 5 minutes and once, and registers the passkey it created.
+// Anything else, such as a passkey created without verifying who uses
+// the device, is refused 422 `invalid_passkey` with a violation at
+// `/credential`, and registers nothing: start again with new options.
+// Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+// 409 `already_exists` for one the instance holds already. The caller is
+// told by mail, when the instance sends mail. Recorded as
+// `passkey.registered`. Only a session may do this, and only one whose
+// member proved who they are in the last 10 minutes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/passkeys (the `RegisterMyPasskey` operationId).
+func (c *ClientWithResponses) RegisterMyPasskeyWithResponse(ctx context.Context, body RegisterMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterMyPasskeyResponse, error) {
+	rsp, err := c.RegisterMyPasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterMyPasskeyResponse(rsp)
+}
+
+// BeginMyPasskeyRegistrationWithResponse Begin registering a passkey
+//
+// Answers the WebAuthn creation options the browser creates a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+// for a passkey that signs in on its own and verifies who uses it, on
+// any authenticator that holds none of the caller's yet. Refused 409
+// `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+// do this, and only one whose member proved who they are in the last 10
+// minutes.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/passkeys/options (the `BeginMyPasskeyRegistration` operationId).
+func (c *ClientWithResponses) BeginMyPasskeyRegistrationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginMyPasskeyRegistrationResponse, error) {
+	rsp, err := c.BeginMyPasskeyRegistration(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginMyPasskeyRegistrationResponse(rsp)
+}
+
+// RemoveMyPasskeyWithResponse Remove a passkey
+//
+// Removes a passkey of the caller. Refused 409 `last_auth_method` when
+// neither another passkey nor another usable way in remains. A passkey
+// that is not the caller's is not found. The caller is told by mail, when
+// the instance sends mail. Recorded as `passkey.removed`. Only a session
+// may do this, and only one whose member proved who they are in the last
+// 10 minutes.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/passkeys/{passkey} (the `RemoveMyPasskey` operationId).
+func (c *ClientWithResponses) RemoveMyPasskeyWithResponse(ctx context.Context, passkey PasskeyID, reqEditors ...RequestEditorFn) (*RemoveMyPasskeyResponse, error) {
+	rsp, err := c.RemoveMyPasskey(ctx, passkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMyPasskeyResponse(rsp)
+}
+
+// RenameMyPasskeyWithBodyWithResponse Rename a passkey
+//
+// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+// name it has already changes and records nothing. A passkey that is not
+// the caller's is not found. Only a session may do this.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+func (c *ClientWithResponses) RenameMyPasskeyWithBodyWithResponse(ctx context.Context, passkey PasskeyID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameMyPasskeyResponse, error) {
+	rsp, err := c.RenameMyPasskeyWithBody(ctx, passkey, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameMyPasskeyResponse(rsp)
+}
+
+// RenameMyPasskeyWithResponse Rename a passkey
+//
+// Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+// name it has already changes and records nothing. A passkey that is not
+// the caller's is not found. Only a session may do this.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /me/passkeys/{passkey} (the `RenameMyPasskey` operationId).
+func (c *ClientWithResponses) RenameMyPasskeyWithResponse(ctx context.Context, passkey PasskeyID, body RenameMyPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameMyPasskeyResponse, error) {
+	rsp, err := c.RenameMyPasskey(ctx, passkey, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameMyPasskeyResponse(rsp)
+}
+
 // RemoveMyPasswordWithResponse Remove your password
 //
 // Removes the caller's password, so they sign in only through the
@@ -54146,17 +55979,30 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 
 // ReauthenticateWithBodyWithResponse Prove again who you are
 //
-// Checks the caller's password and records that they proved who they
-// are now: the session's `authenticated_at` moves, and for 10 minutes
-// the operations that need a recent sign-in (refused 403
-// `reauthentication_required` otherwise) accept it. No new session
-// opens. The password is checked as at sign-in: a wrong one, or any
-// from a caller who holds none, is refused 422 `invalid_credentials`
-// with a violation at `/password` (not 401: the caller is signed in and
-// stays so) and counts as a failure of the caller's email and address
-// like a wrong sign-in, so it may lock them (`locked`). Where a
-// password does not sign the caller in, it does not re-authenticate
-// them either: 403 `local_login_disabled` while local login is
+// Checks the caller's passkey or password, exactly one of them, and
+// records that they proved who they are now: the session's
+// `authenticated_at` moves, and for 10 minutes the operations that need
+// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+// accept it. No new session opens.
+//
+// A passkey answers the options of `POST /me/reauthenticate/options`,
+// in the browser that asked for them, within 5 minutes and once.
+// Anything else, such as a passkey of somebody else or one used without
+// verifying who uses it, is refused 422 `invalid_credentials` with a
+// violation at `/credential` and counts as a failure of the caller's
+// address alone, never of their email.
+//
+// The password is checked as at sign-in: a wrong one, or any from a
+// caller who holds none, is refused 422 `invalid_credentials` with a
+// violation at `/password` (not 401: the caller is signed in and stays
+// so) and counts as a failure of the caller's email and address like a
+// wrong sign-in, so it may lock them (`locked`). The password of a
+// caller who holds a passkey is refused 401 `second_factor_required`
+// without being checked: they use the passkey. The caller stays signed
+// in then too.
+//
+// What does not sign the caller in does not re-authenticate them
+// either: 403 `local_login_disabled` for a password while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
 // an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
@@ -54176,17 +56022,30 @@ func (c *ClientWithResponses) ReauthenticateWithBodyWithResponse(ctx context.Con
 
 // ReauthenticateWithResponse Prove again who you are
 //
-// Checks the caller's password and records that they proved who they
-// are now: the session's `authenticated_at` moves, and for 10 minutes
-// the operations that need a recent sign-in (refused 403
-// `reauthentication_required` otherwise) accept it. No new session
-// opens. The password is checked as at sign-in: a wrong one, or any
-// from a caller who holds none, is refused 422 `invalid_credentials`
-// with a violation at `/password` (not 401: the caller is signed in and
-// stays so) and counts as a failure of the caller's email and address
-// like a wrong sign-in, so it may lock them (`locked`). Where a
-// password does not sign the caller in, it does not re-authenticate
-// them either: 403 `local_login_disabled` while local login is
+// Checks the caller's passkey or password, exactly one of them, and
+// records that they proved who they are now: the session's
+// `authenticated_at` moves, and for 10 minutes the operations that need
+// a recent sign-in (refused 403 `reauthentication_required` otherwise)
+// accept it. No new session opens.
+//
+// A passkey answers the options of `POST /me/reauthenticate/options`,
+// in the browser that asked for them, within 5 minutes and once.
+// Anything else, such as a passkey of somebody else or one used without
+// verifying who uses it, is refused 422 `invalid_credentials` with a
+// violation at `/credential` and counts as a failure of the caller's
+// address alone, never of their email.
+//
+// The password is checked as at sign-in: a wrong one, or any from a
+// caller who holds none, is refused 422 `invalid_credentials` with a
+// violation at `/password` (not 401: the caller is signed in and stays
+// so) and counts as a failure of the caller's email and address like a
+// wrong sign-in, so it may lock them (`locked`). The password of a
+// caller who holds a passkey is refused 401 `second_factor_required`
+// without being checked: they use the passkey. The caller stays signed
+// in then too.
+//
+// What does not sign the caller in does not re-authenticate them
+// either: 403 `local_login_disabled` for a password while local login is
 // disabled, and 403 `sso_required`, naming the provider, for an email in
 // an enforced domain. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
@@ -54202,6 +56061,27 @@ func (c *ClientWithResponses) ReauthenticateWithResponse(ctx context.Context, bo
 		return nil, err
 	}
 	return ParseReauthenticateResponse(rsp)
+}
+
+// BeginReauthenticationWithResponse Begin re-authenticating with a passkey
+//
+// Answers the WebAuthn request options the browser asks for one of the
+// caller's passkeys with, and sets the cookie that binds them to this
+// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+// once. Refused 409 `no_passkey` for a caller who holds none, 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to, and 403 `sso_required`, naming the provider,
+// for an email in an enforced domain. Only a session may do this.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/reauthenticate/options (the `BeginReauthentication` operationId).
+func (c *ClientWithResponses) BeginReauthenticationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginReauthenticationResponse, error) {
+	rsp, err := c.BeginReauthentication(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginReauthenticationResponse(rsp)
 }
 
 // RevokeMySessionsWithResponse Sign out every other device
@@ -54577,6 +56457,60 @@ func (c *ClientWithResponses) ReissueInvitationWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseReissueInvitationResponse(rsp)
+}
+
+// RemoveMemberPasskeysWithResponse Remove all of a member's passkeys
+//
+// Removes every passkey of the member, as removing each would, with one
+// mail naming them all; for a member who holds none it does nothing.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /members/{member}/passkeys (the `RemoveMemberPasskeys` operationId).
+func (c *ClientWithResponses) RemoveMemberPasskeysWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*RemoveMemberPasskeysResponse, error) {
+	rsp, err := c.RemoveMemberPasskeys(ctx, member, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMemberPasskeysResponse(rsp)
+}
+
+// ListMemberPasskeysWithResponse A member's passkeys
+//
+// The passkeys the member registered, as `/me/passkeys` lists them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
+func (c *ClientWithResponses) ListMemberPasskeysWithResponse(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*ListMemberPasskeysResponse, error) {
+	rsp, err := c.ListMemberPasskeys(ctx, member, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMemberPasskeysResponse(rsp)
+}
+
+// RemoveMemberPasskeyWithResponse Remove a member's passkey
+//
+// Removes a passkey of the member, for one who lost it, even when it was
+// their last way in: issue them a password reset then. A passkey that is
+// not the member's is not found. The member is told by mail, when the
+// instance sends mail. Recorded as `passkey.removed` with the instance
+// admin as its actor. An instance admin removes their own passkeys under
+// the rules of `/me/passkeys`: from a session (`session_required`) whose
+// member proved who they are in the last 10 minutes
+// (`reauthentication_required`), and not the last way in
+// (`last_auth_method`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
+func (c *ClientWithResponses) RemoveMemberPasskeyWithResponse(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*RemoveMemberPasskeyResponse, error) {
+	rsp, err := c.RemoveMemberPasskey(ctx, member, passkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMemberPasskeyResponse(rsp)
 }
 
 // IssuePasswordResetWithResponse Issue a password reset for a member
@@ -61890,6 +63824,368 @@ func ParseLinkMyIdentityResponse(rsp *http.Response) (*LinkMyIdentityResponse, e
 	return response, nil
 }
 
+// ParseListMyPasskeysResponse parses an HTTP response from a ListMyPasskeysWithResponse call
+func ParseListMyPasskeysResponse(rsp *http.Response) (*ListMyPasskeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyPasskeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListMyPasskeysResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRegisterMyPasskeyResponse parses an HTTP response from a RegisterMyPasskeyWithResponse call
+func ParseRegisterMyPasskeyResponse(rsp *http.Response) (*RegisterMyPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterMyPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Passkey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers RegisterMyPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginMyPasskeyRegistrationResponse parses an HTTP response from a BeginMyPasskeyRegistrationWithResponse call
+func ParseBeginMyPasskeyRegistrationResponse(rsp *http.Response) (*BeginMyPasskeyRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginMyPasskeyRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyCreationOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginMyPasskeyRegistrationResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginMyPasskeyRegistrationResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMyPasskeyResponse parses an HTTP response from a RemoveMyPasskeyWithResponse call
+func ParseRemoveMyPasskeyResponse(rsp *http.Response) (*RemoveMyPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMyPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers RemoveMyPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRenameMyPasskeyResponse parses an HTTP response from a RenameMyPasskeyWithResponse call
+func ParseRenameMyPasskeyResponse(rsp *http.Response) (*RenameMyPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameMyPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Passkey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers RenameMyPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseRemoveMyPasswordResponse parses an HTTP response from a RemoveMyPasswordWithResponse call
 func ParseRemoveMyPasswordResponse(rsp *http.Response) (*RemoveMyPasswordResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -62088,6 +64384,13 @@ func ParseReauthenticateResponse(rsp *http.Response) (*ReauthenticateResponse, e
 		}
 		response.ApplicationproblemJSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest RequestTooLarge
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -62149,6 +64452,76 @@ func ParseReauthenticateResponse(rsp *http.Response) (*ReauthenticateResponse, e
 			headers.RetryAfter = &value
 		}
 		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginReauthenticationResponse parses an HTTP response from a BeginReauthenticationWithResponse call
+func ParseBeginReauthenticationResponse(rsp *http.Response) (*BeginReauthenticationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginReauthenticationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyRequestOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginReauthenticationResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginReauthenticationResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
 	}
 
 	return response, nil
@@ -63034,6 +65407,199 @@ func ParseReissueInvitationResponse(rsp *http.Response) (*ReissueInvitationRespo
 	switch {
 	case rsp.StatusCode == 401:
 		var headers ReissueInvitationResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMemberPasskeysResponse parses an HTTP response from a RemoveMemberPasskeysWithResponse call
+func ParseRemoveMemberPasskeysResponse(rsp *http.Response) (*RemoveMemberPasskeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMemberPasskeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers RemoveMemberPasskeysResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListMemberPasskeysResponse parses an HTTP response from a ListMemberPasskeysWithResponse call
+func ParseListMemberPasskeysResponse(rsp *http.Response) (*ListMemberPasskeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMemberPasskeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListMemberPasskeysResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMemberPasskeyResponse parses an HTTP response from a RemoveMemberPasskeyWithResponse call
+func ParseRemoveMemberPasskeyResponse(rsp *http.Response) (*RemoveMemberPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMemberPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers RemoveMemberPasskeyResponse401Headers
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -75017,6 +77583,21 @@ type ServerInterface interface {
 	// LinkMyIdentity Link an auth provider to your account
 	// (POST /me/identities/{provider}/link)
 	LinkMyIdentity(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug)
+	// ListMyPasskeys Your passkeys
+	// (GET /me/passkeys)
+	ListMyPasskeys(w http.ResponseWriter, r *http.Request)
+	// RegisterMyPasskey Register a passkey
+	// (POST /me/passkeys)
+	RegisterMyPasskey(w http.ResponseWriter, r *http.Request)
+	// BeginMyPasskeyRegistration Begin registering a passkey
+	// (POST /me/passkeys/options)
+	BeginMyPasskeyRegistration(w http.ResponseWriter, r *http.Request)
+	// RemoveMyPasskey Remove a passkey
+	// (DELETE /me/passkeys/{passkey})
+	RemoveMyPasskey(w http.ResponseWriter, r *http.Request, passkey PasskeyID)
+	// RenameMyPasskey Rename a passkey
+	// (PATCH /me/passkeys/{passkey})
+	RenameMyPasskey(w http.ResponseWriter, r *http.Request, passkey PasskeyID)
 	// RemoveMyPassword Remove your password
 	// (DELETE /me/password)
 	RemoveMyPassword(w http.ResponseWriter, r *http.Request)
@@ -75026,6 +77607,9 @@ type ServerInterface interface {
 	// Reauthenticate Prove again who you are
 	// (POST /me/reauthenticate)
 	Reauthenticate(w http.ResponseWriter, r *http.Request)
+	// BeginReauthentication Begin re-authenticating with a passkey
+	// (POST /me/reauthenticate/options)
+	BeginReauthentication(w http.ResponseWriter, r *http.Request)
 	// RevokeMySessions Sign out every other device
 	// (DELETE /me/sessions)
 	RevokeMySessions(w http.ResponseWriter, r *http.Request, params RevokeMySessionsParams)
@@ -75068,6 +77652,15 @@ type ServerInterface interface {
 	// ReissueInvitation Replace an invited member's link
 	// (POST /members/{member}/invitation)
 	ReissueInvitation(w http.ResponseWriter, r *http.Request, member MemberID)
+	// RemoveMemberPasskeys Remove all of a member's passkeys
+	// (DELETE /members/{member}/passkeys)
+	RemoveMemberPasskeys(w http.ResponseWriter, r *http.Request, member MemberID)
+	// ListMemberPasskeys A member's passkeys
+	// (GET /members/{member}/passkeys)
+	ListMemberPasskeys(w http.ResponseWriter, r *http.Request, member MemberID)
+	// RemoveMemberPasskey Remove a member's passkey
+	// (DELETE /members/{member}/passkeys/{passkey})
+	RemoveMemberPasskey(w http.ResponseWriter, r *http.Request, member MemberID, passkey PasskeyID)
 	// IssuePasswordReset Issue a password reset for a member
 	// (POST /members/{member}/password-reset)
 	IssuePasswordReset(w http.ResponseWriter, r *http.Request, member MemberID)
@@ -76734,6 +79327,100 @@ func (siw *ServerInterfaceWrapper) LinkMyIdentity(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyPasskeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPasskeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyPasskeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterMyPasskey operation middleware
+func (siw *ServerInterfaceWrapper) RegisterMyPasskey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterMyPasskey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginMyPasskeyRegistration operation middleware
+func (siw *ServerInterfaceWrapper) BeginMyPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginMyPasskeyRegistration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMyPasskey operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMyPasskey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "passkey" -------------
+	var passkey PasskeyID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "passkey", r.PathValue("passkey"), &passkey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "passkey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMyPasskey(w, r, passkey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameMyPasskey operation middleware
+func (siw *ServerInterfaceWrapper) RenameMyPasskey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "passkey" -------------
+	var passkey PasskeyID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "passkey", r.PathValue("passkey"), &passkey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "passkey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameMyPasskey(w, r, passkey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveMyPassword operation middleware
 func (siw *ServerInterfaceWrapper) RemoveMyPassword(w http.ResponseWriter, r *http.Request) {
 
@@ -76767,6 +79454,20 @@ func (siw *ServerInterfaceWrapper) Reauthenticate(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Reauthenticate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginReauthentication operation middleware
+func (siw *ServerInterfaceWrapper) BeginReauthentication(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginReauthentication(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -77119,6 +79820,93 @@ func (siw *ServerInterfaceWrapper) ReissueInvitation(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReissueInvitation(w, r, member)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMemberPasskeys operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMemberPasskeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "member" -------------
+	var member MemberID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member", r.PathValue("member"), &member, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "member", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMemberPasskeys(w, r, member)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMemberPasskeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMemberPasskeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "member" -------------
+	var member MemberID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member", r.PathValue("member"), &member, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "member", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMemberPasskeys(w, r, member)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMemberPasskey operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMemberPasskey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "member" -------------
+	var member MemberID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member", r.PathValue("member"), &member, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "member", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "passkey" -------------
+	var passkey PasskeyID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "passkey", r.PathValue("passkey"), &passkey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "passkey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMemberPasskey(w, r, member, passkey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -84504,6 +87292,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/password", wrapper.RemoveMyPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/password", wrapper.ChangeMyPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/reauthenticate", wrapper.Reauthenticate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/reauthenticate/options", wrapper.BeginReauthentication)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/passkeys", wrapper.ListMyPasskeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/passkeys", wrapper.RegisterMyPasskey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/passkeys/options", wrapper.BeginMyPasskeyRegistration)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/passkeys/{passkey}", wrapper.RemoveMyPasskey)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/passkeys/{passkey}", wrapper.RenameMyPasskey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/identities", wrapper.ListMyIdentities)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/identities/{provider}/link", wrapper.LinkMyIdentity)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/identities/{identity}", wrapper.UnlinkMyIdentity)
@@ -84631,6 +87425,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/members/{member}/password-reset", wrapper.IssuePasswordReset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members/{member}/identities", wrapper.ListMemberIdentities)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/identities/{identity}", wrapper.UnlinkMemberIdentity)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/passkeys", wrapper.RemoveMemberPasskeys)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members/{member}/passkeys", wrapper.ListMemberPasskeys)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/passkeys/{passkey}", wrapper.RemoveMemberPasskey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/sessions", wrapper.RevokeMemberSessions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members/{member}/sessions", wrapper.ListMemberSessions)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/sessions/{session}", wrapper.RevokeMemberSession)
@@ -88236,6 +91033,502 @@ func (response LinkMyIdentity502ApplicationProblemPlusJSONResponse) VisitLinkMyI
 	return err
 }
 
+type ListMyPasskeysRequestObject struct {
+}
+
+type ListMyPasskeysResponseObject interface {
+	VisitListMyPasskeysResponse(w http.ResponseWriter) error
+}
+
+type ListMyPasskeys200JSONResponse PasskeyList
+
+func (response ListMyPasskeys200JSONResponse) VisitListMyPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPasskeys401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyPasskeys401ApplicationProblemPlusJSONResponse) VisitListMyPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPasskeys403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyPasskeys403ApplicationProblemPlusJSONResponse) VisitListMyPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPasskeys409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyPasskeys409ApplicationProblemPlusJSONResponse) VisitListMyPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskeyRequestObject struct {
+	Body *RegisterMyPasskeyJSONRequestBody
+}
+
+type RegisterMyPasskeyResponseObject interface {
+	VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error
+}
+
+type RegisterMyPasskey201JSONResponse Passkey
+
+func (response RegisterMyPasskey201JSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey400ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey401ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey403ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey409ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey413ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterMyPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterMyPasskey422ApplicationProblemPlusJSONResponse) VisitRegisterMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginMyPasskeyRegistrationRequestObject struct {
+}
+
+type BeginMyPasskeyRegistrationResponseObject interface {
+	VisitBeginMyPasskeyRegistrationResponse(w http.ResponseWriter) error
+}
+
+type BeginMyPasskeyRegistration200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginMyPasskeyRegistration200JSONResponse struct {
+	Body    PasskeyCreationOptions
+	Headers BeginMyPasskeyRegistration200ResponseHeaders
+}
+
+func (response BeginMyPasskeyRegistration200JSONResponse) VisitBeginMyPasskeyRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginMyPasskeyRegistration401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginMyPasskeyRegistration401ApplicationProblemPlusJSONResponse) VisitBeginMyPasskeyRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginMyPasskeyRegistration403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BeginMyPasskeyRegistration403ApplicationProblemPlusJSONResponse) VisitBeginMyPasskeyRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginMyPasskeyRegistration409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginMyPasskeyRegistration409ApplicationProblemPlusJSONResponse) VisitBeginMyPasskeyRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyPasskeyRequestObject struct {
+	Passkey PasskeyID `json:"passkey"`
+}
+
+type RemoveMyPasskeyResponseObject interface {
+	VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error
+}
+
+type RemoveMyPasskey204Response struct {
+}
+
+func (response RemoveMyPasskey204Response) VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMyPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyPasskey401ApplicationProblemPlusJSONResponse) VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyPasskey403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyPasskey403ApplicationProblemPlusJSONResponse) VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyPasskey404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyPasskey404ApplicationProblemPlusJSONResponse) VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyPasskey409ApplicationProblemPlusJSONResponse) VisitRemoveMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskeyRequestObject struct {
+	Passkey PasskeyID `json:"passkey"`
+	Body    *RenameMyPasskeyJSONRequestBody
+}
+
+type RenameMyPasskeyResponseObject interface {
+	VisitRenameMyPasskeyResponse(w http.ResponseWriter) error
+}
+
+type RenameMyPasskey200JSONResponse Passkey
+
+func (response RenameMyPasskey200JSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey400ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey401ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey403ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey404ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey409ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey413ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMyPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response RenameMyPasskey422ApplicationProblemPlusJSONResponse) VisitRenameMyPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveMyPasswordRequestObject struct {
 }
 
@@ -88506,6 +91799,22 @@ func (response Reauthenticate403ApplicationProblemPlusJSONResponse) VisitReauthe
 	return err
 }
 
+type Reauthenticate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate409ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type Reauthenticate413ApplicationProblemPlusJSONResponse struct {
 	RequestTooLargeApplicationProblemPlusJSONResponse
 }
@@ -88572,6 +91881,88 @@ func (response Reauthenticate503ApplicationProblemPlusJSONResponse) VisitReauthe
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginReauthenticationRequestObject struct {
+}
+
+type BeginReauthenticationResponseObject interface {
+	VisitBeginReauthenticationResponse(w http.ResponseWriter) error
+}
+
+type BeginReauthentication200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginReauthentication200JSONResponse struct {
+	Body    PasskeyRequestOptions
+	Headers BeginReauthentication200ResponseHeaders
+}
+
+func (response BeginReauthentication200JSONResponse) VisitBeginReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginReauthentication401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginReauthentication401ApplicationProblemPlusJSONResponse) VisitBeginReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginReauthentication403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BeginReauthentication403ApplicationProblemPlusJSONResponse) VisitBeginReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginReauthentication409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginReauthentication409ApplicationProblemPlusJSONResponse) VisitBeginReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -89670,6 +93061,262 @@ type ReissueInvitation409ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ReissueInvitation409ApplicationProblemPlusJSONResponse) VisitReissueInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskeysRequestObject struct {
+	Member MemberID `json:"member"`
+}
+
+type RemoveMemberPasskeysResponseObject interface {
+	VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error
+}
+
+type RemoveMemberPasskeys204Response struct {
+}
+
+func (response RemoveMemberPasskeys204Response) VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMemberPasskeys401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskeys401ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskeys403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskeys403ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskeys404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskeys404ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskeys409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskeys409ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberPasskeysRequestObject struct {
+	Member MemberID `json:"member"`
+}
+
+type ListMemberPasskeysResponseObject interface {
+	VisitListMemberPasskeysResponse(w http.ResponseWriter) error
+}
+
+type ListMemberPasskeys200JSONResponse PasskeyList
+
+func (response ListMemberPasskeys200JSONResponse) VisitListMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberPasskeys401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMemberPasskeys401ApplicationProblemPlusJSONResponse) VisitListMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberPasskeys403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMemberPasskeys403ApplicationProblemPlusJSONResponse) VisitListMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberPasskeys404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListMemberPasskeys404ApplicationProblemPlusJSONResponse) VisitListMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberPasskeys409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ListMemberPasskeys409ApplicationProblemPlusJSONResponse) VisitListMemberPasskeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskeyRequestObject struct {
+	Member  MemberID  `json:"member"`
+	Passkey PasskeyID `json:"passkey"`
+}
+
+type RemoveMemberPasskeyResponseObject interface {
+	VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error
+}
+
+type RemoveMemberPasskey204Response struct {
+}
+
+func (response RemoveMemberPasskey204Response) VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMemberPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskey401ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskey403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskey403ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskey404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskey404ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMemberPasskey409ApplicationProblemPlusJSONResponse) VisitRemoveMemberPasskeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -106293,6 +109940,21 @@ type StrictServerInterface interface {
 	// LinkMyIdentity Link an auth provider to your account
 	// (POST /me/identities/{provider}/link)
 	LinkMyIdentity(ctx context.Context, request LinkMyIdentityRequestObject) (LinkMyIdentityResponseObject, error)
+	// ListMyPasskeys Your passkeys
+	// (GET /me/passkeys)
+	ListMyPasskeys(ctx context.Context, request ListMyPasskeysRequestObject) (ListMyPasskeysResponseObject, error)
+	// RegisterMyPasskey Register a passkey
+	// (POST /me/passkeys)
+	RegisterMyPasskey(ctx context.Context, request RegisterMyPasskeyRequestObject) (RegisterMyPasskeyResponseObject, error)
+	// BeginMyPasskeyRegistration Begin registering a passkey
+	// (POST /me/passkeys/options)
+	BeginMyPasskeyRegistration(ctx context.Context, request BeginMyPasskeyRegistrationRequestObject) (BeginMyPasskeyRegistrationResponseObject, error)
+	// RemoveMyPasskey Remove a passkey
+	// (DELETE /me/passkeys/{passkey})
+	RemoveMyPasskey(ctx context.Context, request RemoveMyPasskeyRequestObject) (RemoveMyPasskeyResponseObject, error)
+	// RenameMyPasskey Rename a passkey
+	// (PATCH /me/passkeys/{passkey})
+	RenameMyPasskey(ctx context.Context, request RenameMyPasskeyRequestObject) (RenameMyPasskeyResponseObject, error)
 	// RemoveMyPassword Remove your password
 	// (DELETE /me/password)
 	RemoveMyPassword(ctx context.Context, request RemoveMyPasswordRequestObject) (RemoveMyPasswordResponseObject, error)
@@ -106302,6 +109964,9 @@ type StrictServerInterface interface {
 	// Reauthenticate Prove again who you are
 	// (POST /me/reauthenticate)
 	Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error)
+	// BeginReauthentication Begin re-authenticating with a passkey
+	// (POST /me/reauthenticate/options)
+	BeginReauthentication(ctx context.Context, request BeginReauthenticationRequestObject) (BeginReauthenticationResponseObject, error)
 	// RevokeMySessions Sign out every other device
 	// (DELETE /me/sessions)
 	RevokeMySessions(ctx context.Context, request RevokeMySessionsRequestObject) (RevokeMySessionsResponseObject, error)
@@ -106344,6 +110009,15 @@ type StrictServerInterface interface {
 	// ReissueInvitation Replace an invited member's link
 	// (POST /members/{member}/invitation)
 	ReissueInvitation(ctx context.Context, request ReissueInvitationRequestObject) (ReissueInvitationResponseObject, error)
+	// RemoveMemberPasskeys Remove all of a member's passkeys
+	// (DELETE /members/{member}/passkeys)
+	RemoveMemberPasskeys(ctx context.Context, request RemoveMemberPasskeysRequestObject) (RemoveMemberPasskeysResponseObject, error)
+	// ListMemberPasskeys A member's passkeys
+	// (GET /members/{member}/passkeys)
+	ListMemberPasskeys(ctx context.Context, request ListMemberPasskeysRequestObject) (ListMemberPasskeysResponseObject, error)
+	// RemoveMemberPasskey Remove a member's passkey
+	// (DELETE /members/{member}/passkeys/{passkey})
+	RemoveMemberPasskey(ctx context.Context, request RemoveMemberPasskeyRequestObject) (RemoveMemberPasskeyResponseObject, error)
 	// IssuePasswordReset Issue a password reset for a member
 	// (POST /members/{member}/password-reset)
 	IssuePasswordReset(ctx context.Context, request IssuePasswordResetRequestObject) (IssuePasswordResetResponseObject, error)
@@ -107869,6 +111543,144 @@ func (sh *strictHandler) LinkMyIdentity(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListMyPasskeys operation middleware
+func (sh *strictHandler) ListMyPasskeys(w http.ResponseWriter, r *http.Request) {
+	var request ListMyPasskeysRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyPasskeys(ctx, request.(ListMyPasskeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyPasskeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyPasskeysResponseObject); ok {
+		if err := validResponse.VisitListMyPasskeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterMyPasskey operation middleware
+func (sh *strictHandler) RegisterMyPasskey(w http.ResponseWriter, r *http.Request) {
+	var request RegisterMyPasskeyRequestObject
+
+	var body RegisterMyPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterMyPasskey(ctx, request.(RegisterMyPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterMyPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterMyPasskeyResponseObject); ok {
+		if err := validResponse.VisitRegisterMyPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginMyPasskeyRegistration operation middleware
+func (sh *strictHandler) BeginMyPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+	var request BeginMyPasskeyRegistrationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginMyPasskeyRegistration(ctx, request.(BeginMyPasskeyRegistrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginMyPasskeyRegistration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginMyPasskeyRegistrationResponseObject); ok {
+		if err := validResponse.VisitBeginMyPasskeyRegistrationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMyPasskey operation middleware
+func (sh *strictHandler) RemoveMyPasskey(w http.ResponseWriter, r *http.Request, passkey PasskeyID) {
+	var request RemoveMyPasskeyRequestObject
+
+	request.Passkey = passkey
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveMyPasskey(ctx, request.(RemoveMyPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMyPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMyPasskeyResponseObject); ok {
+		if err := validResponse.VisitRemoveMyPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameMyPasskey operation middleware
+func (sh *strictHandler) RenameMyPasskey(w http.ResponseWriter, r *http.Request, passkey PasskeyID) {
+	var request RenameMyPasskeyRequestObject
+
+	request.Passkey = passkey
+
+	var body RenameMyPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RenameMyPasskey(ctx, request.(RenameMyPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameMyPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameMyPasskeyResponseObject); ok {
+		if err := validResponse.VisitRenameMyPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveMyPassword operation middleware
 func (sh *strictHandler) RemoveMyPassword(w http.ResponseWriter, r *http.Request) {
 	var request RemoveMyPasswordRequestObject
@@ -107948,6 +111760,30 @@ func (sh *strictHandler) Reauthenticate(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReauthenticateResponseObject); ok {
 		if err := validResponse.VisitReauthenticateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginReauthentication operation middleware
+func (sh *strictHandler) BeginReauthentication(w http.ResponseWriter, r *http.Request) {
+	var request BeginReauthenticationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginReauthentication(ctx, request.(BeginReauthenticationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginReauthentication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginReauthenticationResponseObject); ok {
+		if err := validResponse.VisitBeginReauthenticationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -108326,6 +112162,85 @@ func (sh *strictHandler) ReissueInvitation(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReissueInvitationResponseObject); ok {
 		if err := validResponse.VisitReissueInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMemberPasskeys operation middleware
+func (sh *strictHandler) RemoveMemberPasskeys(w http.ResponseWriter, r *http.Request, member MemberID) {
+	var request RemoveMemberPasskeysRequestObject
+
+	request.Member = member
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveMemberPasskeys(ctx, request.(RemoveMemberPasskeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMemberPasskeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMemberPasskeysResponseObject); ok {
+		if err := validResponse.VisitRemoveMemberPasskeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMemberPasskeys operation middleware
+func (sh *strictHandler) ListMemberPasskeys(w http.ResponseWriter, r *http.Request, member MemberID) {
+	var request ListMemberPasskeysRequestObject
+
+	request.Member = member
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMemberPasskeys(ctx, request.(ListMemberPasskeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMemberPasskeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMemberPasskeysResponseObject); ok {
+		if err := validResponse.VisitListMemberPasskeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMemberPasskey operation middleware
+func (sh *strictHandler) RemoveMemberPasskey(w http.ResponseWriter, r *http.Request, member MemberID, passkey PasskeyID) {
+	var request RemoveMemberPasskeyRequestObject
+
+	request.Member = member
+	request.Passkey = passkey
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveMemberPasskey(ctx, request.(RemoveMemberPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMemberPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMemberPasskeyResponseObject); ok {
+		if err := validResponse.VisitRemoveMemberPasskeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

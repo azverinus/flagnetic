@@ -543,17 +543,30 @@ paths:
       operationId: reauthenticate
       summary: Prove again who you are
       description: |
-        Checks the caller's password and records that they proved who they
-        are now: the session's `authenticated_at` moves, and for 10 minutes
-        the operations that need a recent sign-in (refused 403
-        `reauthentication_required` otherwise) accept it. No new session
-        opens. The password is checked as at sign-in: a wrong one, or any
-        from a caller who holds none, is refused 422 `invalid_credentials`
-        with a violation at `/password` (not 401: the caller is signed in and
-        stays so) and counts as a failure of the caller's email and address
-        like a wrong sign-in, so it may lock them (`locked`). Where a
-        password does not sign the caller in, it does not re-authenticate
-        them either: 403 `local_login_disabled` while local login is
+        Checks the caller's passkey or password, exactly one of them, and
+        records that they proved who they are now: the session's
+        `authenticated_at` moves, and for 10 minutes the operations that need
+        a recent sign-in (refused 403 `reauthentication_required` otherwise)
+        accept it. No new session opens.
+
+        A passkey answers the options of `POST /me/reauthenticate/options`,
+        in the browser that asked for them, within 5 minutes and once.
+        Anything else, such as a passkey of somebody else or one used without
+        verifying who uses it, is refused 422 `invalid_credentials` with a
+        violation at `/credential` and counts as a failure of the caller's
+        address alone, never of their email.
+
+        The password is checked as at sign-in: a wrong one, or any from a
+        caller who holds none, is refused 422 `invalid_credentials` with a
+        violation at `/password` (not 401: the caller is signed in and stays
+        so) and counts as a failure of the caller's email and address like a
+        wrong sign-in, so it may lock them (`locked`). The password of a
+        caller who holds a passkey is refused 401 `second_factor_required`
+        without being checked: they use the passkey. The caller stays signed
+        in then too.
+
+        What does not sign the caller in does not re-authenticate them
+        either: 403 `local_login_disabled` for a password while local login is
         disabled, and 403 `sso_required`, naming the provider, for an email in
         an enforced domain. A caller who holds an identity may re-authenticate
         through its auth provider instead, by sending the browser to
@@ -578,6 +591,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/RequestTooLarge"
         "422":
@@ -586,6 +601,207 @@ paths:
           $ref: "#/components/responses/TooManyAttempts"
         "503":
           $ref: "#/components/responses/Busy"
+  /me/reauthenticate/options:
+    post:
+      operationId: beginReauthentication
+      summary: Begin re-authenticating with a passkey
+      description: |
+        Answers the WebAuthn request options the browser asks for one of the
+        caller's passkeys with, and sets the cookie that binds them to this
+        browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+        once. Refused 409 `no_passkey` for a caller who holds none, 409
+        `passkeys_unavailable` while the instance has no public address a
+        passkey can be bound to, and 403 `sso_required`, naming the provider,
+        for an email in an enforced domain. Only a session may do this.
+      x-permission: member
+      x-session-required: true
+      tags: [me]
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRequestOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/passkeys:
+    get:
+      operationId: listMyPasskeys
+      summary: Your passkeys
+      description: |
+        The passkeys the caller registered, the oldest first. Like every
+        operation on passkeys it is refused 409 `passkeys_unavailable` while
+        `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+        bound to the domain name of the instance's public address.
+      x-permission: member
+      tags: [me]
+      responses:
+        "200":
+          description: The caller's passkeys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    post:
+      operationId: registerMyPasskey
+      summary: Register a passkey
+      description: |
+        Takes the browser's answer to the options of
+        `POST /me/passkeys/options`, in the browser that asked for them,
+        within 5 minutes and once, and registers the passkey it created.
+        Anything else, such as a passkey created without verifying who uses
+        the device, is refused 422 `invalid_passkey` with a violation at
+        `/credential`, and registers nothing: start again with new options.
+        Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+        409 `already_exists` for one the instance holds already. The caller is
+        told by mail, when the instance sends mail. Recorded as
+        `passkey.registered`. Only a session may do this, and only one whose
+        member proved who they are in the last 10 minutes.
+      x-permission: member
+      x-session-required: true
+      x-recent-auth-required: true
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCreate"
+      responses:
+        "201":
+          description: The passkey registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /me/passkeys/options:
+    post:
+      operationId: beginMyPasskeyRegistration
+      summary: Begin registering a passkey
+      description: |
+        Answers the WebAuthn creation options the browser creates a passkey
+        with, and sets the cookie that binds them to this browser;
+        `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+        for a passkey that signs in on its own and verifies who uses it, on
+        any authenticator that holds none of the caller's yet. Refused 409
+        `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+        do this, and only one whose member proved who they are in the last 10
+        minutes.
+      x-permission: member
+      x-session-required: true
+      x-recent-auth-required: true
+      tags: [me]
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyCreationOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/passkeys/{passkey}:
+    parameters:
+      - $ref: "#/components/parameters/PasskeyID"
+    patch:
+      operationId: renameMyPasskey
+      summary: Rename a passkey
+      description: |
+        Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+        name it has already changes and records nothing. A passkey that is not
+        the caller's is not found. Only a session may do this.
+      x-permission: member
+      x-session-required: true
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyUpdate"
+      responses:
+        "200":
+          description: The passkey renamed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: removeMyPasskey
+      summary: Remove a passkey
+      description: |
+        Removes a passkey of the caller. Refused 409 `last_auth_method` when
+        neither another passkey nor another usable way in remains. A passkey
+        that is not the caller's is not found. The caller is told by mail, when
+        the instance sends mail. Recorded as `passkey.removed`. Only a session
+        may do this, and only one whose member proved who they are in the last
+        10 minutes.
+      x-permission: member
+      x-session-required: true
+      x-recent-auth-required: true
+      tags: [me]
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /me/identities:
     get:
       operationId: listMyIdentities
@@ -5869,6 +6085,79 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /members/{member}/passkeys:
+    parameters:
+      - $ref: "#/components/parameters/MemberID"
+    get:
+      operationId: listMemberPasskeys
+      summary: A member's passkeys
+      description: The passkeys the member registered, as `/me/passkeys` lists them.
+      x-permission: instance_admin
+      tags: [members]
+      responses:
+        "200":
+          description: The member's passkeys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: removeMemberPasskeys
+      summary: Remove all of a member's passkeys
+      description: |
+        Removes every passkey of the member, as removing each would, with one
+        mail naming them all; for a member who holds none it does nothing.
+      x-permission: instance_admin
+      tags: [members]
+      responses:
+        "204":
+          description: Removed, or the member held none.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /members/{member}/passkeys/{passkey}:
+    parameters:
+      - $ref: "#/components/parameters/MemberID"
+      - $ref: "#/components/parameters/PasskeyID"
+    delete:
+      operationId: removeMemberPasskey
+      summary: Remove a member's passkey
+      description: |
+        Removes a passkey of the member, for one who lost it, even when it was
+        their last way in: issue them a password reset then. A passkey that is
+        not the member's is not found. The member is told by mail, when the
+        instance sends mail. Recorded as `passkey.removed` with the instance
+        admin as its actor. An instance admin removes their own passkeys under
+        the rules of `/me/passkeys`: from a session (`session_required`) whose
+        member proved who they are in the last 10 minutes
+        (`reauthentication_required`), and not the last way in
+        (`last_auth_method`).
+      x-permission: instance_admin
+      tags: [members]
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /members/{member}/sessions:
     parameters:
       - $ref: "#/components/parameters/MemberID"
@@ -8525,6 +8814,13 @@ components:
       description: The identity's identifier.
       schema:
         type: string
+    PasskeyID:
+      name: passkey
+      in: path
+      required: true
+      description: The passkey's identifier.
+      schema:
+        type: string
     MemberID:
       name: member
       in: path
@@ -9364,13 +9660,84 @@ components:
           description: 12 to 128 characters, or the instance's minimum length; not containing the part of the email before the @, nor a common password.
     Reauthentication:
       type: object
-      description: The proof a signed-in member gives again of who they are.
-      required: [password]
+      description: The proof a signed-in member gives again of who they are; exactly one of `credential` and `password`.
       properties:
+        credential:
+          $ref: "#/components/schemas/PasskeyAnswer"
         password:
           type: string
           format: password
-          description: The caller's current password.
+          description: The caller's current password, from a caller who holds no passkey.
+    PasskeyAnswer:
+      type: object
+      additionalProperties: true
+      description: |
+        The credential the browser answered the options with, as
+        `PublicKeyCredential.toJSON()` writes it.
+      # Raw, so the protocol's own parser reads what the browser sent.
+      x-go-type: json.RawMessage
+    PasskeyCreationOptions:
+      type: object
+      additionalProperties: true
+      description: |
+        WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, which
+        `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
+      x-go-type: json.RawMessage
+    PasskeyRequestOptions:
+      type: object
+      additionalProperties: true
+      description: |
+        WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, which
+        `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
+      x-go-type: json.RawMessage
+    Passkey:
+      type: object
+      description: A passkey a member registered. The instance holds its public key alone.
+      required: [id, name, created_at, last_used_at, backed_up, device_bound]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the passkey last proved who the member is; null when it never did since it was registered.
+        backed_up:
+          type: boolean
+          description: Whether the passkey was synced to the member's other devices when it was last used.
+        device_bound:
+          type: boolean
+          description: Whether the passkey never leaves the device or security key it was created on.
+    PasskeyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passkey"
+    PasskeyCreate:
+      type: object
+      required: [credential]
+      properties:
+        credential:
+          $ref: "#/components/schemas/PasskeyAnswer"
+        name:
+          type: string
+          description: One line of at most 64 characters, not blank; `Passkey` and the platform the browser names when left out, such as `Passkey (macOS)`.
+    PasskeyUpdate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: One line of at most 64 characters, not blank.
     MemberInvite:
       type: object
       required: [email, display_name]

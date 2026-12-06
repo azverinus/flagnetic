@@ -27,6 +27,12 @@ var samples = map[access.MailKind]any{
 		Name: "Security channel", Project: "Checkout", Reason: "persistent_failure",
 		URL: "https://flags.example.com/projects/checkout/webhooks/0192f6c4",
 	},
+	access.MailPasskeyAdded: appaccess.PasskeyMailData{
+		Names: []string{"Work laptop"}, At: time.Date(2026, 12, 6, 15, 4, 0, 0, time.UTC), Address: "203.0.113.7",
+	},
+	access.MailPasskeyRemoved: appaccess.PasskeyMailData{
+		Names: []string{"Work laptop", "YubiKey"}, At: time.Date(2026, 12, 6, 15, 4, 0, 0, time.UTC), Address: "203.0.113.7",
+	},
 }
 
 func TestEveryKindHasEveryLanguageAndPart(t *testing.T) {

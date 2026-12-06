@@ -28,6 +28,12 @@ import type {
   ArchiveFlagData,
   ArchiveFlagErrors,
   ArchiveFlagResponses,
+  BeginMyPasskeyRegistrationData,
+  BeginMyPasskeyRegistrationErrors,
+  BeginMyPasskeyRegistrationResponses,
+  BeginReauthenticationData,
+  BeginReauthenticationErrors,
+  BeginReauthenticationResponses,
   CancelChangeRequestData,
   CancelChangeRequestErrors,
   CancelChangeRequestResponses,
@@ -355,6 +361,9 @@ import type {
   ListMemberIdentitiesData,
   ListMemberIdentitiesErrors,
   ListMemberIdentitiesResponses,
+  ListMemberPasskeysData,
+  ListMemberPasskeysErrors,
+  ListMemberPasskeysResponses,
   ListMembersData,
   ListMembersErrors,
   ListMemberSessionsData,
@@ -367,6 +376,9 @@ import type {
   ListMyIdentitiesData,
   ListMyIdentitiesErrors,
   ListMyIdentitiesResponses,
+  ListMyPasskeysData,
+  ListMyPasskeysErrors,
+  ListMyPasskeysResponses,
   ListMySessionsData,
   ListMySessionsErrors,
   ListMySessionsResponses,
@@ -463,15 +475,30 @@ import type {
   RegenerateRolloutSaltData,
   RegenerateRolloutSaltErrors,
   RegenerateRolloutSaltResponses,
+  RegisterMyPasskeyData,
+  RegisterMyPasskeyErrors,
+  RegisterMyPasskeyResponses,
   ReissueInvitationData,
   ReissueInvitationErrors,
   ReissueInvitationResponses,
   RejectChangeRequestData,
   RejectChangeRequestErrors,
   RejectChangeRequestResponses,
+  RemoveMemberPasskeyData,
+  RemoveMemberPasskeyErrors,
+  RemoveMemberPasskeyResponses,
+  RemoveMemberPasskeysData,
+  RemoveMemberPasskeysErrors,
+  RemoveMemberPasskeysResponses,
+  RemoveMyPasskeyData,
+  RemoveMyPasskeyErrors,
+  RemoveMyPasskeyResponses,
   RemoveMyPasswordData,
   RemoveMyPasswordErrors,
   RemoveMyPasswordResponses,
+  RenameMyPasskeyData,
+  RenameMyPasskeyErrors,
+  RenameMyPasskeyResponses,
   ReorderEnvironmentsData,
   ReorderEnvironmentsErrors,
   ReorderEnvironmentsResponses,
@@ -1015,17 +1042,30 @@ export const changeMyPassword = <ThrowOnError extends boolean = false>(
 /**
  * Prove again who you are
  *
- * Checks the caller's password and records that they proved who they
- * are now: the session's `authenticated_at` moves, and for 10 minutes
- * the operations that need a recent sign-in (refused 403
- * `reauthentication_required` otherwise) accept it. No new session
- * opens. The password is checked as at sign-in: a wrong one, or any
- * from a caller who holds none, is refused 422 `invalid_credentials`
- * with a violation at `/password` (not 401: the caller is signed in and
- * stays so) and counts as a failure of the caller's email and address
- * like a wrong sign-in, so it may lock them (`locked`). Where a
- * password does not sign the caller in, it does not re-authenticate
- * them either: 403 `local_login_disabled` while local login is
+ * Checks the caller's passkey or password, exactly one of them, and
+ * records that they proved who they are now: the session's
+ * `authenticated_at` moves, and for 10 minutes the operations that need
+ * a recent sign-in (refused 403 `reauthentication_required` otherwise)
+ * accept it. No new session opens.
+ *
+ * A passkey answers the options of `POST /me/reauthenticate/options`,
+ * in the browser that asked for them, within 5 minutes and once.
+ * Anything else, such as a passkey of somebody else or one used without
+ * verifying who uses it, is refused 422 `invalid_credentials` with a
+ * violation at `/credential` and counts as a failure of the caller's
+ * address alone, never of their email.
+ *
+ * The password is checked as at sign-in: a wrong one, or any from a
+ * caller who holds none, is refused 422 `invalid_credentials` with a
+ * violation at `/password` (not 401: the caller is signed in and stays
+ * so) and counts as a failure of the caller's email and address like a
+ * wrong sign-in, so it may lock them (`locked`). The password of a
+ * caller who holds a passkey is refused 401 `second_factor_required`
+ * without being checked: they use the passkey. The caller stays signed
+ * in then too.
+ *
+ * What does not sign the caller in does not re-authenticate them
+ * either: 403 `local_login_disabled` for a password while local login is
  * disabled, and 403 `sso_required`, naming the provider, for an email in
  * an enforced domain. A caller who holds an identity may re-authenticate
  * through its auth provider instead, by sending the browser to
@@ -1046,6 +1086,195 @@ export const reauthenticate = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/me/reauthenticate",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Begin re-authenticating with a passkey
+ *
+ * Answers the WebAuthn request options the browser asks for one of the
+ * caller's passkeys with, and sets the cookie that binds them to this
+ * browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
+ * once. Refused 409 `no_passkey` for a caller who holds none, 409
+ * `passkeys_unavailable` while the instance has no public address a
+ * passkey can be bound to, and 403 `sso_required`, naming the provider,
+ * for an email in an enforced domain. Only a session may do this.
+ *
+ */
+export const beginReauthentication = <ThrowOnError extends boolean = false>(
+  options?: Options<BeginReauthenticationData, ThrowOnError>,
+): RequestResult<BeginReauthenticationResponses, BeginReauthenticationErrors, ThrowOnError> =>
+  (options?.client ?? client).post<
+    BeginReauthenticationResponses,
+    BeginReauthenticationErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/reauthenticate/options",
+    ...options,
+  });
+
+/**
+ * Your passkeys
+ *
+ * The passkeys the caller registered, the oldest first. Like every
+ * operation on passkeys it is refused 409 `passkeys_unavailable` while
+ * `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+ * bound to the domain name of the instance's public address.
+ *
+ */
+export const listMyPasskeys = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyPasskeysData, ThrowOnError>,
+): RequestResult<ListMyPasskeysResponses, ListMyPasskeysErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListMyPasskeysResponses, ListMyPasskeysErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/passkeys",
+    ...options,
+  });
+
+/**
+ * Register a passkey
+ *
+ * Takes the browser's answer to the options of
+ * `POST /me/passkeys/options`, in the browser that asked for them,
+ * within 5 minutes and once, and registers the passkey it created.
+ * Anything else, such as a passkey created without verifying who uses
+ * the device, is refused 422 `invalid_passkey` with a violation at
+ * `/credential`, and registers nothing: start again with new options.
+ * Refused 409 `passkey_limit` for a caller who holds 10 passkeys, and
+ * 409 `already_exists` for one the instance holds already. The caller is
+ * told by mail, when the instance sends mail. Recorded as
+ * `passkey.registered`. Only a session may do this, and only one whose
+ * member proved who they are in the last 10 minutes.
+ *
+ */
+export const registerMyPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<RegisterMyPasskeyData, ThrowOnError>,
+): RequestResult<RegisterMyPasskeyResponses, RegisterMyPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    RegisterMyPasskeyResponses,
+    RegisterMyPasskeyErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/passkeys",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Begin registering a passkey
+ *
+ * Answers the WebAuthn creation options the browser creates a passkey
+ * with, and sets the cookie that binds them to this browser;
+ * `POST /me/passkeys` takes the answer within 5 minutes, once. They ask
+ * for a passkey that signs in on its own and verifies who uses it, on
+ * any authenticator that holds none of the caller's yet. Refused 409
+ * `passkey_limit` for a caller who holds 10 passkeys. Only a session may
+ * do this, and only one whose member proved who they are in the last 10
+ * minutes.
+ *
+ */
+export const beginMyPasskeyRegistration = <ThrowOnError extends boolean = false>(
+  options?: Options<BeginMyPasskeyRegistrationData, ThrowOnError>,
+): RequestResult<
+  BeginMyPasskeyRegistrationResponses,
+  BeginMyPasskeyRegistrationErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    BeginMyPasskeyRegistrationResponses,
+    BeginMyPasskeyRegistrationErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/passkeys/options",
+    ...options,
+  });
+
+/**
+ * Remove a passkey
+ *
+ * Removes a passkey of the caller. Refused 409 `last_auth_method` when
+ * neither another passkey nor another usable way in remains. A passkey
+ * that is not the caller's is not found. The caller is told by mail, when
+ * the instance sends mail. Recorded as `passkey.removed`. Only a session
+ * may do this, and only one whose member proved who they are in the last
+ * 10 minutes.
+ *
+ */
+export const removeMyPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveMyPasskeyData, ThrowOnError>,
+): RequestResult<RemoveMyPasskeyResponses, RemoveMyPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).delete<RemoveMyPasskeyResponses, RemoveMyPasskeyErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/passkeys/{passkey}",
+    ...options,
+  });
+
+/**
+ * Rename a passkey
+ *
+ * Renames a passkey of the caller. Recorded as `passkey.renamed`; the
+ * name it has already changes and records nothing. A passkey that is not
+ * the caller's is not found. Only a session may do this.
+ *
+ */
+export const renameMyPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<RenameMyPasskeyData, ThrowOnError>,
+): RequestResult<RenameMyPasskeyResponses, RenameMyPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).patch<RenameMyPasskeyResponses, RenameMyPasskeyErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/passkeys/{passkey}",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -5124,6 +5353,92 @@ export const unlinkMemberIdentity = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/members/{member}/identities/{identity}",
+    ...options,
+  });
+
+/**
+ * Remove all of a member's passkeys
+ *
+ * Removes every passkey of the member, as removing each would, with one
+ * mail naming them all; for a member who holds none it does nothing.
+ *
+ */
+export const removeMemberPasskeys = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveMemberPasskeysData, ThrowOnError>,
+): RequestResult<RemoveMemberPasskeysResponses, RemoveMemberPasskeysErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    RemoveMemberPasskeysResponses,
+    RemoveMemberPasskeysErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/members/{member}/passkeys",
+    ...options,
+  });
+
+/**
+ * A member's passkeys
+ *
+ * The passkeys the member registered, as `/me/passkeys` lists them.
+ */
+export const listMemberPasskeys = <ThrowOnError extends boolean = false>(
+  options: Options<ListMemberPasskeysData, ThrowOnError>,
+): RequestResult<ListMemberPasskeysResponses, ListMemberPasskeysErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListMemberPasskeysResponses,
+    ListMemberPasskeysErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/members/{member}/passkeys",
+    ...options,
+  });
+
+/**
+ * Remove a member's passkey
+ *
+ * Removes a passkey of the member, for one who lost it, even when it was
+ * their last way in: issue them a password reset then. A passkey that is
+ * not the member's is not found. The member is told by mail, when the
+ * instance sends mail. Recorded as `passkey.removed` with the instance
+ * admin as its actor. An instance admin removes their own passkeys under
+ * the rules of `/me/passkeys`: from a session (`session_required`) whose
+ * member proved who they are in the last 10 minutes
+ * (`reauthentication_required`), and not the last way in
+ * (`last_auth_method`).
+ *
+ */
+export const removeMemberPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveMemberPasskeyData, ThrowOnError>,
+): RequestResult<RemoveMemberPasskeyResponses, RemoveMemberPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    RemoveMemberPasskeyResponses,
+    RemoveMemberPasskeyErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/members/{member}/passkeys/{passkey}",
     ...options,
   });
 

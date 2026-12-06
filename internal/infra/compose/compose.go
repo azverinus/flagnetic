@@ -56,6 +56,7 @@ import (
 	pgworkspace "github.com/azverinus/flagnetic/internal/infra/out/postgres/workspace"
 	"github.com/azverinus/flagnetic/internal/infra/out/saml"
 	outsinks "github.com/azverinus/flagnetic/internal/infra/out/sinks"
+	"github.com/azverinus/flagnetic/internal/infra/out/webauthn"
 	"github.com/azverinus/flagnetic/internal/infra/out/webhook"
 	"github.com/azverinus/flagnetic/internal/pkg/pglisten"
 	"github.com/azverinus/flagnetic/internal/shared/clock"
@@ -452,6 +453,16 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	oidcClient := oidc.NewClient(d.Clock)
 	identities := identityDirectory{store: identityStore}
 	waysIn := appaccess.NewWaysIn(accessStore, identities, settings)
+	// Passkeys are bound to the instance's public address.
+	passkeyProtocol := webauthn.New(o.BaseURL)
+	passkeys := appaccess.PasskeyDeps{
+		Tx: tx, Store: accessStore, WebAuthn: passkeyProtocol, Ways: waysIn, Mail: appaccess.NewPasskeyMailer(postman, smtpSettings),
+		Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader,
+	}
+	passkeyReauthentication := appaccess.PasskeyReauthenticationDeps{
+		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Audit: audit, Clock: d.Clock, IDs: d.IDs,
+		Random: rand.Reader, Logger: edge.Logger(),
+	}
 	authenticateSession := appaccess.NewAuthenticateSession(accessStore, settings, d.Clock, sessionKey)
 	signIn := appidentity.SignInDeps{
 		Tx: tx, Providers: identityStore, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
@@ -541,6 +552,14 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		Reauthenticate: appaccess.NewReauthenticate(appaccess.ReauthenticateDeps{
 			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		}),
+		ReauthenticateWithPasskey:    appaccess.NewReauthenticateWithPasskey(passkeyReauthentication),
+		BeginPasskeyReauthentication: appaccess.NewBeginPasskeyReauthentication(passkeyReauthentication),
+		ListPasskeys:                 appaccess.NewListPasskeys(passkeys),
+		BeginPasskeyRegistration:     appaccess.NewBeginPasskeyRegistration(passkeys),
+		RegisterPasskey:              appaccess.NewRegisterPasskey(passkeys),
+		RenamePasskey:                appaccess.NewRenamePasskey(passkeys),
+		RemovePasskeys:               appaccess.NewRemovePasskeys(passkeys),
+
 		DeactivateMember:      appaccess.NewDeactivateMember(tx, accessStore, audit, d.Clock, d.IDs),
 		ReactivateMember:      appaccess.NewReactivateMember(tx, accessStore, waysIn, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
 		RemoveMyPassword:      appaccess.NewRemoveMyPassword(tx, accessStore, waysIn, audit, d.Clock, d.IDs),

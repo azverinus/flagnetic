@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<body>
+<p>Hello {{.Recipient.Name}},</p>
+<p>{{if .Data.Address}}These passkeys were removed from the Flagnetic account of {{.Recipient.Email}} on {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC, from the address {{.Data.Address}}:{{else}}An instance admin removed these passkeys from the Flagnetic account of {{.Recipient.Email}} on {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC:{{end}}</p>
+<ul>{{range .Data.Names}}
+<li><strong>{{.}}</strong></li>{{end}}
+</ul>
+<p>They no longer prove who you are. Your device or password manager may still list them; you can delete them there.</p>
+<p>If you did not expect this, contact an instance admin.</p>
+</body>
+</html>

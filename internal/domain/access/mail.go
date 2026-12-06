@@ -19,11 +19,16 @@ const (
 	// MailWebhookDisabled tells those who manage a webhook subscription that
 	// the platform disabled it for failing persistently.
 	MailWebhookDisabled MailKind = "webhook_disabled"
+	// MailPasskeyAdded tells a member that a passkey was registered on their
+	// account.
+	MailPasskeyAdded MailKind = "passkey_added"
+	// MailPasskeyRemoved tells a member that passkeys of theirs were removed.
+	MailPasskeyRemoved MailKind = "passkey_removed"
 )
 
 // MailKinds are every kind of mail the instance sends; each has a template
 // in every language of MailLocales.
-var MailKinds = []MailKind{MailTest, MailPasswordReset, MailInvitation, MailWebhookDisabled}
+var MailKinds = []MailKind{MailTest, MailPasswordReset, MailInvitation, MailWebhookDisabled, MailPasskeyAdded, MailPasskeyRemoved}
 
 // MailLocales are the languages mail is written in, the console's.
 var MailLocales = []string{"en", "ru"}

@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/shared/clock"
@@ -35,6 +36,9 @@ type AuthRetentionStore interface {
 	// PurgePasswordResets deletes at most limit password resets that ended
 	// at or before the cutoff.
 	PurgePasswordResets(ctx context.Context, cut access.PasswordResetCutoffs, limit int) (int, error)
+	// PurgeCeremonies deletes at most limit ceremonies that expired at or
+	// before expiredBy.
+	PurgeCeremonies(ctx context.Context, expiredBy time.Time, limit int) (int, error)
 }
 
 // AuthRetentionBatch is how many rows one transaction of the purge deletes,
@@ -50,12 +54,13 @@ type AuthPurged struct {
 	KnownSources        int
 	Invitations         int
 	PasswordResets      int
+	Ceremonies          int
 }
 
 // PurgeAuthRecords deletes ended sessions, emails' failures that no longer
 // count, sources' windows that are over, sources no longer known to their
-// members, and invitations and password resets long past use, so their
-// tables do not grow forever.
+// members, invitations and password resets long past use, and ceremonies
+// nobody finished in time, so their tables do not grow forever.
 type PurgeAuthRecords struct {
 	tx       Transactor
 	store    AuthRetentionStore
@@ -110,6 +115,9 @@ func (h *PurgeAuthRecords) Handle(ctx context.Context) (AuthPurged, error) {
 		}},
 		{&purged.PasswordResets, func(ctx context.Context) (int, error) {
 			return h.store.PurgePasswordResets(ctx, resets, AuthRetentionBatch)
+		}},
+		{&purged.Ceremonies, func(ctx context.Context) (int, error) {
+			return h.store.PurgeCeremonies(ctx, now, AuthRetentionBatch)
 		}},
 	} {
 		err = h.batches(ctx, step.count, step.purge)

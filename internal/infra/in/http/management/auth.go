@@ -81,6 +81,9 @@ type browser struct {
 	// console is the URL the console is reached at, without a trailing
 	// slash, which links handed out for a browser to open start with.
 	console string
+	// ceremony is the value of the cookie binding a ceremony to the browser,
+	// "" when it holds none.
+	ceremony string
 }
 
 type browserKey struct{}

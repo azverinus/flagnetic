@@ -27,6 +27,7 @@ type sessionReauthenticator interface {
 type ReauthenticationStore interface {
 	passwordStore
 	AuthSettingsSharer
+	PasskeyReader
 	// LockMemberPassword returns member with their password hash ("" for
 	// none), locked until the unit of work ends; ErrNotFound when none.
 	LockMemberPassword(ctx context.Context, member access.MemberID) (access.Member, string, error)
@@ -38,6 +39,11 @@ type ReauthenticationStore interface {
 // It is no 401: the caller is signed in and stays so.
 var ErrWrongPassword = apperrors.Invalid("invalid_credentials", "the password is wrong",
 	apperrors.Violation{Pointer: "/password", Code: "invalid_credentials", Detail: "the password is wrong"})
+
+// ErrSecondFactorRequired refuses the password alone of a member who holds a
+// passkey: whoever learned the password does not hold the passkey.
+var ErrSecondFactorRequired = apperrors.Unauthenticated("second_factor_required",
+	"you hold a passkey, so your password alone does not prove who you are: use the passkey")
 
 // Reauthenticate lets a signed-in member prove again who they are with their
 // password, which an operation needing a recent sign-in asks for.
@@ -75,7 +81,9 @@ type ReauthenticateCommand struct {
 //
 // A password that would not sign the member in does not re-authenticate them
 // either: the settings refuse it as they refuse a sign-in, before anything is
-// counted. It is checked as a sign-in checks it, counting against the
+// counted. Nor does the password of a member who holds a passkey, which is
+// refused ErrSecondFactorRequired without being looked at, so the answer
+// tells nothing of it. Any other is checked as a sign-in checks it, counting against the
 // member's email and the source, so a session left open on a shared device
 // cannot be used to guess the password: a right one takes the failure back, a
 // wrong one is refused invalid_credentials and locks the email after the
@@ -90,6 +98,9 @@ func (h *Reauthenticate) Handle(ctx context.Context, cmd ReauthenticateCommand) 
 		return err
 	}
 	if err = settings.PasswordRefusal(member.Email); err != nil {
+		return err
+	}
+	if err = h.refusePasskeyHolder(ctx, member.ID); err != nil {
 		return err
 	}
 	a, err := attemptPassword(ctx, h.d.Tx, h.d.Store, h.d.Hasher, access.NewAttempt(member.Email, cmd.ClientIP, h.d.Clock.Now()), cmd.Password)
@@ -107,10 +118,23 @@ func (h *Reauthenticate) Handle(ctx context.Context, cmd ReauthenticateCommand) 
 	return nil
 }
 
+// refusePasskeyHolder refuses the password alone of a member who holds a
+// passkey.
+func (h *Reauthenticate) refusePasskeyHolder(ctx context.Context, member access.MemberID) error {
+	held, err := h.d.Store.Passkeys(ctx, member)
+	if err != nil {
+		return err
+	}
+	if len(held) > 0 {
+		return ErrSecondFactorRequired
+	}
+	return nil
+}
+
 // apply records the proof a gave, in the unit of work ctx carries. The
 // password was verified outside any unit of work, so the settings, the
-// password, the member or the session may have changed since: the settings
-// are held and the member locked, and each is judged again.
+// password, the member, their passkeys or the session may have changed since:
+// the settings are held and the member locked, and each is judged again.
 func (h *Reauthenticate) apply(ctx context.Context, cmd ReauthenticateCommand, a passwordAttempt) error {
 	now := h.d.Clock.Now()
 	settings, err := h.d.Store.ShareAuthSettings(ctx)
@@ -129,6 +153,9 @@ func (h *Reauthenticate) apply(ctx context.Context, cmd ReauthenticateCommand, a
 	}
 	if stored != a.hash || member.Status != access.MemberActive {
 		return ErrWrongPassword
+	}
+	if err = h.refusePasskeyHolder(ctx, member.ID); err != nil {
+		return err
 	}
 	if err = reauthenticateSession(ctx, h.d.Store, member, cmd.Caller.Session.ID, settings, now); err != nil {
 		return err
