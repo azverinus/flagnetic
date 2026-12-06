@@ -69,7 +69,7 @@ func (h *StartLink) Handle(ctx context.Context, cmd StartLinkCommand) (Started, 
 
 // link completes a link attempt: in the session that started it, the verified
 // subject becomes an identity of the member who started it, whatever its
-// email. A browser whose session is not that one links nothing.
+// email, unless it is in none of the groups the provider requires. A browser whose session is not that one links nothing.
 func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt identity.Attempt, cmd CompleteCommand) (SignedIn, error) {
 	member, session, ok, err := h.d.Sessions.SessionOf(ctx, cmd.SessionCookie)
 	if err != nil {
@@ -89,6 +89,9 @@ func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt 
 			return enforcedErr
 		}
 		claims := *attempt.Claims
+		if groupErr := refuseOutsideGroups(p, claims); groupErr != nil {
+			return groupErr
+		}
 		existing, lookupErr := h.d.Identities.IdentityBySubject(ctx, p.ID, claims.Subject)
 		switch {
 		case lookupErr == nil && existing.Member == member:

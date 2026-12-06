@@ -72,6 +72,8 @@ type provider struct {
 	requireVerifiedEmail           *bool
 	// scopes are the scopes asked of the provider; its default when empty.
 	scopes []string
+	// requiredGroups are the groups of which a person must claim one.
+	requiredGroups []string
 	// emailClaim is the claim the email is read from; "email" when empty.
 	emailClaim string
 	// by is the signed-in client creating the provider; the instance admin's
@@ -89,6 +91,9 @@ func (e env) create(t *testing.T, p provider) string {
 	}
 	if len(p.scopes) > 0 {
 		body.Scopes = &p.scopes
+	}
+	if len(p.requiredGroups) > 0 {
+		body.RequiredGroups = &p.requiredGroups
 	}
 	if p.emailClaim != "" {
 		body.Claims = &management.AuthProviderClaimsPatch{Email: &p.emailClaim}

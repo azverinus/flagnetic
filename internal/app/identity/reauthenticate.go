@@ -40,7 +40,8 @@ func (h *StartSignIn) startReauthentication(ctx context.Context, cmd StartComman
 // are, and the session records it. It opens no session, links nothing and
 // applies no groups. A browser whose session is not that one, or a person who
 // is not that member, changes nothing: otherwise whoever holds a stolen
-// session could vouch for it with an account of their own.
+// session could vouch for it with an account of their own. Nor does a member
+// in none of the groups the provider requires, whom it would not sign in.
 func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider, attempt identity.Attempt, cmd CompleteCommand) (SignedIn, error) {
 	member, session, ok, err := h.d.Sessions.SessionOf(ctx, cmd.SessionCookie)
 	if err != nil {
@@ -76,6 +77,9 @@ func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider
 		}
 		if lookupErr != nil {
 			return lookupErr
+		}
+		if groupErr := refuseOutsideGroups(held, *attempt.Claims); groupErr != nil {
+			return groupErr
 		}
 		return h.d.Members.Reauthenticate(ctx, Reauthentication{
 			Member: m, Session: session, Kind: p.Kind, Provider: p.Slug, RequestID: cmd.RequestID,

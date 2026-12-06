@@ -44,7 +44,13 @@ func (e env) provisionedMember(t *testing.T, idp *testkit.ForgingIDP, slug, subj
 // and follows the provider's answer to the end.
 func (e env) link(t *testing.T, idp *testkit.ForgingIDP, b *testkit.Browser, slug, subject string, returnTo *string) testkit.Visit {
 	t.Helper()
-	idp.NextClaims(map[string]any{"email": uniqueEmail(), "email_verified": false, "sub": subject})
+	return e.linkClaiming(t, idp, b, slug, map[string]any{"email": uniqueEmail(), "email_verified": false, "sub": subject}, returnTo)
+}
+
+// linkClaiming is link for the person the provider describes with claims.
+func (e env) linkClaiming(t *testing.T, idp *testkit.ForgingIDP, b *testkit.Browser, slug string, claims map[string]any, returnTo *string) testkit.Visit {
+	t.Helper()
+	idp.NextClaims(claims)
 	res, err := b.LinkMyIdentityWithResponse(t.Context(), slug, management.IdentityLinkStart{ReturnTo: returnTo})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("POST /me/identities/%s/link = %v, %v: %s", slug, res.StatusCode(), err, res.Body)
