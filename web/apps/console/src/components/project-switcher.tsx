@@ -90,7 +90,7 @@ export function ProjectSwitcher() {
           <QueryError error={projects.error} onRetry={() => void projects.refetch()} />
         ) : matching.length === 0 ? (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            <Trans>No project matches that.</Trans>
+            <Trans>No project matches the search.</Trans>
           </p>
         ) : (
           <ul aria-label={t`Projects`} className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">

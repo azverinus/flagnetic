@@ -3520,11 +3520,8 @@ msgstr "Введите шаблон в синтаксисе RE2: без прос
 #: src/lib/experiment-transitions.ts
 #: src/lib/experiments.ts
 #: src/lib/problem-messages.ts
-msgid "Enter a percentage from 0 to 100, at most two decimals."
-msgstr "Введите процент от 0 до 100, не больше двух знаков после запятой."
-
 #: src/lib/rule-editor.ts
-msgid "Enter a percentage from 0 to 100, to two decimal places."
+msgid "Enter a percentage from 0 to 100, at most two decimals."
 msgstr "Введите процент от 0 до 100, не больше двух знаков после запятой."
 
 #: src/lib/problem-messages.ts
@@ -4029,8 +4026,8 @@ msgid "Every table name starts with this, such as flagnetic_exposures; the defau
 msgstr "Имя каждой таблицы начинается с него, например flagnetic_exposures; по умолчанию flagnetic"
 
 #: src/components/webhook-editor.tsx
-msgid "Every type below, and any added later. Audit entries are chosen apart."
-msgstr "Все типы ниже и те, что появятся позже. Записи журнала аудита выбираются отдельно."
+msgid "Every type below and any added later; audit entries are chosen apart"
+msgstr "Все типы ниже и те, что появятся позже; записи журнала аудита выбираются отдельно"
 
 #: src/components/configuration-editor.tsx
 msgid "Every unit is bucketed afresh: units now in the rollout may fall out of it and others come in. The new salt is saved at once, apart from the rest of the draft."
@@ -6193,9 +6190,6 @@ msgid "No project has this key. It may be mistyped, or the link may point to ano
 msgstr "Проекта с таким ключом нет. Возможно, в ключе опечатка или ссылка ведёт на другой инстанс."
 
 #: src/components/project-switcher.tsx
-msgid "No project matches that."
-msgstr "Подходящих проектов нет."
-
 #: src/routes/_signed-in/index.tsx
 msgid "No project matches the search."
 msgstr "Нет проектов, подходящих под поиск."
@@ -8800,8 +8794,8 @@ msgid "Stored sealed and never shown again."
 msgstr "Хранится зашифрованным и больше не показывается."
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown. Unchanged unless you type a new one; after changing the address or the user, type it again."
-msgstr "Хранится зашифрованным и не показывается. Остаётся прежним, пока вы не введёте новый; после смены адреса или пользователя введите его снова."
+msgid "Stored sealed and never shown; type it again to replace it or after changing the address or the user"
+msgstr "Хранится зашифрованным и не показывается; введите его снова, чтобы заменить, или после смены адреса или пользователя"
 
 #: src/components/sink-streams.tsx
 msgid "Streams"
@@ -8820,6 +8814,10 @@ msgstr "Подписка"
 #: src/lib/webhooks.ts
 msgid "Succeeded"
 msgstr "Доставлена"
+
+#: src/components/mail-settings.tsx
+msgid "Such as smtp.example.com"
+msgstr "Например, smtp.example.com"
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Summary"
@@ -10002,10 +10000,6 @@ msgstr "SMTP-сервер удалён."
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr "SMTP-сервер, через который инстанс отправляет почту: приглашения, письма для сброса пароля и уведомления об отключённых вебхуках."
 
-#: src/components/mail-settings.tsx
-msgid "The SMTP server's host name or address"
-msgstr "Имя хоста или адрес SMTP-сервера"
-
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr "Стандартные атрибуты есть в каждом проекте: их можно переименовать, но не удалить."
@@ -10723,8 +10717,8 @@ msgid "Units matching this rule are assigned to the variations by the experiment
 msgstr "Юнитам, подходящим под это правило, варианты назначаются согласно весам эксперимента. Веса и тип юнита меняются только на странице эксперимента."
 
 #: src/components/rule-editor.tsx
-msgid "Units outside the percentage continue to the next rule. Raising the percentage keeps every unit already in."
-msgstr "Юниты вне процента переходят к следующему правилу. При увеличении процента все уже попавшие юниты остаются."
+msgid "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
+msgstr "Юниты вне процента переходят к следующему правилу, а при увеличении процента все уже попавшие юниты остаются."
 
 #: src/components/sdk-inventory.tsx
 #: src/components/session-list.tsx

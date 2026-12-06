@@ -3520,11 +3520,8 @@ msgstr ""
 #: src/lib/experiment-transitions.ts
 #: src/lib/experiments.ts
 #: src/lib/problem-messages.ts
-msgid "Enter a percentage from 0 to 100, at most two decimals."
-msgstr ""
-
 #: src/lib/rule-editor.ts
-msgid "Enter a percentage from 0 to 100, to two decimal places."
+msgid "Enter a percentage from 0 to 100, at most two decimals."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -4029,7 +4026,7 @@ msgid "Every table name starts with this, such as flagnetic_exposures; the defau
 msgstr ""
 
 #: src/components/webhook-editor.tsx
-msgid "Every type below, and any added later. Audit entries are chosen apart."
+msgid "Every type below and any added later; audit entries are chosen apart"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
@@ -6193,9 +6190,6 @@ msgid "No project has this key. It may be mistyped, or the link may point to ano
 msgstr ""
 
 #: src/components/project-switcher.tsx
-msgid "No project matches that."
-msgstr ""
-
 #: src/routes/_signed-in/index.tsx
 msgid "No project matches the search."
 msgstr ""
@@ -8800,7 +8794,7 @@ msgid "Stored sealed and never shown again."
 msgstr ""
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown. Unchanged unless you type a new one; after changing the address or the user, type it again."
+msgid "Stored sealed and never shown; type it again to replace it or after changing the address or the user"
 msgstr ""
 
 #: src/components/sink-streams.tsx
@@ -8819,6 +8813,10 @@ msgstr ""
 
 #: src/lib/webhooks.ts
 msgid "Succeeded"
+msgstr ""
+
+#: src/components/mail-settings.tsx
+msgid "Such as smtp.example.com"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
@@ -10002,10 +10000,6 @@ msgstr ""
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr ""
 
-#: src/components/mail-settings.tsx
-msgid "The SMTP server's host name or address"
-msgstr ""
-
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
 msgstr ""
@@ -10723,7 +10717,7 @@ msgid "Units matching this rule are assigned to the variations by the experiment
 msgstr ""
 
 #: src/components/rule-editor.tsx
-msgid "Units outside the percentage continue to the next rule. Raising the percentage keeps every unit already in."
+msgid "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
 msgstr ""
 
 #: src/components/sdk-inventory.tsx

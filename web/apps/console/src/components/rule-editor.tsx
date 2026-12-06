@@ -733,8 +733,8 @@ function ServeEditor({
           ) : null}
           <p id={ids.hint} className="text-sm text-muted-foreground">
             <Trans>
-              Units outside the percentage continue to the next rule. Raising the percentage keeps
-              every unit already in.
+              Units outside the percentage continue to the next rule, and raising it keeps every
+              unit already in.
             </Trans>
           </p>
           <div className="flex flex-wrap items-center gap-2">
