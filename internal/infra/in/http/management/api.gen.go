@@ -3583,9 +3583,9 @@ type InvitationAcceptance struct {
 	Password string `json:"password"`
 }
 
-// InvitationGrantCreate The role in a project the invitation grants once accepted. An
-// unknown project or a role that is none of the built-in ones is
-// refused `invalid_grant`.
+// InvitationGrantCreate The role in a project the invitation grants once accepted, or, with
+// a `password`, the member is created with. An unknown project or a
+// role that is none of the built-in ones is refused `invalid_grant`.
 type InvitationGrantCreate struct {
 	// Project The project's key.
 	Project string `json:"project"`
@@ -3766,10 +3766,16 @@ type MemberInvite struct {
 	// Email One address of the form name@domain, at most 254 characters.
 	Email string `json:"email"`
 
-	// Grant The role in a project the invitation grants once accepted. An
-	// unknown project or a role that is none of the built-in ones is
-	// refused `invalid_grant`.
+	// Grant The role in a project the invitation grants once accepted, or, with
+	// a `password`, the member is created with. An unknown project or a
+	// role that is none of the built-in ones is refused `invalid_grant`.
 	Grant *InvitationGrantCreate `json:"grant,omitempty"`
+
+	// Password Creates the member with this password instead of inviting them.
+	// 12 to 128 characters, or the instance's minimum length; not
+	// containing the part of the email before the @, nor a common
+	// password. Without it the person is invited.
+	Password *string `json:"password,omitempty"`
 }
 
 // MemberList defines model for MemberList.
@@ -4029,6 +4035,12 @@ type ProjectInvitationCreate struct {
 
 	// Email One address of the form name@domain, at most 254 characters.
 	Email string `json:"email"`
+
+	// Password Creates the member with this password instead of inviting them.
+	// 12 to 128 characters, or the instance's minimum length; not
+	// containing the part of the email before the @, nor a common
+	// password. Without it the person is invited.
+	Password *string `json:"password,omitempty"`
 
 	// Role One of the built-in roles `owner`, `maintainer`, `developer` and `viewer`, each a role the caller holds every permission of in the project.
 	Role string `json:"role"`
@@ -9343,6 +9355,17 @@ type ClientInterface interface {
 	// holding `grant.manage` in the project before it is accepted; the
 	// invitation still activates the person.
 	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password, the `grant` is made at once, nothing is mailed
+	// and the answer holds no `invitation`. Pass the password on yourself:
+	// no answer carries it. The password policy applies (`weak_password` at
+	// `/password`), and a password the member could not sign in with is
+	// refused 403 as at sign-in: their email domain is enforced to an auth
+	// provider (`sso_required`, naming the `provider`) or local login is
+	// disabled (`local_login_disabled`). The audit log records
+	// `member.created` with `password_set`. The body is at most 8 KiB
+	// (`request_too_large` otherwise).
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /members (the `InviteMember` operationId).
@@ -9365,6 +9388,17 @@ type ClientInterface interface {
 	// its inviter is deactivated or demoted from instance admin without
 	// holding `grant.manage` in the project before it is accepted; the
 	// invitation still activates the person.
+	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password, the `grant` is made at once, nothing is mailed
+	// and the answer holds no `invitation`. Pass the password on yourself:
+	// no answer carries it. The password policy applies (`weak_password` at
+	// `/password`), and a password the member could not sign in with is
+	// refused 403 as at sign-in: their email domain is enforced to an auth
+	// provider (`sso_required`, naming the `provider`) or local login is
+	// disabled (`local_login_disabled`). The audit log records
+	// `member.created` with `password_set`. The body is at most 8 KiB
+	// (`request_too_large` otherwise).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11593,6 +11627,12 @@ type ClientInterface interface {
 	// never holds `grant.manage`. Needs a signed-in session: an API token is
 	// refused `session_required`.
 	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password and holds the role at once, as on `POST /members`,
+	// with the same refusals. Every email the instance holds is then
+	// refused `already_exists`, that of a member invited to this project
+	// included.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /projects/{project}/invitations (the `InviteProjectMember` operationId).
@@ -11624,6 +11664,12 @@ type ClientInterface interface {
 	// or `inviter_deactivated`. Only a member invites: a project token
 	// never holds `grant.manage`. Needs a signed-in session: an API token is
 	// refused `session_required`.
+	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password and holds the role at once, as on `POST /members`,
+	// with the same refusals. Every email the instance holds is then
+	// refused `already_exists`, that of a member invited to this project
+	// included.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14345,6 +14391,17 @@ func (c *Client) ListMembers(ctx context.Context, params *ListMembersParams, req
 // holding `grant.manage` in the project before it is accepted; the
 // invitation still activates the person.
 //
+// With a `password` nobody is invited: the member is created `active`
+// with that password, the `grant` is made at once, nothing is mailed
+// and the answer holds no `invitation`. Pass the password on yourself:
+// no answer carries it. The password policy applies (`weak_password` at
+// `/password`), and a password the member could not sign in with is
+// refused 403 as at sign-in: their email domain is enforced to an auth
+// provider (`sso_required`, naming the `provider`) or local login is
+// disabled (`local_login_disabled`). The audit log records
+// `member.created` with `password_set`. The body is at most 8 KiB
+// (`request_too_large` otherwise).
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /members (the `InviteMember` operationId).
@@ -14377,6 +14434,17 @@ func (c *Client) InviteMemberWithBody(ctx context.Context, contentType string, b
 // its inviter is deactivated or demoted from instance admin without
 // holding `grant.manage` in the project before it is accepted; the
 // invitation still activates the person.
+//
+// With a `password` nobody is invited: the member is created `active`
+// with that password, the `grant` is made at once, nothing is mailed
+// and the answer holds no `invitation`. Pass the password on yourself:
+// no answer carries it. The password policy applies (`weak_password` at
+// `/password`), and a password the member could not sign in with is
+// refused 403 as at sign-in: their email domain is enforced to an auth
+// provider (`sso_required`, naming the `provider`) or local login is
+// disabled (`local_login_disabled`). The audit log records
+// `member.created` with `password_set`. The body is at most 8 KiB
+// (`request_too_large` otherwise).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17955,6 +18023,12 @@ func (c *Client) ListProjectInvitations(ctx context.Context, project ProjectKey,
 // never holds `grant.manage`. Needs a signed-in session: an API token is
 // refused `session_required`.
 //
+// With a `password` nobody is invited: the member is created `active`
+// with that password and holds the role at once, as on `POST /members`,
+// with the same refusals. Every email the instance holds is then
+// refused `already_exists`, that of a member invited to this project
+// included.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /projects/{project}/invitations (the `InviteProjectMember` operationId).
@@ -17996,6 +18070,12 @@ func (c *Client) InviteProjectMemberWithBody(ctx context.Context, project Projec
 // or `inviter_deactivated`. Only a member invites: a project token
 // never holds `grant.manage`. Needs a signed-in session: an API token is
 // refused `session_required`.
+//
+// With a `password` nobody is invited: the member is created `active`
+// with that password and holds the role at once, as on `POST /members`,
+// with the same refusals. Every email the instance holds is then
+// refused `already_exists`, that of a member invited to this project
+// included.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -32055,6 +32135,17 @@ type ClientWithResponsesInterface interface {
 	// holding `grant.manage` in the project before it is accepted; the
 	// invitation still activates the person.
 	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password, the `grant` is made at once, nothing is mailed
+	// and the answer holds no `invitation`. Pass the password on yourself:
+	// no answer carries it. The password policy applies (`weak_password` at
+	// `/password`), and a password the member could not sign in with is
+	// refused 403 as at sign-in: their email domain is enforced to an auth
+	// provider (`sso_required`, naming the `provider`) or local login is
+	// disabled (`local_login_disabled`). The audit log records
+	// `member.created` with `password_set`. The body is at most 8 KiB
+	// (`request_too_large` otherwise).
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /members (the `InviteMember` operationId).
@@ -32077,6 +32168,17 @@ type ClientWithResponsesInterface interface {
 	// its inviter is deactivated or demoted from instance admin without
 	// holding `grant.manage` in the project before it is accepted; the
 	// invitation still activates the person.
+	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password, the `grant` is made at once, nothing is mailed
+	// and the answer holds no `invitation`. Pass the password on yourself:
+	// no answer carries it. The password policy applies (`weak_password` at
+	// `/password`), and a password the member could not sign in with is
+	// refused 403 as at sign-in: their email domain is enforced to an auth
+	// provider (`sso_required`, naming the `provider`) or local login is
+	// disabled (`local_login_disabled`). The audit log records
+	// `member.created` with `password_set`. The body is at most 8 KiB
+	// (`request_too_large` otherwise).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34439,6 +34541,12 @@ type ClientWithResponsesInterface interface {
 	// never holds `grant.manage`. Needs a signed-in session: an API token is
 	// refused `session_required`.
 	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password and holds the role at once, as on `POST /members`,
+	// with the same refusals. Every email the instance holds is then
+	// refused `already_exists`, that of a member invited to this project
+	// included.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /projects/{project}/invitations (the `InviteProjectMember` operationId).
@@ -34470,6 +34578,12 @@ type ClientWithResponsesInterface interface {
 	// or `inviter_deactivated`. Only a member invites: a project token
 	// never holds `grant.manage`. Needs a signed-in session: an API token is
 	// refused `session_required`.
+	//
+	// With a `password` nobody is invited: the member is created `active`
+	// with that password and holds the role at once, as on `POST /members`,
+	// with the same refusals. Every email the instance holds is then
+	// refused `already_exists`, that of a member invited to this project
+	// included.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -39232,6 +39346,11 @@ type InviteMemberResponse401Headers struct {
 	WWWAuthenticate *string
 }
 
+// InviteMemberResponse503Headers the declared response headers of an HTTP 503 response for InviteMember
+type InviteMemberResponse503Headers struct {
+	RetryAfter *int
+}
+
 type InviteMemberResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39243,10 +39362,16 @@ type InviteMemberResponse struct {
 	ApplicationproblemJSON403 *Forbidden
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Busy
 	// Headers401 the parsed response headers for an HTTP 401 response
 	Headers401 *InviteMemberResponse401Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *InviteMemberResponse503Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -39269,9 +39394,19 @@ func (r InviteMemberResponse) GetApplicationproblemJSON409() *Conflict {
 	return r.ApplicationproblemJSON409
 }
 
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r InviteMemberResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
 func (r InviteMemberResponse) GetApplicationproblemJSON422() *Invalid {
 	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r InviteMemberResponse) GetApplicationproblemJSON503() *Busy {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -47848,6 +47983,11 @@ type InviteProjectMemberResponse401Headers struct {
 	WWWAuthenticate *string
 }
 
+// InviteProjectMemberResponse503Headers the declared response headers of an HTTP 503 response for InviteProjectMember
+type InviteProjectMemberResponse503Headers struct {
+	RetryAfter *int
+}
+
 type InviteProjectMemberResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -47861,10 +48001,16 @@ type InviteProjectMemberResponse struct {
 	ApplicationproblemJSON404 *NotFound
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Busy
 	// Headers401 the parsed response headers for an HTTP 401 response
 	Headers401 *InviteProjectMemberResponse401Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *InviteProjectMemberResponse503Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -47892,9 +48038,19 @@ func (r InviteProjectMemberResponse) GetApplicationproblemJSON409() *Conflict {
 	return r.ApplicationproblemJSON409
 }
 
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r InviteProjectMemberResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
 func (r InviteProjectMemberResponse) GetApplicationproblemJSON422() *Invalid {
 	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r InviteProjectMemberResponse) GetApplicationproblemJSON503() *Busy {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -54203,6 +54359,17 @@ func (c *ClientWithResponses) ListMembersWithResponse(ctx context.Context, param
 // holding `grant.manage` in the project before it is accepted; the
 // invitation still activates the person.
 //
+// With a `password` nobody is invited: the member is created `active`
+// with that password, the `grant` is made at once, nothing is mailed
+// and the answer holds no `invitation`. Pass the password on yourself:
+// no answer carries it. The password policy applies (`weak_password` at
+// `/password`), and a password the member could not sign in with is
+// refused 403 as at sign-in: their email domain is enforced to an auth
+// provider (`sso_required`, naming the `provider`) or local login is
+// disabled (`local_login_disabled`). The audit log records
+// `member.created` with `password_set`. The body is at most 8 KiB
+// (`request_too_large` otherwise).
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /members (the `InviteMember` operationId).
@@ -54231,6 +54398,17 @@ func (c *ClientWithResponses) InviteMemberWithBodyWithResponse(ctx context.Conte
 // its inviter is deactivated or demoted from instance admin without
 // holding `grant.manage` in the project before it is accepted; the
 // invitation still activates the person.
+//
+// With a `password` nobody is invited: the member is created `active`
+// with that password, the `grant` is made at once, nothing is mailed
+// and the answer holds no `invitation`. Pass the password on yourself:
+// no answer carries it. The password policy applies (`weak_password` at
+// `/password`), and a password the member could not sign in with is
+// refused 403 as at sign-in: their email domain is enforced to an auth
+// provider (`sso_required`, naming the `provider`) or local login is
+// disabled (`local_login_disabled`). The audit log records
+// `member.created` with `password_set`. The body is at most 8 KiB
+// (`request_too_large` otherwise).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57403,6 +57581,12 @@ func (c *ClientWithResponses) ListProjectInvitationsWithResponse(ctx context.Con
 // never holds `grant.manage`. Needs a signed-in session: an API token is
 // refused `session_required`.
 //
+// With a `password` nobody is invited: the member is created `active`
+// with that password and holds the role at once, as on `POST /members`,
+// with the same refusals. Every email the instance holds is then
+// refused `already_exists`, that of a member invited to this project
+// included.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /projects/{project}/invitations (the `InviteProjectMember` operationId).
@@ -57440,6 +57624,12 @@ func (c *ClientWithResponses) InviteProjectMemberWithBodyWithResponse(ctx contex
 // or `inviter_deactivated`. Only a member invites: a project token
 // never holds `grant.manage`. Needs a signed-in session: an API token is
 // refused `session_required`.
+//
+// With a `password` nobody is invited: the member is created `active`
+// with that password and holds the role at once, as on `POST /members`,
+// with the same refusals. Every email the instance holds is then
+// refused `already_exists`, that of a member invited to this project
+// included.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -62406,12 +62596,26 @@ func ParseInviteMemberResponse(rsp *http.Response) (*InviteMemberResponse, error
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest Invalid
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Busy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -62426,6 +62630,16 @@ func ParseInviteMemberResponse(rsp *http.Response) (*InviteMemberResponse, error
 			headers.WWWAuthenticate = &value
 		}
 		response.Headers401 = &headers
+	case rsp.StatusCode == 503:
+		var headers InviteMemberResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -70321,12 +70535,26 @@ func ParseInviteProjectMemberResponse(rsp *http.Response) (*InviteProjectMemberR
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest Invalid
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Busy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -70341,6 +70569,16 @@ func ParseInviteProjectMemberResponse(rsp *http.Response) (*InviteProjectMemberR
 			headers.WWWAuthenticate = &value
 		}
 		response.Headers401 = &headers
+	case rsp.StatusCode == 503:
+		var headers InviteProjectMemberResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -88867,6 +89105,22 @@ func (response InviteMember409ApplicationProblemPlusJSONResponse) VisitInviteMem
 	return err
 }
 
+type InviteMember413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response InviteMember413ApplicationProblemPlusJSONResponse) VisitInviteMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InviteMember422ApplicationProblemPlusJSONResponse struct {
 	InvalidApplicationProblemPlusJSONResponse
 }
@@ -88879,6 +89133,25 @@ func (response InviteMember422ApplicationProblemPlusJSONResponse) VisitInviteMem
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteMember503ApplicationProblemPlusJSONResponse struct {
+	BusyApplicationProblemPlusJSONResponse
+}
+
+func (response InviteMember503ApplicationProblemPlusJSONResponse) VisitInviteMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -100117,6 +100390,22 @@ func (response InviteProjectMember409ApplicationProblemPlusJSONResponse) VisitIn
 	return err
 }
 
+type InviteProjectMember413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response InviteProjectMember413ApplicationProblemPlusJSONResponse) VisitInviteProjectMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InviteProjectMember422ApplicationProblemPlusJSONResponse struct {
 	InvalidApplicationProblemPlusJSONResponse
 }
@@ -100129,6 +100418,25 @@ func (response InviteProjectMember422ApplicationProblemPlusJSONResponse) VisitIn
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteProjectMember503ApplicationProblemPlusJSONResponse struct {
+	BusyApplicationProblemPlusJSONResponse
+}
+
+func (response InviteProjectMember503ApplicationProblemPlusJSONResponse) VisitInviteProjectMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

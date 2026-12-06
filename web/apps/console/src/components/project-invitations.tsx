@@ -1,6 +1,5 @@
 import {
   inviteProjectMember,
-  type MemberInvitation,
   type ProjectInvitation,
   type ProjectInvitationCreate,
 } from "@flagnetic/api";
@@ -8,6 +7,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useMemo, useState } from "react";
 
+import type { IssuedMember } from "@/components/invitation-link-dialog";
 import { InviteForm } from "@/components/invite-form";
 import { QueryError } from "@/components/query-error";
 import { withRowActions } from "@/components/row-dialogs";
@@ -24,7 +24,7 @@ import { unwrap } from "@/lib/errors";
 import { memberName } from "@/lib/members";
 import { forgetsSecret } from "@/lib/mutations";
 import { grantableRoles, invitationExpired, madeBy } from "@/lib/project-members";
-import { projectInvitationsQuery } from "@/lib/queries";
+import { projectInvitationsQuery, projectsQuery } from "@/lib/queries";
 import { useNowPassing } from "@/lib/use-now";
 
 /**
@@ -32,19 +32,27 @@ import { useNowPassing } from "@/lib/use-now";
  * again: the answer carries the invitation, mailed or with its one-time
  * link, which lives only in the dialog that shows it. The mutation is
  * dropped once it answers, and with no cache time the mutation cache
- * forgets it, answer included.
+ * forgets it, answer included. A member created with a password is handed
+ * on with it, and holds their role already, so every read of the projects
+ * is made again: the project's members, and how many the projects list
+ * counts.
  */
-function useProjectInvite(project: string, onInvited: (answer: MemberInvitation) => void) {
+function useProjectInvite(project: string, onInvited: (issued: IssuedMember) => void) {
   const queryClient = useQueryClient();
   const invite = useMutation({
     mutationFn: (body: ProjectInvitationCreate) =>
       unwrap(inviteProjectMember({ path: { project }, body })),
     ...forgetsSecret,
     meta: { toast: false },
-    onSuccess: async (answer) => {
-      await queryClient.invalidateQueries({ queryKey: projectInvitationsQuery(project).queryKey });
+    onSuccess: async (answer, { password }) => {
+      await queryClient.invalidateQueries({
+        queryKey:
+          password === undefined
+            ? projectInvitationsQuery(project).queryKey
+            : projectsQuery.queryKey,
+      });
       invite.reset();
-      onInvited(answer);
+      onInvited({ ...answer, password });
     },
   });
   return invite;
@@ -54,12 +62,13 @@ export type ProjectInviteDialogProps = {
   project: string;
   open: boolean;
   onClose: () => void;
-  onInvited: (answer: MemberInvitation) => void;
+  onInvited: (issued: IssuedMember) => void;
 };
 
 /**
  * Inviting someone the instance does not know yet to the project, with one
- * of the roles the caller may grant here, which accepting grants them.
+ * of the roles the caller may grant here, which accepting grants them, or
+ * creating them with a password, holding the role at once.
  */
 export function ProjectInviteDialog({
   project,
@@ -82,8 +91,8 @@ export function ProjectInviteDialog({
       title={t`Invite to the project`}
       description={
         <Trans>
-          Someone who is not a member of the instance joins it through the invitation, and accepting
-          it grants them the role. A member of the instance is granted a role instead.
+          Someone who is not a member of the instance joins it with the role you choose. A member of
+          the instance is granted a role instead.
         </Trans>
       }
     >
@@ -93,7 +102,9 @@ export function ProjectInviteDialog({
           pending={invite.isPending}
           refusal={invite.error}
           onCancel={close}
-          onSubmit={({ email, display_name, role }) => invite.mutate({ email, display_name, role })}
+          onSubmit={({ email, display_name, role, password }) =>
+            invite.mutate({ email, display_name, role, password })
+          }
         />
       ) : null}
     </Dialog>
@@ -107,7 +118,7 @@ export type InvitedMembersProps = {
   /** Whether the names are still being read, so nobody is named wrongly meanwhile. */
   namesPending: boolean;
   /** Called with the answer of inviting a listed member again. */
-  onReissued: (answer: MemberInvitation) => void;
+  onReissued: (issued: IssuedMember) => void;
 };
 
 /**

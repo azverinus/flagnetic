@@ -104,20 +104,12 @@ test.describe("the console in Russian", () => {
 
     await expect(page.getByRole("heading", { name: "Окружения", level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-    // The sidebar's settings group, open by itself on one of its screens.
-    const settings = page.getByRole("navigation", { name: "Настройки", exact: true });
-    await expect(settings.getByRole("button", { name: "Настройки", exact: true })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    await expect(settings.getByRole("link", { name: "Окружения" })).toHaveAttribute(
+    const screens = page.getByRole("navigation", { name: "Проект" });
+    await expect(screens.getByRole("link", { name: "Окружения" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await expect(page.getByRole("navigation", { name: "Проект" })).toContainText("Активность");
-    await expect(page.getByRole("navigation", { name: "Навигационная цепочка" })).toContainText(
-      "Настройки проекта",
-    );
+    await expect(screens).toContainText("Активность");
     await expect(page.getByRole("button", { name: olga.name, exact: true })).toBeVisible();
 
     // The roles holding the permission are joined as Russian joins a list.
@@ -127,6 +119,21 @@ test.describe("the console in Russian", () => {
       "Нужно право управлять окружениями, оно есть у ролей Владелец и Мейнтейнер.",
     );
     await expectNoSeriousViolations(page, "the project shell in Russian");
+
+    // The sidebar's settings group, open by itself on one of its screens.
+    await page.goto(`/projects/${project}/members`);
+    const settings = page.getByRole("navigation", { name: "Настройки", exact: true });
+    await expect(settings.getByRole("button", { name: "Настройки", exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(settings.getByRole("link", { name: "Участники" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("navigation", { name: "Навигационная цепочка" })).toContainText(
+      "Настройки проекта",
+    );
   });
 
   test("saves a form and translates the server's refusal of another", async ({ page }) => {

@@ -4537,6 +4537,12 @@ export const listProjectInvitations = <ThrowOnError extends boolean = false>(
  * never holds `grant.manage`. Needs a signed-in session: an API token is
  * refused `session_required`.
  *
+ * With a `password` nobody is invited: the member is created `active`
+ * with that password and holds the role at once, as on `POST /members`,
+ * with the same refusals. Every email the instance holds is then
+ * refused `already_exists`, that of a member invited to this project
+ * included.
+ *
  */
 export const inviteProjectMember = <ThrowOnError extends boolean = false>(
   options: Options<InviteProjectMemberData, ThrowOnError>,
@@ -4846,6 +4852,17 @@ export const listMembers = <ThrowOnError extends boolean = false>(
  * its inviter is deactivated or demoted from instance admin without
  * holding `grant.manage` in the project before it is accepted; the
  * invitation still activates the person.
+ *
+ * With a `password` nobody is invited: the member is created `active`
+ * with that password, the `grant` is made at once, nothing is mailed
+ * and the answer holds no `invitation`. Pass the password on yourself:
+ * no answer carries it. The password policy applies (`weak_password` at
+ * `/password`), and a password the member could not sign in with is
+ * refused 403 as at sign-in: their email domain is enforced to an auth
+ * provider (`sso_required`, naming the `provider`) or local login is
+ * disabled (`local_login_disabled`). The audit log records
+ * `member.created` with `password_set`. The body is at most 8 KiB
+ * (`request_too_large` otherwise).
  *
  */
 export const inviteMember = <ThrowOnError extends boolean = false>(
