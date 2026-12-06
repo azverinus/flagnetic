@@ -282,6 +282,7 @@ const actionLabels: Record<string, MessageDescriptor> = {
   "smtp.deleted": msg`Mail settings removed`,
   "auth.signed_in": msg`Signed in`,
   "auth.signed_out": msg`Signed out`,
+  "auth.reauthenticated": msg`Re-authenticated`,
   "auth.sign_in_failed": msg`Sign-in failed`,
   "auth.locked_out": msg`Locked out after failed sign-ins`,
   "auth.groups_claim_missing": msg`Groups claim missing at sign-in`,

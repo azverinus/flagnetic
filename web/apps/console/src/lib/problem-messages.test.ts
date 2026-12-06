@@ -198,13 +198,16 @@ describe("an in_use refusal", () => {
   });
 });
 
-describe("a refusal to change who an identity is, or to link without a recent sign-in", () => {
+describe("a refusal to change who an identity is, or to act without a recent sign-in", () => {
   it("is explained from its code", () => {
     expect(problemMessage(i18n, refusal(409, { code: "provider_identities_linked" }))).toContain(
       "Unlink those identities first",
     );
     expect(problemMessage(i18n, refusal(403, { code: "recent_sign_in_required" }))).toBe(
       "Sign out and sign in again, then link the provider.",
+    );
+    expect(problemMessage(i18n, refusal(403, { code: "reauthentication_required" }))).toBe(
+      "This needs a recent sign-in. Sign out and sign in again, then repeat it.",
     );
   });
 });

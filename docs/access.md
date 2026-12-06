@@ -52,10 +52,11 @@ Before an operation's handler runs, one check in front of every operation judges
 5. **Scope.** A token lacking the scope the operation's permission falls under is refused `403 insufficient_scope`.
 6. **Project.** An operation addressing an unknown project answers `404 not_found`.
 7. **Permission.** A caller without the permission in the project is refused `403 forbidden`, naming it.
-8. **Body.** An operation that opens a session (signing in, accepting an invitation) refuses a body not sent as `application/json` with `415 unsupported_media_type`, since that is what a form on another site would send.
-9. **Required members.** A JSON body that is not an object, or that leaves out a member the operation requires (or sets one to `null` that may not be), is refused `422 invalid` with a violation `required` at each missing member's pointer, such as `/protected`; nothing is changed. A missing boolean is never taken for `false`: `{}` sent to the protection of an environment leaves it as it was. What a change request proposes is checked the same way, against the document its kind calls for, with pointers under `/proposed`. Members an operation does not name are ignored.
+8. **Recent sign-in.** An operation that needs the member to have proved lately who they are refuses a session whose last proof is more than 10 minutes old with `403 reauthentication_required`; the member [re-authenticates](#re-authenticating) and repeats the request. The operations that need it say so in the API reference; none does yet.
+9. **Body.** An operation that opens a session (signing in, accepting an invitation) refuses a body not sent as `application/json` with `415 unsupported_media_type`, since that is what a form on another site would send.
+10. **Required members.** A JSON body that is not an object, or that leaves out a member the operation requires (or sets one to `null` that may not be), is refused `422 invalid` with a violation `required` at each missing member's pointer, such as `/protected`; nothing is changed. A missing boolean is never taken for `false`: `{}` sent to the protection of an environment leaves it as it was. What a change request proposes is checked the same way, against the document its kind calls for, with pointers under `/proposed`. Members an operation does not name are ignored.
 
-The refusals of steps 1 to 7 are counted per operation and code in the metric `flagnetic_management_refusals_total`, so a sudden run of one code (a revoked token still in use, say) shows on a dashboard.
+The refusals of steps 1 to 8 are counted per operation and code in the metric `flagnetic_management_refusals_total`, so a sudden run of one code (a revoked token still in use, say) shows on a dashboard.
 
 ## Roles
 
@@ -203,6 +204,15 @@ A signed-in member renames themself and chooses the console's language with `PAT
 `GET /me/identities` shows how the member signs in: whether they hold a password and when they set it, and their identities at [auth providers](sso.md#linking-and-unlinking-identities), which they link with `POST /me/identities/{provider}/link` and unlink with `DELETE /me/identities/{identity}`. `DELETE /me/password` removes the password, so the member signs in only through their identities; it is refused `409 last_auth_method` when no identity at an enabled auth provider that [SSO enforcement](sso.md#sso-enforcement-and-local-login) allows remains, even while local login is off (the same refusal unlinking the last way in meets), answers `204` and records nothing for a member who holds no password, and ends the member's open invitations and password resets, as a password change does, so an old link cannot set one again. It is recorded as `password.removed`. Linking, unlinking and removing a password need a signed-in session: an API token is refused `403 session_required`. An instance admin reads and unlinks a member's identities under `/members/{member}/identities`.
 
 The console's personal settings do all of this: the **Sign-in methods** page shows the password and its date, changes or removes it, lists the identities with their provider, account, last sign-in and a *Provider disabled* mark, links an enabled provider that is not linked yet (it sends the browser to the provider and brings it back to the page, or says why nothing was linked) and unlinks an identity, each refusal explained in place. A member with no password is told how to set one: through the forgotten-password page, or an instance admin's reset link. Other pages of the personal settings list the devices the member is signed in on and sign them out, and create, show once and revoke their personal access tokens. An instance admin sees a member's identities in the *Sign-in methods* tab of the member's page and unlinks a wrong one there.
+
+### Re-authenticating
+
+A session remembers when its member last proved who they are: `authenticated_at` in `GET /me/sessions`, set when the session opens. Re-authenticating moves it to now. It opens no session, leaves the cookie as it is and changes no other device's session. It takes a signed-in session: an API token is refused `403 session_required`. There are two ways:
+
+- **With the password.** `POST /me/reauthenticate` takes `{password}` and answers `204`. A wrong password is refused `422 invalid_credentials`, with a violation at `/password`, and counts as a failed sign-in exactly as a wrong current password does when changing it, lockout included. A password that would not sign the member in is refused as at sign-in: `403 local_login_disabled`, or `403 sso_required` naming the provider.
+- **Through an auth provider** the member holds an identity at: send the browser to `/sso/<slug>/start?intent=reauthenticate&return_to=<path>`; [Single sign-on](sso.md#re-authenticating-through-a-provider) has the details.
+
+Either is recorded as `auth.reauthenticated` with the `method` (`local`, `oidc` or `saml`) and, for a provider, its slug.
 
 ## In the console
 

@@ -245,6 +245,18 @@ A member signed in with a password links a provider to their account, so they ca
 
 Where a link fails after the instance has identified its attempt, the browser lands on `/settings?error=<code>` (a state or completion token it cannot identify, or a provider disabled meanwhile, ends as a sign-in's failure does): `identity_linked` when the subject is linked to another member, `sso_required` when the member's email domain is enforced to another provider, `attempt_mismatch` for a browser or session that did not start the link, `sso_failed` or `idp_error` as at sign-in.
 
+## Re-authenticating through a provider
+
+A member signed in proves again who they are through a provider they hold an identity at, which moves their session's [`authenticated_at`](access.md#re-authenticating) instead of opening a session. The browser opens `/sso/<slug>/start?intent=reauthenticate&return_to=<path>`, and the trip is a sign-in's with these differences:
+
+- It starts only in a live session. Without one the browser lands on `/sign-in?error=attempt_mismatch` and never reaches the provider. The attempt is bound to the browser and to that session, as a link's is.
+- The provider is asked to authenticate the person anew, whatever session they hold there: an OIDC provider with `prompt=login` and `max_age=0`, a SAML one with `ForceAuthn`. An answer that says the person authenticated before the attempt started (`auth_time`, `AuthnInstant`), less two minutes of clock skew, is refused `sso_failed`. An answer that does not say when is accepted, so how strong the proof is depends on the provider honouring the request.
+- **Google** documents no `prompt=login`. It is asked with `prompt=select_account`, so the person chooses their account and Google may not ask for its password again.
+- The subject must be an identity of the member signed in already. Another member's identity, or a subject linked to nobody, is refused `attempt_mismatch`, whatever its email: nothing is linked or provisioned, and no group mapping runs.
+- `return_to` falls back to `/settings`, and a failure lands on `/settings?error=<code>`, as a link's does: `attempt_mismatch`, `sso_failed`, `idp_error`, or `sso_required` with the `provider` when the member's email domain is enforced to another one.
+
+A re-authentication is recorded as `auth.reauthenticated` with its `method` and `provider`.
+
 ## SSO enforcement and local login
 
 An instance admin sends the members of an email domain to one auth provider, and may switch passwords off for everybody, in the [auth settings](operations.md#signing-in-to-the-console). In the console that is **Auth settings**: the **Local login** switch, whose help text names `flagnetic admin unlock`, and the **Enforced domains** editor, which offers each domain the enabled providers vouch for and, for a chosen domain, the providers that vouch for it.
@@ -266,7 +278,7 @@ If the enforced provider breaks, or local login is off and no provider works, an
 
 ## Sign-in errors
 
-Every failure redirects to `/sign-in?error=<code>`:
+Every failure of a sign-in redirects to `/sign-in?error=<code>`; a link and a re-authentication land on `/settings?error=<code>`:
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -275,11 +287,11 @@ Every failure redirects to `/sign-in?error=<code>`:
 | `member_not_found` | No member matches the person: their email is outside the provider's domains or (OIDC) unverified, linking by email is off, or provisioning is off. | Add the domain, switch `link_by_email` or `auto_provision` on, or invite the person. |
 | `member_deactivated` | The member was deactivated. The failure is audited as `auth.sign_in_failed`. | An instance admin may reactivate them. |
 | `sso_required` | The person's email domain is enforced to another auth provider, whose slug is in `provider`. | Sign in through that provider. |
-| `attempt_mismatch` | The browser completing the sign-in is not the one that started it. | Start again in the same browser. |
+| `attempt_mismatch` | The browser completing the sign-in is not the one that started it. For a [re-authentication](#re-authenticating-through-a-provider), also: nobody is signed in, or the person at the provider is not the member signed in. | Start again in the same browser, with your own account at the provider. |
 | `identity_linked` | Only when linking, on the settings page: the provider's subject is already linked to another member. | An instance admin unlinks it from that member, or the person links a different account at the provider. |
 
 ## Audit and metrics
 
 A first sign-in records `member.provisioned` or `identity.linked` (or both), and `member.invitation_accepted` for an invited member, unlinking an identity `identity.unlinked`, the access the member's groups gave or took away as [group mappings](#group-mappings) record it, and every sign-in `auth.signed_in` with its `method` (`oidc` or `saml`) and `provider`; a refused sign-in of a known member (one the subject is linked to, or one holding an email the provider vouches for) records `auth.sign_in_failed` with the `reason`: the member's status when it refuses them (`deactivated`, `invited`), or `not_linked` for an active member when the provider does not link by email.
 
-`flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, or the code above.
+`flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, `reauthenticated` for a re-authentication that did, or the code above.

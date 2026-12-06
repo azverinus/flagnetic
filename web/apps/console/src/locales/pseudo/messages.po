@@ -7534,6 +7534,10 @@ msgstr ""
 msgid "Range"
 msgstr ""
 
+#: src/lib/audit.ts
+msgid "Re-authenticated"
+msgstr ""
+
 #: src/components/webhook-list.tsx
 msgid "Re-enable"
 msgstr ""
@@ -10739,6 +10743,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "This key is reserved."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "This needs a recent sign-in. Sign out and sign in again, then repeat it."
 msgstr ""
 
 #: src/lib/conditions.ts

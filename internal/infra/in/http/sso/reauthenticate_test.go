@@ -1,13 +1,18 @@
 package sso_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/infra/in/http/management"
+	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
+	pgidentity "github.com/azverinus/flagnetic/internal/infra/out/postgres/identity"
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
 
@@ -308,5 +313,64 @@ func TestAnEnforcedMemberReauthenticatesThroughTheirProviderOnly(t *testing.T) {
 	e.wantUnproved(t, at, proved)
 	if v := e.reauthenticate(t, idp, at.b, corp, "ann-at-corp", nil); v.Query("error") != "" {
 		t.Errorf("re-authenticating through the enforced provider ended at %s", v.URL)
+	}
+}
+
+// A re-authentication judges the provider and the session where it records
+// the proof, so one held up by a change made meanwhile proves nothing after
+// it.
+func TestAReauthenticationHeldWhileWhatItRestsOnEndsProvesNothing(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	for name, end := range map[string]func(ctx context.Context, e env, m testkit.Member, slug string) error{
+		"its provider is disabled": func(ctx context.Context, e env, _ testkit.Member, slug string) error {
+			store := pgidentity.NewStore(e.pool)
+			p, err := store.LockProvider(ctx, slug)
+			if err != nil {
+				return err
+			}
+			disabled, _ := p.Disable(time.Now())
+			return store.SetProviderEnabled(ctx, disabled)
+		},
+		"its session is revoked": func(ctx context.Context, e env, m testkit.Member, _ string) error {
+			store := pgaccess.NewStore(e.pool)
+			sessions, err := store.MemberSessions(ctx, m.ID)
+			if err != nil {
+				return err
+			}
+			return store.RevokeSession(ctx, sessions[0].ID, time.Now())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := start(t)
+			slug := e.forged(t, idp, nil)
+			m := e.passwordMember(t)
+			subject := "held-while-" + slug
+			e.link(t, idp, m.b, slug, subject, nil)
+			idp.NextClaims(map[string]any{"email": uniqueEmail(), "sub": subject})
+			o := e.opts()
+			o.Stop = func(u *url.URL) bool { return strings.HasPrefix(u.Path, "/sso/complete/") }
+			completion := m.b.Visit(t, e.reauthenticateURL(slug, ""), o).URL.String()
+
+			var (
+				wg   sync.WaitGroup
+				done testkit.Visit
+			)
+			err := postgres.NewTransactor(e.pool).Within(t.Context(), func(ctx context.Context) error {
+				if _, err := pgaccess.NewStore(e.pool).LockAuthSettings(ctx); err != nil {
+					return err
+				}
+				wg.Go(func() { done = m.b.Visit(t, completion, e.opts()) })
+				testkit.WaitForLockWaits(t, e.pool, 1)
+				return end(ctx, e, m.Member, slug)
+			})
+			wg.Wait()
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantSettings(t, done, "sso_failed")
+			if n := len(e.audited(t, "auth.reauthenticated", "email", m.Email)); n != 0 {
+				t.Errorf("%d auth.reauthenticated entries, want none", n)
+			}
+		})
 	}
 }
