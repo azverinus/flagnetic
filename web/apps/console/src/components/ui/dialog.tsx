@@ -206,10 +206,12 @@ export function Dialog({
 
 /**
  * The bottom of a dialog's body, where its actions sit: pinned while the
- * body scrolls, right-aligned, the one the dialog came for rightmost.
+ * body scrolls, right-aligned, the one the dialog came for rightmost. It
+ * sticks as far below the body's edge as the body's bottom padding, which
+ * a sticky box keeps clear, so nothing scrolls into view under it.
  */
 export const dialogFooterClassName =
-  "sticky bottom-0 z-10 -mx-6 mt-auto -mb-6 flex flex-wrap justify-end gap-2 border-t bg-background px-6 py-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:px-4";
+  "sticky -bottom-6 z-10 -mx-6 mt-auto -mb-6 flex flex-wrap justify-end gap-2 border-t bg-background px-6 py-4 max-sm:-bottom-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:px-4";
 
 /** Where a dialog's actions sit: pinned at its bottom, the one it came for rightmost. */
 export function DialogActions({ children }: { children: ReactNode }) {

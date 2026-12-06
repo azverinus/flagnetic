@@ -65,6 +65,8 @@ describe("tabs", () => {
     await renderWithRouter(() => <Tabs label="Settings" tabs={tabs} />);
 
     expect(screen.getByRole("tablist").parentElement).toHaveClass("overflow-x-auto");
+    // On a phone the row wraps instead, so the last tab is never cut at the edge.
+    expect(screen.getByRole("tablist")).toHaveClass("max-sm:flex-wrap", "max-sm:w-auto");
   });
 });
 

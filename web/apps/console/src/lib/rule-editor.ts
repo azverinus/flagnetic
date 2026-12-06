@@ -232,7 +232,7 @@ export function ruleIssues(
       if (basisPoints(serve.percent) === undefined) {
         issues.set(
           `${rule.key}/percent`,
-          i18n._(msg`Enter a percentage from 0 to 100, to two decimal places.`),
+          i18n._(msg`Enter a percentage from 0 to 100, at most two decimals.`),
         );
       }
     }

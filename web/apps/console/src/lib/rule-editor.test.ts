@@ -224,7 +224,7 @@ describe("what a rule still needs", () => {
     const issues = ruleIssues(i18n, broken, context);
     expect(issues.get(broken[0]!.conditions[0]!.key)).toBe("Enter a value.");
     expect(issues.get(`${broken[1]!.key}/percent`)).toBe(
-      "Enter a percentage from 0 to 100, to two decimal places.",
+      "Enter a percentage from 0 to 100, at most two decimals.",
     );
     expect(issues.get(`${broken[1]!.key}/unit_type`)).toBe("Choose a unit type.");
   });

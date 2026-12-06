@@ -152,7 +152,7 @@ function ResetGone() {
           for a new link, or sign in if you remember your password.
         </Trans>
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         <Button asChild>
           <Link to="/forgot-password">
             <Trans>Ask for a new link</Trans>

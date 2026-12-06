@@ -53,7 +53,7 @@ export function ExperimentAssignmentCard({
         actions={actions}
         description={
           <Trans>
-            Units are included up to the traffic allocation of {allocation}, then split by weight.
+            Units are included up to the traffic allocation of {allocation}%, then split by weight.
           </Trans>
         }
       />

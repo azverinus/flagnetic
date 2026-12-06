@@ -302,7 +302,7 @@ test.describe("the rule editor", () => {
       .getByRole("button", { name: "Save" })
       .click();
     await expect(
-      rule(page, 2).getByText("Enter a percentage from 0 to 100, to two decimal places."),
+      rule(page, 2).getByText("Enter a percentage from 0 to 100, at most two decimals."),
     ).toBeVisible();
     await expect(page.getByText("Fix what is marked above before saving.")).toBeVisible();
     expect((await readConfiguration(project, "checkout_variant", "development")).rules).toEqual([]);

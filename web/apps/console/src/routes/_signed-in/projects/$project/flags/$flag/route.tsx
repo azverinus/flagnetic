@@ -18,6 +18,7 @@ import { CopyKey } from "@/components/copy-key";
 import { useFlagLifecycle } from "@/components/flag-lifecycle";
 import { FlagSwitcher } from "@/components/flag-switcher";
 import { QueryError } from "@/components/query-error";
+import { FlagTags } from "@/components/flag-tags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -46,6 +47,12 @@ export const Route = createFileRoute("/_signed-in/projects/$project/flags/$flag"
   staticData: { crumb: { param: "flag", switcher: FlagSwitcher } },
   component: FlagLayout,
 });
+
+/**
+ * How many of a flag's tags its header shows before counting the rest, so
+ * a flag with dozens of tags keeps its tabs on a phone's first screen.
+ */
+const headerTags = 5;
 
 /** The tab whose route holds the tester. */
 const targetingRoute = "/_signed-in/projects/$project/flags/$flag/targeting";
@@ -214,15 +221,7 @@ function FlagFrame({ project, flag }: { project: string; flag: Flag }) {
           flagTypeName(i18n, flag.type),
           <span key="owner">{nameOf(flag.owner)}</span>,
           <span key="lifetime">{lifetime}</span>,
-          flag.tags.length > 0 ? (
-            <span key="tags" className="flex flex-wrap gap-1">
-              {flag.tags.map((tag) => (
-                <Badge key={tag} variant="muted">
-                  {tag}
-                </Badge>
-              ))}
-            </span>
-          ) : null,
+          flag.tags.length > 0 ? <FlagTags key="tags" tags={flag.tags} shown={headerTags} /> : null,
         ]}
         description={
           flag.description ? (

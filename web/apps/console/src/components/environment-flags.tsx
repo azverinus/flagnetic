@@ -305,14 +305,20 @@ function EnvironmentFlagsTable({
         id: "flag",
         header: t`Flag`,
         cell: ({ row }) => (
+          // Held in view at a bounded width, as on the flags list, so a long
+          // name or key is cut short rather than stacking a line per word.
           <Link
             to="/projects/$project/flags/$flag/targeting"
             params={{ project, flag: row.original.key }}
             search={{ environment: key }}
-            className="flex flex-col hover:underline"
+            title={row.original.name}
+            className="flex min-w-0 flex-col hover:underline"
           >
-            <span className="font-medium">{row.original.name}</span>
-            <code className="font-mono text-xs break-all text-muted-foreground">
+            <span className="truncate font-medium">{row.original.name}</span>
+            <code
+              title={row.original.key}
+              className="truncate font-mono text-xs text-muted-foreground"
+            >
               {row.original.key}
             </code>
           </Link>
@@ -366,6 +372,7 @@ function EnvironmentFlagsTable({
       <Table
         caption={t`Flags in ${name}`}
         hideCaption
+        stickyFirstColumn
         columns={columns}
         data={flags}
         loading={loading}

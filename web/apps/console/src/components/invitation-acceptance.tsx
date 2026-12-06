@@ -262,7 +262,7 @@ function InvitationGone() {
           an instance admin for a new link, or sign in if you have already joined.
         </Trans>
       </p>
-      <Button asChild variant="outline" className="self-start">
+      <Button asChild variant="outline" className="self-center">
         <Link to="/sign-in">
           <Trans>Sign in</Trans>
         </Link>

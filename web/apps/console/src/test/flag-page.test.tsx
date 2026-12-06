@@ -232,6 +232,18 @@ describe("the flag's header", () => {
     ).toEqual(["Targeting", "Environments", "Evaluations", "History", "Settings"]);
   });
 
+  it("shows the first five of many tags and counts the rest", async () => {
+    const tags = Array.from({ length: 30 }, (_, n) => `tag-${n}`);
+    fakeServer(shell({ [base]: reply({ ...flag, tags }) }));
+    await renderRoute(path("/environments"));
+
+    const list = await screen.findByRole("list", { name: "Tags" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(list).getByText("tag-4")).toBeVisible();
+    expect(within(list).queryByText("tag-5")).toBeNull();
+    expect(within(list).getByText("+25")).toBeVisible();
+  });
+
   it("opens the tester on Targeting from another tab", async () => {
     fakeServer(shell());
     const { router } = await renderRoute(path("/environments"));

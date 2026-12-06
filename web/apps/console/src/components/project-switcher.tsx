@@ -51,7 +51,7 @@ export function ProjectSwitcher() {
         <button
           type="button"
           className={cn(
-            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-raised",
+            "flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors hover:bg-foreground/[0.05]",
             collapsed && "justify-center px-0",
           )}
         >
@@ -90,7 +90,7 @@ export function ProjectSwitcher() {
           <QueryError error={projects.error} onRetry={() => void projects.refetch()} />
         ) : matching.length === 0 ? (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            <Trans>No project matches that.</Trans>
+            <Trans>No project matches the search.</Trans>
           </p>
         ) : (
           <ul aria-label={t`Projects`} className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">

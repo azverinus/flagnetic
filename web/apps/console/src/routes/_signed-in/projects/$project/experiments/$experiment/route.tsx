@@ -137,7 +137,7 @@ function ExperimentFrame({
               <Link
                 to="/projects/$project/flags/$flag"
                 params={{ project, flag }}
-                className="font-mono text-[12.5px] text-foreground hover:underline"
+                className="font-mono text-xs text-foreground hover:underline"
               >
                 {flag}
               </Link>

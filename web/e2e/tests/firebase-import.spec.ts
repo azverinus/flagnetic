@@ -15,7 +15,7 @@ const template = readFileSync(
 );
 
 const russian: SignInWords = {
-  email: "Электронная почта",
+  email: "Почта",
   password: "Пароль",
   submit: "Войти",
   next: "Продолжить",

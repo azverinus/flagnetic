@@ -76,7 +76,13 @@ export function AuditEntriesTable({
       {
         id: "time",
         header: t`Time`,
-        cell: ({ row }) => <Moment value={row.original.occurred_at} full />,
+        // Held in view on a phone, the column is too narrow for the time on
+        // one line, so it wraps there rather than being cut.
+        cell: ({ row }) => (
+          <span className="max-sm:*:whitespace-normal">
+            <Moment value={row.original.occurred_at} full />
+          </span>
+        ),
       },
       {
         id: "actor",

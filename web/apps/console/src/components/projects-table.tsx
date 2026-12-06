@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 
 import { Table, type TableColumn } from "@/components/ui/table";
+import { OneLine } from "@/components/ui/one-line";
 import { formatNumber } from "@/i18n/format";
 
 export type ProjectsTableProps = {
@@ -43,7 +44,9 @@ export function ProjectsTable({ caption, projects, loading, empty }: ProjectsTab
       {
         id: "key",
         header: t`Key`,
-        cell: ({ row }) => <code className="font-mono text-xs">{row.original.key}</code>,
+        // A key has no spaces, so it is cut on one line rather than broken at
+        // every hyphen into a column of fragments.
+        cell: ({ row }) => <OneLine text={row.original.key} mono />,
       },
       {
         id: "flags",

@@ -21,7 +21,6 @@ import { Field } from "@/components/ui/field";
 import { FormActions, FormRefusal } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
 import { UnsavedChangesBar } from "@/components/ui/unsaved-changes-bar";
-import { formatNumber } from "@/i18n/format";
 import { useCan, useMissingPermissionReason } from "@/lib/access";
 import { useNewerVersionNotice } from "@/lib/change-stream";
 import { ApiError, unwrap } from "@/lib/errors";
@@ -169,10 +168,11 @@ function EnvironmentForm({ project, environment }: EnvironmentSettingsProps) {
  * and when it last changed, from the project summary, and its download.
  */
 function RulesetCard({ project, environment }: { project: string; environment: string }) {
-  const { i18n } = useLingui();
   const summary = useQuery(projectSummaryQuery(project));
   const figure = summary.data?.environments.find((each) => each.key === environment);
-  const version = figure ? formatNumber(i18n, figure.ruleset_version) : undefined;
+  // A version names a ruleset, as an SDK reports it, so it is never grouped
+  // into thousands as a count would be.
+  const version = figure ? String(figure.ruleset_version) : undefined;
   return (
     <Card aria-labelledby="ruleset-card">
       <CardHeader

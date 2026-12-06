@@ -16,6 +16,9 @@ describe("a page header", () => {
     const heading = screen.getByRole("heading", { level: 1, name: title });
     expect(heading).toHaveClass("truncate");
     expect(heading).toHaveAttribute("title", title);
+    // The title and its badge claim 16rem before the actions share the row,
+    // so on a phone the actions wrap under it instead of cutting it short.
+    expect(heading.parentElement).toHaveClass("flex-[1_1_16rem]");
   });
 
   it("holds its breadcrumb, description and actions, the actions wrapping at one height", () => {
@@ -50,14 +53,37 @@ describe("a page header", () => {
 
     const heading = screen.getByRole("heading", { level: 1, name: "Checkout redesign" });
     expect(heading.parentElement).toHaveTextContent("Checkout redesignArchived");
-    const line = screen.getByText("checkout-redesign").closest("p")!;
+    const line = screen.getByText("checkout-redesign").closest("[data-slot=page-header-facts]")!;
     expect(line).toHaveTextContent("checkout-redesignBooleanOwner: Ada");
     expect(line.querySelectorAll("[aria-hidden]")).toHaveLength(2);
+    // Each separator travels with the fact after it, so a line that wraps
+    // never ends on a dot.
+    const dot = line.querySelector("[aria-hidden]")!;
+    expect(dot.nextElementSibling).toHaveTextContent("Boolean");
+    expect(dot.parentElement).toHaveClass("whitespace-nowrap");
   });
 
   it("draws no line of facts without any", () => {
     const { container } = renderWithProviders(<PageHeader title="Flags" meta={[null]} />);
-    expect(container.querySelector("p")).toBeNull();
+    expect(container.querySelector("[data-slot=page-header-facts]")).toBeNull();
+  });
+
+  it("may hold a list among its facts, which a paragraph could not", () => {
+    renderWithProviders(
+      <PageHeader
+        title="Checkout redesign"
+        meta={[
+          "Boolean",
+          <ul key="tags" aria-label="Tags">
+            <li>web</li>
+          </ul>,
+        ]}
+      />,
+    );
+
+    const tags = screen.getByRole("list", { name: "Tags" });
+    expect(tags.closest("p")).toBeNull();
+    expect(tags.closest("[data-slot=page-header-facts]")).toHaveTextContent("Booleanweb");
   });
 });
 

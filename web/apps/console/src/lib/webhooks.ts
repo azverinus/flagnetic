@@ -30,7 +30,7 @@ import {
   type WebhookPatch,
   zWebhookDeliveryStatus,
 } from "@flagnetic/api";
-import type { I18n } from "@lingui/core";
+import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
@@ -416,6 +416,60 @@ export function eventGroupName(i18n: I18n, entity: string): string {
       return entity;
   }
 }
+
+/**
+ * What an event type means, in the member's language. The server's catalogue
+ * carries its own English description; the console writes one for each type
+ * it knows so a Russian console reads in Russian, and shows the server's for
+ * a type added after this build.
+ */
+export function eventDescription(i18n: I18n, info: WebhookEventTypeInfo): string {
+  const description = eventDescriptions[info.type];
+  return description ? i18n._(description) : info.description;
+}
+
+const eventDescriptions: Record<string, MessageDescriptor> = {
+  "flag.created": msg`A flag was created.`,
+  "flag.updated": msg`A flag's definition changed, or the flag was restored.`,
+  "flag.deleted": msg`A flag was archived or deleted.`,
+  "flag.switched_on": msg`A flag was switched on in an environment.`,
+  "flag.switched_off": msg`A flag was switched off in an environment, other than by the kill switch.`,
+  "flag.kill_switch": msg`A flag was switched off in an environment with the kill switch.`,
+  "flag.rules_changed": msg`A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment.`,
+  "flag.reverted": msg`A flag's configuration in an environment was reverted to an earlier version.`,
+  "segment.created": msg`A segment was created.`,
+  "segment.updated": msg`A segment changed.`,
+  "segment.deleted": msg`A segment was deleted.`,
+  "experiment.started": msg`An experiment started.`,
+  "experiment.stopped": msg`An experiment stopped.`,
+  "experiment.archived": msg`An experiment was archived.`,
+  "experiment.traffic_allocation_changed": msg`A running experiment's traffic allocation grew.`,
+  "experiment.srm_detected": msg`The sample ratio check raised an alert for an experiment in an environment.`,
+  "experiment.srm_cleared": msg`The sample ratio check cleared its alert.`,
+  "experiment.no_exposures": msg`A running experiment saw no exposures in an environment for a day.`,
+  "experiment.exposure_conflicts": msg`Units were exposed to more than one variation of an experiment.`,
+  "experiment.past_expected_end": msg`A running experiment passed its expected end.`,
+  "change_request.opened": msg`A change request was opened for review.`,
+  "change_request.approved": msg`A change request was approved.`,
+  "change_request.rejected": msg`A change request was rejected.`,
+  "change_request.applied": msg`A change request was applied.`,
+  "change_request.cancelled": msg`A change request was cancelled.`,
+  "change_request.superseded": msg`A change request was superseded by a change to what it was based on.`,
+  "change_request.scheduled": msg`A change request was approved with a time to apply it at.`,
+  "change_request.schedule_failed": msg`The scheduler stopped retrying a scheduled change request that failed to apply.`,
+  "grant.created": msg`A member was granted a role in the project.`,
+  "grant.deleted": msg`A member's grant of a role in the project was removed.`,
+  "sdk_key.created": msg`An SDK key was created; its value is never sent.`,
+  "sdk_key.revoked": msg`An SDK key was revoked.`,
+  "sink.failing": msg`A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again.`,
+  "sink.at_risk": msg`A sink's oldest undelivered row came within the loss warning of the edge of retention.`,
+  "sink.stopped": msg`A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed.`,
+  "sink.data_lost": msg`Retention dropped rows a sink had not delivered; a gap records them.`,
+  "project.imported": msg`A project's configuration was created or changed by an import of a project document.`,
+  "webhook.disabled": msg`Another subscription of the project was disabled by the platform after failing persistently.`,
+  "report.stale_flags": msg`The stale flags digest, sent weekly or on demand.`,
+  ping: msg`A test call sent on demand to check a receiver.`,
+};
 
 /** What a subscription names, in a few words, for the list. */
 export function describeEvents(i18n: I18n, events: readonly string[]): string {

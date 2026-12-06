@@ -616,11 +616,11 @@ function ClickHouseFields({ form, refusal, editing }: KindFieldsProps & { editin
 function SecretHint({ editing }: { editing: boolean }) {
   return editing ? (
     <Trans>
-      Stored sealed and never shown. Unchanged unless you type a new one; after changing the address
-      or the user, type it again.
+      Stored sealed and never shown; type it again to replace it or after changing the address or
+      the user
     </Trans>
   ) : (
-    <Trans>Stored sealed and never shown again.</Trans>
+    <Trans>Stored sealed and never shown again</Trans>
   );
 }
 

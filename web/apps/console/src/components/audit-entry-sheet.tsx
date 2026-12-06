@@ -160,7 +160,7 @@ export function BeforeAfter({ before, after }: { before: unknown; after: unknown
   const { t } = useLingui();
   const rows = changeRows(before, after);
   const none = (
-    <span className="font-sans italic">
+    <span className="font-sans whitespace-nowrap text-muted-foreground">
       {t({
         message: "none",
         comment: "An audit entry's value before a creation or after a deletion.",
@@ -197,7 +197,7 @@ export function BeforeAfter({ before, after }: { before: unknown; after: unknown
               <th scope="row" className="py-1.5 pr-3 text-left font-mono font-normal">
                 {row.field}
                 {row.changed ? (
-                  <span className="ml-1.5 rounded-sm bg-accent px-1 py-0.5 font-sans text-[0.65rem] text-accent-foreground">
+                  <span className="ml-1.5 rounded-sm bg-accent px-1 font-sans text-xs text-accent-foreground">
                     <Trans>changed</Trans>
                   </span>
                 ) : null}

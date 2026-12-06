@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { EllipsisIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -85,9 +85,9 @@ export function PageHeader({
     <header className={cn("flex min-w-0 flex-col gap-2", className)}>
       {breadcrumb}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* The title starts 12rem wide, so on a narrow screen the actions
-            wrap under it rather than squeezing it to nothing. */}
-        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
+        {/* The title starts 16rem wide, its badge included, so on a phone
+            the actions wrap under it rather than squeezing it to a stub. */}
+        <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
           <PageTitle className="min-w-0 truncate" title={title}>
             {title}
           </PageTitle>
@@ -110,16 +110,23 @@ export function PageHeader({
         ) : null}
       </div>
       {facts.length > 0 ? (
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        // A div rather than a paragraph: a fact may be a list, such as a
+        // flag's tags, which a paragraph cannot hold.
+        <div
+          data-slot="page-header-facts"
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+        >
+          {/* Each separator is held to the fact after it, so a line that
+              wraps starts a fact with its dot rather than ending on one. */}
           {facts.map((fact, index) => (
-            <Fragment key={index}>
+            <span key={index} className="flex min-w-0 items-center gap-2 whitespace-nowrap">
               {index > 0 ? (
                 <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/60" />
               ) : null}
-              <span className="flex min-w-0 items-center gap-1.5">{fact}</span>
-            </Fragment>
+              <span className="flex min-w-0 items-center gap-1.5 whitespace-normal">{fact}</span>
+            </span>
           ))}
-        </p>
+        </div>
       ) : null}
       {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
     </header>

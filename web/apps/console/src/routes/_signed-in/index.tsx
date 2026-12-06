@@ -74,7 +74,6 @@ function Projects() {
   const projects = useQuery(projectsQuery);
   const [creating, setCreating] = useState(false);
   const instanceAdmin = me.member?.instance_admin === true;
-  const name = me.member?.display_name || me.member?.email || "";
 
   const newProject = instanceAdmin ? (
     <Button onClick={() => setCreating(true)}>
@@ -92,7 +91,7 @@ function Projects() {
     <Page>
       <PageHeader
         title={t`Projects`}
-        description={<Trans>Welcome, {name}. Choose a project to work in.</Trans>}
+        description={<Trans>Choose a project to work in.</Trans>}
         actions={known ? newProject : null}
       />
       {projects.isError ? (

@@ -3,6 +3,7 @@ import { Link, useMatches } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
+import { cn } from "@/lib/cn";
 import { useProjectInAddress } from "@/lib/use-project-in-address";
 
 /**
@@ -58,7 +59,17 @@ export function Breadcrumb() {
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           return (
-            <li key={crumb.id} className="flex min-w-0 items-center gap-1">
+            <li
+              key={crumb.id}
+              // The page's own crumb says where the member is, so a long
+              // name before it gives way first: each earlier crumb shrinks
+              // a hundred times faster, down to its chevron and an
+              // ellipsis, and the last is cut only once they are.
+              className={cn(
+                "flex min-w-0 items-center gap-1",
+                last ? "shrink" : "min-w-8 shrink-[100]",
+              )}
+            >
               {index > 0 ? (
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               ) : null}

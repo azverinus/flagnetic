@@ -1109,7 +1109,7 @@ export function ExperimentStatusCard({
             <Link
               to="/projects/$project/flags/$flag"
               params={{ project, flag }}
-              className="font-mono text-[12.5px] hover:underline"
+              className="font-mono text-xs hover:underline"
             >
               {flag}
             </Link>

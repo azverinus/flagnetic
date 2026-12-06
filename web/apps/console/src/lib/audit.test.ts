@@ -7,6 +7,7 @@ import type { AuditEntry } from "@flagnetic/api";
 
 import {
   actionLabel,
+  entityKindLabel,
   actorOptions,
   auditQueryOf,
   noProject,
@@ -132,7 +133,17 @@ describe("an action's label", () => {
   });
 
   it("is the action itself for one this build does not know", () => {
-    expect(actionLabel(i18n, "experiment.started")).toBe("experiment.started");
+    expect(actionLabel(i18n, "flag.teleported")).toBe("flag.teleported");
+  });
+
+  it("names the actions of sinks, providers and experiments too", () => {
+    expect(actionLabel(i18n, "experiment.started")).toBe("Experiment started");
+    expect(actionLabel(i18n, "sink.created")).toBe("Sink created");
+    expect(actionLabel(i18n, "auth_provider.enabled")).toBe("Auth provider enabled");
+    // Recorded by the instance itself when deliveries keep failing.
+    expect(actionLabel(i18n, "webhook.disabled")).toBe("Webhook subscription disabled");
+    expect(entityKindLabel(i18n, "sink")).toBe("Sink");
+    expect(entityKindLabel(i18n, "sdk_key")).toBe("SDK key");
   });
 
   it("speaks the member's language", () => {

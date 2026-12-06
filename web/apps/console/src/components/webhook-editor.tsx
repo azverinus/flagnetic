@@ -26,6 +26,7 @@ import {
   auditEntryType,
   bodyOf,
   changedFieldNames,
+  eventDescription,
   eventGroupName,
   eventGroups,
   everyType,
@@ -368,9 +369,7 @@ function EventPicker({
                 <Trans>Every event</Trans>
               </span>
               <span className="text-muted-foreground">
-                <Trans>
-                  Every type below, and any added later. Audit entries are chosen apart.
-                </Trans>
+                <Trans>Every type below and any added later; audit entries are chosen apart</Trans>
               </span>
             </span>
           </label>
@@ -390,7 +389,7 @@ function EventPicker({
                   />
                   <span className="flex flex-col">
                     <code className="font-mono text-xs">{info.type}</code>
-                    <span className="text-muted-foreground">{info.description}</span>
+                    <span className="text-muted-foreground">{eventDescription(i18n, info)}</span>
                   </span>
                 </label>
               ))}

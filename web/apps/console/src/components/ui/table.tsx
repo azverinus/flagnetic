@@ -66,8 +66,14 @@ const stickyNarrowClassName = "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:b
  */
 const heldWidthClassName = "max-w-28 md:max-w-40 lg:max-w-64 xl:max-w-80";
 
-/** The same, only on a phone. */
-const heldNarrowWidthClassName = "max-sm:max-w-28";
+/**
+ * The same, only on a phone, for a table that did not choose which column
+ * to hold: its first column may be text that never wraps, such as a time,
+ * so the bound also cuts it instead of letting it spill over the next.
+ * The padding, taken back by the margin, leaves room inside the cut for
+ * the focus ring a link in the cell draws around itself.
+ */
+const heldNarrowWidthClassName = "max-sm:max-w-28 max-sm:truncate max-sm:-m-1 max-sm:p-1";
 
 /** A table with more columns than this keeps its first column in view under 640 px. */
 const wideTable = 4;
@@ -117,10 +123,14 @@ export function Table<T extends RowData>({
   const wrapper = useRef<HTMLDivElement>(null);
   const captionId = useId();
   const [scrolls, setScrolls] = useState(false);
+  const [shownWidth, setShownWidth] = useState<number>();
   useEffect(() => {
     const element = wrapper.current;
     if (!element) return;
-    const measure = () => setScrolls(element.scrollWidth > element.clientWidth);
+    const measure = () => {
+      setScrolls(element.scrollWidth > element.clientWidth);
+      setShownWidth(element.clientWidth);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -179,8 +189,16 @@ export function Table<T extends RowData>({
             ))
           ) : table.getRowModel().rows.length === 0 ? (
             <tr>
-              <td colSpan={width} className="px-3 py-8 text-center text-muted-foreground">
-                {empty ?? <Trans>Nothing here yet.</Trans>}
+              <td colSpan={width} className="p-0">
+                {/* Held at the left of the part in view and as wide as it,
+                    so a table wider than its card still centres the text
+                    where it can be read. */}
+                <div
+                  className="sticky left-0 px-3 py-8 text-center text-muted-foreground"
+                  style={scrolls && shownWidth ? { width: shownWidth } : undefined}
+                >
+                  {empty ?? <Trans>Nothing here yet.</Trans>}
+                </div>
               </td>
             </tr>
           ) : (

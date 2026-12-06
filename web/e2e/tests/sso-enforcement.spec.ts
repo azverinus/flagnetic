@@ -209,7 +209,7 @@ test.describe("SSO enforcement", () => {
   test.describe("in Russian", () => {
     test.use({ locale: "ru-RU" });
     const russian: SignInWords = {
-      email: "Электронная почта",
+      email: "Почта",
       password: "Пароль",
       submit: "Войти",
       next: "Продолжить",

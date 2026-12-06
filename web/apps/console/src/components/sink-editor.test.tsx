@@ -230,7 +230,7 @@ describe("editing a sink", () => {
     const password = screen.getByLabelText("Password");
     expect(password).toHaveValue("");
     expect(password).toHaveAttribute("placeholder", "***");
-    expect(screen.getByText(/Unchanged unless you type a new one/)).toBeInTheDocument();
+    expect(screen.getByText(/type it again to replace it/)).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByLabelText("URL")).toHaveValue("https://ch.example.com:8443");
 

@@ -319,7 +319,7 @@ msgstr "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgid "{members, plural, one {# member} other {# members}}"
 msgstr "{members, plural, one {# member} other {# members}}"
 
-#: src/routes/_signed-in/projects/$project/flags/index.tsx
+#: src/components/flag-tags.tsx
 msgid "{more, plural, one {# more tag} other {# more tags}}"
 msgstr "{more, plural, one {# more tag} other {# more tags}}"
 
@@ -739,6 +739,34 @@ msgstr "A chain of prerequisites has at most 5 steps: {path}."
 msgid "A chain of prerequisites has at most 5 steps."
 msgstr "A chain of prerequisites has at most 5 steps."
 
+#: src/lib/webhooks.ts
+msgid "A change request was applied."
+msgstr "A change request was applied."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved with a time to apply it at."
+msgstr "A change request was approved with a time to apply it at."
+
+#: src/lib/webhooks.ts
+msgid "A change request was approved."
+msgstr "A change request was approved."
+
+#: src/lib/webhooks.ts
+msgid "A change request was cancelled."
+msgstr "A change request was cancelled."
+
+#: src/lib/webhooks.ts
+msgid "A change request was opened for review."
+msgstr "A change request was opened for review."
+
+#: src/lib/webhooks.ts
+msgid "A change request was rejected."
+msgstr "A change request was rejected."
+
+#: src/lib/webhooks.ts
+msgid "A change request was superseded by a change to what it was based on."
+msgstr "A change request was superseded by a change to what it was based on."
+
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "A change to a protected environment is proposed as a change request from the flag's configuration."
 msgstr "A change to a protected environment is proposed as a change request from the flag's configuration."
@@ -788,6 +816,38 @@ msgstr "A flag has at most 50 tags."
 msgid "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 msgstr "A flag shows up here once it outlives its expected removal, stops being evaluated, loses its owner, finishes its rollout or keeps an overdue experiment."
 
+#: src/lib/webhooks.ts
+msgid "A flag was archived or deleted."
+msgstr "A flag was archived or deleted."
+
+#: src/lib/webhooks.ts
+msgid "A flag was created."
+msgstr "A flag was created."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment with the kill switch."
+msgstr "A flag was switched off in an environment with the kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched off in an environment, other than by the kill switch."
+msgstr "A flag was switched off in an environment, other than by the kill switch."
+
+#: src/lib/webhooks.ts
+msgid "A flag was switched on in an environment."
+msgstr "A flag was switched on in an environment."
+
+#: src/lib/webhooks.ts
+msgid "A flag's configuration in an environment was reverted to an earlier version."
+msgstr "A flag's configuration in an environment was reverted to an earlier version."
+
+#: src/lib/webhooks.ts
+msgid "A flag's definition changed, or the flag was restored."
+msgstr "A flag's definition changed, or the flag was restored."
+
+#: src/lib/webhooks.ts
+msgid "A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment."
+msgstr "A flag's rules, rollouts, overrides, prerequisites, fallthrough or off variation changed in an environment."
+
 #: src/components/sink-editor.tsx
 msgid "A folder in the bucket the files are written under, without slashes at either end"
 msgstr "A folder in the bucket the files are written under, without slashes at either end"
@@ -808,6 +868,10 @@ msgstr "A JSON or YAML file, such as an export of this or another project"
 msgid "A key never changes once it is set."
 msgstr "A key never changes once it is set."
 
+#: src/lib/webhooks.ts
+msgid "A member was granted a role in the project."
+msgstr "A member was granted a role in the project."
+
 #: src/components/auth-settings-form.tsx
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr "A member who forgot their password asks for a password reset by mail from the sign-in page"
@@ -818,6 +882,10 @@ msgstr "A member who forgot their password asks for a password reset by mail fro
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "A member without a grant here"
 msgstr "A member without a grant here"
+
+#: src/lib/webhooks.ts
+msgid "A member's grant of a role in the project was removed."
+msgstr "A member's grant of a role in the project was removed."
 
 #: src/components/segment-create-dialog.tsx
 msgid "A named set of conditions that the rules of every flag can target by name. Conditions are added on its page."
@@ -908,6 +976,10 @@ msgstr "A project token does what its role allows in this project, narrowed to i
 msgid "A project token never approves or rejects change requests."
 msgstr "A project token never approves or rejects change requests."
 
+#: src/lib/webhooks.ts
+msgid "A project's configuration was created or changed by an import of a project document."
+msgstr "A project's configuration was created or changed by an import of a project document."
+
 #: src/components/environment-settings.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "A protected environment cannot be deleted: stop protecting it first."
@@ -975,9 +1047,21 @@ msgstr "A running experiment is checked every 10 minutes for a sample-ratio mism
 msgid "A running experiment is stopped with a decision before it is archived."
 msgstr "A running experiment is stopped with a decision before it is archived."
 
+#: src/lib/webhooks.ts
+msgid "A running experiment passed its expected end."
+msgstr "A running experiment passed its expected end."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment saw no exposures in an environment for a day."
+msgstr "A running experiment saw no exposures in an environment for a day."
+
 #: src/lib/problem-messages.ts
 msgid "A running experiment's traffic allocation can only grow."
 msgstr "A running experiment's traffic allocation can only grow."
+
+#: src/lib/webhooks.ts
+msgid "A running experiment's traffic allocation grew."
+msgstr "A running experiment's traffic allocation grew."
 
 #: src/components/sink-editor.tsx
 msgid "A scheme, a host and a port, such as https://s3.example.com; leave empty for AWS S3"
@@ -995,6 +1079,10 @@ msgstr "A scope is a word without spaces."
 msgid "A secret is stored and never shown again; leave it empty to keep it"
 msgstr "A secret is stored and never shown again; leave it empty to keep it"
 
+#: src/lib/webhooks.ts
+msgid "A segment changed."
+msgstr "A segment changed."
+
 #: src/components/segment-fields.tsx
 msgid "A segment has at most {maxConditionsText} conditions."
 msgstr "A segment has at most {maxConditionsText} conditions."
@@ -1006,6 +1094,14 @@ msgstr "A segment is the same in every environment"
 #: src/routes/_signed-in/projects/$project/segments/index.tsx
 msgid "A segment names a group of contexts once, for the rules of every flag."
 msgstr "A segment names a group of contexts once, for the rules of every flag."
+
+#: src/lib/webhooks.ts
+msgid "A segment was created."
+msgstr "A segment was created."
+
+#: src/lib/webhooks.ts
+msgid "A segment was deleted."
+msgstr "A segment was deleted."
 
 #: src/lib/problem-messages.ts
 msgid "A server key is never used from a browser, so it takes no origins."
@@ -1023,9 +1119,21 @@ msgstr "A session ends this long after it opened, however much it is used"
 msgid "A session ends this long after its last request"
 msgstr "A session ends this long after its last request"
 
+#: src/lib/webhooks.ts
+msgid "A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed."
+msgstr "A sink stopped itself after consecutive dead letters; it delivers nothing until it is resumed."
+
+#: src/lib/webhooks.ts
+msgid "A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again."
+msgstr "A sink's deliveries started failing; sent once per episode, until every stream of the sink has delivered again."
+
 #: src/lib/problem-messages.ts
 msgid "A sink's kind cannot be changed. Create a new sink of the other kind."
 msgstr "A sink's kind cannot be changed. Create a new sink of the other kind."
+
+#: src/lib/webhooks.ts
+msgid "A sink's oldest undelivered row came within the loss warning of the edge of retention."
+msgstr "A sink's oldest undelivered row came within the loss warning of the edge of retention."
 
 #: src/components/saml-provider-form.tsx
 msgid "A subdomain is not included. An email counts as verified, and linking and creating members apply, only inside these domains."
@@ -1043,6 +1151,10 @@ msgstr "A tag has at most 64 characters."
 #: src/components/flag-create-dialog.tsx
 msgid "A temporary flag is meant to be removed once its change is released; a permanent one stays"
 msgstr "A temporary flag is meant to be removed once its change is released; a permanent one stays"
+
+#: src/lib/webhooks.ts
+msgid "A test call sent on demand to check a receiver."
+msgstr "A test call sent on demand to check a receiver."
 
 #: src/components/scim-tokens.tsx
 msgid "A token belongs to one auth provider for life and reaches only that provider's members and groups."
@@ -1121,6 +1233,14 @@ msgstr "Access key ID"
 #: src/components/identity-list.tsx
 msgid "Account"
 msgstr "Account"
+
+#: src/lib/audit.ts
+msgid "Account linked"
+msgstr "Account linked"
+
+#: src/lib/audit.ts
+msgid "Account unlinked"
+msgstr "Account unlinked"
 
 #: src/components/experiment-alerts.tsx
 msgid "Acknowledge"
@@ -1378,6 +1498,18 @@ msgstr "An experiment has at most 50 tags."
 msgid "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 msgstr "An experiment needs a look when it runs past its expected end, has an alert nobody acknowledged, or is stopped while SDKs still evaluate its flag."
 
+#: src/lib/webhooks.ts
+msgid "An experiment started."
+msgstr "An experiment started."
+
+#: src/lib/webhooks.ts
+msgid "An experiment stopped."
+msgstr "An experiment stopped."
+
+#: src/lib/webhooks.ts
+msgid "An experiment was archived."
+msgstr "An experiment was archived."
+
 #: src/components/sign-in-methods.tsx
 msgid "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
 msgstr "An identity is the account an identity provider knows you by. Signing in through a provider you linked opens your account here; an identity at a disabled provider is no way in until the provider is enabled again."
@@ -1410,6 +1542,14 @@ msgstr "An override serves the unit its variation."
 msgid "An override serves this unit ID; rules are not consulted."
 msgstr "An override serves this unit ID; rules are not consulted."
 
+#: src/lib/webhooks.ts
+msgid "An SDK key was created; its value is never sent."
+msgstr "An SDK key was created; its value is never sent."
+
+#: src/lib/webhooks.ts
+msgid "An SDK key was revoked."
+msgstr "An SDK key was revoked."
+
 #: src/components/segment-sentence.tsx
 msgid "and"
 msgstr "and"
@@ -1426,6 +1566,10 @@ msgstr "Another member already has this email address. Grant them a role instead
 #: src/lib/experiments.ts
 msgid "Another row has this variation."
 msgstr "Another row has this variation."
+
+#: src/lib/webhooks.ts
+msgid "Another subscription of the project was disabled by the platform after failing persistently."
+msgstr "Another subscription of the project was disabled by the platform after failing persistently."
 
 #: src/lib/flags.ts
 msgid "Another variation has this key."
@@ -1744,15 +1888,36 @@ msgid "Audit log"
 msgstr "Audit log"
 
 #. A kind of actor in the audit log.
+#. A kind of entity in the audit log.
 #: src/components/scim-tokens.tsx
 #: src/lib/audit.ts
 #: src/routes/_signed-in/admin/auth-providers/$provider.tsx
 msgid "Auth provider"
 msgstr "Auth provider"
 
+#: src/lib/audit.ts
+msgid "Auth provider created"
+msgstr "Auth provider created"
+
+#: src/lib/audit.ts
+msgid "Auth provider deleted"
+msgstr "Auth provider deleted"
+
+#: src/lib/audit.ts
+msgid "Auth provider disabled"
+msgstr "Auth provider disabled"
+
+#: src/lib/audit.ts
+msgid "Auth provider enabled"
+msgstr "Auth provider enabled"
+
 #: src/components/auth-provider-detail.tsx
 msgid "Auth provider not found"
 msgstr "Auth provider not found"
+
+#: src/lib/audit.ts
+msgid "Auth provider updated"
+msgstr "Auth provider updated"
 
 #: src/components/area-screens.ts
 #: src/components/auth-provider-list.tsx
@@ -1824,6 +1989,10 @@ msgstr "Back to sign in"
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Based on"
 msgstr "Based on"
+
+#: src/lib/audit.ts
+msgid "Batch dead-lettered"
+msgstr "Batch dead-lettered"
 
 #: src/components/sink-editor.tsx
 msgid "Batch size"
@@ -1904,6 +2073,14 @@ msgstr "Cancel the change request"
 msgid "Cancelled"
 msgstr "Cancelled"
 
+#: src/lib/audit.ts
+msgid "Certificate rotation completed"
+msgstr "Certificate rotation completed"
+
+#: src/lib/audit.ts
+msgid "Certificate rotation started"
+msgstr "Certificate rotation started"
+
 #: src/components/saml-provider-detail.tsx
 msgid "Certificates"
 msgstr "Certificates"
@@ -1942,6 +2119,14 @@ msgid "Change request"
 msgstr "Change request"
 
 #: src/lib/audit.ts
+msgid "Change request applied"
+msgstr "Change request applied"
+
+#: src/lib/audit.ts
+msgid "Change request approved"
+msgstr "Change request approved"
+
+#: src/lib/audit.ts
 msgid "Change request cancelled"
 msgstr "Change request cancelled"
 
@@ -1968,6 +2153,14 @@ msgstr "Change request opened"
 #: src/lib/audit.ts
 msgid "Change request rebased"
 msgstr "Change request rebased"
+
+#: src/lib/audit.ts
+msgid "Change request rejected"
+msgstr "Change request rejected"
+
+#: src/lib/audit.ts
+msgid "Change request superseded"
+msgstr "Change request superseded"
 
 #: src/components/area-screens.ts
 #: src/components/project-overview.tsx
@@ -2144,6 +2337,10 @@ msgstr "Choose a project"
 #: src/components/invite-form.tsx
 msgid "Choose a project first."
 msgstr "Choose a project first."
+
+#: src/routes/_signed-in/index.tsx
+msgid "Choose a project to work in."
+msgstr "Choose a project to work in."
 
 #: src/lib/group-mappings.ts
 msgid "Choose a project."
@@ -2835,6 +3032,14 @@ msgstr "Deactivation ends every session and API token of {name} at once, and the
 msgid "Deactivation ends every session and API token of yours at once, this one included, and you cannot sign in until another instance admin reactivates you."
 msgstr "Deactivation ends every session and API token of yours at once, this one included, and you cannot sign in until another instance admin reactivates you."
 
+#: src/lib/audit.ts
+msgid "Dead letter delivered again"
+msgstr "Dead letter delivered again"
+
+#: src/lib/audit.ts
+msgid "Dead letter discarded"
+msgstr "Dead letter discarded"
+
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
 #: src/routes/_signed-in/projects/$project/sinks/$sink/dead-letters.tsx
@@ -3516,12 +3721,9 @@ msgstr "Enter a pattern in RE2 syntax, which has no look-around or back-referenc
 #: src/lib/experiment-transitions.ts
 #: src/lib/experiments.ts
 #: src/lib/problem-messages.ts
+#: src/lib/rule-editor.ts
 msgid "Enter a percentage from 0 to 100, at most two decimals."
 msgstr "Enter a percentage from 0 to 100, at most two decimals."
-
-#: src/lib/rule-editor.ts
-msgid "Enter a percentage from 0 to 100, to two decimal places."
-msgstr "Enter a percentage from 0 to 100, to two decimal places."
 
 #: src/lib/problem-messages.ts
 msgid "Enter a scheme, a host and an optional port, such as https://app.example.com."
@@ -3915,6 +4117,10 @@ msgstr "Events posted to a URL of yours, signed with the subscription's secret."
 msgid "Events retention dropped before a rollup had read them: they are missing from the counts above and from everything read from them, such as evaluations and exposures. A rollup reads every project's events, so a gap counts the events of every project of the instance."
 msgstr "Events retention dropped before a rollup had read them: they are missing from the counts above and from everything read from them, such as evaluations and exposures. A rollup reads every project's events, so a gap counts the events of every project of the instance."
 
+#: src/lib/audit.ts
+msgid "Events sent again"
+msgstr "Events sent again"
+
 #: src/components/sink-recovery.tsx
 msgid "Events were lost"
 msgstr "Events were lost"
@@ -4025,8 +4231,8 @@ msgid "Every table name starts with this, such as flagnetic_exposures; the defau
 msgstr "Every table name starts with this, such as flagnetic_exposures; the default is flagnetic"
 
 #: src/components/webhook-editor.tsx
-msgid "Every type below, and any added later. Audit entries are chosen apart."
-msgstr "Every type below, and any added later. Audit entries are chosen apart."
+msgid "Every type below and any added later; audit entries are chosen apart"
+msgstr "Every type below and any added later; audit entries are chosen apart"
 
 #: src/components/configuration-editor.tsx
 msgid "Every unit is bucketed afresh: units now in the rollout may fall out of it and others come in. The new salt is saved at once, apart from the rest of the draft."
@@ -4089,9 +4295,11 @@ msgstr "Expected share"
 msgid "Expected to end on {day}. Stop it with a decision, or move its expected end."
 msgstr "Expected to end on {day}. Stop it with a decision, or move its expected end."
 
+#. A kind of entity in the audit log.
 #: src/components/environment-experiments.tsx
 #: src/components/rule-editor.tsx
 #: src/components/ui/state-cell.tsx
+#: src/lib/audit.ts
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
@@ -4107,6 +4315,22 @@ msgstr "Experiment (rule {position})"
 #: src/lib/conditions.ts
 msgid "experiment {experiment}"
 msgstr "experiment {experiment}"
+
+#: src/lib/audit.ts
+msgid "Experiment alert acknowledged"
+msgstr "Experiment alert acknowledged"
+
+#: src/lib/audit.ts
+msgid "Experiment alert cleared"
+msgstr "Experiment alert cleared"
+
+#: src/lib/audit.ts
+msgid "Experiment alert raised"
+msgstr "Experiment alert raised"
+
+#: src/lib/audit.ts
+msgid "Experiment archived"
+msgstr "Experiment archived"
 
 #: src/lib/audit.ts
 msgid "Experiment cloned"
@@ -4131,6 +4355,14 @@ msgstr "Experiment overdue"
 #: src/lib/audit.ts
 msgid "Experiment salts regenerated"
 msgstr "Experiment salts regenerated"
+
+#: src/lib/audit.ts
+msgid "Experiment started"
+msgstr "Experiment started"
+
+#: src/lib/audit.ts
+msgid "Experiment stopped"
+msgstr "Experiment stopped"
 
 #: src/lib/audit.ts
 msgid "Experiment updated"
@@ -4522,6 +4754,10 @@ msgstr "From the group mappings of {provider}, granted on {when}"
 msgid "Gap"
 msgstr "Gap"
 
+#: src/lib/audit.ts
+msgid "Gap dismissed"
+msgstr "Gap dismissed"
+
 #: src/components/event-volume.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
@@ -4634,6 +4870,10 @@ msgstr "Group"
 msgid "Group mappings"
 msgstr "Group mappings"
 
+#: src/lib/audit.ts
+msgid "Group mappings updated"
+msgstr "Group mappings updated"
+
 #: src/components/saml-provider-form.tsx
 msgid "Groups attribute"
 msgstr "Groups attribute"
@@ -4641,6 +4881,10 @@ msgstr "Groups attribute"
 #: src/components/auth-provider-form.tsx
 msgid "Groups claim"
 msgstr "Groups claim"
+
+#: src/lib/audit.ts
+msgid "Groups claim missing at sign-in"
+msgstr "Groups claim missing at sign-in"
 
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Grow"
@@ -4894,6 +5138,10 @@ msgstr "Invitation accepted"
 #: src/lib/audit.ts
 msgid "Invitation issued again"
 msgstr "Invitation issued again"
+
+#: src/lib/audit.ts
+msgid "Invitation's role withdrawn"
+msgstr "Invitation's role withdrawn"
 
 #: src/components/invite-form.tsx
 msgid "Invite"
@@ -5409,6 +5657,11 @@ msgstr "Link members by email"
 msgid "Linked"
 msgstr "Linked"
 
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Linked account"
+msgstr "Linked account"
+
 #. Inserted into "The provider is still used by {uses}" as one item of a list; Russian writes it in the nominative case, in lower case.
 #: src/lib/problem-messages.ts
 msgid "linked identities"
@@ -5484,6 +5737,19 @@ msgstr "Made private."
 #: src/routes/_signed-in/admin/mail.tsx
 msgid "Mail"
 msgstr "Mail"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Mail settings"
+msgstr "Mail settings"
+
+#: src/lib/audit.ts
+msgid "Mail settings removed"
+msgstr "Mail settings removed"
+
+#: src/lib/audit.ts
+msgid "Mail settings updated"
+msgstr "Mail settings updated"
 
 #. The name of a built-in role.
 #: src/lib/access-names.ts
@@ -5617,12 +5883,20 @@ msgid "Member not found"
 msgstr "Member not found"
 
 #: src/lib/audit.ts
+msgid "Member provisioned through SCIM"
+msgstr "Member provisioned through SCIM"
+
+#: src/lib/audit.ts
 msgid "Member reactivated"
 msgstr "Member reactivated"
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Member since <0/>"
 msgstr "Member since <0/>"
+
+#: src/lib/audit.ts
+msgid "Member taken over by SCIM"
+msgstr "Member taken over by SCIM"
 
 #: src/lib/audit.ts
 msgid "Member updated"
@@ -6189,9 +6463,6 @@ msgid "No project has this key. It may be mistyped, or the link may point to ano
 msgstr "No project has this key. It may be mistyped, or the link may point to another instance."
 
 #: src/components/project-switcher.tsx
-msgid "No project matches that."
-msgstr "No project matches that."
-
 #: src/routes/_signed-in/index.tsx
 msgid "No project matches the search."
 msgstr "No project matches the search."
@@ -6881,6 +7152,22 @@ msgstr "Password changed"
 msgid "Password minimum length"
 msgstr "Password minimum length"
 
+#: src/lib/audit.ts
+msgid "Password removed"
+msgstr "Password removed"
+
+#: src/lib/audit.ts
+msgid "Password reset"
+msgstr "Password reset"
+
+#: src/lib/audit.ts
+msgid "Password reset link issued"
+msgstr "Password reset link issued"
+
+#: src/lib/audit.ts
+msgid "Password reset requested"
+msgstr "Password reset requested"
+
 #: src/components/auth-settings-form.tsx
 msgid "Passwords"
 msgstr "Passwords"
@@ -7071,6 +7358,10 @@ msgstr "Project"
 msgid "Project created"
 msgstr "Project created"
 
+#: src/lib/audit.ts
+msgid "Project deleted"
+msgstr "Project deleted"
+
 #: src/components/create-from-document.tsx
 #: src/components/import-project.tsx
 msgid "Project document"
@@ -7191,6 +7482,14 @@ msgstr "Provider {number}"
 #: src/components/identity-list.tsx
 msgid "Provider disabled"
 msgstr "Provider disabled"
+
+#: src/lib/audit.ts
+msgid "Provider metadata refreshed"
+msgstr "Provider metadata refreshed"
+
+#: src/lib/audit.ts
+msgid "Provider metadata refused"
+msgstr "Provider metadata refused"
 
 #: src/components/sign-in-methods.tsx
 msgid "Providers you can link"
@@ -7635,6 +7934,10 @@ msgstr "Resume"
 msgid "Retention dropped events before this sink delivered them. Dismiss each gap once you have seen it."
 msgstr "Retention dropped events before this sink delivered them. Dismiss each gap once you have seen it."
 
+#: src/lib/webhooks.ts
+msgid "Retention dropped rows a sink had not delivered; a gap records them."
+msgstr "Retention dropped rows a sink had not delivered; a gap records them."
+
 #: src/components/sink-recovery.tsx
 msgid "Retention drops raw events once they are older than the retention window, whether or not every sink has delivered them. A gap says which were lost; dismissing it only stops it counting towards the warnings."
 msgstr "Retention drops raw events once they are older than the retention window, whether or not every sink has delivered them. A gap says which were lost; dismissing it only stops it counting towards the warnings."
@@ -8030,18 +8333,48 @@ msgstr "Schedule"
 msgid "Scheduled"
 msgstr "Scheduled"
 
+#: src/lib/audit.ts
+msgid "Scheduled application failed"
+msgstr "Scheduled application failed"
+
 #: src/components/scim-tokens.tsx
 msgid "SCIM base URL"
 msgstr "SCIM base URL"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "SCIM group"
+msgstr "SCIM group"
+
+#: src/lib/audit.ts
+msgid "SCIM group created"
+msgstr "SCIM group created"
+
+#: src/lib/audit.ts
+msgid "SCIM group deleted"
+msgstr "SCIM group deleted"
+
+#: src/lib/audit.ts
+msgid "SCIM group updated"
+msgstr "SCIM group updated"
 
 #: src/components/scim-groups.tsx
 msgid "SCIM groups"
 msgstr "SCIM groups"
 
 #. A kind of actor in the audit log.
+#. A kind of entity in the audit log.
 #: src/lib/audit.ts
 msgid "SCIM token"
 msgstr "SCIM token"
+
+#: src/lib/audit.ts
+msgid "SCIM token created"
+msgstr "SCIM token created"
+
+#: src/lib/audit.ts
+msgid "SCIM token revoked"
+msgstr "SCIM token revoked"
 
 #: src/components/area-screens.ts
 #: src/components/scim-tokens.tsx
@@ -8070,6 +8403,27 @@ msgstr "Scopes it lists"
 #: src/components/sdk-inventory.tsx
 msgid "SDK"
 msgstr "SDK"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "SDK key"
+msgstr "SDK key"
+
+#: src/lib/audit.ts
+msgid "SDK key created"
+msgstr "SDK key created"
+
+#: src/lib/audit.ts
+msgid "SDK key revoked"
+msgstr "SDK key revoked"
+
+#: src/lib/audit.ts
+msgid "SDK key rotated"
+msgstr "SDK key rotated"
+
+#: src/lib/audit.ts
+msgid "SDK key updated"
+msgstr "SDK key updated"
 
 #: src/components/sdk-keys.tsx
 #: src/lib/webhooks.ts
@@ -8445,6 +8799,10 @@ msgstr "Sign-in"
 msgid "Sign-in failed"
 msgstr "Sign-in failed"
 
+#: src/lib/audit.ts
+msgid "Sign-in lock lifted"
+msgstr "Sign-in lock lifted"
+
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/$member/sign-in-methods.tsx
 #: src/routes/_signed-in/settings/route.tsx
@@ -8487,14 +8845,72 @@ msgstr "Signing in through the identity provider failed. Try again; if it keeps 
 msgid "Signing in…"
 msgstr "Signing in…"
 
+#. A kind of entity in the audit log.
 #: src/components/sink-screen.tsx
+#: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/sinks/$sink/route.tsx
 msgid "Sink"
 msgstr "Sink"
 
+#: src/lib/audit.ts
+msgid "Sink at risk"
+msgstr "Sink at risk"
+
+#: src/lib/audit.ts
+msgid "Sink created"
+msgstr "Sink created"
+
+#: src/lib/audit.ts
+msgid "Sink deleted"
+msgstr "Sink deleted"
+
+#: src/lib/audit.ts
+msgid "Sink disabled"
+msgstr "Sink disabled"
+
+#: src/lib/audit.ts
+msgid "Sink enabled"
+msgstr "Sink enabled"
+
+#: src/lib/audit.ts
+msgid "Sink failing"
+msgstr "Sink failing"
+
+#: src/lib/audit.ts
+msgid "Sink lost events"
+msgstr "Sink lost events"
+
 #: src/components/sink-screen.tsx
 msgid "Sink not found"
 msgstr "Sink not found"
+
+#: src/lib/audit.ts
+msgid "Sink resumed"
+msgstr "Sink resumed"
+
+#: src/lib/audit.ts
+msgid "Sink sampling changed"
+msgstr "Sink sampling changed"
+
+#: src/lib/audit.ts
+msgid "Sink secret rotated"
+msgstr "Sink secret rotated"
+
+#: src/lib/audit.ts
+msgid "Sink settings tested"
+msgstr "Sink settings tested"
+
+#: src/lib/audit.ts
+msgid "Sink stopped"
+msgstr "Sink stopped"
+
+#: src/lib/audit.ts
+msgid "Sink tested"
+msgstr "Sink tested"
+
+#: src/lib/audit.ts
+msgid "Sink updated"
+msgstr "Sink updated"
 
 #: src/components/area-screens.ts
 #: src/components/sink-list.tsx
@@ -8792,12 +9208,12 @@ msgid "Stored encrypted and never shown again"
 msgstr "Stored encrypted and never shown again"
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown again."
-msgstr "Stored sealed and never shown again."
+msgid "Stored sealed and never shown again"
+msgstr "Stored sealed and never shown again"
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown. Unchanged unless you type a new one; after changing the address or the user, type it again."
-msgstr "Stored sealed and never shown. Unchanged unless you type a new one; after changing the address or the user, type it again."
+msgid "Stored sealed and never shown; type it again to replace it or after changing the address or the user"
+msgstr "Stored sealed and never shown; type it again to replace it or after changing the address or the user"
 
 #: src/components/sink-streams.tsx
 msgid "Streams"
@@ -8816,6 +9232,10 @@ msgstr "Subscription"
 #: src/lib/webhooks.ts
 msgid "Succeeded"
 msgstr "Succeeded"
+
+#: src/components/mail-settings.tsx
+msgid "Such as smtp.example.com"
+msgstr "Such as smtp.example.com"
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Summary"
@@ -8912,6 +9332,7 @@ msgstr "Tag removed: <0>{tag}</0>."
 #: src/components/firebase-wizard.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
+#: src/components/flag-tags.tsx
 #: src/routes/_signed-in/projects/$project/experiments/index.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 msgid "Tags"
@@ -9872,6 +10293,14 @@ msgstr "The ruleset is the document a server SDK downloads from this environment
 msgid "The ruleset of each of these environments changes at once:"
 msgstr "The ruleset of each of these environments changes at once:"
 
+#: src/lib/webhooks.ts
+msgid "The sample ratio check cleared its alert."
+msgstr "The sample ratio check cleared its alert."
+
+#: src/lib/webhooks.ts
+msgid "The sample ratio check raised an alert for an experiment in an environment."
+msgstr "The sample ratio check raised an alert for an experiment in an environment."
+
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduled application failed"
 msgstr "The scheduled application failed"
@@ -9879,6 +10308,10 @@ msgstr "The scheduled application failed"
 #: src/components/schedule-failure-notice.tsx
 msgid "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
 msgstr "The scheduler stopped after {attempts} failed attempts and will not try again. Cancel this change request and copy it to propose it again."
+
+#: src/lib/webhooks.ts
+msgid "The scheduler stopped retrying a scheduled change request that failed to apply."
+msgstr "The scheduler stopped retrying a scheduled change request that failed to apply."
 
 #: src/components/change-request-timeline.tsx
 msgid "The scheduler stopped trying to apply it"
@@ -9998,9 +10431,9 @@ msgstr "The SMTP server is removed."
 msgid "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 msgstr "The SMTP server the instance sends its mail through: invitations, password resets and notices of disabled webhooks."
 
-#: src/components/mail-settings.tsx
-msgid "The SMTP server's host name or address"
-msgstr "The SMTP server's host name or address"
+#: src/lib/webhooks.ts
+msgid "The stale flags digest, sent weekly or on demand."
+msgstr "The stale flags digest, sent weekly or on demand."
 
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 msgid "The standard attributes are in every project; they can be renamed but not deleted."
@@ -10528,6 +10961,10 @@ msgstr "Total: {totalText} %"
 msgid "Traffic allocation (%)"
 msgstr "Traffic allocation (%)"
 
+#: src/lib/audit.ts
+msgid "Traffic allocation changed"
+msgstr "Traffic allocation changed"
+
 #: src/components/structural-diff-view.tsx
 msgid "Traffic allocation changed from {before} % to {after} %."
 msgstr "Traffic allocation changed from {before} % to {after} %."
@@ -10698,8 +11135,8 @@ msgid "Units"
 msgstr "Units"
 
 #: src/components/experiment-assignment.tsx
-msgid "Units are included up to the traffic allocation of {allocation}, then split by weight."
-msgstr "Units are included up to the traffic allocation of {allocation}, then split by weight."
+msgid "Units are included up to the traffic allocation of {allocation}%, then split by weight."
+msgstr "Units are included up to the traffic allocation of {allocation}%, then split by weight."
 
 #: src/components/experiment-exposures.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
@@ -10719,8 +11156,12 @@ msgid "Units matching this rule are assigned to the variations by the experiment
 msgstr "Units matching this rule are assigned to the variations by the experiment's weights. Its weights and unit type change only on the experiment's page."
 
 #: src/components/rule-editor.tsx
-msgid "Units outside the percentage continue to the next rule. Raising the percentage keeps every unit already in."
-msgstr "Units outside the percentage continue to the next rule. Raising the percentage keeps every unit already in."
+msgid "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
+msgstr "Units outside the percentage continue to the next rule, and raising it keeps every unit already in."
+
+#: src/lib/webhooks.ts
+msgid "Units were exposed to more than one variation of an experiment."
+msgstr "Units were exposed to more than one variation of an experiment."
 
 #: src/components/sdk-inventory.tsx
 #: src/components/session-list.tsx
@@ -10970,6 +11411,10 @@ msgstr "Webhook"
 msgid "Webhook not found"
 msgstr "Webhook not found"
 
+#: src/lib/audit.ts
+msgid "Webhook secret rotated"
+msgstr "Webhook secret rotated"
+
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
 msgid "Webhook subscription"
@@ -10982,6 +11427,14 @@ msgstr "Webhook subscription created"
 #: src/lib/audit.ts
 msgid "Webhook subscription deleted"
 msgstr "Webhook subscription deleted"
+
+#: src/lib/audit.ts
+msgid "Webhook subscription disabled"
+msgstr "Webhook subscription disabled"
+
+#: src/lib/audit.ts
+msgid "Webhook subscription enabled"
+msgstr "Webhook subscription enabled"
 
 #: src/lib/audit.ts
 msgid "Webhook subscription updated"
@@ -11011,10 +11464,6 @@ msgstr "Weights (rule {position})"
 #: src/components/structural-diff-view.tsx
 msgid "Weights changed to <0>{weights}</0>."
 msgstr "Weights changed to <0>{weights}</0>."
-
-#: src/routes/_signed-in/index.tsx
-msgid "Welcome, {name}. Choose a project to work in."
-msgstr "Welcome, {name}. Choose a project to work in."
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "What {name} holds"
