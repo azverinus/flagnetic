@@ -180,11 +180,13 @@ func TestARegistrationThatProvesNothingRegistersNothing(t *testing.T) {
 			refused(t, finishRegistration(t, b, device.Create(t, beginRegistration(t, b)), nil))
 		})
 	}
-	t.Run("no credential at all", func(t *testing.T) {
-		b := signedIn(t, srv, m)
-		beginRegistration(t, b)
-		refused(t, finishRegistration(t, b, json.RawMessage(`{"id":"x"}`), nil))
-	})
+	for _, credential := range []string{`{"id":"x"}`, `"x"`, `[]`} {
+		t.Run("no credential but "+credential, func(t *testing.T) {
+			b := signedIn(t, srv, m)
+			beginRegistration(t, b)
+			refused(t, finishRegistration(t, b, json.RawMessage(credential), nil))
+		})
+	}
 	t.Run("a challenge answered already", func(t *testing.T) {
 		b := signedIn(t, srv, m)
 		device := testkit.NewSyncedAuthenticator(passkeyOrigin)
@@ -260,6 +262,36 @@ func TestACeremonyCookieIsTheBrowsersAlone(t *testing.T) {
 	device := testkit.NewSyncedAuthenticator("https://flags.example.com")
 	if res := finishRegistration(t, b, device.Create(t, *res.JSON200), nil); res.JSON201 == nil {
 		t.Errorf("POST /me/passkeys = %d %s, want it registered for flags.example.com", res.StatusCode(), res.Body)
+	}
+}
+
+func TestOnlyTheTransportsTheProtocolNamesAreKept(t *testing.T) {
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	b := signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t)))
+	device := testkit.NewSecurityKey(passkeyOrigin)
+	// No signature covers them, so a browser may say anything.
+	device.Transports = []string{"usb", "telepathy", strings.Repeat("x", 10_000), "nfc", "usb"}
+	registerPasskey(t, b, device, "YubiKey")
+	var asked struct {
+		ExcludeCredentials []struct{ Transports []string }
+	}
+	options := beginRegistration(t, b)
+	if err := json.Unmarshal(options, &asked); err != nil || len(asked.ExcludeCredentials) != 1 ||
+		!slices.Equal(asked.ExcludeCredentials[0].Transports, []string{"usb", "nfc"}) {
+		t.Errorf("the next options = %s (%v), want the passkey reached by usb and nfc", options, err)
+	}
+}
+
+func TestPasskeysAreBoundToTheHostAsABrowserWritesIt(t *testing.T) {
+	srv := testkit.StartServer(t, testkit.WithBaseURL("https://Flags.Example.com:443"))
+	m := testkit.NewMember(t, testkit.Pool(t))
+	b := testkit.NewBrowser(t, srv.URL)
+	b.SignIn(t, m.Email, m.Password)
+	options := beginRegistration(t, b)
+	device := testkit.NewSyncedAuthenticator("https://flags.example.com")
+	device.RPID = "flags.example.com"
+	if res := finishRegistration(t, b, device.Create(t, options), nil); res.JSON201 == nil {
+		t.Errorf("POST /me/passkeys = %d %s, want the passkey of flags.example.com registered", res.StatusCode(), res.Body)
 	}
 }
 
@@ -435,6 +467,7 @@ func TestPasskeysNeedAnAddressTheyCanBeBoundTo(t *testing.T) {
 	for name, opts := range map[string][]testkit.ServerOption{
 		"no base URL":             nil,
 		"a base URL without name": {testkit.WithBaseURL("http://127.0.0.1:8080")},
+		"a base URL of one label": {testkit.WithBaseURL("https://flags")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := testkit.StartServer(t, opts...)
@@ -477,8 +510,8 @@ func TestAMemberIsMailedWhenTheirPasskeysChange(t *testing.T) {
 		added, removed, removedAll string
 		byAdmin                    string
 	}{
-		{"en", "A passkey was added to your account", "A passkey was removed from your account", "Passkeys were removed from your account", "An instance admin removed"},
-		{"ru", "В ваш аккаунт добавлен passkey", "Из вашего аккаунта удалён passkey", "Из вашего аккаунта удалены passkey", "Администратор инстанса удалил"},
+		{"en", "A passkey of yours was added to Flagnetic", "A passkey of yours was removed from Flagnetic", "Passkeys of yours were removed from Flagnetic", "An instance admin removed"},
+		{"ru", "В ваш аккаунт добавлен passkey", "Из вашего аккаунта удалён passkey", "Из вашего аккаунта удалены passkeys", "Администратор инстанса удалил"},
 	} {
 		t.Run(tt.locale, func(t *testing.T) {
 			m := testkit.NewMember(t, in.pool, testkit.WithLocale(tt.locale), testkit.WithDisplayName("Ada Lovelace"))

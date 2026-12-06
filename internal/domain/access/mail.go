@@ -19,8 +19,7 @@ const (
 	// MailWebhookDisabled tells those who manage a webhook subscription that
 	// the platform disabled it for failing persistently.
 	MailWebhookDisabled MailKind = "webhook_disabled"
-	// MailPasskeyAdded tells a member that a passkey was registered on their
-	// account.
+	// MailPasskeyAdded tells a member that a passkey of theirs was registered.
 	MailPasskeyAdded MailKind = "passkey_added"
 	// MailPasskeyRemoved tells a member that passkeys of theirs were removed.
 	MailPasskeyRemoved MailKind = "passkey_removed"

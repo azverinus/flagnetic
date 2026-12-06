@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -18,6 +20,13 @@ import (
 // relyingPartyName is what an authenticator shows as the site a passkey is
 // for, beside its domain.
 const relyingPartyName = "Flagnetic"
+
+// transports are the ways to reach an authenticator the protocol names. A
+// browser reports them outside what the authenticator signs, so anything else
+// it says is not kept: they only hint where to look for the passkey.
+var transports = []protocol.AuthenticatorTransport{
+	protocol.USB, protocol.NFC, protocol.BLE, protocol.SmartCard, protocol.Hybrid, protocol.Internal,
+}
 
 // Service speaks WebAuthn for the instance at one public address: its host is
 // the relying party every passkey is bound to, and its origin the only one a
@@ -31,16 +40,22 @@ var _ appaccess.WebAuthn = (*Service)(nil)
 
 // New returns the service of the instance whose public address is base, nil
 // when it is not known. Without one, or at one whose host is no domain name,
-// such as an IP address, the protocol binds no passkey, and the service
-// refuses every operation.
+// such as an IP address or a name of one label other than localhost, no
+// passkey is bound, and the service refuses every operation.
 func New(base *url.URL) *Service {
-	if base == nil || protocol.ValidateRPID(base.Hostname()) != nil {
+	if base == nil {
+		return &Service{}
+	}
+	// A browser writes a host in lower case and an authenticator signs the
+	// hash of it, so an address configured in another case would match none.
+	rpID := strings.ToLower(base.Hostname())
+	if protocol.ValidateRPID(rpID) != nil {
 		return &Service{}
 	}
 	required := true
 	timeout := webauthn.TimeoutConfig{Timeout: access.CeremonyLifetime, TimeoutUVD: access.CeremonyLifetime}
 	lib, err := webauthn.New(&webauthn.Config{
-		RPID:          base.Hostname(),
+		RPID:          rpID,
 		RPDisplayName: relyingPartyName,
 		RPOrigins:     []string{base.Scheme + "://" + base.Host},
 		// Which authenticator a member uses is theirs to choose, so no proof of
@@ -111,8 +126,10 @@ func (s *Service) VerifyCreation(m access.Member, challenge []byte, credential j
 		BackupEligible: c.Flags.BackupEligible, BackedUp: c.Flags.BackupState,
 	}
 	copy(out.AAGUID[:], c.Authenticator.AAGUID)
-	for _, t := range c.Transport {
-		out.Transports = append(out.Transports, string(t))
+	for _, t := range transports {
+		if slices.Contains(c.Transport, t) {
+			out.Transports = append(out.Transports, string(t))
+		}
 	}
 	return out, nil
 }
@@ -189,8 +206,8 @@ func (u user) WebAuthnID() []byte {
 	return b[:]
 }
 
-// WebAuthnName returns the member's email, which tells accounts apart when an
-// authenticator lists them.
+// WebAuthnName returns the member's email, which tells members apart when an
+// authenticator holds passkeys of several.
 func (u user) WebAuthnName() string { return u.member.Email }
 
 // WebAuthnDisplayName returns the member's display name.

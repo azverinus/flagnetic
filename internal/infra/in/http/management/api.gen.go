@@ -9219,7 +9219,8 @@ type ClientInterface interface {
 	//
 	// The passkeys the caller registered, the oldest first. Like every
 	// operation on passkeys it is refused 409 `passkeys_unavailable` while
-	// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+	// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
+	// IP address, or a single word other than `localhost`): a passkey is
 	// bound to the domain name of the instance's public address.
 	//
 	// Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
@@ -14290,7 +14291,8 @@ func (c *Client) LinkMyIdentity(ctx context.Context, provider AuthProviderSlug, 
 //
 // The passkeys the caller registered, the oldest first. Like every
 // operation on passkeys it is refused 409 `passkeys_unavailable` while
-// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
+// IP address, or a single word other than `localhost`): a passkey is
 // bound to the domain name of the instance's public address.
 //
 // Corresponds with GET /me/passkeys (the `ListMyPasskeys` operationId).
@@ -32736,7 +32738,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The passkeys the caller registered, the oldest first. Like every
 	// operation on passkeys it is refused 409 `passkeys_unavailable` while
-	// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+	// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
+	// IP address, or a single word other than `localhost`): a passkey is
 	// bound to the domain name of the instance's public address.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -55759,7 +55762,8 @@ func (c *ClientWithResponses) LinkMyIdentityWithResponse(ctx context.Context, pr
 //
 // The passkeys the caller registered, the oldest first. Like every
 // operation on passkeys it is refused 409 `passkeys_unavailable` while
-// `FLAGNETIC_BASE_URL` is not set, or names an IP address: a passkey is
+// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
+// IP address, or a single word other than `localhost`): a passkey is
 // bound to the domain name of the instance's public address.
 //
 // Returns a wrapper object for the known response body format(s).

@@ -35,6 +35,9 @@ type Authenticator struct {
 	// adds one before each answer.
 	SignCount uint32
 	Counting  bool
+	// Transports are the ways the browser says it reaches the device; "internal"
+	// when nil.
+	Transports []string
 
 	keys []passkeyKey
 }
@@ -106,10 +109,14 @@ func (a *Authenticator) Create(t testing.TB, options []byte) json.RawMessage {
 	authData = append(authData, make([]byte, 16)...) // no AAGUID
 	authData = binary.BigEndian.AppendUint16(authData, uint16(len(p.id)))
 	authData = append(append(authData, p.id...), cose...)
+	transports := a.Transports
+	if transports == nil {
+		transports = []string{"internal"}
+	}
 	return a.credential(t, p, map[string]any{
 		"clientDataJSON":    base64.RawURLEncoding.EncodeToString(a.clientData(t, "webauthn.create", o.Challenge)),
 		"attestationObject": base64.RawURLEncoding.EncodeToString(encodeCBOR(t, map[string]any{"fmt": "none", "attStmt": map[string]any{}, "authData": authData})),
-		"transports":        []string{"internal"},
+		"transports":        transports,
 	})
 }
 

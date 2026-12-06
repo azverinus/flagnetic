@@ -2,7 +2,7 @@
 <html lang="ru">
 <body>
 <p>Здравствуйте, {{.Recipient.Name}}!</p>
-<p>{{if .Data.Address}}Из аккаунта {{.Recipient.Email}} во Flagnetic удалены passkey: {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC, с адреса {{.Data.Address}}.{{else}}Администратор инстанса удалил passkey из аккаунта {{.Recipient.Email}} во Flagnetic: {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC.{{end}} Что удалено:</p>
+<p>{{if .Data.Address}}Из аккаунта {{.Recipient.Email}} во Flagnetic удалены passkeys: {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC, с адреса {{.Data.Address}}.{{else}}Администратор инстанса удалил passkeys из аккаунта {{.Recipient.Email}} во Flagnetic: {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC.{{end}} Что удалено:</p>
 <ul>{{range .Data.Names}}
 <li><strong>{{.}}</strong></li>{{end}}
 </ul>

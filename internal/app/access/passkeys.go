@@ -389,7 +389,7 @@ type RemovePasskeysCommand struct {
 // to them: that is how a lost one is recovered from, with a password reset
 // after it. The caller's own, whichever route names them, go only from a
 // session that proved recently who its member is, so neither a leaked token
-// nor a session left open strips an account of them, and only while another
+// nor a session left open strips a member of them, and only while another
 // way in remains: access.ErrLastAuthMethod otherwise.
 func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) error {
 	now := h.d.Clock.Now()

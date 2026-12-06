@@ -1,7 +1,6 @@
 package access_test
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -22,13 +21,6 @@ import (
 )
 
 const passkeyOrigin = "http://localhost:8080"
-
-// noSMTP is an instance that sends no mail.
-type noSMTP struct{}
-
-func (noSMTP) SMTPSettings(context.Context) (access.SMTPSettings, error) {
-	return access.SMTPSettings{}, appaccess.ErrSMTPNotConfigured
-}
 
 // heldProtocol runs meanwhile once an authenticator's answer is verified and
 // before what it proves is recorded.
@@ -86,7 +78,7 @@ func (h passkeyHolder) register(t *testing.T, meanwhile func()) (access.Passkey,
 	pool := testkit.Pool(t)
 	store, c := pgaccess.NewStore(pool), clock.System{}
 	d := appaccess.PasskeyDeps{
-		Tx: postgres.NewTransactor(pool), Store: store, WebAuthn: protocolHeld(t, meanwhile), Mail: appaccess.NewPasskeyMailer(nil, noSMTP{}),
+		Tx: postgres.NewTransactor(pool), Store: store, WebAuthn: protocolHeld(t, meanwhile), Mail: appaccess.NewPasskeyMailer(nil, store),
 		Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c), Random: rand.Reader,
 	}
 	begun, err := appaccess.NewBeginPasskeyRegistration(d).Handle(t.Context(), h.caller)

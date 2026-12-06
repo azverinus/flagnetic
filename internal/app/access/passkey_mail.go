@@ -22,8 +22,8 @@ type PasskeyMailData struct {
 	Address string
 }
 
-// PasskeyMailer mails a member whenever a passkey is added to their account
-// or removed from it, so one they did not expect is noticed. The mail leaves
+// PasskeyMailer mails a member whenever a passkey of theirs is added or
+// removed, so a change they did not expect is noticed. The mail leaves
 // once the change has committed, and nothing that happens to it undoes the
 // change.
 type PasskeyMailer struct {
@@ -36,12 +36,12 @@ func NewPasskeyMailer(postman *Postman, smtp SMTPReader) *PasskeyMailer {
 	return &PasskeyMailer{postman: postman, smtp: smtp}
 }
 
-// added queues the mail that p was registered on m's account from address.
+// added queues the mail that m registered p from address.
 func (pm *PasskeyMailer) added(ctx context.Context, m access.Member, p access.Passkey, address netip.Addr, requestID string) error {
 	return pm.queue(ctx, access.MailPasskeyAdded, m, []access.Passkey{p}, address.String(), requestID)
 }
 
-// removed queues the mail that passkeys were removed from m's account, by
+// removed queues the mail that passkeys of m were removed, by
 // themself from address when own is set and by an instance admin otherwise.
 func (pm *PasskeyMailer) removed(ctx context.Context, m access.Member, passkeys []access.Passkey, own bool, address netip.Addr, requestID string) error {
 	from := ""

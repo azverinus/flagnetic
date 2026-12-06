@@ -47,7 +47,7 @@ Data crosses layers as: HTTP DTO → command → domain model → result → HTT
 | Context | Owns |
 |---|---|
 | workspace | projects, environments, unit types, declared attributes |
-| access | members, sessions, tokens, permissions, roles, grants, invitations, password resets, auth settings, the SMTP configuration |
+| access | members, passkeys, sessions, tokens, permissions, roles, grants, invitations, password resets, auth settings, the SMTP configuration |
 | identity | auth providers, identities, sign-in attempts, SSO enforcement, SCIM tokens, users and groups, group mappings |
 | flags | flags, variations, configurations per environment, rules, rollouts, overrides, prerequisites, the kill switch, segments and their conditions |
 | experiments | experiments, their status machine, assignment, the sample-ratio check |
