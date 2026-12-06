@@ -1,9 +1,4 @@
-import {
-  inviteMember,
-  type Member,
-  type MemberInvitation,
-  type MemberInvite,
-} from "@flagnetic/api";
+import { inviteMember, type Member, type MemberInvite } from "@flagnetic/api";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +6,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { UserPlusIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 
-import { InvitationLinkDialog } from "@/components/invitation-link-dialog";
+import { InvitationLinkDialog, type IssuedMember } from "@/components/invitation-link-dialog";
 import { InviteForm, type InviteProjects, type InviteValues } from "@/components/invite-form";
 import { MemberAvatar } from "@/components/member-avatar";
 import { MemberStatusBadge } from "@/components/member-status-badge";
@@ -33,6 +28,7 @@ import { memberName, memberStatuses, memberStatusName, validateMemberSearch } fr
 import {
   memberSearchQuery,
   projectInvitationsQuery,
+  projectMembersQuery,
   projectsQuery,
   rolesQuery,
 } from "@/lib/queries";
@@ -56,7 +52,7 @@ function Members() {
   const status = useSearchFacet("status", { resets: [] });
   const reset = useSearchFacetsReset(["status"], { resets: [] });
   const [inviting, setInviting] = useState(false);
-  const [issued, setIssued] = useState<MemberInvitation>();
+  const [issued, setIssued] = useState<IssuedMember>();
   const filtered = search.q !== undefined || search.status !== undefined;
 
   return (
@@ -215,7 +211,7 @@ function MembersTable({
 /**
  * Inviting someone by email and name, with a role in a project if the
  * instance admin chooses one; the answer says the invitation was mailed or
- * carries its one-time link.
+ * carries its one-time link. With a password they are created instead.
  */
 function InviteDialog({
   open,
@@ -224,7 +220,7 @@ function InviteDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onInvited: (answer: MemberInvitation) => void;
+  onInvited: (issued: IssuedMember) => void;
 }) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
@@ -236,18 +232,18 @@ function InviteDialog({
     meta: { toast: false },
     onSuccess: async (answer, body) => {
       await queryClient.invalidateQueries({ queryKey: ["members"] });
-      // An invitation granting a role lists its member among the project's invited members.
+      // An invitation granting a role lists its member among the project's
+      // invited members; one created with a password holds the role already.
       if (body.grant) {
-        await queryClient.invalidateQueries({
-          queryKey: projectInvitationsQuery(body.grant.project).queryKey,
-        });
+        const list = body.password === undefined ? projectInvitationsQuery : projectMembersQuery;
+        await queryClient.invalidateQueries({ queryKey: list(body.grant.project).queryKey });
       }
-      // The link lives in the dialog that shows it, never in the
+      // The link, or the password, lives in the dialog that shows it, never in the
       // mutation's state: reset detaches the mutation, and with no cache
-      // time the mutation cache drops it, answer included, so the link is
+      // time the mutation cache drops it, answer included, so the secret is
       // gone once that dialog closes.
       invite.reset();
-      onInvited(answer);
+      onInvited({ ...answer, password: body.password });
     },
   });
   const close = () => {
@@ -264,21 +260,20 @@ function InviteDialog({
       : projects.data === undefined || roles.data === undefined
         ? { status: "pending" }
         : { status: "success", projects: projects.data };
-  const submit = ({ email, display_name, project, role }: InviteValues) =>
-    invite.mutate(
-      project === "" ? { email, display_name } : { email, display_name, grant: { project, role } },
-    );
+  const submit = ({ email, display_name, project, role, password }: InviteValues) =>
+    invite.mutate({
+      email,
+      display_name,
+      password,
+      grant: project === "" ? undefined : { project, role },
+    });
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => !next && close()}
       title={t`Invite a member`}
       description={
-        <Trans>
-          They get a link to set their password, mailed to them when the instance can send mail and
-          shown to you once otherwise. A role in a project, if you choose one, is granted when they
-          accept.
-        </Trans>
+        <Trans>Someone new joins the instance, with a role in a project if you choose one.</Trans>
       }
     >
       {open ? (

@@ -38,6 +38,26 @@ describe("the result of an invitation", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("shows the password of a member created with one, until it is stored", async () => {
+    const onClose = vi.fn();
+    renderWithProviders(
+      <InvitationLinkDialog
+        issued={{ member: { ...member, status: "active" }, password: "orchard-lantern-quiet" }}
+        kind="invited"
+        onClose={onClose}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Grace Hopper can sign in" });
+    expect(dialog).toHaveTextContent(/pass this password to Grace Hopper yourself/);
+    expect(dialog).toHaveTextContent(/They sign in with grace@example\.com/);
+    expect(dialog.querySelector("code")).toHaveTextContent("orchard-lantern-quiet");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("I have stored it somewhere safe"));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("says a mailed reissue ends every earlier link", () => {
     renderWithProviders(
       <InvitationLinkDialog

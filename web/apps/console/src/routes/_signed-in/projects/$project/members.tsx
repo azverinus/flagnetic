@@ -1,10 +1,4 @@
-import {
-  deleteGrant,
-  type Grant,
-  type MemberInvitation,
-  type ProjectMember,
-  zRoleName,
-} from "@flagnetic/api";
+import { deleteGrant, type Grant, type ProjectMember, zRoleName } from "@flagnetic/api";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { msg } from "@lingui/core/macro";
@@ -15,7 +9,7 @@ import { useContext, useMemo, useState } from "react";
 
 import { Can } from "@/components/can";
 import { GrantForm } from "@/components/grant-form";
-import { InvitationLinkDialog } from "@/components/invitation-link-dialog";
+import { InvitationLinkDialog, type IssuedMember } from "@/components/invitation-link-dialog";
 import { MemberAvatar } from "@/components/member-avatar";
 import { InvitedMembers, ProjectInviteDialog } from "@/components/project-invitations";
 import { QueryError } from "@/components/query-error";
@@ -88,7 +82,7 @@ function Members() {
   const [removing, setRemoving] = useState<GrantOf>();
   const [inviting, setInviting] = useState(false);
   const [issued, setIssued] = useState<{
-    answer: MemberInvitation;
+    answer: IssuedMember;
     kind: "invited" | "reissued";
   }>();
   const search = Route.useSearch();

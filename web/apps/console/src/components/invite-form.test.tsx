@@ -119,3 +119,119 @@ describe("inviting to the instance", () => {
     );
   });
 });
+
+describe("setting a password instead of inviting", () => {
+  it("invites unless a password is chosen, and then asks for one", async () => {
+    const { onSubmit, user } = renderForm();
+    expect(screen.getByRole("radio", { name: /Send an invitation/ })).toBeChecked();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+
+    await user.type(screen.getByLabelText("Email"), "grace@example.com");
+    await user.type(screen.getByLabelText("Display name"), "Grace");
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    await user.click(screen.getByRole("button", { name: "Create member" }));
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/Enter a password\.$/);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Password"), " orchard lantern quiet ");
+    await user.click(screen.getByRole("button", { name: "Create member" }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        email: "grace@example.com",
+        display_name: "Grace",
+        project: "",
+        role: "",
+        password: " orchard lantern quiet ",
+      }),
+    );
+  });
+
+  it("fills in a generated password, which stays readable to pass on", async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText("Email"), "grace@example.com");
+    await user.type(screen.getByLabelText("Display name"), "Grace");
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+
+    const field = screen.getByLabelText<HTMLInputElement>("Password");
+    expect(field).toHaveAttribute("type", "text");
+    expect(field.value).toMatch(/^[0-9A-Za-z]{24}$/);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Create member" }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ password: field.value })),
+    );
+  });
+
+  it("sends no password once an invitation is chosen again", async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText("Email"), "grace@example.com");
+    await user.type(screen.getByLabelText("Display name"), "Grace");
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+    await user.click(screen.getByRole("radio", { name: /Send an invitation/ }));
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0].password).toBeUndefined();
+  });
+
+  it.each([
+    [
+      new ApiError(403, { code: "local_login_disabled" }),
+      "This instance signs nobody in with a password. Send an invitation instead.",
+    ],
+    [
+      new ApiError(403, { code: "sso_required", provider: "acme" }),
+      "This email address signs in through an identity provider only. Send an invitation instead.",
+    ],
+    [
+      new ApiError(422, {
+        code: "weak_password",
+        errors: [
+          { pointer: "/password", code: "weak_password", detail: "", params: { rule: "email" } },
+        ],
+      }),
+      "The password must not contain the part of their email address before the @.",
+    ],
+    [
+      new ApiError(422, {
+        code: "weak_password",
+        errors: [
+          {
+            pointer: "/password",
+            code: "weak_password",
+            detail: "",
+            params: { rule: "length", min: 30, max: 128 },
+          },
+        ],
+      }),
+      "Use 30 to 128 characters.",
+    ],
+  ])("says why a password is refused under it %#", async (refusal, text) => {
+    const { user } = renderForm(refusal);
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      new RegExp(`${text.replaceAll(".", "\\.")}$`),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("generates as many characters as the last refusal asked for", async () => {
+    const { user } = renderForm(
+      new ApiError(422, {
+        code: "weak_password",
+        errors: [
+          {
+            pointer: "/password",
+            code: "weak_password",
+            detail: "",
+            params: { rule: "length", min: 30, max: 128 },
+          },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole("radio", { name: /Set a password/ }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Password").value).toHaveLength(30);
+  });
+});

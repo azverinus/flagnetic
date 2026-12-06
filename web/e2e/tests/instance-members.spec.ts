@@ -166,6 +166,37 @@ test.describe("instance members", () => {
     await invitee.context().close();
   });
 
+  test("creates a member with a generated password, who signs in with it", async ({
+    page,
+    browser,
+  }) => {
+    const run = Date.now().toString(36);
+    const email = `hedy-${run}@flagnetic.test`;
+    const name = `Hedy Lamarr ${run}`;
+    await signIn(page);
+    await page.goto("/admin/members");
+    await page.getByRole("button", { name: "Invite member" }).click();
+    const invite = page.getByRole("dialog", { name: "Invite a member" });
+    await invite.getByLabel("Email").fill(email);
+    await invite.getByLabel("Display name").fill(name);
+    await invite.getByRole("radio", { name: /Set a password/ }).check();
+    await invite.getByRole("button", { name: "Generate" }).click();
+    const generated = await invite.getByLabel("Password", { exact: true }).inputValue();
+    expect(generated).toMatch(/^[0-9A-Za-z]{24}$/);
+    await expectNoSeriousViolations(page, "the invite dialog setting a password");
+    await invite.getByRole("button", { name: "Create member" }).click();
+
+    // Shown once more, to pass on, and gone from the page after that.
+    expect(await revealed(page, `${name} can sign in`)).toBe(generated);
+    await expect(page.locator("body")).not.toContainText(generated);
+    await expect(rowOf(page, name)).toContainText("Active");
+
+    const member = await freshPage(browser);
+    await signIn(member, { email, password: generated });
+    await expect(member.getByRole("button", { name, exact: true })).toBeVisible();
+    await member.context().close();
+  });
+
   test("edits a member, and makes them instance admin and back", async ({ page }) => {
     const member = await seedMember("edith", "Edith Clarke", password);
     await signIn(page);

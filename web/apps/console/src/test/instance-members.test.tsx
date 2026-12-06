@@ -79,6 +79,41 @@ describe("the instance's members", () => {
   });
 });
 
+describe("creating a member with a password", () => {
+  it("sends the password and shows it once, with no invitation", async () => {
+    const server = fakeServer({
+      ...shell,
+      "GET /members": reply({ items: [grace] }),
+      "GET /roles": reply({ items: [] }),
+      "POST /members": { status: 201, body: { member: { ...alan, status: "active" } } },
+    });
+    await renderRoute("/admin/members", admin());
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Invite member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    await user.type(within(dialog).getByLabelText("Email"), alan.email);
+    await user.type(within(dialog).getByLabelText("Display name"), alan.display_name);
+    await user.click(within(dialog).getByRole("radio", { name: /Set a password/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Generate" }));
+    const password = within(dialog).getByLabelText<HTMLInputElement>("Password").value;
+    await user.click(within(dialog).getByRole("button", { name: "Create member" }));
+
+    const shown = await screen.findByRole("dialog", { name: "Alan Turing can sign in" });
+    expect(shown.querySelector("code")).toHaveTextContent(password);
+    const sent = server.requests.find((request) => request.method === "POST")!;
+    expect(await sent.json()).toEqual({
+      email: alan.email,
+      display_name: alan.display_name,
+      password,
+    });
+
+    await user.click(within(shown).getByLabelText("I have stored it somewhere safe"));
+    await user.click(within(shown).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(document.body).not.toHaveTextContent(password));
+  });
+});
+
 describe("a member's page", () => {
   const routes = {
     ...shell,

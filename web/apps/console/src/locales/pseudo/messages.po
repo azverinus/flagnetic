@@ -379,6 +379,10 @@ msgstr ""
 msgid "{name} (unit ID)"
 msgstr ""
 
+#: src/components/invitation-link-dialog.tsx
+msgid "{name} can sign in"
+msgstr ""
+
 #: src/components/member-actions.tsx
 msgid "{name} can sign in again. What deactivation revoked stays revoked: their sessions and API tokens do not come back."
 msgstr ""
@@ -2887,6 +2891,10 @@ msgstr ""
 msgid "Create key"
 msgstr ""
 
+#: src/components/invite-form.tsx
+msgid "Create member"
+msgstr ""
+
 #: src/components/auth-provider-form.tsx
 #: src/components/saml-provider-form.tsx
 #: src/lib/auth-providers.ts
@@ -3712,6 +3720,10 @@ msgstr ""
 #: src/lib/tester.ts
 #: src/lib/variations.ts
 msgid "Enter a number."
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "Enter a password."
 msgstr ""
 
 #: src/lib/conditions.ts
@@ -4770,6 +4782,10 @@ msgstr ""
 msgid "General"
 msgstr ""
 
+#: src/components/invite-form.tsx
+msgid "Generate"
+msgstr ""
+
 #: src/components/saml-provider-detail.tsx
 msgid "Generate next certificate"
 msgstr ""
@@ -4982,6 +4998,10 @@ msgstr ""
 
 #: src/components/profile-form.tsx
 msgid "How the instance knows you; an instance admin can change it"
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "How they join"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -6711,6 +6731,10 @@ msgstr ""
 msgid "Nothing here yet."
 msgstr ""
 
+#: src/components/invitation-link-dialog.tsx
+msgid "Nothing is mailed, so pass this password to {name} yourself. They sign in with {email} and can change it in their settings."
+msgstr ""
+
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 msgid "Nothing more is delivered to it, and its place in the event stream is forgotten. This cannot be undone."
@@ -6982,6 +7006,10 @@ msgstr ""
 msgid "Optional; the author and the audit log see it"
 msgstr ""
 
+#: src/components/invite-form.tsx
+msgid "Optional; they hold the role you choose in this project at once"
+msgstr ""
+
 #: src/components/invitation-acceptance.tsx
 #: src/components/sign-in-form.tsx
 msgid "or"
@@ -7136,6 +7164,7 @@ msgid "Part"
 msgstr ""
 
 #: src/components/invitation-acceptance.tsx
+#: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx
 #: src/components/session-list.tsx
 #: src/components/sign-in-form.tsx
@@ -8552,6 +8581,10 @@ msgstr ""
 msgid "Send a test mail"
 msgstr ""
 
+#: src/components/invite-form.tsx
+msgid "Send an invitation"
+msgstr ""
+
 #: src/components/project-token-list.tsx
 msgid "Send it as a bearer token in the Authorization header. Keep it where only the pipeline that uses it can read it."
 msgstr ""
@@ -8682,6 +8715,10 @@ msgstr ""
 
 #: src/components/import-project.tsx
 msgid "Set {path} to {value}"
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "Set a password"
 msgstr ""
 
 #: src/components/password-reset-completion.tsx
@@ -8969,6 +9006,10 @@ msgstr ""
 msgid "Someone else changed this since you opened it. Reload to see their changes, then make yours again."
 msgstr ""
 
+#: src/routes/_signed-in/admin/members/index.tsx
+msgid "Someone new joins the instance, with a role in a project if you choose one."
+msgstr ""
+
 #: src/components/conflict-banner.tsx
 msgid "Someone saved a change after you opened this."
 msgstr ""
@@ -8982,7 +9023,7 @@ msgid "Someone saved this configuration after this draft was loaded."
 msgstr ""
 
 #: src/components/project-invitations.tsx
-msgid "Someone who is not a member of the instance joins it through the invitation, and accepting it grants them the role. A member of the instance is granted a role instead."
+msgid "Someone who is not a member of the instance joins it with the role you choose. A member of the instance is granted a role instead."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -10086,6 +10127,10 @@ msgstr ""
 msgid "The password is too short or too long."
 msgstr ""
 
+#: src/components/invite-form.tsx
+msgid "The password must not contain the part of their email address before the @."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The password must not contain your email address."
 msgstr ""
@@ -10602,13 +10647,17 @@ msgstr ""
 msgid "These mappings were changed by someone else after you opened them. Saving would replace their change, so it is refused. Your edits are kept until you take the current mappings, which drops them."
 msgstr ""
 
-#: src/routes/_signed-in/admin/members/index.tsx
-msgid "They get a link to set their password, mailed to them when the instance can send mail and shown to you once otherwise. A role in a project, if you choose one, is granted when they accept."
+#: src/components/invite-form.tsx
+msgid "They can sign in at once. You pass the password on to them yourself."
 msgstr ""
 
 #: src/components/auth-provider-form.tsx
 #: src/components/saml-provider-form.tsx
 msgid "They hold no access until a project grants them a role."
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "They set their own password through a link, mailed to them when the instance can send mail and shown to you once otherwise."
 msgstr ""
 
 #: src/lib/flag-detail.ts
@@ -10633,6 +10682,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "This domain is already enforced."
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "This email address signs in through an identity provider only. Send an invitation instead."
 msgstr ""
 
 #: src/components/sdk-keys.tsx
@@ -10691,6 +10744,10 @@ msgstr ""
 
 #: src/components/invitation-link-dialog.tsx
 msgid "This instance sends no mail, so pass this link to {name} yourself. It works once, until {until}."
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "This instance signs nobody in with a password. Send an invitation instead."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -11766,6 +11823,10 @@ msgstr ""
 
 #: src/components/member-actions.tsx
 msgid "You keep only the roles your grants give you, and lose the instance's screens at once."
+msgstr ""
+
+#: src/components/invite-form.tsx
+msgid "You know it until they change it in their settings"
 msgstr ""
 
 #: src/lib/problem-messages.ts

@@ -115,7 +115,21 @@ An owner brings someone who is not a member into their project in one step, inst
 - The project's audit log records the invitation (`member.invited`, or `member.invitation_reissued` for a second one) and, when the link is accepted, `grant.created` with the inviter as actor; the acceptance itself, `member.invitation_accepted`, is the member's own and belongs to the instance.
 - `GET /projects/{project}/invitations`, with `grant.manage` in the project, lists the members still invited whose latest invitation grants a role there, expired or not, by email: each with the `role` accepting grants, the member who invited (`invited_by`) and when the link stops working (`expires_at`). An invitation whose grant was dropped, or that grants a role in another project, is not listed.
 
-The console's project members screen invites someone by email with one of the roles the caller may grant there, and lists the invited members below the members holding grants; inviting one of them again replaces their link with the same role. The instance members screen invites with an optional project and role. Either says the invitation was mailed, or shows its link once to pass on.
+The console's project members screen invites someone by email with one of the roles the caller may grant there, and lists the invited members below the members holding grants; inviting one of them again replaces their link with the same role. The instance members screen invites with an optional project and role. Either says the invitation was mailed, or shows its link once to pass on. Either also offers to set a password instead of sending an invitation.
+
+### Creating a member with a password
+
+Instead of inviting someone, whoever may invite them can create them with a password, so they sign in at once: `POST /members` (an instance admin) and `POST /projects/{project}/invitations` (`grant.manage` in the project) take an optional `password`. Without it they invite, as above. With it the member is created `active`, the role is granted at once, nothing is mailed, and the answer holds the `member` and no `invitation`.
+
+- The [password policy](operations.md#signing-in-to-the-console) applies (`422 weak_password`, at `/password`). A password that could not sign the member in is refused: `403 sso_required`, naming the `provider`, when the email's domain is [enforced](sso.md#sso-enforcement-and-local-login), and `403 local_login_disabled` when local login is off. Invite them instead.
+- An email the instance holds, whatever its case, is refused `409 already_exists`, that of a member still invited included, even to the same project: their invitation stands, and can be issued again.
+- The role is capped as an invitation's is (`422 role_not_allowed`, `422 invalid_grant`), and an API token is refused `403 session_required`.
+- The body is limited to 8 KiB (`413 request_too_large`), and the password waits for a hashing turn as a sign-in does (`503 busy`).
+- The password is stored only as its hash; it is in no answer, log line or audit entry. The audit log records `member.created` with `password_set: true`, and `grant.created` for the role, both in the name of whoever created the member, in the project's log when a role was given.
+
+Whoever sets the password knows it, and can sign in as the member until it is changed. The member is not made to change it: ask them to, in their settings. A member still invited is given no role and is not made an instance admin by hand, as their link may be in somebody else's hands; a member created with a password is active, so nothing holds those back. Before you give more access to a member somebody else created this way, such as making an instance admin of one a project owner created, look for `password_set` in their `member.created` entry and have them complete a [password reset](#resetting-a-members-password) first: it replaces the password and ends every session opened with it.
+
+In the console, **Set a password** in the invite dialog takes a password or generates one in the browser, and shows it once after the member is created, to pass on.
 
 ### Inviting with mail
 
