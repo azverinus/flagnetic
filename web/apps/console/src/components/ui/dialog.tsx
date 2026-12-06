@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { overlayClassName } from "@/components/ui/overlay";
 import { cn } from "@/lib/cn";
 import { useReturnFocus } from "@/lib/return-focus";
 
@@ -84,8 +85,22 @@ const widths: Record<DialogSize, string> = {
 };
 
 /**
- * A modal dialog, centred: focus moves in and is trapped there, and comes
- * back to what opened it. Its heading stays in place while the body
+ * The control a member fills first: the first one in the body that takes
+ * input, or the chosen option when that is a group of radio buttons.
+ */
+function firstControl(body: HTMLElement | null): HTMLElement | null {
+  const first = body?.querySelector<HTMLElement>(
+    "input:not([type=hidden], :disabled, [readonly]), textarea:not(:disabled, [readonly]), [role=combobox]:not(:disabled)",
+  );
+  if (!(first instanceof HTMLInputElement) || first.type !== "radio") return first ?? null;
+  const group = first.closest("fieldset") ?? first.parentElement;
+  return group?.querySelector<HTMLElement>("input[type=radio]:checked:not(:disabled)") ?? first;
+}
+
+/**
+ * A modal dialog, centred: focus moves in, to the first control when there
+ * is one to fill, since the close button comes before it in the document;
+ * it is trapped there, and comes back to what opened it. Its heading stays in place while the body
  * scrolls inside it, the actions pinned at the bottom. A click outside
  * never closes it, since a stray click must not lose what was typed;
  * Escape and the close button do, and ask first while there is unsaved
@@ -104,6 +119,7 @@ export function Dialog({
 }: DialogProps) {
   const { t } = useLingui();
   const focus = useReturnFocus();
+  const body = useRef<HTMLDivElement>(null);
   const [formDirty, setFormDirty] = useState(false);
   // What closing goes on to do once the member agrees to discard.
   const [asking, setAsking] = useState<(() => void) | null>(null);
@@ -133,9 +149,16 @@ export function Dialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <DialogPrimitive.Overlay className={overlayClassName} />
         <DialogPrimitive.Content
           {...focus}
+          onOpenAutoFocus={(event) => {
+            focus.onOpenAutoFocus();
+            const control = firstControl(body.current);
+            if (!control) return;
+            event.preventDefault();
+            control.focus();
+          }}
           onEscapeKeyDown={(event) => {
             event.preventDefault();
             if (dismissible) close();
@@ -168,7 +191,10 @@ export function Dialog({
               </button>
             ) : null}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-4 pb-6 max-sm:px-4 max-sm:pb-4">
+          <div
+            ref={body}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-4 pb-6 max-sm:px-4 max-sm:pb-4"
+          >
             <GuardContext.Provider value={guard}>{children}</GuardContext.Provider>
           </div>
           {asking ? (

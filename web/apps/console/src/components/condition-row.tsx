@@ -414,7 +414,7 @@ export function ListValueInput({
           aria-describedby={[hintId, describedBy].filter(Boolean).join(" ")}
           autoComplete="off"
           disabled={disabled}
-          className="h-7 min-w-24 flex-1 rounded-sm bg-transparent px-1 text-sm"
+          className="h-6.5 min-w-24 flex-1 rounded-sm bg-transparent px-1 text-sm"
           placeholder={kind === "semver" ? t`1.41.0, then Enter` : t`A value, then Enter`}
           value={typed}
           onChange={(event) => {

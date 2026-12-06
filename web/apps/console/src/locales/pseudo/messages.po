@@ -9233,10 +9233,6 @@ msgstr ""
 msgid "Succeeded"
 msgstr ""
 
-#: src/components/mail-settings.tsx
-msgid "Such as smtp.example.com"
-msgstr ""
-
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Summary"
 msgstr ""
@@ -11446,6 +11442,10 @@ msgstr ""
 #: src/routes/_signed-in/admin/webhooks/route.tsx
 #: src/routes/_signed-in/projects/$project/webhooks/route.tsx
 msgid "Webhooks"
+msgstr ""
+
+#: src/components/weights-input.tsx
+msgid "Weight (%)"
 msgstr ""
 
 #: src/components/weights-input.tsx

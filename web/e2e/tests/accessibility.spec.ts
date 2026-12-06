@@ -25,13 +25,20 @@ import {
   signIn,
 } from "../support/console";
 import { seedFlag, stringFlag } from "../support/flags";
-import { contentWidth, overlappingControls, sidewaysOverflow } from "../support/layout";
+import {
+  contentWidth,
+  misalignedFields,
+  overlappingControls,
+  sidewaysOverflow,
+} from "../support/layout";
 
 /**
  * The accessibility sweep: axe on every routed screen in light and dark
  * with no serious or critical violation, no screen scrolling sideways from
  * 390 px up, no control covered by another at any width from 390 px up,
- * and content that stops at 1600 px on a wide screen. It runs over a
+ * fields side by side that line up, and content that stops at 1600 px on a
+ * wide screen. The dialogs that create something are opened and checked
+ * too, since no address leads to most of them. It runs over a
  * stress seed: long names and keys, many environments and tags, a long
  * webhook URL and a long change request title. Each screen is checked
  * softly, so one run lists every failure instead of the first.
@@ -242,6 +249,36 @@ const signedIn: Route[] = [
     path: (s) => `/projects/${s.project}/audit/${s.auditEntry}`,
   },
   { name: "not found", route: "/$", path: () => "/no-such-screen" },
+];
+
+/** The dialogs that create something: the screen each opens from and the button that opens it. */
+const dialogs: { path: (seeded: Seeded) => string; button: string }[] = [
+  { path: () => "/", button: "New project" },
+  { path: () => "/settings/tokens", button: "New API token" },
+  { path: () => "/admin/members", button: "Invite member" },
+  { path: () => "/admin/auth-providers", button: "New provider" },
+  { path: () => "/admin/scim-tokens", button: "New SCIM token" },
+  { path: () => "/admin/webhooks", button: "New webhook" },
+  ...(
+    [
+      ["flags", "New flag"],
+      ["experiments", "New experiment"],
+      ["segments", "New segment"],
+      ["environments", "New environment"],
+      ["unit-types", "New unit type"],
+      ["attributes/declared", "New attribute"],
+      ["members", "Grant a role"],
+      ["members", "Invite by email"],
+      ["tokens", "New project token"],
+      ["webhooks", "New webhook"],
+      ["sinks", "New sink"],
+      [`environments/${sweepEnvironment}/sdk-keys`, "New SDK key"],
+      [`flags/${sweepFlag}/targeting`, "Add override"],
+    ] as const
+  ).map(([screen, button]) => ({
+    path: (s: Seeded) => `/projects/${s.project}/${screen}`,
+    button,
+  })),
 ];
 
 /**
@@ -521,6 +558,39 @@ test.describe("accessibility", () => {
       await walk(page, seeded, async (route) => {
         expect.soft(await overlappingControls(page), `${route.name} at ${width} px`).toEqual([]);
       });
+    });
+  }
+
+  for (const width of [1440, 768]) {
+    test(`fields side by side line up at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1024 });
+      await walk(page, seeded, async (route) => {
+        expect.soft(await misalignedFields(page), `${route.name} at ${width} px`).toEqual([]);
+      });
+    });
+  }
+
+  for (const width of [1440, 768, 390]) {
+    test(`every create dialog is laid out and starts on its first field at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 1024 });
+      await signIn(page);
+      for (const { path, button } of dialogs) {
+        const name = `${button} on ${path(seeded)} at ${width} px`;
+        await test.step(name, async () => {
+          await page.goto(path(seeded));
+          await settled(page);
+          await page.getByRole("button", { name: button, exact: true }).first().click();
+          const dialog = page.getByRole("dialog");
+          await expect(dialog).toBeVisible();
+          await expect(dialog.locator('[data-slot="skeleton"]')).toHaveCount(0);
+          await expect.soft(dialog.getByRole("button", { name: "Close" }), name).not.toBeFocused();
+          expect.soft(await misalignedFields(page), name).toEqual([]);
+          expect.soft(await overlappingControls(page), name).toEqual([]);
+          expect.soft(await sidewaysOverflow(page), name).toBeLessThanOrEqual(0);
+        });
+      }
     });
   }
 

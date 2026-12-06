@@ -22,6 +22,18 @@ describe("a field", () => {
     expect(input).not.toHaveAttribute("aria-invalid");
   });
 
+  it("puts nothing between the label and the control, so controls side by side line up", () => {
+    renderWithProviders(
+      <Field label="Key" hint="Lowercase letters and digits." error="Required." details="More.">
+        <Input />
+      </Field>,
+    );
+
+    const input = screen.getByRole("textbox", { name: "Key" });
+    expect(input.previousElementSibling).toBe(screen.getByText("Key"));
+    expect(input.nextElementSibling).toBe(screen.getByText("Lowercase letters and digits."));
+  });
+
   it("keeps the control's own id", () => {
     renderWithProviders(
       <Field label="Name">

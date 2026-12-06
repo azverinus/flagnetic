@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
+import { overlayClassName } from "@/components/ui/overlay";
 import { cn } from "@/lib/cn";
 import { useReturnFocus } from "@/lib/return-focus";
 
@@ -51,7 +52,7 @@ export function Sheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <DialogPrimitive.Overlay className={overlayClassName} />
         <DialogPrimitive.Content
           {...focus}
           className={cn(
