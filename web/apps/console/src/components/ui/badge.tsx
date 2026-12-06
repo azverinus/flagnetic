@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
-const badge = cva("rounded-sm border px-1.5 py-0.5 text-xs", {
+const badge = cva("rounded-sm border px-1.5 py-0.5 text-xs whitespace-nowrap", {
   variants: {
     variant: {
       /** Something to notice about a row, such as the device in use. */

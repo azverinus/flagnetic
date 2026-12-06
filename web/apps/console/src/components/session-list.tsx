@@ -9,11 +9,11 @@ import { toast } from "sonner";
 import { QueryError } from "@/components/query-error";
 import { RowAction, withRowActions } from "@/components/row-dialogs";
 import { Card } from "@/components/ui/card";
+import { Moment } from "@/components/moment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Table, type TableColumn } from "@/components/ui/table";
-import { formatDateTime } from "@/i18n/format";
 import { deviceName } from "@/lib/device";
 import { unwrap } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
@@ -80,17 +80,17 @@ export function useSessionColumns(): TableColumn<Session>[] {
       {
         id: "created",
         header: t`Signed in`,
-        cell: ({ row }) => formatDateTime(i18n, row.original.created_at),
+        cell: ({ row }) => <Moment value={row.original.created_at} />,
       },
       {
         id: "seen",
         header: t`Last seen`,
-        cell: ({ row }) => formatDateTime(i18n, row.original.last_seen_at),
+        cell: ({ row }) => <Moment value={row.original.last_seen_at} />,
       },
       {
         id: "ends",
         header: t`Ends at the latest`,
-        cell: ({ row }) => formatDateTime(i18n, row.original.expires_at),
+        cell: ({ row }) => <Moment value={row.original.expires_at} />,
       },
     ],
     [i18n, t],
