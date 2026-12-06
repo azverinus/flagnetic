@@ -214,6 +214,8 @@ describe("accepting an invitation", () => {
       await screen.findByRole("heading", { name: "This invitation no longer works" }),
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+    // Under the centred title and text, the way on is centred too.
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveClass("self-center");
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 

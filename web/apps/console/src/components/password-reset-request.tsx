@@ -129,7 +129,7 @@ function RequestForm() {
 
 function BackToSignIn() {
   return (
-    <Button asChild variant="link" className="self-start px-0">
+    <Button asChild variant="link" className="self-center px-0">
       <Link to="/sign-in">
         <Trans>Back to sign in</Trans>
       </Link>

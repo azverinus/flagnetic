@@ -73,7 +73,7 @@ describe("asking for a password reset", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveClass("self-center");
   });
 
   it("says a refusal of the request itself", async () => {

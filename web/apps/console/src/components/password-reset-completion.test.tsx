@@ -100,6 +100,10 @@ describe("completing a password reset", () => {
       "/forgot-password",
     );
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+    // Under the centred title and text, the ways on are centred too.
+    expect(screen.getByRole("link", { name: "Sign in" }).parentElement).toHaveClass(
+      "justify-center",
+    );
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 
