@@ -237,11 +237,13 @@ func (s *Store) CreateProvider(ctx context.Context, p identity.Provider) error {
 }
 
 // UpdateProvider stores what an edit changes of p: everything but its slug,
-// kind, preset and whether and since when it is enabled.
+// kind, preset and whether it is enabled. The time it was enabled is stored as
+// it was read: for a provider a replica of the previous release enabled that is
+// its update time, which the edit moves.
 func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 	args := append([]any{p.ID.Bytes(), p.DisplayName, p.Domains, p.LinkByEmail, p.AutoProvision}, oidcArgs(p)...)
 	args = append(args, samlArgs(p)...)
-	args = append(args, string(p.Icon), p.UpdatedAt, p.Version)
+	args = append(args, string(p.Icon), p.EnabledAt, p.UpdatedAt, p.Version)
 	_, err := s.db(ctx).Exec(ctx, `
 		UPDATE auth_providers
 		SET display_name = $2, domains = $3, link_by_email = $4, auto_provision = $5, oidc_issuer = $6,
@@ -251,7 +253,7 @@ func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 		    saml_idp_certificates = $18, saml_metadata_refreshed_at = $19, saml_sign_requests = $20,
 		    saml_name_id_format = $21, saml_email_attribute = $22, saml_name_attribute = $23,
 		    saml_groups_attribute = $24, saml_sp_certificate = $25, saml_sp_key_sealed = $26, saml_sp_next_certificate = $27,
-		    saml_sp_next_key_sealed = $28, icon = $29, updated_at = $30, version = $31
+		    saml_sp_next_key_sealed = $28, icon = $29, enabled_at = $30, updated_at = $31, version = $32
 		WHERE id = $1`, args...)
 	if err != nil {
 		return fmt.Errorf("updating an auth provider: %w", err)

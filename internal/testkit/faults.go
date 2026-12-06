@@ -66,6 +66,38 @@ func ResealSCIMTokenHash(t testing.TB, pool *pgxpool.Pool, token [16]byte, seale
 	exec(t, pool, "resealing the hash of a SCIM token", `UPDATE scim_tokens SET token_hash_sealed = $2 WHERE id = $1`, token, sealed)
 }
 
+// SeedProviderOfPreviousRelease writes an auth provider as a replica of the
+// release before providers had a preset, an icon and the time they were
+// enabled does: without those columns, before the migration that adds them or
+// while an upgrade rolls out. No API of this release leaves them out. kind is
+// oidc or saml, and at when the provider was created and last changed.
+func SeedProviderOfPreviousRelease(t testing.TB, pool *pgxpool.Pool, slug, kind string, enabled bool, at time.Time) {
+	t.Helper()
+	columns, values := `oidc_issuer, oidc_client_id, oidc_client_secret_sealed, oidc_scopes, oidc_email_claim, oidc_name_claim,
+		oidc_groups_claim, oidc_require_verified_email`,
+		`'https://idp.example.com', 'flagnetic', 'sealed', '{openid}', 'email', 'name', 'groups', true`
+	if kind == "saml" {
+		columns, values = `saml_metadata_url, saml_idp_entity_id, saml_idp_sso_url, saml_idp_certificates,
+			saml_metadata_refreshed_at, saml_sign_requests, saml_name_id_format, saml_email_attribute, saml_name_attribute,
+			saml_groups_attribute, saml_sp_certificate, saml_sp_key_sealed`,
+			`'https://idp.example.com/metadata', 'https://idp.example.com', 'https://idp.example.com/sso', '{certificate}',
+			now(), true, 'unspecified', 'email', 'name', 'groups', 'certificate', 'sealed'`
+	}
+	exec(t, pool, "seeding an auth provider of the previous release", `
+		INSERT INTO auth_providers (id, slug, kind, display_name, enabled, domains, link_by_email, auto_provision,
+			created_at, updated_at, version, `+columns+`)
+		VALUES (gen_random_uuid(), $1, $2, $1, $3, '{example.com}', false, false, $4, $4, 1, `+values+`)`, slug, kind, enabled, at)
+}
+
+// RenameProviderAsPreviousRelease edits an auth provider as a replica of the
+// release before providers had the time they were enabled does: its update
+// time moves and that time is left as it is.
+func RenameProviderAsPreviousRelease(t testing.TB, pool *pgxpool.Pool, slug, name string, at time.Time) {
+	t.Helper()
+	exec(t, pool, "renaming an auth provider as the previous release", `
+		UPDATE auth_providers SET display_name = $2, updated_at = $3, version = version + 1 WHERE slug = $1`, slug, name, at)
+}
+
 // MoveConfigurationBehindChangeRequest moves the flag configuration a change
 // request is based on without superseding the request, as a write committed
 // while the request was being applied would: no API path moves a
