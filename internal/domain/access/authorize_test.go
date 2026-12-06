@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
@@ -198,7 +199,36 @@ func TestTheSeamJudgesReachThenSessionThenScopeThenProjectThenPermission(t *test
 		"a member without the permission is short of deciding": {sessionCaller(false), approveChangeRequest,
 			holding(mobile, "change_request.propose"), "forbidden"},
 	} {
-		if got := refusal(access.Authorize(tc.caller, tc.op, tc.in)); got != tc.want {
+		if got := refusal(access.Authorize(tc.caller, tc.op, tc.in, now)); got != tc.want {
+			t.Errorf("%s: refusal = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestAnOperationNeedingARecentSignInJudgesItLast(t *testing.T) {
+	addPasskey := access.Operation{Name: "addPasskey", Requirement: "member", SessionRequired: true, RecentAuthRequired: true}
+	adminOnly := access.Operation{Name: "adminOnly", Requirement: "instance_admin", SessionRequired: true, RecentAuthRequired: true}
+	signedInAgo := func(admin bool, ago time.Duration) access.Caller {
+		c := sessionCaller(admin)
+		c.Session = &access.Session{CreatedAt: now.Add(-24 * time.Hour), AuthenticatedAt: now.Add(-ago)}
+		return c
+	}
+	// Without its session requirement an operation still admits no token.
+	open := addPasskey
+	open.SessionRequired = false
+	for name, tc := range map[string]struct {
+		caller access.Caller
+		op     access.Operation
+		want   string
+	}{
+		"signed in ten minutes ago":             {signedInAgo(false, 10*time.Minute), addPasskey, ""},
+		"signed in longer ago":                  {signedInAgo(false, 10*time.Minute+time.Second), addPasskey, "reauthentication_required"},
+		"an instance admin signed in long ago":  {signedInAgo(true, time.Hour), adminOnly, "reauthentication_required"},
+		"a member who may not do it, long ago":  {signedInAgo(false, time.Hour), adminOnly, "forbidden"},
+		"a token":                               {tokenCaller(t, true, access.AllScopes()...), addPasskey, "session_required"},
+		"a token where no session was declared": {tokenCaller(t, true, access.AllScopes()...), open, "session_required"},
+	} {
+		if got := refusal(access.Authorize(tc.caller, tc.op, nil, now)); got != tc.want {
 			t.Errorf("%s: refusal = %q, want %q", name, got, tc.want)
 		}
 	}
@@ -206,7 +236,7 @@ func TestTheSeamJudgesReachThenSessionThenScopeThenProjectThenPermission(t *test
 
 func TestARefusedPermissionIsNamed(t *testing.T) {
 	op := access.Operation{Name: "updateMember", Requirement: "instance_admin", Scope: access.ScopeInstanceAdmin}
-	e, _ := apperrors.From(access.Authorize(tokenCaller(t, false, access.ScopeInstanceAdmin), op, nil))
+	e, _ := apperrors.From(access.Authorize(tokenCaller(t, false, access.ScopeInstanceAdmin), op, nil, now))
 	if e == nil || e.Extensions["permission"] != "instance_admin" {
 		t.Errorf("refusal = %+v, want the permission instance_admin named", e)
 	}
@@ -215,7 +245,7 @@ func TestARefusedPermissionIsNamed(t *testing.T) {
 func TestACatalogPermissionIsRefusedNamingIt(t *testing.T) {
 	op := access.Operation{Name: "updateProject", Requirement: "project.update", Scope: access.ScopeProjectAdmin}
 	in := &access.ProjectAccess{Project: id.New[workspace.Project](newIDs()), Permissions: []access.Permission{"project.read"}}
-	e, _ := apperrors.From(access.Authorize(sessionCaller(false), op, in))
+	e, _ := apperrors.From(access.Authorize(sessionCaller(false), op, in, now))
 	if e == nil || e.Code != "forbidden" || e.Extensions["permission"] != "project.update" {
 		t.Errorf("refusal = %+v, want forbidden naming project.update", e)
 	}

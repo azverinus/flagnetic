@@ -44,6 +44,7 @@ type SSOStore interface {
 	RecordSignIn(ctx context.Context, member access.MemberID, at time.Time) error
 	knownSourceRecorder
 	CreateSession(ctx context.Context, s access.Session) error
+	sessionReauthenticator
 	// RevokeProviderSessions ends every session of member opened through the
 	// provider with this slug and not ended yet at at, and returns how many
 	// it ended.
@@ -234,6 +235,40 @@ func (s *SSO) OpenSession(ctx context.Context, in SSOSignIn) (secret.String, err
 	}
 	return cookie, s.record(ctx, now, governance.Request{Actor: memberActor(in.Member), ID: in.RequestID}, ssoRecord(
 		"auth.signed_in", in.Member, in.Method, in.Provider, nil))
+}
+
+// SSOReauthentication is a member proving again, through an auth provider,
+// who they are.
+type SSOReauthentication struct {
+	// Member is held locked by the unit of work.
+	Member access.Member
+	// Session is the session of theirs they proved it in.
+	Session access.SessionID
+	// Method is the protocol of the auth provider, Provider its slug.
+	Method    access.SignInMethod
+	Provider  string
+	RequestID string
+}
+
+// Reauthenticate records that the member proved who they are in their
+// session, and auth.reauthenticated with the method and the provider. A
+// provider that may not sign the member in does not vouch for them either:
+// an email whose domain is enforced to another one is refused sso_required.
+// A session that ended meanwhile is refused session_expired.
+func (s *SSO) Reauthenticate(ctx context.Context, in SSOReauthentication) error {
+	settings, err := s.store.ShareAuthSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if err = settings.ProviderRefusal(in.Member.Email, in.Provider); err != nil {
+		return err
+	}
+	now := s.clock.Now()
+	if err = reauthenticateSession(ctx, s.store, in.Member, in.Session, settings, now); err != nil {
+		return err
+	}
+	return s.record(ctx, now, governance.Request{Actor: memberActor(in.Member), ID: in.RequestID}, ssoRecord(
+		"auth.reauthenticated", in.Member, in.Method, in.Provider, nil))
 }
 
 // LockInstanceAdmins serializes, until the unit of work ends, every change

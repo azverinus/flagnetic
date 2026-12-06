@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"io"
 	"time"
 
@@ -28,7 +29,28 @@ const (
 	// IntentLink links the subject to the member signed in, in the session
 	// that started the attempt.
 	IntentLink Intent = "link"
+	// IntentReauthenticate has the member signed in prove again who they are,
+	// in the session that started the attempt.
+	IntentReauthenticate Intent = "reauthenticate"
 )
+
+// googleIssuer is the issuer of Google's OpenID Connect provider.
+const googleIssuer = "https://accounts.google.com"
+
+// FreshSignInPrompt returns the prompt that asks the OIDC provider with this
+// issuer to authenticate a person anew rather than answer from the session
+// they hold there. Google documents no login prompt: it is asked to have the
+// person choose their account, the most it offers.
+func FreshSignInPrompt(issuer string) string {
+	if issuer == googleIssuer {
+		return "select_account"
+	}
+	return "login"
+}
+
+// ErrStaleAuthentication refuses a re-authentication the provider answered
+// from a sign-in made before it was asked.
+var ErrStaleAuthentication = errors.New("identity: the provider authenticated the person before it was asked to")
 
 // Session is the identity context's view of a session of the access context.
 type Session struct{}
@@ -63,6 +85,10 @@ type VerifiedClaims struct {
 	// (Groups is then nil), so the person's earlier groups stand.
 	Groups    []string
 	HasGroups bool
+	// AuthenticatedAt is when the provider says it authenticated the person,
+	// nil when it does not say. The answer is judged by it when it is taken,
+	// so it is not kept on the attempt.
+	AuthenticatedAt *time.Time
 }
 
 // Attempt is one sign-in, from the moment a browser starts it to the moment
@@ -86,8 +112,8 @@ type Attempt struct {
 	RequestID string
 	// CookieHash binds the attempt to the browser that started it.
 	CookieHash SecretHash
-	// Member and Session bind a link attempt to the member who started it and
-	// the session they started it in; zero for a login.
+	// Member and Session bind a link or a re-authentication to the member who
+	// started it and the session they started it in; zero for a login.
 	Member  MemberID
 	Session SessionID
 	// ReturnTo is where the browser lands after signing in, already validated.
@@ -104,6 +130,17 @@ type Attempt struct {
 
 // Live reports whether the attempt may still be answered or completed at now.
 func (a Attempt) Live(now time.Time) bool { return now.Before(a.ExpiresAt) }
+
+// CheckAuthentication returns ErrStaleAuthentication when a re-authentication
+// is answered by a sign-in at the provider older than the attempt, less the
+// clock skew: the person was not asked again, so whoever sits at an unlocked
+// browser would pass. A provider that does not say when is taken at its word.
+func (a Attempt) CheckAuthentication(c VerifiedClaims) error {
+	if a.Intent != IntentReauthenticate || c.AuthenticatedAt == nil || !c.AuthenticatedAt.Before(a.CreatedAt.Add(-ClockSkew)) {
+		return nil
+	}
+	return ErrStaleAuthentication
+}
 
 // Secrets are the random values a sign-in start draws; the values go to the
 // browser and the identity provider, the attempt keeps hashes and what the
@@ -149,8 +186,9 @@ func NewSAMLLoginAttempt(attemptID AttemptID, provider ProviderID, returnTo, req
 	return a
 }
 
-// DefaultLinkReturnTo is where the browser lands after linking when the member
-// named no page of this site: their settings, where the identities are.
+// DefaultLinkReturnTo is where the browser lands after linking or
+// re-authenticating when the member named no page of this site: their
+// settings, where the identities are.
 const DefaultLinkReturnTo = "/settings"
 
 // NewLinkAttempt returns the attempt a browser starts to link the subject of
@@ -160,11 +198,26 @@ const DefaultLinkReturnTo = "/settings"
 func NewLinkAttempt(attemptID AttemptID, provider ProviderID, member MemberID, session SessionID, returnTo, requestID string,
 	s Secrets, now time.Time,
 ) Attempt {
+	return newBoundAttempt(IntentLink, attemptID, provider, member, session, returnTo, requestID, s, now)
+}
+
+// NewReauthenticationAttempt returns the attempt a browser starts for member,
+// signed in in session, to prove through provider at now who they are. It
+// returns, and takes requestID, as a link does.
+func NewReauthenticationAttempt(attemptID AttemptID, provider ProviderID, member MemberID, session SessionID, returnTo, requestID string,
+	s Secrets, now time.Time,
+) Attempt {
+	return newBoundAttempt(IntentReauthenticate, attemptID, provider, member, session, returnTo, requestID, s, now)
+}
+
+func newBoundAttempt(intent Intent, attemptID AttemptID, provider ProviderID, member MemberID, session SessionID, returnTo, requestID string,
+	s Secrets, now time.Time,
+) Attempt {
 	if returnTo == "" || ValidReturnTo(returnTo) == "/" && returnTo != "/" {
 		returnTo = DefaultLinkReturnTo
 	}
 	a := NewLoginAttempt(attemptID, provider, returnTo, s, now)
-	a.Intent, a.Member, a.Session = IntentLink, member, session
+	a.Intent, a.Member, a.Session = intent, member, session
 	if requestID != "" {
 		a.Nonce, a.CodeVerifier, a.RequestID = "", "", requestID
 	}

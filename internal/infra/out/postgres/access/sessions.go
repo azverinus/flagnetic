@@ -26,16 +26,19 @@ func (s *Store) CreateSession(ctx context.Context, sess access.Session) error {
 		provider = &sess.Provider
 	}
 	_, err := s.db(ctx).Exec(ctx, `
-		INSERT INTO sessions (id, secret_hash, member_id, method, provider, client_ip, user_agent, created_at, last_seen_at, expires_at, revoked_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		INSERT INTO sessions (id, secret_hash, member_id, method, provider, client_ip, user_agent, created_at, last_seen_at, expires_at, revoked_at, authenticated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		sess.ID.Bytes(), sess.Hash[:], sess.Member.Bytes(), string(sess.Method), provider, ip, sess.UserAgent,
-		sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt, sess.RevokedAt)
+		sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt, sess.RevokedAt, sess.AuthenticatedAt)
 	return err
 }
 
 // sessionColumns are the columns scanSession reads, prefixed by the
-// sessions table's alias s.
-const sessionColumns = `s.id, s.secret_hash, s.member_id, s.method, s.provider, s.client_ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at`
+// sessions table's alias s. A replica of the previous minor, still serving
+// during a rolling upgrade, opens sessions without authenticated_at: such a
+// session was authenticated when it was opened.
+const sessionColumns = `s.id, s.secret_hash, s.member_id, s.method, s.provider, s.client_ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at,
+	COALESCE(s.authenticated_at, s.created_at)`
 
 // scanSession returns a scan target of sessionColumns and the session it
 // fills.
@@ -50,6 +53,7 @@ func scanSession() ([]any, func() access.Session) {
 	)
 	dest := []any{
 		&sessionID, &secret, &member, &method, &provider, &ip, &sess.UserAgent, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt, &sess.RevokedAt,
+		&sess.AuthenticatedAt,
 	}
 	fill := func() access.Session {
 		sess.ID, sess.Hash, sess.Method = id.FromBytes[access.Session](sessionID), access.SessionHash(secret), access.SignInMethod(method)
@@ -146,6 +150,15 @@ func (s *Store) RevokeSessions(ctx context.Context, sessions []access.SessionID,
 // recorded already.
 func (s *Store) TouchSession(ctx context.Context, session access.SessionID, at time.Time) error {
 	_, err := s.db(ctx).Exec(ctx, `UPDATE sessions SET last_seen_at = $2 WHERE id = $1 AND last_seen_at < $2`, session.Bytes(), at)
+	return err
+}
+
+// ReauthenticateSession records that session's member proved who they are
+// at, unless a later proof is recorded already or the session ended.
+func (s *Store) ReauthenticateSession(ctx context.Context, session access.SessionID, at time.Time) error {
+	_, err := s.db(ctx).Exec(ctx, `
+		UPDATE sessions SET authenticated_at = $2
+		WHERE id = $1 AND revoked_at IS NULL AND COALESCE(authenticated_at, created_at) < $2`, session.Bytes(), at)
 	return err
 }
 

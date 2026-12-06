@@ -55,6 +55,8 @@ type ForgingIDP struct {
 	claims   map[string]any
 	userInfo map[string]any
 	deny     string
+	// authorized is the query of the last authorization asked for.
+	authorized url.Values
 }
 
 type forgedCode struct {
@@ -132,6 +134,14 @@ func (f *ForgingIDP) NextUserInfo(claims map[string]any) {
 	f.userInfo = claims
 }
 
+// Authorized returns the query the last browser was sent to the authorization
+// endpoint with.
+func (f *ForgingIDP) Authorized() url.Values {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.authorized
+}
+
 // DenyNext makes the next authorization end with the error code.
 func (f *ForgingIDP) DenyNext(code string) {
 	f.mu.Lock()
@@ -186,7 +196,7 @@ func (f *ForgingIDP) authorize(w http.ResponseWriter, r *http.Request) {
 	out.Set("state", q.Get("state"))
 	f.mu.Lock()
 	deny := f.deny
-	f.deny = ""
+	f.deny, f.authorized = "", q
 	f.mu.Unlock()
 	if deny != "" {
 		out.Set("error", deny)

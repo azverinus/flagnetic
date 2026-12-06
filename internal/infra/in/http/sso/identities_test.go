@@ -75,7 +75,7 @@ func identityAt(t *testing.T, m management.MemberAuthMethods, slug string) manag
 func wantSettings(t *testing.T, v testkit.Visit, errCode string) {
 	t.Helper()
 	if v.URL.Path != "/settings" || v.Query("error") != errCode {
-		t.Errorf("the link ended at %s, want /settings with error=%q", v.URL, errCode)
+		t.Errorf("the visit ended at %s, want /settings with error=%q", v.URL, errCode)
 	}
 }
 

@@ -7586,6 +7586,10 @@ msgstr "Raised <0/>. Acknowledging hides it until it clears."
 msgid "Range"
 msgstr "Range"
 
+#: src/lib/audit.ts
+msgid "Re-authenticated"
+msgstr "Re-authenticated"
+
 #: src/components/webhook-list.tsx
 msgid "Re-enable"
 msgstr "Re-enable"
@@ -10824,6 +10828,10 @@ msgstr "This is the project's last environment. A project always keeps one to se
 #: src/lib/problem-messages.ts
 msgid "This key is reserved."
 msgstr "This key is reserved."
+
+#: src/lib/problem-messages.ts
+msgid "This needs a recent sign-in. Sign out and sign in again, then repeat it."
+msgstr "This needs a recent sign-in. Sign out and sign in again, then repeat it."
 
 #: src/lib/conditions.ts
 #: src/lib/flag-detail.ts

@@ -133,6 +133,7 @@ func serviceProviderWith(cfg appidentity.SAMLConfig, certificatePEM string, spKe
 		AudienceURI:                 cfg.EntityID,
 		AssertionConsumerServiceURL: cfg.ACSURL,
 		SignAuthnRequests:           cfg.SignRequests,
+		ForceAuthn:                  cfg.ForceAuthn,
 		SignAuthnRequestsAlgorithm:  dsig.RSASHA256SignatureMethod,
 		NameIdFormat:                nameIDFormatURNs[cfg.NameIDFormat],
 		IDPCertificateStore:         &dsig.MemoryX509CertificateStore{Roots: roots},

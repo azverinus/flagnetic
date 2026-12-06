@@ -206,7 +206,7 @@ func (c *changeStream) stillReads() bool {
 		return false
 	}
 	return access.Authorize(caller, streamOperation,
-		&access.ProjectAccess{Project: in.project.ID, Permissions: in.permissions}) == nil
+		&access.ProjectAccess{Project: in.project.ID, Permissions: in.permissions}, c.a.opts.clock().Now()) == nil
 }
 
 // refused reports whether err is a refusal of the credential, which the

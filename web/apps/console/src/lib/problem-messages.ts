@@ -280,6 +280,8 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       );
     case "recent_sign_in_required":
       return i18n._(msg`Sign out and sign in again, then link the provider.`);
+    case "reauthentication_required":
+      return i18n._(msg`This needs a recent sign-in. Sign out and sign in again, then repeat it.`);
     case "sso_sourced":
       return i18n._(
         msg`An auth provider's group mapping made this, so only the provider takes it away. An instance admin changes its group mappings on the provider's page.`,
@@ -509,7 +511,7 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
         : i18n._(msg`The value is out of range.`);
     }
     case "invalid_credentials":
-      // Only a password change names a field with it: the current password.
+      // Changing the password and re-authenticating name a field with it: the current password.
       return i18n._(msg`That is not your current password.`);
     case "unknown_member":
       return i18n._(msg`Choose one of the offered members.`);

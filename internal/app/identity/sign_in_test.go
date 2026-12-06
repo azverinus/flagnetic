@@ -100,6 +100,26 @@ func TestASignInCannotStartWhereTheInstanceHasNoPublicURLOrTheProviderCannotBeRe
 	}
 }
 
+// unreadableSessions are sessions that cannot be read, as while the database
+// is away.
+type unreadableSessions struct{ err error }
+
+func (u unreadableSessions) SessionOf(context.Context, string) (identity.MemberID, identity.SessionID, bool, error) {
+	return identity.MemberID{}, identity.SessionID{}, false, u.err
+}
+
+func TestAReauthenticationWhoseSessionCannotBeReadIsNotTakenForASignedOutOne(t *testing.T) {
+	s := newSignIn(t, publicBase)
+	away := errors.New("the database is away")
+	s.deps.Sessions = unreadableSessions{err: away}
+	_, err := appidentity.NewStartSignIn(s.deps).Handle(t.Context(), appidentity.StartCommand{
+		Slug: s.provider.Slug, Intent: identity.IntentReauthenticate, SessionCookie: "cookie",
+	})
+	if !errors.Is(err, away) || failureOf(err) != "" {
+		t.Errorf("starting = %v, want the cause itself, not a refusal", err)
+	}
+}
+
 // started starts a sign-in and returns the state the provider is sent and the
 // cookie the browser holds.
 func started(t *testing.T, s signInSetup) (state, cookie string) {

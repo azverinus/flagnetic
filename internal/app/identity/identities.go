@@ -59,7 +59,7 @@ func (h *StartLink) Handle(ctx context.Context, cmd StartLinkCommand) (Started, 
 	if h.d.now().Sub(cmd.SessionOpenedAt) > recentSignIn {
 		return Started{}, errRecentSignInRequired
 	}
-	started, err := h.start.start(ctx, cmd.Slug, cmd.ReturnTo, &linkBinding{member: cmd.Member, session: cmd.Session})
+	started, err := h.start.start(ctx, cmd.Slug, cmd.ReturnTo, &binding{intent: identity.IntentLink, member: cmd.Member, session: cmd.Session})
 	var failure *SignInFailure
 	if errors.As(err, &failure) {
 		return Started{}, errProviderUnusable.WithCause(err)

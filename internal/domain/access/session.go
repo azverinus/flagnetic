@@ -71,6 +71,9 @@ type Session struct {
 	UserAgent  string
 	CreatedAt  time.Time
 	LastSeenAt time.Time
+	// AuthenticatedAt is when the member last proved who they are in this
+	// session: when it opened, or when they re-authenticated since.
+	AuthenticatedAt time.Time
 	// ExpiresAt is when the absolute timeout in force at sign-in ends the
 	// session; a lower timeout set later ends it sooner.
 	ExpiresAt time.Time
@@ -106,7 +109,7 @@ func NewSession(sessionID SessionID, in NewSessionInput, random io.Reader, key [
 	s := Session{
 		ID: sessionID, Hash: sha256.Sum256(raw), Member: in.Member, Method: in.Method, Provider: in.Provider,
 		ClientIP: in.ClientIP, UserAgent: ua, CreatedAt: in.Now, LastSeenAt: in.Now,
-		ExpiresAt: in.Now.Add(in.Timeouts.Absolute),
+		AuthenticatedAt: in.Now, ExpiresAt: in.Now.Add(in.Timeouts.Absolute),
 	}
 	return s, secret.New(base64.RawURLEncoding.EncodeToString(raw) + "." + base64.RawURLEncoding.EncodeToString(tag(raw, key)))
 }
@@ -195,6 +198,23 @@ func (c SessionCutoffs) Ended(s Session) bool {
 	return s.RevokedAt != nil || !s.LastSeenAt.After(c.LastSeenBy) || !s.CreatedAt.After(c.CreatedBy) ||
 		!s.ExpiresAt.After(c.ExpiresBy)
 }
+
+// RecentAuthentication is how long after a member proved who they are an
+// operation that needs a recent sign-in takes their session's word for it:
+// long enough to finish what they signed in for, short enough that a session
+// taken over later cannot add a way in that outlives it.
+const RecentAuthentication = 10 * time.Minute
+
+// RecentlyAuthenticated reports whether the member proved who they are in
+// this session within RecentAuthentication of now.
+func (s Session) RecentlyAuthenticated(now time.Time) bool {
+	return !now.After(s.AuthenticatedAt.Add(RecentAuthentication))
+}
+
+// ErrReauthenticationRequired refuses an operation that needs a recent
+// sign-in to a session whose member last proved who they are too long ago.
+var ErrReauthenticationRequired = apperrors.Forbidden("reauthentication_required",
+	"this operation needs a member who proved who they are in the last 10 minutes: re-authenticate and try again")
 
 // NeedsTouch reports whether a request at now should write the session's
 // last request time: at most once a minute.

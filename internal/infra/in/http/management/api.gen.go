@@ -4211,6 +4211,12 @@ type ProposedSegmentDefinition struct {
 	Private    bool        `json:"private"`
 }
 
+// Reauthentication The proof a signed-in member gives again of who they are.
+type Reauthentication struct {
+	// Password The caller's current password.
+	Password string `json:"password"`
+}
+
 // Reference defines model for Reference.
 type Reference struct {
 	// Environment The key of the environment it is named in; null when it is named in every environment.
@@ -4679,6 +4685,9 @@ type Serve struct {
 
 // Session One device a member is signed in on.
 type Session struct {
+	// AuthenticatedAt When the member last proved who they are in this session, by signing in or by re-authenticating since.
+	AuthenticatedAt time.Time `json:"authenticated_at"`
+
 	// ClientIp The address the session opened from.
 	ClientIp  *string   `json:"client_ip"`
 	CreatedAt time.Time `json:"created_at"`
@@ -7008,6 +7017,9 @@ type LinkMyIdentityJSONRequestBody = IdentityLinkStart
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = PasswordChange
 
+// ReauthenticateJSONRequestBody defines body for Reauthenticate for application/json ContentType.
+type ReauthenticateJSONRequestBody = Reauthentication
+
 // CreateMyTokenJSONRequestBody defines body for CreateMyToken for application/json ContentType.
 type CreateMyTokenJSONRequestBody = ApiTokenCreate
 
@@ -9188,6 +9200,54 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReauthenticateWithBody Prove again who you are
+	//
+	// Checks the caller's password and records that they proved who they
+	// are now: the session's `authenticated_at` moves, and for 10 minutes
+	// the operations that need a recent sign-in (refused 403
+	// `reauthentication_required` otherwise) accept it. No new session
+	// opens. The password is checked as at sign-in: a wrong one, or any
+	// from a caller who holds none, is refused 422 `invalid_credentials`
+	// with a violation at `/password` (not 401: the caller is signed in and
+	// stays so) and counts as a failure of the caller's email and address
+	// like a wrong sign-in, so it may lock them (`locked`). Where a
+	// password does not sign the caller in, it does not re-authenticate
+	// them either: 403 `local_login_disabled` while local login is
+	// disabled, and 403 `sso_required`, naming the provider, for an email in
+	// an enforced domain. A caller who holds an identity may re-authenticate
+	// through its auth provider instead, by sending the browser to
+	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+	// `auth.reauthenticated`. Only a session may do this.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+	ReauthenticateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// Reauthenticate Prove again who you are
+	//
+	// Checks the caller's password and records that they proved who they
+	// are now: the session's `authenticated_at` moves, and for 10 minutes
+	// the operations that need a recent sign-in (refused 403
+	// `reauthentication_required` otherwise) accept it. No new session
+	// opens. The password is checked as at sign-in: a wrong one, or any
+	// from a caller who holds none, is refused 422 `invalid_credentials`
+	// with a violation at `/password` (not 401: the caller is signed in and
+	// stays so) and counts as a failure of the caller's email and address
+	// like a wrong sign-in, so it may lock them (`locked`). Where a
+	// password does not sign the caller in, it does not re-authenticate
+	// them either: 403 `local_login_disabled` while local login is
+	// disabled, and 403 `sso_required`, naming the provider, for an email in
+	// an enforced domain. A caller who holds an identity may re-authenticate
+	// through its auth provider instead, by sending the browser to
+	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+	// `auth.reauthenticated`. Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+	Reauthenticate(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevokeMySessions Sign out every other device
 	//
@@ -14067,6 +14127,74 @@ func (c *Client) ChangeMyPasswordWithBody(ctx context.Context, contentType strin
 // Corresponds with POST /me/password (the `ChangeMyPassword` operationId).
 func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeMyPasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReauthenticateWithBody Prove again who you are
+//
+// Checks the caller's password and records that they proved who they
+// are now: the session's `authenticated_at` moves, and for 10 minutes
+// the operations that need a recent sign-in (refused 403
+// `reauthentication_required` otherwise) accept it. No new session
+// opens. The password is checked as at sign-in: a wrong one, or any
+// from a caller who holds none, is refused 422 `invalid_credentials`
+// with a violation at `/password` (not 401: the caller is signed in and
+// stays so) and counts as a failure of the caller's email and address
+// like a wrong sign-in, so it may lock them (`locked`). Where a
+// password does not sign the caller in, it does not re-authenticate
+// them either: 403 `local_login_disabled` while local login is
+// disabled, and 403 `sso_required`, naming the provider, for an email in
+// an enforced domain. A caller who holds an identity may re-authenticate
+// through its auth provider instead, by sending the browser to
+// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+// `auth.reauthenticated`. Only a session may do this.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReauthenticateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// Reauthenticate Prove again who you are
+//
+// Checks the caller's password and records that they proved who they
+// are now: the session's `authenticated_at` moves, and for 10 minutes
+// the operations that need a recent sign-in (refused 403
+// `reauthentication_required` otherwise) accept it. No new session
+// opens. The password is checked as at sign-in: a wrong one, or any
+// from a caller who holds none, is refused 422 `invalid_credentials`
+// with a violation at `/password` (not 401: the caller is signed in and
+// stays so) and counts as a failure of the caller's email and address
+// like a wrong sign-in, so it may lock them (`locked`). Where a
+// password does not sign the caller in, it does not re-authenticate
+// them either: 403 `local_login_disabled` while local login is
+// disabled, and 403 `sso_required`, naming the provider, for an email in
+// an enforced domain. A caller who holds an identity may re-authenticate
+// through its auth provider instead, by sending the browser to
+// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+// `auth.reauthenticated`. Only a session may do this.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+func (c *Client) Reauthenticate(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReauthenticateRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21507,6 +21635,46 @@ func NewChangeMyPasswordRequestWithBody(server string, contentType string, body 
 	}
 
 	operationPath := fmt.Sprintf("/me/password")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReauthenticateRequest calls the generic Reauthenticate builder with application/json body
+func NewReauthenticateRequest(server string, body ReauthenticateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReauthenticateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReauthenticateRequestWithBody constructs an http.Request for the Reauthenticate method, with any body, and a specified content type
+func NewReauthenticateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/reauthenticate")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -31801,6 +31969,54 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
 
+	// ReauthenticateWithBodyWithResponse Prove again who you are
+	//
+	// Checks the caller's password and records that they proved who they
+	// are now: the session's `authenticated_at` moves, and for 10 minutes
+	// the operations that need a recent sign-in (refused 403
+	// `reauthentication_required` otherwise) accept it. No new session
+	// opens. The password is checked as at sign-in: a wrong one, or any
+	// from a caller who holds none, is refused 422 `invalid_credentials`
+	// with a violation at `/password` (not 401: the caller is signed in and
+	// stays so) and counts as a failure of the caller's email and address
+	// like a wrong sign-in, so it may lock them (`locked`). Where a
+	// password does not sign the caller in, it does not re-authenticate
+	// them either: 403 `local_login_disabled` while local login is
+	// disabled, and 403 `sso_required`, naming the provider, for an email in
+	// an enforced domain. A caller who holds an identity may re-authenticate
+	// through its auth provider instead, by sending the browser to
+	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+	// `auth.reauthenticated`. Only a session may do this.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+	ReauthenticateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReauthenticateResponse, error)
+
+	// ReauthenticateWithResponse Prove again who you are
+	//
+	// Checks the caller's password and records that they proved who they
+	// are now: the session's `authenticated_at` moves, and for 10 minutes
+	// the operations that need a recent sign-in (refused 403
+	// `reauthentication_required` otherwise) accept it. No new session
+	// opens. The password is checked as at sign-in: a wrong one, or any
+	// from a caller who holds none, is refused 422 `invalid_credentials`
+	// with a violation at `/password` (not 401: the caller is signed in and
+	// stays so) and counts as a failure of the caller's email and address
+	// like a wrong sign-in, so it may lock them (`locked`). Where a
+	// password does not sign the caller in, it does not re-authenticate
+	// them either: 403 `local_login_disabled` while local login is
+	// disabled, and 403 `sso_required`, naming the provider, for an email in
+	// an enforced domain. A caller who holds an identity may re-authenticate
+	// through its auth provider instead, by sending the browser to
+	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+	// `auth.reauthenticated`. Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+	ReauthenticateWithResponse(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*ReauthenticateResponse, error)
+
 	// RevokeMySessionsWithResponse Sign out every other device
 	//
 	// Revokes every live session of the caller but the one this request is
@@ -38553,6 +38769,110 @@ func (r ChangeMyPasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeMyPasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReauthenticateResponse401Headers the declared response headers of an HTTP 401 response for Reauthenticate
+type ReauthenticateResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReauthenticateResponse429Headers the declared response headers of an HTTP 429 response for Reauthenticate
+type ReauthenticateResponse429Headers struct {
+	RetryAfter *int
+}
+
+// ReauthenticateResponse503Headers the declared response headers of an HTTP 503 response for Reauthenticate
+type ReauthenticateResponse503Headers struct {
+	RetryAfter *int
+}
+
+type ReauthenticateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyAttempts
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Busy
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReauthenticateResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReauthenticateResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReauthenticateResponse503Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON429() *TooManyAttempts {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReauthenticateResponse) GetApplicationproblemJSON503() *Busy {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReauthenticateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReauthenticateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReauthenticateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReauthenticateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53813,6 +54133,66 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 	return ParseChangeMyPasswordResponse(rsp)
 }
 
+// ReauthenticateWithBodyWithResponse Prove again who you are
+//
+// Checks the caller's password and records that they proved who they
+// are now: the session's `authenticated_at` moves, and for 10 minutes
+// the operations that need a recent sign-in (refused 403
+// `reauthentication_required` otherwise) accept it. No new session
+// opens. The password is checked as at sign-in: a wrong one, or any
+// from a caller who holds none, is refused 422 `invalid_credentials`
+// with a violation at `/password` (not 401: the caller is signed in and
+// stays so) and counts as a failure of the caller's email and address
+// like a wrong sign-in, so it may lock them (`locked`). Where a
+// password does not sign the caller in, it does not re-authenticate
+// them either: 403 `local_login_disabled` while local login is
+// disabled, and 403 `sso_required`, naming the provider, for an email in
+// an enforced domain. A caller who holds an identity may re-authenticate
+// through its auth provider instead, by sending the browser to
+// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+// `auth.reauthenticated`. Only a session may do this.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+func (c *ClientWithResponses) ReauthenticateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReauthenticateResponse, error) {
+	rsp, err := c.ReauthenticateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReauthenticateResponse(rsp)
+}
+
+// ReauthenticateWithResponse Prove again who you are
+//
+// Checks the caller's password and records that they proved who they
+// are now: the session's `authenticated_at` moves, and for 10 minutes
+// the operations that need a recent sign-in (refused 403
+// `reauthentication_required` otherwise) accept it. No new session
+// opens. The password is checked as at sign-in: a wrong one, or any
+// from a caller who holds none, is refused 422 `invalid_credentials`
+// with a violation at `/password` (not 401: the caller is signed in and
+// stays so) and counts as a failure of the caller's email and address
+// like a wrong sign-in, so it may lock them (`locked`). Where a
+// password does not sign the caller in, it does not re-authenticate
+// them either: 403 `local_login_disabled` while local login is
+// disabled, and 403 `sso_required`, naming the provider, for an email in
+// an enforced domain. A caller who holds an identity may re-authenticate
+// through its auth provider instead, by sending the browser to
+// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+// `auth.reauthenticated`. Only a session may do this.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/reauthenticate (the `Reauthenticate` operationId).
+func (c *ClientWithResponses) ReauthenticateWithResponse(ctx context.Context, body ReauthenticateJSONRequestBody, reqEditors ...RequestEditorFn) (*ReauthenticateResponse, error) {
+	rsp, err := c.Reauthenticate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReauthenticateResponse(rsp)
+}
+
 // RevokeMySessionsWithResponse Sign out every other device
 //
 // Revokes every live session of the caller but the one this request is
@@ -61646,6 +62026,110 @@ func ParseChangeMyPasswordResponse(rsp *http.Response) (*ChangeMyPasswordRespons
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers ChangeMyPasswordResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReauthenticateResponse parses an HTTP response from a ReauthenticateWithResponse call
+func ParseReauthenticateResponse(rsp *http.Response) (*ReauthenticateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReauthenticateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyAttempts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Busy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ReauthenticateResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReauthenticateResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReauthenticateResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
@@ -74528,6 +75012,9 @@ type ServerInterface interface {
 	// ChangeMyPassword Change your password
 	// (POST /me/password)
 	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
+	// Reauthenticate Prove again who you are
+	// (POST /me/reauthenticate)
+	Reauthenticate(w http.ResponseWriter, r *http.Request)
 	// RevokeMySessions Sign out every other device
 	// (DELETE /me/sessions)
 	RevokeMySessions(w http.ResponseWriter, r *http.Request, params RevokeMySessionsParams)
@@ -76255,6 +76742,20 @@ func (siw *ServerInterfaceWrapper) ChangeMyPassword(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeMyPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Reauthenticate operation middleware
+func (siw *ServerInterfaceWrapper) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Reauthenticate(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -83991,6 +84492,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me", wrapper.UpdateMe)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/password", wrapper.RemoveMyPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/password", wrapper.ChangeMyPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/reauthenticate", wrapper.Reauthenticate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/identities", wrapper.ListMyIdentities)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/identities/{provider}/link", wrapper.LinkMyIdentity)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/identities/{identity}", wrapper.UnlinkMyIdentity)
@@ -87912,6 +88414,143 @@ type ChangeMyPassword503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangeMyPassword503ApplicationProblemPlusJSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReauthenticateRequestObject struct {
+	Body *ReauthenticateJSONRequestBody
+}
+
+type ReauthenticateResponseObject interface {
+	VisitReauthenticateResponse(w http.ResponseWriter) error
+}
+
+type Reauthenticate204Response struct {
+}
+
+func (response Reauthenticate204Response) VisitReauthenticateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type Reauthenticate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate400ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate401ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate403ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate413ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate422ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate429ApplicationProblemPlusJSONResponse struct {
+	TooManyAttemptsApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate429ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate503ApplicationProblemPlusJSONResponse struct {
+	BusyApplicationProblemPlusJSONResponse
+}
+
+func (response Reauthenticate503ApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -105649,6 +106288,9 @@ type StrictServerInterface interface {
 	// ChangeMyPassword Change your password
 	// (POST /me/password)
 	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
+	// Reauthenticate Prove again who you are
+	// (POST /me/reauthenticate)
+	Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error)
 	// RevokeMySessions Sign out every other device
 	// (DELETE /me/sessions)
 	RevokeMySessions(ctx context.Context, request RevokeMySessionsRequestObject) (RevokeMySessionsResponseObject, error)
@@ -107264,6 +107906,37 @@ func (sh *strictHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeMyPasswordResponseObject); ok {
 		if err := validResponse.VisitChangeMyPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Reauthenticate operation middleware
+func (sh *strictHandler) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+	var request ReauthenticateRequestObject
+
+	var body ReauthenticateJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Reauthenticate(ctx, request.(ReauthenticateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Reauthenticate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReauthenticateResponseObject); ok {
+		if err := validResponse.VisitReauthenticateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

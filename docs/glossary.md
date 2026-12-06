@@ -86,8 +86,12 @@ The credential an identity provider presents to `/scim/v2` to provision and depr
 _Avoid_: SCIM secret, provisioning key
 
 **Session**:
-A member's sign-in to the UI, held server-side and referred to by an httpOnly cookie. Every browser sign-in, whatever the method, ends in one; it ends at sign-out, revocation or timeout.
+A member's sign-in to the UI, held server-side and referred to by an httpOnly cookie. Every browser sign-in, whatever the method, ends in one; it ends at sign-out, revocation or timeout. It remembers when the member last proved who they are.
 _Avoid_: JWT, auth cookie, session token
+
+**Re-authentication**:
+A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with the password or through an auth provider, and opens no new session.
+_Avoid_: step-up, sudo mode, elevation
 
 **Auth provider**:
 One configured identity provider a member can sign in through, an OIDC or SAML integration, vouching for the email domains it names. Its slug names it in its own redirect, ACS and metadata addresses, and its name and icon mark its "sign in with" button. It may start as a draft, disabled and lacking part of its configuration, and is enabled only once nothing is missing. It owns its identities, its group mappings, its SCIM tokens and the members and grants they make.
@@ -122,7 +126,7 @@ The link between a member and a subject at an auth provider, created the first t
 _Avoid_: external account, federated identity, SSO identity
 
 **Sign-in attempt**:
-One browser's trip through an auth provider, from the start of a sign-in to its completion, kept for ten minutes and used once. The provider's answer is verified and its claims stored on the attempt, and nothing about any member changes until the browser that started the attempt completes it.
+One browser's trip through an auth provider, from the start of a sign-in to its completion, kept for ten minutes and used once. The provider's answer is verified and its claims stored on the attempt, and nothing about any member changes until the browser that started the attempt completes it. An attempt may also link an identity or re-authenticate the member.
 _Avoid_: SSO session, login flow, handshake
 
 **Auth method**:

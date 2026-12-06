@@ -1,8 +1,8 @@
 // Package sso is the browser edge of single sign-on: the addresses a browser
 // is sent through to sign in at an auth provider, outside the management
 // API because every step is a navigation, not a call. A failure never
-// answers a JSON body to a navigation: it redirects to the sign-in page with
-// a code.
+// answers a JSON body to a navigation: it redirects with a code, to the
+// sign-in page or, for a member already signed in, to their settings.
 package sso
 
 import (
@@ -53,7 +53,7 @@ type Options struct {
 	// cookie's value.
 	SessionCookie func(value string, secure bool) string
 	// SessionCookieName returns the name of the session cookie, which a link
-	// completes in; secure says whether cookies set to the request are Secure.
+	// and a re-authentication are bound to; secure says whether cookies set to the request are Secure.
 	SessionCookieName func(secure bool) string
 	// Metrics counts sign-ins; nil counts none.
 	Metrics *Metrics
@@ -76,6 +76,9 @@ type edge struct {
 //	POST /sso/{provider}/acs               takes a SAML provider's answer
 //	GET /sso/{provider}/metadata           serves the instance's SAML metadata
 //	GET /sso/complete/{attempt}            completes the sign-in in the browser that started it
+//
+// With intent=reauthenticate, start has the member signed in prove again who
+// they are instead of signing in.
 func Mount(s *flaghttp.Server, h Handlers, o Options) {
 	e := &edge{Server: s, h: h, o: o, starts: newStartThrottle(o.Clock)}
 	// One pattern serves them all: /sso/{provider}/start and
@@ -135,17 +138,29 @@ func AttemptCookie(value string, lifetime time.Duration, secure bool) string {
 	return c.String()
 }
 
+// sessionCookie returns the value of the session cookie r carries, "" for
+// none; secure says whether cookies set to r are Secure.
+func (e *edge) sessionCookie(r *http.Request, secure bool) string {
+	c, err := r.Cookie(e.o.SessionCookieName(secure))
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
 func (e *edge) start(w http.ResponseWriter, r *http.Request, slug string) {
 	if err := e.starts.allow(clientIP(r)); err != nil {
 		e.WriteError(w, r, err)
 		return
 	}
-	res, err := e.h.Start.Handle(r.Context(), appidentity.StartCommand{Slug: slug, ReturnTo: r.URL.Query().Get("return_to")})
+	secure, q := e.secure(r), r.URL.Query()
+	res, err := e.h.Start.Handle(r.Context(), appidentity.StartCommand{
+		Slug: slug, ReturnTo: q.Get("return_to"), Intent: identity.Intent(q.Get("intent")), SessionCookie: e.sessionCookie(r, secure),
+	})
 	if err != nil {
 		e.refuse(w, r, err)
 		return
 	}
-	secure := e.secure(r)
 	w.Header().Add("Set-Cookie", AttemptCookie(res.Cookie.Reveal(), res.Lifetime, secure))
 	http.Redirect(w, r, res.RedirectURL, http.StatusFound)
 }
@@ -204,25 +219,23 @@ func (e *edge) complete(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // clears the cookie, with the attributes it was set with
 		Name: name, Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
 	})
-	var session string
-	if c, err := r.Cookie(e.o.SessionCookieName(secure)); err == nil {
-		session = c.Value
-	}
 	res, err := e.h.Complete.Handle(r.Context(), appidentity.CompleteCommand{
-		Token: token, Cookie: cookie, SessionCookie: session, ClientIP: clientIP(r), UserAgent: r.UserAgent(),
+		Token: token, Cookie: cookie, SessionCookie: e.sessionCookie(r, secure), ClientIP: clientIP(r), UserAgent: r.UserAgent(),
 		RequestID: flaghttp.RequestIDOf(r.Context()),
 	})
 	if err != nil {
 		e.refuse(w, r, err)
 		return
 	}
-	if res.Linked {
+	switch {
+	case res.Linked:
 		e.o.Metrics.count(string(res.Kind), "linked")
-		http.Redirect(w, r, res.ReturnTo, http.StatusSeeOther)
-		return
+	case res.Reauthenticated:
+		e.o.Metrics.count(string(res.Kind), "reauthenticated")
+	default:
+		e.o.Metrics.count(string(res.Kind), "succeeded")
+		w.Header().Add("Set-Cookie", e.o.SessionCookie(res.Cookie.Reveal(), secure))
 	}
-	e.o.Metrics.count(string(res.Kind), "succeeded")
-	w.Header().Add("Set-Cookie", e.o.SessionCookie(res.Cookie.Reveal(), secure))
 	http.Redirect(w, r, res.ReturnTo, http.StatusSeeOther)
 }
 
@@ -230,8 +243,8 @@ func clientIP(r *http.Request) netip.Addr { return flaghttp.ClientOf(r.Context()
 
 // refuse ends a navigation that failed. An unknown or disabled provider is
 // 404, as is any address that is not one; every other failure sends the
-// browser to the sign-in page with the code that says why, and logs the
-// cause for the operator.
+// browser back with the code that says why, and logs the cause for the
+// operator.
 func (e *edge) refuse(w http.ResponseWriter, r *http.Request, err error) {
 	var failure *appidentity.SignInFailure
 	switch {
@@ -257,12 +270,12 @@ func redirectToSignIn(w http.ResponseWriter, r *http.Request, code appidentity.F
 }
 
 // redirectWithError sends the browser back to the page it started from, with
-// the code: the settings for a link, whose member is signed in already, the
-// sign-in page otherwise. A provider to sign in through instead, for
+// the code: the settings for a link or a re-authentication, whose member is
+// signed in already, the sign-in page otherwise. A provider to sign in through instead, for
 // sso_required, goes along as provider.
 func redirectWithError(w http.ResponseWriter, r *http.Request, intent identity.Intent, code appidentity.FailureCode, provider string) {
 	page := "/sign-in"
-	if intent == identity.IntentLink {
+	if intent == identity.IntentLink || intent == identity.IntentReauthenticate {
 		page = identity.DefaultLinkReturnTo
 	}
 	q := url.Values{"error": {string(code)}}

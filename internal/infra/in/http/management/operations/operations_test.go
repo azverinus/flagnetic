@@ -99,6 +99,30 @@ func TestTheSessionFlagAndTheScopeAreRead(t *testing.T) {
 	}
 }
 
+func TestTheRecentSignInFlagIsReadBesideTheSessionOne(t *testing.T) {
+	operation := func(flags string) string {
+		return "paths:\n  /things:\n    post:\n      operationId: addThing\n" + flags
+	}
+	ops, err := Read([]byte(operation("      x-permission: member\n      x-session-required: true\n      x-recent-auth-required: true\n")))
+	if err != nil || !ops["POST /things"].RecentAuthRequired || !ops["POST /things"].SessionRequired {
+		t.Errorf("Read = %+v, %v; want the recent sign-in and the session required", ops["POST /things"], err)
+	}
+	ops, err = Read([]byte(operation("      x-permission: member\n      x-session-required: true\n")))
+	if err != nil || ops["POST /things"].RecentAuthRequired {
+		t.Errorf("Read = %+v, %v; want no recent sign-in required where none is declared", ops["POST /things"], err)
+	}
+	// Only a session knows when its member last proved who they are, and a
+	// public operation is judged for nobody.
+	for name, flags := range map[string]string{
+		"without a session": "      x-permission: member\n      x-recent-auth-required: true\n",
+		"public":            "      x-permission: public\n      x-session-required: true\n      x-recent-auth-required: true\n",
+	} {
+		if _, err := Read([]byte(operation(flags))); err == nil || !strings.Contains(err.Error(), "x-recent-auth-required") {
+			t.Errorf("%s: Read = %v, want the operation refused", name, err)
+		}
+	}
+}
+
 func TestOnlyReadingWhoTheCallerIsIsOpenToProjectTokens(t *testing.T) {
 	doc := "paths:\n  /me:\n    get:\n      operationId: getMe\n      x-permission: member\n    patch:\n      operationId: updateMe\n      x-permission: member\n      x-session-required: true\n  /roles:\n    get:\n      operationId: listRoles\n      x-permission: member\n"
 	ops, err := Read([]byte(doc))

@@ -442,6 +442,9 @@ import type {
   ReactivateMemberData,
   ReactivateMemberErrors,
   ReactivateMemberResponses,
+  ReauthenticateData,
+  ReauthenticateErrors,
+  ReauthenticateResponses,
   RebaseChangeRequestData,
   RebaseChangeRequestErrors,
   RebaseChangeRequestResponses,
@@ -1002,6 +1005,47 @@ export const changeMyPassword = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/me/password",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Prove again who you are
+ *
+ * Checks the caller's password and records that they proved who they
+ * are now: the session's `authenticated_at` moves, and for 10 minutes
+ * the operations that need a recent sign-in (refused 403
+ * `reauthentication_required` otherwise) accept it. No new session
+ * opens. The password is checked as at sign-in: a wrong one, or any
+ * from a caller who holds none, is refused 422 `invalid_credentials`
+ * with a violation at `/password` (not 401: the caller is signed in and
+ * stays so) and counts as a failure of the caller's email and address
+ * like a wrong sign-in, so it may lock them (`locked`). Where a
+ * password does not sign the caller in, it does not re-authenticate
+ * them either: 403 `local_login_disabled` while local login is
+ * disabled, and 403 `sso_required`, naming the provider, for an email in
+ * an enforced domain. A caller who holds an identity may re-authenticate
+ * through its auth provider instead, by sending the browser to
+ * `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
+ * `auth.reauthenticated`. Only a session may do this.
+ *
+ */
+export const reauthenticate = <ThrowOnError extends boolean = false>(
+  options: Options<ReauthenticateData, ThrowOnError>,
+): RequestResult<ReauthenticateResponses, ReauthenticateErrors, ThrowOnError> =>
+  (options.client ?? client).post<ReauthenticateResponses, ReauthenticateErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/me/reauthenticate",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -59,6 +59,7 @@ type Handlers struct {
 	UpdateMember           *appaccess.UpdateMember
 	UpdateMe               *appaccess.UpdateMe
 	ChangeMyPassword       *appaccess.ChangeMyPassword
+	Reauthenticate         *appaccess.Reauthenticate
 	RemoveMyPassword       *appaccess.RemoveMyPassword
 	DeactivateMember       *appaccess.DeactivateMember
 	ReactivateMember       *appaccess.ReactivateMember
@@ -453,10 +454,10 @@ func (a *api) seam(op operations.Entry, next http.Handler) http.Handler {
 		case err == nil && op.InProject():
 			in, err = a.address(ctx, caller, r.PathValue("project"))
 			if err == nil {
-				err = access.Authorize(caller, op.Operation, &access.ProjectAccess{Project: in.project.ID, Permissions: in.permissions})
+				err = access.Authorize(caller, op.Operation, &access.ProjectAccess{Project: in.project.ID, Permissions: in.permissions}, a.opts.clock().Now())
 			}
 		case err == nil:
-			err = access.Authorize(caller, op.Operation, nil)
+			err = access.Authorize(caller, op.Operation, nil, a.opts.clock().Now())
 		case errors.Is(err, errUnauthenticated) && op.Requirement == access.RequirePublic:
 			err = nil
 		}

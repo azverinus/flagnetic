@@ -31,8 +31,11 @@ type SAMLConfig struct {
 	IDPSSOURL       string
 	IDPCertificates []string
 	SignRequests    bool
-	NameIDFormat    string
-	Claims          identity.Claims
+	// ForceAuthn asks the identity provider to authenticate the person anew,
+	// whatever session they hold there.
+	ForceAuthn   bool
+	NameIDFormat string
+	Claims       identity.Claims
 	// SPCertificate is the instance's certificate for the provider, SPKey its
 	// private key, both PEM encoded.
 	SPCertificate string
@@ -203,7 +206,7 @@ func (d SignInDeps) samlConfig(p identity.Provider, now time.Time) (SAMLConfig, 
 
 // startSAML creates the attempt of a SAML sign-in and answers where the
 // browser goes: the AuthnRequest, carrying the attempt's state as RelayState.
-func (h *StartSignIn) startSAML(ctx context.Context, p identity.Provider, returnTo string, link *linkBinding) (Started, error) {
+func (h *StartSignIn) startSAML(ctx context.Context, p identity.Provider, returnTo string, bound *binding) (Started, error) {
 	now := h.d.now()
 	cfg, err := h.d.samlConfig(p, now)
 	if err != nil {
@@ -215,9 +218,10 @@ func (h *StartSignIn) startSAML(ctx context.Context, p identity.Provider, return
 	requestID := "_" + identity.NewToken(h.d.Random)
 	attemptID := id.New[identity.Attempt](h.d.IDs)
 	attempt := identity.NewSAMLLoginAttempt(attemptID, p.ID, returnTo, requestID, secrets, now)
-	if link != nil {
-		attempt = identity.NewLinkAttempt(attemptID, p.ID, link.member, link.session, returnTo, requestID, secrets, now)
+	if bound != nil {
+		attempt = bound.attempt(attemptID, p.ID, returnTo, requestID, secrets, now)
 	}
+	cfg.ForceAuthn = bound.reauthenticates()
 	redirect, err := h.d.SAML.AuthnRequestURL(cfg, requestID, secrets.State)
 	if err != nil {
 		return Started{}, fail(CodeSSOFailed, err)
@@ -305,6 +309,9 @@ func (h *CompleteACS) Handle(ctx context.Context, cmd ACSCommand) (token string,
 		return "", h.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the assertion was accepted before")))
 	}
 	claims := assertion.Claims
+	if err = attempt.CheckAuthentication(claims); err != nil {
+		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+	}
 	// A SAML provider has no verification of its own to read: it vouches for
 	// the emails in its domains, and for no other.
 	claims.EmailVerified = p.VouchesForEmail(claims.Email)

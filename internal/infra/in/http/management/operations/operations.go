@@ -96,13 +96,14 @@ func ReadAll(doc []byte) (map[string]Entry, []Shape, map[string]int, error) {
 				continue
 			}
 			var o struct {
-				OperationID     string `yaml:"operationId"`
-				Permission      string `yaml:"x-permission"`
-				SessionRequired bool   `yaml:"x-session-required"`
-				OpensSession    bool   `yaml:"x-opens-session"`
-				JSONOnly        bool   `yaml:"x-json-only"`
-				ChecksPassword  bool   `yaml:"x-checks-password"`
-				MaxBodyBytes    int64  `yaml:"x-max-body-bytes"`
+				OperationID        string `yaml:"operationId"`
+				Permission         string `yaml:"x-permission"`
+				SessionRequired    bool   `yaml:"x-session-required"`
+				RecentAuthRequired bool   `yaml:"x-recent-auth-required"`
+				OpensSession       bool   `yaml:"x-opens-session"`
+				JSONOnly           bool   `yaml:"x-json-only"`
+				ChecksPassword     bool   `yaml:"x-checks-password"`
+				MaxBodyBytes       int64  `yaml:"x-max-body-bytes"`
 			}
 			if err := node.Decode(&o); err != nil {
 				errs = append(errs, fmt.Errorf("%s %s: %w", method, path, err))
@@ -120,13 +121,17 @@ func ReadAll(doc []byte) (map[string]Entry, []Shape, map[string]int, error) {
 				errs = append(errs, fmt.Errorf("%s (%s): x-permission %q is neither a permission of the catalog nor public, member or instance_admin",
 					where, o.OperationID, o.Permission))
 				continue
+			case o.RecentAuthRequired && (!o.SessionRequired || access.Requirement(o.Permission) == access.RequirePublic):
+				errs = append(errs, fmt.Errorf("%s (%s): x-recent-auth-required needs x-session-required and a caller to judge: only a session knows when its member signed in",
+					where, o.OperationID))
+				continue
 			}
 			read := method == "get" || method == "head"
 			requirement := access.Requirement(o.Permission)
 			ops[where] = Entry{
 				Operation: access.Operation{
 					Name: o.OperationID, Requirement: requirement, SessionRequired: o.SessionRequired,
-					Read: read, Scope: access.ScopeOf(requirement, read), OpenToProjectTokens: where == whoAmI,
+					RecentAuthRequired: o.RecentAuthRequired, Read: read, Scope: access.ScopeOf(requirement, read), OpenToProjectTokens: where == whoAmI,
 				},
 				OpensSession: o.OpensSession, JSONOnly: o.JSONOnly, ChecksPassword: o.ChecksPassword, MaxBodyBytes: o.MaxBodyBytes, Body: bodies[where],
 			}
@@ -141,7 +146,7 @@ func ReadAll(doc []byte) (map[string]Entry, []Shape, map[string]int, error) {
 
 // extensions are the x- keys an operation may carry, each read by Read.
 var extensions = []string{
-	"x-permission", "x-session-required", "x-opens-session", "x-json-only", "x-checks-password", "x-max-body-bytes",
+	"x-permission", "x-session-required", "x-recent-auth-required", "x-opens-session", "x-json-only", "x-checks-password", "x-max-body-bytes",
 }
 
 // unknownExtensions returns the x- keys among keys that Read does not read,
@@ -177,8 +182,8 @@ var Table = map[string]Entry{
 	slices.Sort(patterns)
 	for _, p := range patterns {
 		o := ops[p]
-		fmt.Fprintf(&b, "\t%q: {Operation: access.Operation{Name: %q, Requirement: %q, SessionRequired: %t, Read: %t, Scope: %q, OpenToProjectTokens: %t}, OpensSession: %t, JSONOnly: %t, ChecksPassword: %t, MaxBodyBytes: %d, Body: %d},\n",
-			p, o.Name, string(o.Requirement), o.SessionRequired, o.Read, string(o.Scope), o.OpenToProjectTokens, o.OpensSession, o.JSONOnly, o.ChecksPassword, o.MaxBodyBytes, o.Body)
+		fmt.Fprintf(&b, "\t%q: {Operation: access.Operation{Name: %q, Requirement: %q, SessionRequired: %t, RecentAuthRequired: %t, Read: %t, Scope: %q, OpenToProjectTokens: %t}, OpensSession: %t, JSONOnly: %t, ChecksPassword: %t, MaxBodyBytes: %d, Body: %d},\n",
+			p, o.Name, string(o.Requirement), o.SessionRequired, o.RecentAuthRequired, o.Read, string(o.Scope), o.OpenToProjectTokens, o.OpensSession, o.JSONOnly, o.ChecksPassword, o.MaxBodyBytes, o.Body)
 	}
 	b.WriteString("}\n\n// Shapes are what the JSON request bodies must hold, numbered as Entry.Body says.\nvar Shapes = []Shape{\n")
 	for i, s := range shapes {

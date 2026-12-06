@@ -130,3 +130,18 @@ func (a *api) ChangeMyPassword(ctx context.Context, req ChangeMyPasswordRequestO
 	}
 	return ChangeMyPassword204Response{}, nil
 }
+
+// Reauthenticate records that the caller proved again who they are, with
+// their password, in the session they call from.
+func (a *api) Reauthenticate(ctx context.Context, req ReauthenticateRequestObject) (ReauthenticateResponseObject, error) {
+	err := a.h.Reauthenticate.Handle(ctx, appaccess.ReauthenticateCommand{
+		Caller:   callerOf(ctx),
+		Password: secret.New(req.Body.Password),
+		ClientIP: flaghttp.ClientOf(ctx).IP,
+		Request:  requestOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return Reauthenticate204Response{}, nil
+}

@@ -26,6 +26,7 @@ const session: Session = {
   client_ip: "127.0.0.1",
   user_agent: "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
   created_at: "2026-10-21T10:00:00Z",
+  authenticated_at: "2026-10-21T10:00:00Z",
   last_seen_at: "2026-10-21T11:00:00Z",
   expires_at: "2026-11-20T10:00:00Z",
   current: true,

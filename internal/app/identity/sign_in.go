@@ -34,7 +34,8 @@ const (
 	// CodeMemberDeactivated: the member was deactivated.
 	CodeMemberDeactivated FailureCode = "member_deactivated"
 	// CodeAttemptMismatch: the browser completing the sign-in is not the one
-	// that started it.
+	// that started it, or the person re-authenticating is not the member
+	// signed in.
 	CodeAttemptMismatch FailureCode = "attempt_mismatch"
 	// CodeIdentityLinked: linking an identity found its subject linked to
 	// another member.
@@ -52,8 +53,9 @@ type SignInFailure struct {
 	// when it failed before the provider was known.
 	Kind identity.Kind
 	// Intent is what the attempt was for, empty when it failed before the
-	// attempt was known. The browser of a link lands on the page the member
-	// started it from; one that signs in lands on the sign-in page.
+	// attempt was known. The browser of a link or a re-authentication lands
+	// on the settings of the member signed in; one that signs in lands on the
+	// sign-in page.
 	Intent identity.Intent
 	// Provider is the slug of the provider to sign in through instead, for
 	// CodeSSORequired.
@@ -71,8 +73,8 @@ func (f *SignInFailure) Unwrap() error { return f.Cause }
 
 func fail(code FailureCode, cause error) error { return &SignInFailure{Code: code, Cause: cause} }
 
-// RequireSSO refuses a sign-in or link of an email whose domain is enforced
-// to another provider, naming that one.
+// RequireSSO refuses a sign-in, link or re-authentication of an email whose
+// domain is enforced to another provider, naming that one.
 func RequireSSO(provider string) error {
 	return &SignInFailure{Code: CodeSSORequired, Provider: provider,
 		Cause: errors.New("the email's domain is enforced to the auth provider " + provider)}
@@ -183,6 +185,10 @@ type Members interface {
 	// OpenSession opens a session of member signed in through provider and
 	// returns the value of its cookie.
 	OpenSession(ctx context.Context, s SessionRequest) (secret.String, error)
+	// Reauthenticate records that the member, whom the caller holds locked,
+	// proved through the provider who they are, in their session; RequireSSO
+	// when their email's domain is enforced to another provider.
+	Reauthenticate(ctx context.Context, r Reauthentication) error
 	// RevokeProviderSessions ends every session of member opened through the
 	// provider with this slug, and returns how many it ended.
 	RevokeProviderSessions(ctx context.Context, member identity.MemberID, provider string) (int, error)
@@ -252,6 +258,9 @@ type OIDCConfig struct {
 	RedirectURL  string
 	Scopes       []string
 	Claims       identity.Claims
+	// Prompt, when not empty, asks the provider to authenticate the person
+	// anew, whatever session they hold there.
+	Prompt string
 }
 
 // OIDCClient speaks the OpenID Connect authorization code flow with PKCE.
@@ -277,7 +286,8 @@ type SignInDeps struct {
 	Attempts   AttemptStore
 	Identities LinkStore
 	Members    Members
-	// Sessions tells who the session a link completes in belongs to.
+	// Sessions tells who the session a link or a re-authentication is made in
+	// belongs to.
 	Sessions SessionResolver
 	// Mappings and Access give a member what the provider's group mappings
 	// map the groups they claim to.
@@ -333,10 +343,16 @@ type StartSignIn struct{ d SignInDeps }
 func NewStartSignIn(d SignInDeps) *StartSignIn { return &StartSignIn{d: d} }
 
 // StartCommand asks to sign in through the provider Slug and return to
-// ReturnTo afterwards.
+// ReturnTo afterwards, or, with Intent identity.IntentReauthenticate, to prove
+// again who the member signed in is. Any other Intent signs in: a link starts
+// with StartLink.
 type StartCommand struct {
 	Slug     string
 	ReturnTo string
+	Intent   identity.Intent
+	// SessionCookie is the value of the session cookie the browser sent, ""
+	// for none: a re-authentication starts only in a live session.
+	SessionCookie string
 }
 
 // Started is where the browser goes, and the cookie that binds the attempt to
@@ -352,27 +368,50 @@ type Started struct {
 
 // Handle creates an attempt bound to a new cookie and answers the provider's
 // authorization address. A disabled or unknown provider is not found; one the
-// instance cannot reach is SignInFailure sso_failed.
+// instance cannot reach is SignInFailure sso_failed, and a re-authentication
+// without a live session attempt_mismatch.
 func (h *StartSignIn) Handle(ctx context.Context, cmd StartCommand) (Started, error) {
+	if cmd.Intent == identity.IntentReauthenticate {
+		return h.startReauthentication(ctx, cmd)
+	}
 	return h.start(ctx, cmd.Slug, cmd.ReturnTo, nil)
 }
 
-// linkBinding is the member and session a link attempt is bound to.
-type linkBinding struct {
+// binding is what an attempt made while signed in is for, a link or a
+// re-authentication, and the member and session it is bound to.
+type binding struct {
+	intent  identity.Intent
 	member  identity.MemberID
 	session identity.SessionID
 }
 
-// start creates the attempt of a sign-in, or of a link when link is not nil,
-// and answers where the browser goes.
-func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, link *linkBinding) (started Started, err error) {
+// attempt returns the bound attempt; requestID is the AuthnRequest's of a SAML
+// provider, empty for OIDC.
+func (b *binding) attempt(attemptID identity.AttemptID, provider identity.ProviderID, returnTo, requestID string,
+	s identity.Secrets, now time.Time,
+) identity.Attempt {
+	if b.reauthenticates() {
+		return identity.NewReauthenticationAttempt(attemptID, provider, b.member, b.session, returnTo, requestID, s, now)
+	}
+	return identity.NewLinkAttempt(attemptID, provider, b.member, b.session, returnTo, requestID, s, now)
+}
+
+// reauthenticates reports whether the provider must authenticate the person
+// anew; a nil binding, a sign-in, does not ask for it.
+func (b *binding) reauthenticates() bool {
+	return b != nil && b.intent == identity.IntentReauthenticate
+}
+
+// start creates the attempt of a sign-in, or the one bound describes when it
+// is not nil, and answers where the browser goes.
+func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *binding) (started Started, err error) {
 	p, err := h.d.enabledProvider(ctx, slug)
 	if err != nil {
 		return Started{}, err
 	}
 	defer func() { err = inKind(p.Kind, err) }()
 	if p.Kind == identity.KindSAML {
-		return h.startSAML(ctx, p, returnTo, link)
+		return h.startSAML(ctx, p, returnTo, bound)
 	}
 	cfg, err := h.d.oidcConfig(p)
 	if err != nil {
@@ -382,8 +421,11 @@ func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, link *li
 	secrets := identity.NewSecrets(h.d.Random)
 	attemptID := id.New[identity.Attempt](h.d.IDs)
 	attempt := identity.NewLoginAttempt(attemptID, p.ID, returnTo, secrets, now)
-	if link != nil {
-		attempt = identity.NewLinkAttempt(attemptID, p.ID, link.member, link.session, returnTo, "", secrets, now)
+	if bound != nil {
+		attempt = bound.attempt(attemptID, p.ID, returnTo, "", secrets, now)
+	}
+	if bound.reauthenticates() {
+		cfg.Prompt = identity.FreshSignInPrompt(cfg.Issuer)
 	}
 	redirect, err := h.d.OIDC.AuthorizationURL(ctx, cfg, secrets.State, attempt.Nonce, attempt.CodeVerifier)
 	if err != nil {
@@ -447,6 +489,9 @@ func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (tok
 	if err != nil {
 		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
+	if err = attempt.CheckAuthentication(claims); err != nil {
+		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+	}
 	token = identity.NewToken(h.d.Random)
 	if err = h.d.Attempts.StoreClaims(ctx, attempt.ID, identity.HashSecret(token), claims); err != nil {
 		return "", err
@@ -472,7 +517,8 @@ type CompleteCommand struct {
 	// Cookie is the value of the attempt cookie the browser sent, "" for none.
 	Cookie string
 	// SessionCookie is the value of the session cookie the browser sent, ""
-	// for none: a link completes only in the session that started it.
+	// for none: a link or a re-authentication completes only in the session
+	// that started it.
 	SessionCookie string
 	ClientIP      netip.Addr
 	UserAgent     string
@@ -489,6 +535,9 @@ type SignedIn struct {
 	// Linked is true when the attempt linked an identity to the member signed
 	// in already, who needs no session: Cookie is then empty.
 	Linked bool
+	// Reauthenticated is true when the attempt had the member signed in prove
+	// again who they are, in the session they hold: Cookie is then empty.
+	Reauthenticated bool
 }
 
 // unresolved refuses a person no rule lets in; completion turns it into a
@@ -542,8 +591,11 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 		return SignedIn{}, err
 	}
 	defer func() { err = inKind(p.Kind, err) }()
-	if attempt.Intent == identity.IntentLink {
+	switch attempt.Intent {
+	case identity.IntentLink:
 		return h.link(ctx, p, attempt, cmd)
+	case identity.IntentReauthenticate:
+		return h.reauthenticate(ctx, p, attempt, cmd)
 	}
 	out := SignedIn{Kind: p.Kind}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {

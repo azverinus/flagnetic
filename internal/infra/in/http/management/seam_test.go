@@ -22,7 +22,7 @@ func TestAPublicOperationRefusesABadCredentialLikeAnyOther(t *testing.T) {
 	srv := testkit.StartServer(t, testkit.WithRoute("GET /public", func(edge *flaghttp.Server) http.Handler {
 		return management.SeamFor(edge, handlers, op, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
-		}))
+		}), management.Options{})
 	}))
 
 	for name, header := range map[string]string{

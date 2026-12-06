@@ -43,6 +43,26 @@ func TestASessionCookieIsARandomPartAndItsTag(t *testing.T) {
 	}
 }
 
+func TestASessionIsRecentlyAuthenticatedForTenMinutes(t *testing.T) {
+	s, _ := openSession(t, "test")
+	if !s.AuthenticatedAt.Equal(now) {
+		t.Fatalf("a session opened now was authenticated at %v", s.AuthenticatedAt)
+	}
+	for after, want := range map[time.Duration]bool{
+		0: true, 10 * time.Minute: true, 10*time.Minute + time.Nanosecond: false, time.Hour: false,
+		// Another replica's clock may be ahead of this one's.
+		-time.Second: true,
+	} {
+		if got := s.RecentlyAuthenticated(now.Add(after)); got != want {
+			t.Errorf("recently authenticated %v after signing in = %v, want %v", after, got, want)
+		}
+	}
+	s.AuthenticatedAt = now.Add(time.Hour)
+	if !s.RecentlyAuthenticated(now.Add(time.Hour + 10*time.Minute)) {
+		t.Error("a re-authentication an hour in does not count")
+	}
+}
+
 func TestAForgedSessionCookieIsRefusedByItsTag(t *testing.T) {
 	_, value := openSession(t, "test")
 	_, other := openSession(t, "test")

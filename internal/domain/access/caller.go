@@ -2,6 +2,7 @@ package access
 
 import (
 	"slices"
+	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
 	apperrors "github.com/azverinus/flagnetic/internal/shared/errors"
@@ -58,6 +59,10 @@ type Operation struct {
 	// SessionRequired operations refuse every API token, so a leaked token
 	// can neither mint another credential nor lock its member out.
 	SessionRequired bool
+	// RecentAuthRequired operations also refuse a session whose member did
+	// not prove who they are within RecentAuthentication, so a session taken
+	// over cannot add or remove what outlives it.
+	RecentAuthRequired bool
 	// Read operations change nothing.
 	Read bool
 	// Scope is the scope a token needs, as ScopeOf derives it; "" for none.
@@ -85,12 +90,32 @@ type ProjectAccess struct {
 // Authorize judges an authenticated caller against op, in the order every
 // refusal is explained: a project token outside its reach, then a write that
 // needs a session, then a scope the token lacks, then an unknown project,
-// then the requirement itself. A public operation admits anyone.
+// then the requirement itself, then a sign-in not recent enough at now for an
+// operation that needs one: a caller who may not perform it anyway is not
+// sent to re-authenticate first. A public operation admits anyone.
 //
 // in is what the caller holds in the project an operation requiring a
 // catalog permission addresses; without it such an operation is refused, so
 // none is ever open before its project's grants are judged.
-func Authorize(c Caller, op Operation, in *ProjectAccess) error {
+func Authorize(c Caller, op Operation, in *ProjectAccess, now time.Time) error {
+	if err := permit(c, op, in); err != nil {
+		return err
+	}
+	if !op.RecentAuthRequired {
+		return nil
+	}
+	if c.Session == nil {
+		return ErrSessionRequired
+	}
+	if !c.Session.RecentlyAuthenticated(now) {
+		return ErrReauthenticationRequired
+	}
+	return nil
+}
+
+// permit judges c against op as Authorize does, but for how recently the
+// member proved who they are.
+func permit(c Caller, op Operation, in *ProjectAccess) error {
 	if op.Requirement == RequirePublic {
 		return nil
 	}
