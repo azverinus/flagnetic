@@ -160,7 +160,7 @@ export function BeforeAfter({ before, after }: { before: unknown; after: unknown
   const { t } = useLingui();
   const rows = changeRows(before, after);
   const none = (
-    <span className="font-sans text-muted-foreground">
+    <span className="font-sans whitespace-nowrap text-muted-foreground">
       {t({
         message: "none",
         comment: "An audit entry's value before a creation or after a deletion.",

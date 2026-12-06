@@ -1122,6 +1122,14 @@ msgstr "ID ключа доступа"
 msgid "Account"
 msgstr "Учётная запись"
 
+#: src/lib/audit.ts
+msgid "Account linked"
+msgstr "Учётная запись привязана"
+
+#: src/lib/audit.ts
+msgid "Account unlinked"
+msgstr "Учётная запись отвязана"
+
 #: src/components/experiment-alerts.tsx
 msgid "Acknowledge"
 msgstr "Подтвердить"
@@ -1744,15 +1752,36 @@ msgid "Audit log"
 msgstr "Журнал аудита"
 
 #. A kind of actor in the audit log.
+#. A kind of entity in the audit log.
 #: src/components/scim-tokens.tsx
 #: src/lib/audit.ts
 #: src/routes/_signed-in/admin/auth-providers/$provider.tsx
 msgid "Auth provider"
 msgstr "Провайдер входа"
 
+#: src/lib/audit.ts
+msgid "Auth provider created"
+msgstr "Провайдер входа создан"
+
+#: src/lib/audit.ts
+msgid "Auth provider deleted"
+msgstr "Провайдер входа удалён"
+
+#: src/lib/audit.ts
+msgid "Auth provider disabled"
+msgstr "Провайдер входа выключен"
+
+#: src/lib/audit.ts
+msgid "Auth provider enabled"
+msgstr "Провайдер входа включён"
+
 #: src/components/auth-provider-detail.tsx
 msgid "Auth provider not found"
 msgstr "Провайдер входа не найден"
+
+#: src/lib/audit.ts
+msgid "Auth provider updated"
+msgstr "Провайдер входа изменён"
 
 #: src/components/area-screens.ts
 #: src/components/auth-provider-list.tsx
@@ -1824,6 +1853,10 @@ msgstr "Вернуться ко входу"
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Based on"
 msgstr "Основан на"
+
+#: src/lib/audit.ts
+msgid "Batch dead-lettered"
+msgstr "Пакет не доставлен"
 
 #: src/components/sink-editor.tsx
 msgid "Batch size"
@@ -1904,6 +1937,14 @@ msgstr "Отменить запрос на изменение"
 msgid "Cancelled"
 msgstr "Отменён"
 
+#: src/lib/audit.ts
+msgid "Certificate rotation completed"
+msgstr "Ротация сертификата завершена"
+
+#: src/lib/audit.ts
+msgid "Certificate rotation started"
+msgstr "Ротация сертификата начата"
+
 #: src/components/saml-provider-detail.tsx
 msgid "Certificates"
 msgstr "Сертификаты"
@@ -1942,6 +1983,14 @@ msgid "Change request"
 msgstr "Запрос на изменение"
 
 #: src/lib/audit.ts
+msgid "Change request applied"
+msgstr "Запрос на изменение применён"
+
+#: src/lib/audit.ts
+msgid "Change request approved"
+msgstr "Запрос на изменение одобрен"
+
+#: src/lib/audit.ts
 msgid "Change request cancelled"
 msgstr "Запрос на изменение отменён"
 
@@ -1968,6 +2017,14 @@ msgstr "Запрос на изменение открыт"
 #: src/lib/audit.ts
 msgid "Change request rebased"
 msgstr "Запрос на изменение перенесён на текущую версию"
+
+#: src/lib/audit.ts
+msgid "Change request rejected"
+msgstr "Запрос на изменение отклонён"
+
+#: src/lib/audit.ts
+msgid "Change request superseded"
+msgstr "Запрос на изменение стал неактуален"
 
 #: src/components/area-screens.ts
 #: src/components/project-overview.tsx
@@ -2838,6 +2895,14 @@ msgstr "Деактивация сразу завершает все сессии
 #: src/components/member-actions.tsx
 msgid "Deactivation ends every session and API token of yours at once, this one included, and you cannot sign in until another instance admin reactivates you."
 msgstr "Деактивация сразу завершает все ваши сессии, включая эту, и отзывает все ваши API-токены. Войти вы сможете, только когда другой администратор инстанса активирует вас снова."
+
+#: src/lib/audit.ts
+msgid "Dead letter delivered again"
+msgstr "Недоставленный пакет доставлен повторно"
+
+#: src/lib/audit.ts
+msgid "Dead letter discarded"
+msgstr "Недоставленный пакет удалён"
 
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
@@ -3916,6 +3981,10 @@ msgstr "События, отправляемые на ваш URL и подпис
 msgid "Events retention dropped before a rollup had read them: they are missing from the counts above and from everything read from them, such as evaluations and exposures. A rollup reads every project's events, so a gap counts the events of every project of the instance."
 msgstr "События, удалённые по истечении срока хранения раньше, чем их прочитал агрегатор: их нет в подсчётах выше и во всём, что считается по ним, например в вычислениях и показах. Агрегатор читает события всех проектов, поэтому в пропуск попадают события всех проектов инстанса."
 
+#: src/lib/audit.ts
+msgid "Events sent again"
+msgstr "Отправка событий повторена"
+
 #: src/components/sink-recovery.tsx
 msgid "Events were lost"
 msgstr "События потеряны"
@@ -4090,9 +4159,11 @@ msgstr "Ожидаемая доля"
 msgid "Expected to end on {day}. Stop it with a decision, or move its expected end."
 msgstr "Ожидаемое окончание — {day}. Остановите эксперимент и запишите решение или перенесите ожидаемое окончание."
 
+#. A kind of entity in the audit log.
 #: src/components/environment-experiments.tsx
 #: src/components/rule-editor.tsx
 #: src/components/ui/state-cell.tsx
+#: src/lib/audit.ts
 #: src/lib/change-requests.ts
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/route.tsx
@@ -4108,6 +4179,22 @@ msgstr "Эксперимент (правило {position})"
 #: src/lib/conditions.ts
 msgid "experiment {experiment}"
 msgstr "эксперимент {experiment}"
+
+#: src/lib/audit.ts
+msgid "Experiment alert acknowledged"
+msgstr "Алерт эксперимента принят к сведению"
+
+#: src/lib/audit.ts
+msgid "Experiment alert cleared"
+msgstr "Алерт эксперимента снят"
+
+#: src/lib/audit.ts
+msgid "Experiment alert raised"
+msgstr "Поднят алерт эксперимента"
+
+#: src/lib/audit.ts
+msgid "Experiment archived"
+msgstr "Эксперимент архивирован"
 
 #: src/lib/audit.ts
 msgid "Experiment cloned"
@@ -4132,6 +4219,14 @@ msgstr "Эксперимент просрочен"
 #: src/lib/audit.ts
 msgid "Experiment salts regenerated"
 msgstr "Соли эксперимента сменены"
+
+#: src/lib/audit.ts
+msgid "Experiment started"
+msgstr "Эксперимент запущен"
+
+#: src/lib/audit.ts
+msgid "Experiment stopped"
+msgstr "Эксперимент остановлен"
 
 #: src/lib/audit.ts
 msgid "Experiment updated"
@@ -4523,6 +4618,10 @@ msgstr "Выдана по сопоставлениям групп провайд
 msgid "Gap"
 msgstr "Пропуск"
 
+#: src/lib/audit.ts
+msgid "Gap dismissed"
+msgstr "Пропуск скрыт"
+
 #: src/components/event-volume.tsx
 #: src/components/sink-recovery.tsx
 #: src/components/sink-screen.tsx
@@ -4635,6 +4734,10 @@ msgstr "Группа"
 msgid "Group mappings"
 msgstr "Сопоставления групп"
 
+#: src/lib/audit.ts
+msgid "Group mappings updated"
+msgstr "Сопоставления групп изменены"
+
 #: src/components/saml-provider-form.tsx
 msgid "Groups attribute"
 msgstr "Атрибут с группами"
@@ -4642,6 +4745,10 @@ msgstr "Атрибут с группами"
 #: src/components/auth-provider-form.tsx
 msgid "Groups claim"
 msgstr "Claim с группами"
+
+#: src/lib/audit.ts
+msgid "Groups claim missing at sign-in"
+msgstr "При входе нет claim с группами"
 
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Grow"
@@ -4895,6 +5002,10 @@ msgstr "Приглашение принято"
 #: src/lib/audit.ts
 msgid "Invitation issued again"
 msgstr "Приглашение выдано повторно"
+
+#: src/lib/audit.ts
+msgid "Invitation's role withdrawn"
+msgstr "Роль из приглашения отозвана"
 
 #: src/components/invite-form.tsx
 msgid "Invite"
@@ -5410,6 +5521,11 @@ msgstr "Привязывать участников по почте"
 msgid "Linked"
 msgstr "Привязана"
 
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Linked account"
+msgstr "Привязанная учётная запись"
+
 #. Inserted into "The provider is still used by {uses}" as one item of a list; Russian writes it in the nominative case, in lower case.
 #: src/lib/problem-messages.ts
 msgid "linked identities"
@@ -5485,6 +5601,19 @@ msgstr "Сделан приватным."
 #: src/routes/_signed-in/admin/mail.tsx
 msgid "Mail"
 msgstr "Почта"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Mail settings"
+msgstr "Настройки почты"
+
+#: src/lib/audit.ts
+msgid "Mail settings removed"
+msgstr "Настройки почты удалены"
+
+#: src/lib/audit.ts
+msgid "Mail settings updated"
+msgstr "Настройки почты изменены"
 
 #. The name of a built-in role.
 #: src/lib/access-names.ts
@@ -5618,12 +5747,20 @@ msgid "Member not found"
 msgstr "Участник не найден"
 
 #: src/lib/audit.ts
+msgid "Member provisioned through SCIM"
+msgstr "Участник заведён через SCIM"
+
+#: src/lib/audit.ts
 msgid "Member reactivated"
 msgstr "Участник активирован снова"
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Member since <0/>"
 msgstr "Участник с <0/>"
+
+#: src/lib/audit.ts
+msgid "Member taken over by SCIM"
+msgstr "Участник передан под управление SCIM"
 
 #: src/lib/audit.ts
 msgid "Member updated"
@@ -6879,6 +7016,22 @@ msgstr "Пароль изменён"
 msgid "Password minimum length"
 msgstr "Минимальная длина пароля"
 
+#: src/lib/audit.ts
+msgid "Password removed"
+msgstr "Пароль удалён"
+
+#: src/lib/audit.ts
+msgid "Password reset"
+msgstr "Пароль сброшен"
+
+#: src/lib/audit.ts
+msgid "Password reset link issued"
+msgstr "Выдана ссылка для сброса пароля"
+
+#: src/lib/audit.ts
+msgid "Password reset requested"
+msgstr "Запрошен сброс пароля"
+
 #: src/components/auth-settings-form.tsx
 msgid "Passwords"
 msgstr "Пароли"
@@ -7069,6 +7222,10 @@ msgstr "Проект"
 msgid "Project created"
 msgstr "Проект создан"
 
+#: src/lib/audit.ts
+msgid "Project deleted"
+msgstr "Проект удалён"
+
 #: src/components/create-from-document.tsx
 #: src/components/import-project.tsx
 msgid "Project document"
@@ -7189,6 +7346,14 @@ msgstr "Провайдер {number}"
 #: src/components/identity-list.tsx
 msgid "Provider disabled"
 msgstr "Провайдер отключён"
+
+#: src/lib/audit.ts
+msgid "Provider metadata refreshed"
+msgstr "Метаданные провайдера обновлены"
+
+#: src/lib/audit.ts
+msgid "Provider metadata refused"
+msgstr "Метаданные провайдера отклонены"
 
 #: src/components/sign-in-methods.tsx
 msgid "Providers you can link"
@@ -8028,18 +8193,48 @@ msgstr "Расписание"
 msgid "Scheduled"
 msgstr "По расписанию"
 
+#: src/lib/audit.ts
+msgid "Scheduled application failed"
+msgstr "Применение по расписанию не удалось"
+
 #: src/components/scim-tokens.tsx
 msgid "SCIM base URL"
 msgstr "Базовый URL SCIM"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "SCIM group"
+msgstr "Группа SCIM"
+
+#: src/lib/audit.ts
+msgid "SCIM group created"
+msgstr "Группа SCIM создана"
+
+#: src/lib/audit.ts
+msgid "SCIM group deleted"
+msgstr "Группа SCIM удалена"
+
+#: src/lib/audit.ts
+msgid "SCIM group updated"
+msgstr "Группа SCIM изменена"
 
 #: src/components/scim-groups.tsx
 msgid "SCIM groups"
 msgstr "Группы SCIM"
 
 #. A kind of actor in the audit log.
+#. A kind of entity in the audit log.
 #: src/lib/audit.ts
 msgid "SCIM token"
 msgstr "Токен SCIM"
+
+#: src/lib/audit.ts
+msgid "SCIM token created"
+msgstr "Токен SCIM создан"
+
+#: src/lib/audit.ts
+msgid "SCIM token revoked"
+msgstr "Токен SCIM отозван"
 
 #: src/components/area-screens.ts
 #: src/components/scim-tokens.tsx
@@ -8068,6 +8263,27 @@ msgstr "Заявленные области доступа"
 #: src/components/sdk-inventory.tsx
 msgid "SDK"
 msgstr "SDK"
+
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "SDK key"
+msgstr "Ключ SDK"
+
+#: src/lib/audit.ts
+msgid "SDK key created"
+msgstr "Ключ SDK создан"
+
+#: src/lib/audit.ts
+msgid "SDK key revoked"
+msgstr "Ключ SDK отозван"
+
+#: src/lib/audit.ts
+msgid "SDK key rotated"
+msgstr "Ключ SDK ротирован"
+
+#: src/lib/audit.ts
+msgid "SDK key updated"
+msgstr "Ключ SDK изменён"
 
 #: src/components/sdk-keys.tsx
 #: src/lib/webhooks.ts
@@ -8443,6 +8659,10 @@ msgstr "Вход"
 msgid "Sign-in failed"
 msgstr "Неудачный вход"
 
+#: src/lib/audit.ts
+msgid "Sign-in lock lifted"
+msgstr "Блокировка входа снята"
+
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/$member/sign-in-methods.tsx
 #: src/routes/_signed-in/settings/route.tsx
@@ -8485,14 +8705,72 @@ msgstr "Вход через провайдера идентификации не
 msgid "Signing in…"
 msgstr "Входим…"
 
+#. A kind of entity in the audit log.
 #: src/components/sink-screen.tsx
+#: src/lib/audit.ts
 #: src/routes/_signed-in/projects/$project/sinks/$sink/route.tsx
 msgid "Sink"
 msgstr "Приёмник"
 
+#: src/lib/audit.ts
+msgid "Sink at risk"
+msgstr "Приёмник под угрозой"
+
+#: src/lib/audit.ts
+msgid "Sink created"
+msgstr "Приёмник создан"
+
+#: src/lib/audit.ts
+msgid "Sink deleted"
+msgstr "Приёмник удалён"
+
+#: src/lib/audit.ts
+msgid "Sink disabled"
+msgstr "Приёмник выключен"
+
+#: src/lib/audit.ts
+msgid "Sink enabled"
+msgstr "Приёмник включён"
+
+#: src/lib/audit.ts
+msgid "Sink failing"
+msgstr "Приёмник даёт сбои"
+
+#: src/lib/audit.ts
+msgid "Sink lost events"
+msgstr "Приёмник потерял события"
+
 #: src/components/sink-screen.tsx
 msgid "Sink not found"
 msgstr "Приёмник не найден"
+
+#: src/lib/audit.ts
+msgid "Sink resumed"
+msgstr "Приёмник возобновлён"
+
+#: src/lib/audit.ts
+msgid "Sink sampling changed"
+msgstr "Выборка приёмника изменена"
+
+#: src/lib/audit.ts
+msgid "Sink secret rotated"
+msgstr "Секрет приёмника ротирован"
+
+#: src/lib/audit.ts
+msgid "Sink settings tested"
+msgstr "Настройки приёмника проверены"
+
+#: src/lib/audit.ts
+msgid "Sink stopped"
+msgstr "Приёмник остановлен"
+
+#: src/lib/audit.ts
+msgid "Sink tested"
+msgstr "Приёмник проверен"
+
+#: src/lib/audit.ts
+msgid "Sink updated"
+msgstr "Приёмник изменён"
 
 #: src/components/area-screens.ts
 #: src/components/sink-list.tsx
@@ -10526,6 +10804,10 @@ msgstr "Сумма: {totalText} %"
 msgid "Traffic allocation (%)"
 msgstr "Охват (%)"
 
+#: src/lib/audit.ts
+msgid "Traffic allocation changed"
+msgstr "Охват изменён"
+
 #: src/components/structural-diff-view.tsx
 msgid "Traffic allocation changed from {before} % to {after} %."
 msgstr "Охват изменён: был {before} %, стал {after} %."
@@ -10968,6 +11250,10 @@ msgstr "Вебхук"
 msgid "Webhook not found"
 msgstr "Вебхук не найден"
 
+#: src/lib/audit.ts
+msgid "Webhook secret rotated"
+msgstr "Секрет вебхука ротирован"
+
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
 msgid "Webhook subscription"
@@ -10980,6 +11266,10 @@ msgstr "Подписка на вебхук создана"
 #: src/lib/audit.ts
 msgid "Webhook subscription deleted"
 msgstr "Подписка на вебхук удалена"
+
+#: src/lib/audit.ts
+msgid "Webhook subscription enabled"
+msgstr "Подписка на вебхук включена"
 
 #: src/lib/audit.ts
 msgid "Webhook subscription updated"
