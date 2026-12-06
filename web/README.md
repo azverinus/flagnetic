@@ -17,13 +17,13 @@ Every signed-in screen has the same frame of two zones:
 | Which part of one page (personal settings; a flag's or an environment's tabs)       | Page-level tabs in the address (`TabLinks`)                                   |
 | Which environment a list shows (the flags list)                                     | An `EnvironmentPicker` above the list                                         |
 | Which environment an object shows (a flag's or an experiment's)                     | The `EnvironmentBar` under the object's tabs                                  |
-| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the list's `Toolbar`                                  |
+| Which saved slice of a list (all, stale, archived; awaiting my decision, mine, all) | A `SegmentedControl` in the row above the list's `Toolbar`                    |
 | Narrowing a list by facets                                                          | The list's `Toolbar`, a `FacetFilter` per facet                               |
-| A period (the dates of a log, the days of a chart)                                  | An `OptionPicker` among the list's facets, a `DayRangePicker` above the chart |
+| A period (the dates of a log, the days of a chart)                                  | An `OptionPicker` in the list's `Toolbar`, a `DayRangePicker` above the chart |
 | Search and sort                                                                     | The list's `Toolbar`, or a `SortHeader` on the column                         |
-| Two to four views of one card's content                                             | `Tabs` inside the card                                                        |
+| Showing the same data as a chart or a table                                         | A `SegmentedControl` beside the `DayRangePicker`                              |
 
-Facets apply at once and write the same search parameter as before. A list's saved slices are _views_; the word never names an exposure.
+Facets apply at once and each writes its own search parameter, so a filtered list has an address. A list's saved slices are _views_; the word never names an exposure.
 
 ## Primitives
 
