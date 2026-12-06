@@ -534,8 +534,8 @@ export type MemberInvite = {
 
 /**
  * The role in a project the invitation grants once accepted, or, with
- * a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
- * refused `invalid_grant`.
+ * a `password`, the member is created with. An unknown project or a
+ * role that is none of the built-in ones is refused `invalid_grant`.
  *
  */
 export type InvitationGrantCreate = {
@@ -13172,7 +13172,7 @@ export type InviteProjectMemberError = InviteProjectMemberErrors[keyof InvitePro
 
 export type InviteProjectMemberResponses = {
   /**
-   * The member invited, with their invitation.
+   * The member invited, with their invitation, or the member created with the password, without one.
    */
   201: MemberInvitation;
 };
@@ -13809,7 +13809,7 @@ export type InviteMemberError = InviteMemberErrors[keyof InviteMemberErrors];
 
 export type InviteMemberResponses = {
   /**
-   * The member invited, with their invitation.
+   * The member invited, with their invitation, or the member created with the password, without one.
    */
   201: MemberInvitation;
 };

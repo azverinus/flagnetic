@@ -3463,8 +3463,8 @@ type InvitationAcceptance struct {
 }
 
 // InvitationGrantCreate The role in a project the invitation grants once accepted, or, with
-// a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
-// refused `invalid_grant`.
+// a `password`, the member is created with. An unknown project or a
+// role that is none of the built-in ones is refused `invalid_grant`.
 type InvitationGrantCreate struct {
 	// Project The project's key.
 	Project string `json:"project"`
@@ -3646,8 +3646,8 @@ type MemberInvite struct {
 	Email string `json:"email"`
 
 	// Grant The role in a project the invitation grants once accepted, or, with
-	// a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
-	// refused `invalid_grant`.
+	// a `password`, the member is created with. An unknown project or a
+	// role that is none of the built-in ones is refused `invalid_grant`.
 	Grant *InvitationGrantCreate `json:"grant,omitempty"`
 
 	// Password Creates the member with this password instead of inviting them.

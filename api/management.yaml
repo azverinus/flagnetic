@@ -5149,7 +5149,7 @@ paths:
               $ref: "#/components/schemas/ProjectInvitationCreate"
       responses:
         "201":
-          description: The member invited, with their invitation.
+          description: The member invited, with their invitation, or the member created with the password, without one.
           content:
             application/json:
               schema:
@@ -5554,7 +5554,7 @@ paths:
               $ref: "#/components/schemas/MemberInvite"
       responses:
         "201":
-          description: The member invited, with their invitation.
+          description: The member invited, with their invitation, or the member created with the password, without one.
           content:
             application/json:
               schema:
@@ -9233,8 +9233,8 @@ components:
       type: object
       description: |
         The role in a project the invitation grants once accepted, or, with
-        a `password`, the member is created with. An unknown project or a role that is none of the built-in ones is
-        refused `invalid_grant`.
+        a `password`, the member is created with. An unknown project or a
+        role that is none of the built-in ones is refused `invalid_grant`.
       required: [project, role]
       properties:
         project:
