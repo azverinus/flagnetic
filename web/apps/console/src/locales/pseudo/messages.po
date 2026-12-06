@@ -2432,10 +2432,6 @@ msgstr ""
 msgid "Code"
 msgstr ""
 
-#: src/components/ui/context-panel.tsx
-msgid "Collapse the panel"
-msgstr ""
-
 #: src/components/ui/sidebar.tsx
 msgid "Collapse the sidebar"
 msgstr ""
@@ -4056,10 +4052,6 @@ msgstr ""
 msgid "Exhausted"
 msgstr ""
 
-#: src/components/ui/context-panel.tsx
-msgid "Expand the panel"
-msgstr ""
-
 #: src/components/ui/sidebar.tsx
 msgid "Expand the sidebar"
 msgstr ""
@@ -4282,10 +4274,6 @@ msgstr ""
 
 #: src/components/webhook-deliveries.tsx
 msgid "Filter the deliveries"
-msgstr ""
-
-#: src/components/ui/toolbar.tsx
-msgid "Filters in force"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -7173,7 +7161,6 @@ msgstr ""
 #: src/components/environment-protection.tsx
 #: src/components/protected-mark.tsx
 #: src/components/ui/environment-picker.tsx
-#: src/components/ui/panel-parts.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Protected"
 msgstr ""
@@ -7473,10 +7460,6 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "Remove the control character. Text holds visible characters, tabs and line breaks only."
-msgstr ""
-
-#: src/components/ui/toolbar.tsx
-msgid "Remove the filter {label}"
 msgstr ""
 
 #: src/components/sink-editor.tsx

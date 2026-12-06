@@ -103,9 +103,6 @@ test("project audit log: filters, the entry with its before and after, and pagin
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Audit log");
 
-  // The facets are the toolbar's: there is no filter panel.
-  await expect(page.getByRole("navigation", { name: "Filters", exact: true })).toHaveCount(0);
-
   // A full page, newest first, and the way to the older ones.
   await expect(entries(page)).toHaveCount(51);
   await expect(entries(page).nth(1)).toContainText("unit_type.created");

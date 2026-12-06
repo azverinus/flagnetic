@@ -1,12 +1,11 @@
 import { Trans } from "@lingui/react/macro";
-import { useMatches, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 
 import { Breadcrumb } from "@/components/breadcrumb";
 import { InstanceNavigation, ProjectNavigation } from "@/components/navigation";
 import { PersonalMenu } from "@/components/personal-menu";
 import { ProjectSwitcher } from "@/components/project-switcher";
-import { ContextPanelProvider, ContextPanelTrigger } from "@/components/ui/context-panel";
 import {
   Sidebar,
   SidebarInset,
@@ -25,43 +24,30 @@ import { useShellProject } from "@/lib/use-shell-project";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
-      <ContextPanelProvider>
-        <div className="flex h-dvh overflow-hidden bg-background">
-          <a
-            href="#main"
-            className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
-          >
-            <Trans>Skip to content</Trans>
-          </a>
-          <ShellSidebar />
-          <SidebarInset
-            header={
-              <header className="flex h-12 shrink-0 items-center gap-2 px-2 md:px-0">
-                <SidebarTrigger />
-                <ContextPanelTrigger />
-                <span aria-hidden className="h-4 w-px bg-border" />
-                <Breadcrumb />
-              </header>
-            }
-          >
-            <DeclaredPanel />
-            <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto">
-              {children}
-            </main>
-          </SidebarInset>
-        </div>
-      </ContextPanelProvider>
+      <div className="flex h-dvh overflow-hidden bg-background">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        >
+          <Trans>Skip to content</Trans>
+        </a>
+        <ShellSidebar />
+        <SidebarInset
+          header={
+            <header className="flex h-12 shrink-0 items-center gap-2 px-2 md:px-0">
+              <SidebarTrigger />
+              <span aria-hidden className="h-4 w-px bg-border" />
+              <Breadcrumb />
+            </header>
+          }
+        >
+          <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto">
+            {children}
+          </main>
+        </SidebarInset>
+      </div>
     </SidebarProvider>
   );
-}
-
-/**
- * The panel the deepest matched route declares, if any: a route without
- * one leaves the page the whole card.
- */
-function DeclaredPanel() {
-  const Panel = useMatches().findLast((match) => match.staticData.panel)?.staticData.panel;
-  return Panel ? <Panel /> : null;
 }
 
 /**

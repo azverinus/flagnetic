@@ -43,6 +43,14 @@ describe("screen class names", () => {
     expect(found.map((m) => m.message).join("\n")).toMatch(/no uppercase/);
   });
 
+  it("names the kit's pieces for a group's name, and no piece the console no longer has", async () => {
+    const said = (await messages(failing, "routes/fixture.tsx")).map((m) => m.message).join("\n");
+    expect(said).toMatch(/<CardHeader title>/);
+    expect(said).toMatch(/<FacetFilter label>/);
+    expect(said).toMatch(/<SegmentedControl label>/);
+    expect(said).not.toMatch(/Panel/);
+  });
+
   it("refuses them with a variant prefix and in a template literal", async () => {
     const found = await messages(
       "export const a = <div className={`flex md:max-w-2xl max-sm:px-6`} />;",

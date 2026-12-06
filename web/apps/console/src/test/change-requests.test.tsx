@@ -99,7 +99,7 @@ function listed(items: ChangeRequest[], asked: URLSearchParams[]) {
 }
 
 describe("the change requests list", () => {
-  it("filters from the toolbar, with no context panel", async () => {
+  it("filters from the toolbar", async () => {
     const asked: URLSearchParams[] = [];
     fakeServer({
       ...shell(),
@@ -108,8 +108,6 @@ describe("the change requests list", () => {
     await renderRoute("/projects/checkout/change-requests");
 
     expect(await screen.findByRole("link", { name: "Switch the new title on" })).toBeVisible();
-    expect(screen.queryByRole("navigation", { name: "Views and filters" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
     const views = screen.getByRole("group", { name: "View" });
     expect(within(views).getByRole("button", { name: "All" })).toHaveAttribute(
       "aria-pressed",

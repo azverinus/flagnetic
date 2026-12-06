@@ -742,10 +742,7 @@ test.describe("renaming a project", () => {
 });
 
 test.describe("the settings areas", () => {
-  /** The header's toggle of the context panel, absent on a screen that declares none. */
-  const panelToggle = (page: Page) => page.getByRole("button", { name: /the panel$/ });
-
-  test("list a project's settings in the sidebar, by what the member may open, with no panel", async ({
+  test("list a project's settings in the sidebar, by what the member may open", async ({
     page,
   }) => {
     await openProject(page, seededProject);
@@ -758,7 +755,6 @@ test.describe("the settings areas", () => {
       "aria-current",
       "page",
     );
-    await expect(panelToggle(page)).toHaveCount(0);
     // An environment's own page keeps its screen current.
     await page.goto(`/projects/${seededProject.key}/environments/production`);
     await expect(sidebarGroup(page, "Settings")).toHaveAttribute("aria-expanded", "true");
@@ -769,7 +765,6 @@ test.describe("the settings areas", () => {
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
       "Project settings",
     );
-    await expect(panelToggle(page)).toHaveCount(0);
   });
 
   test("list the instance's screens in the sidebar, ending with the audit log", async ({
@@ -791,25 +786,17 @@ test.describe("the settings areas", () => {
       "Audit log",
     ]);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Instance");
-    await expect(panelToggle(page)).toHaveCount(0);
   });
 
-  test("list the personal settings as the page's tabs, and a screen with no panel gets the whole card", async ({
-    page,
-  }) => {
+  test("list the personal settings as the page's tabs", async ({ page }) => {
     await signIn(page, admin);
     await page.goto("/settings/profile");
 
     const links = page.getByRole("navigation", { name: "Personal settings" }).getByRole("link");
     await expect(links).toHaveText(["Profile", "Sign-in methods", "Sessions", "API tokens"]);
     await expect(links.first()).toHaveAttribute("aria-current", "page");
-    await expect(panelToggle(page)).toHaveCount(0);
     await links.filter({ hasText: "Sessions" }).click();
     await expect(page).toHaveURL(/\/settings\/sessions$/);
     await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
-
-    await page.goto(`/projects/${seededProject.key}`);
-    await expect(page.getByRole("heading", { name: seededProject.name, level: 1 })).toBeVisible();
-    await expect(panelToggle(page)).toHaveCount(0);
   });
 });
