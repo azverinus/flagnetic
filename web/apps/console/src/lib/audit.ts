@@ -209,6 +209,7 @@ const actionLabels: Record<string, MessageDescriptor> = {
   "webhook.updated": msg`Webhook subscription updated`,
   "webhook.deleted": msg`Webhook subscription deleted`,
   "webhook.enabled": msg`Webhook subscription enabled`,
+  "webhook.disabled": msg`Webhook subscription disabled`,
   "webhook.secret_rotated": msg`Webhook secret rotated`,
   "sdk_key.created": msg`SDK key created`,
   "sdk_key.updated": msg`SDK key updated`,

@@ -8878,7 +8878,7 @@ msgstr "Приёмник даёт сбои"
 
 #: src/lib/audit.ts
 msgid "Sink lost events"
-msgstr "Приёмник потерял события"
+msgstr "События приёмника потеряны"
 
 #: src/components/sink-screen.tsx
 msgid "Sink not found"
@@ -9208,8 +9208,8 @@ msgid "Stored encrypted and never shown again"
 msgstr "Хранится в зашифрованном виде и больше не показывается"
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown again."
-msgstr "Хранится зашифрованным и больше не показывается."
+msgid "Stored sealed and never shown again"
+msgstr "Хранится зашифрованным и больше не показывается"
 
 #: src/components/sink-editor.tsx
 msgid "Stored sealed and never shown; type it again to replace it or after changing the address or the user"
@@ -11427,6 +11427,10 @@ msgstr "Подписка на вебхук создана"
 #: src/lib/audit.ts
 msgid "Webhook subscription deleted"
 msgstr "Подписка на вебхук удалена"
+
+#: src/lib/audit.ts
+msgid "Webhook subscription disabled"
+msgstr "Подписка на вебхук отключена"
 
 #: src/lib/audit.ts
 msgid "Webhook subscription enabled"

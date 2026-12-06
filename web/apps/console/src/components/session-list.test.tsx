@@ -50,6 +50,22 @@ describe("the session list", () => {
     expect(second).not.toHaveTextContent("This device");
   });
 
+  it("gives each of a session's times as a time that stays on one line", async () => {
+    fakeServer({
+      "GET /me/sessions": { status: 200, body: { items: [session("s1", chrome, true)] } },
+    });
+    const { container } = renderWithProviders(<SessionList />);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const times = [...container.querySelectorAll("time")];
+    expect(times.map((time) => time.getAttribute("datetime"))).toEqual([
+      "2026-10-21T10:00:00Z",
+      "2026-10-21T11:00:00Z",
+      "2026-11-20T10:00:00Z",
+    ]);
+    for (const time of times) expect(time).toHaveClass("whitespace-nowrap");
+  });
+
   it("says how each device signed in, and through which provider", async () => {
     fakeServer({
       "GET /me/sessions": {

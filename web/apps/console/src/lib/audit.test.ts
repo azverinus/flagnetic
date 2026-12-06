@@ -140,6 +140,8 @@ describe("an action's label", () => {
     expect(actionLabel(i18n, "experiment.started")).toBe("Experiment started");
     expect(actionLabel(i18n, "sink.created")).toBe("Sink created");
     expect(actionLabel(i18n, "auth_provider.enabled")).toBe("Auth provider enabled");
+    // Recorded by the instance itself when deliveries keep failing.
+    expect(actionLabel(i18n, "webhook.disabled")).toBe("Webhook subscription disabled");
     expect(entityKindLabel(i18n, "sink")).toBe("Sink");
     expect(entityKindLabel(i18n, "sdk_key")).toBe("SDK key");
   });

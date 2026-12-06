@@ -620,7 +620,7 @@ function SecretHint({ editing }: { editing: boolean }) {
       the user
     </Trans>
   ) : (
-    <Trans>Stored sealed and never shown again.</Trans>
+    <Trans>Stored sealed and never shown again</Trans>
   );
 }
 

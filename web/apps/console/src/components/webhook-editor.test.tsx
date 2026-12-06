@@ -80,6 +80,28 @@ describe("the webhook editor", () => {
     });
   });
 
+  it("describes each type in the console's words, and a type it does not know in the server's", async () => {
+    fakeServer({
+      ...common,
+      "GET /webhook-event-types": {
+        status: 200,
+        body: { items: [...catalogue, { type: "flag.teleported", description: "A flag moved." }] },
+      },
+    });
+    renderWithProviders(
+      <WebhookEditor scope={{ project: "checkout" }} layout="dialog" onSaved={vi.fn()} />,
+    );
+
+    const killSwitch = await screen.findByRole("checkbox", { name: /flag\.kill_switch/ });
+    const label = killSwitch.closest("label")!;
+    expect(label).toHaveTextContent(
+      "A flag was switched off in an environment with the kill switch.",
+    );
+    expect(label).not.toHaveTextContent("The kill switch was used.");
+    const teleported = screen.getByRole("checkbox", { name: /flag\.teleported/ });
+    expect(teleported.closest("label")).toHaveTextContent("A flag moved.");
+  });
+
   it("refuses a target with credentials or a fragment before sending anything", async () => {
     const server = fakeServer({
       ...common,

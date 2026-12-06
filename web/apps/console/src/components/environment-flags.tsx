@@ -315,7 +315,10 @@ function EnvironmentFlagsTable({
             className="flex min-w-0 flex-col hover:underline"
           >
             <span className="truncate font-medium">{row.original.name}</span>
-            <code className="truncate font-mono text-xs text-muted-foreground">
+            <code
+              title={row.original.key}
+              className="truncate font-mono text-xs text-muted-foreground"
+            >
               {row.original.key}
             </code>
           </Link>

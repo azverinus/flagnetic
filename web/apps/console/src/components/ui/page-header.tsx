@@ -110,7 +110,12 @@ export function PageHeader({
         ) : null}
       </div>
       {facts.length > 0 ? (
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        // A div rather than a paragraph: a fact may be a list, such as a
+        // flag's tags, which a paragraph cannot hold.
+        <div
+          data-slot="page-header-facts"
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+        >
           {/* Each separator is held to the fact after it, so a line that
               wraps starts a fact with its dot rather than ending on one. */}
           {facts.map((fact, index) => (
@@ -121,7 +126,7 @@ export function PageHeader({
               <span className="flex min-w-0 items-center gap-1.5 whitespace-normal">{fact}</span>
             </span>
           ))}
-        </p>
+        </div>
       ) : null}
       {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
     </header>

@@ -9208,7 +9208,7 @@ msgid "Stored encrypted and never shown again"
 msgstr ""
 
 #: src/components/sink-editor.tsx
-msgid "Stored sealed and never shown again."
+msgid "Stored sealed and never shown again"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -11426,6 +11426,10 @@ msgstr ""
 
 #: src/lib/audit.ts
 msgid "Webhook subscription deleted"
+msgstr ""
+
+#: src/lib/audit.ts
+msgid "Webhook subscription disabled"
 msgstr ""
 
 #: src/lib/audit.ts

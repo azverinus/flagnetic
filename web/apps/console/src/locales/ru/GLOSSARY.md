@@ -19,7 +19,7 @@ A literal translation that nobody says is the thing to avoid; not translating is
 | override                                                                        | **override**, plural **overrides**: «Добавить override», «override задан»        |                                                         |
 | prerequisite                                                                    | **prerequisite**, plural **prerequisites**: «Добавить prerequisite»              |                                                         |
 | ruleset                                                                         | **ruleset**: «Скачать ruleset»                                                   | the name of the file and the format in the SDK protocol |
-| Entity ID, ACS URL, SP, IdP, EntityDescriptor, bearer, claim, issuer            | as is                                                                            | what the identity provider's own screen shows           |
+| Entity ID, ACS URL, SP, IdP, EntityDescriptor, NameID, bearer, claim, issuer    | as is                                                                            | what the identity provider's own screen shows           |
 | S3, ClickHouse, Parquet, JSON lines                                             | as is                                                                            |                                                         |
 | evaluation reason codes (`fallthrough`, `rule_match`, `targeting_match`, `off`) | as is, in mono                                                                   | they are API values                                     |
 
@@ -83,6 +83,7 @@ A literal translation that nobody says is the thing to avoid; not translating is
 | deactivated (a member)                                                               | деактивирован                                                                         |                                                     |
 | email                                                                                | почта; «адрес почты» where the address is meant                                       |                                                     |
 | kind / type                                                                          | вид / тип                                                                             |                                                     |
+| view (of a list)                                                                     | **представление**                                                                     | вид, which is `kind`                                |
 | draft, archive                                                                       | черновик, архив                                                                       |                                                     |
 
 ## Rules for a Russian string
