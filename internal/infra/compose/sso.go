@@ -26,6 +26,8 @@ func signInMethodOf(kind identity.Kind) access.SignInMethod {
 		return access.SignInOIDC
 	case identity.KindSAML:
 		return access.SignInSAML
+	case identity.KindOAuth2:
+		return access.SignInOAuth2
 	}
 	panic("compose: no sign-in method for the auth provider kind " + string(kind)) // kinds are checked when a provider is stored
 }

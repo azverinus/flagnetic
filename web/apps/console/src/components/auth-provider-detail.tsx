@@ -186,7 +186,9 @@ function AuthProviderPage({
           </Trans>
         </p>
       )}
-      {provider.kind === "oidc" ? (
+      {provider.kind === "saml" ? (
+        <SamlRegistration provider={provider} />
+      ) : (
         <Card aria-labelledby="register">
           <CardHeader
             titleId="register"
@@ -213,8 +215,6 @@ function AuthProviderPage({
             )}
           </CardContent>
         </Card>
-      ) : (
-        <SamlRegistration provider={provider} />
       )}
       <TestResult
         pending={test.isPending}
@@ -228,27 +228,30 @@ function AuthProviderPage({
         </>
       ) : null}
       <ScimGroups provider={provider.slug} />
-      <Card aria-labelledby="settings">
-        <CardHeader titleId="settings" title={<Trans>Settings</Trans>} />
-        <CardContent>
-          {/* A newer version reaches the form through its own conflict check. */}
-          {provider.kind === "oidc" ? (
-            <AuthProviderForm
-              key={provider.id}
-              provider={provider}
-              layout="page"
-              onSaved={settingsSaved}
-            />
-          ) : (
-            <SamlProviderForm
-              key={provider.id}
-              provider={provider}
-              layout="page"
-              onSaved={settingsSaved}
-            />
-          )}
-        </CardContent>
-      </Card>
+      {/* An OAuth2 provider has no form here: its settings are edited through the API. */}
+      {provider.kind === "oauth2" ? null : (
+        <Card aria-labelledby="settings">
+          <CardHeader titleId="settings" title={<Trans>Settings</Trans>} />
+          <CardContent>
+            {/* A newer version reaches the form through its own conflict check. */}
+            {provider.kind === "oidc" ? (
+              <AuthProviderForm
+                key={provider.id}
+                provider={provider}
+                layout="page"
+                onSaved={settingsSaved}
+              />
+            ) : (
+              <SamlProviderForm
+                key={provider.id}
+                provider={provider}
+                layout="page"
+                onSaved={settingsSaved}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
       <GroupMappingsSection provider={provider.slug} />
       <ConfirmDialog
         open={deleting}

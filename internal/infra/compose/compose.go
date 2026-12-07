@@ -43,6 +43,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/infra/in/worker"
 	"github.com/azverinus/flagnetic/internal/infra/metrics"
 	"github.com/azverinus/flagnetic/internal/infra/out/mail"
+	"github.com/azverinus/flagnetic/internal/infra/out/oauth2"
 	"github.com/azverinus/flagnetic/internal/infra/out/oidc"
 	"github.com/azverinus/flagnetic/internal/infra/out/password"
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
@@ -455,6 +456,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// signs in, the access context opens the session.
 	ssoAccess := appaccess.NewSSO(accessStore, settings, audit, d.Clock, d.IDs, rand.Reader, sessionKey)
 	oidcClient := oidc.NewClient(d.Clock).WithTransport(o.OIDCTransport)
+	oauth2Client := oauth2.NewClient()
 	identities := identityDirectory{store: identityStore}
 	waysIn := appaccess.NewWaysIn(accessStore, identities, settings)
 	// Passkeys are bound to the instance's public address.
@@ -472,7 +474,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		Tx: tx, Providers: identityStore, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
 		Sessions: sessionResolver{authenticate: authenticateSession},
 		Mappings: identityStore, Access: groupMappings.Access, Logger: edge.Logger(),
-		OIDC: oidcClient, SAML: samlClient, Replays: identityStore, Opener: o.Keyring, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, BaseURL: o.BaseURL,
+		OIDC: oidcClient, SAML: samlClient, OAuth2: oauth2Client, Replays: identityStore, Opener: o.Keyring, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, BaseURL: o.BaseURL,
 	}
 	sso.Mount(edge, sso.Handlers{
 		Start: appidentity.NewStartSignIn(signIn), Callback: appidentity.NewCompleteCallback(signIn), ACS: appidentity.NewCompleteACS(signIn), Metadata: appidentity.NewServeMetadata(signIn),
@@ -518,7 +520,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		DisableAuthProvider:                     appidentity.NewDisableProvider(authProviders),
 		RotateAuthProviderCertificate:           appidentity.NewRotateCertificate(authProviders),
 		CompleteAuthProviderCertificateRotation: appidentity.NewCompleteCertificateRotation(authProviders),
-		TestAuthProvider:                        appidentity.NewTestProvider(identityStore, oidc.NewDiscoverer(), samlClient),
+		TestAuthProvider:                        appidentity.NewTestProvider(identityStore, oidc.NewDiscoverer(), samlClient, oauth2Client),
 		GetGroupMappings:                        appidentity.NewGetGroupMappings(identityStore, identityStore),
 		ReplaceGroupMappings:                    appidentity.NewReplaceGroupMappings(groupMappings),
 		ListProviderSCIMGroups:                  appidentity.NewListProviderSCIMGroups(identityStore, identityStore),

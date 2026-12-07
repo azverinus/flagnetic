@@ -33,10 +33,12 @@ type OIDCDiscoverer interface {
 }
 
 // ProviderTested is what testing an auth provider found: the discovery
-// document of an OIDC provider, the metadata of a SAML one.
+// document of an OIDC provider, the metadata of a SAML one, what each address
+// of an OAuth2 one answered.
 type ProviderTested struct {
-	OIDC *OIDCDiscovery
-	SAML *identity.IDPMetadata
+	OIDC   *OIDCDiscovery
+	SAML   *identity.IDPMetadata
+	OAuth2 *OAuth2Tested
 }
 
 // TestProvider checks an auth provider can be reached.
@@ -44,17 +46,18 @@ type TestProvider struct {
 	store      ProviderStore
 	discoverer OIDCDiscoverer
 	saml       SAMLMetadataReader
+	oauth2     OAuth2Prober
 }
 
 // NewTestProvider returns the query.
-func NewTestProvider(store ProviderStore, discoverer OIDCDiscoverer, saml SAMLMetadataReader) *TestProvider {
-	return &TestProvider{store: store, discoverer: discoverer, saml: saml}
+func NewTestProvider(store ProviderStore, discoverer OIDCDiscoverer, saml SAMLMetadataReader, oauth2 OAuth2Prober) *TestProvider {
+	return &TestProvider{store: store, discoverer: discoverer, saml: saml, oauth2: oauth2}
 }
 
 // Handle fetches the discovery document of the OIDC provider with slug, or
 // fetches again the metadata of the SAML provider, or reads the metadata
-// pasted, enabled or not, and answers what it found, or refuses
-// provider_unreachable with why. A draft that names no identity provider yet
+// pasted, or asks each address of the OAuth2 provider, enabled or not, and
+// answers what it found, or refuses provider_unreachable with why. A draft that names no identity provider yet
 // is refused provider_incomplete. Nothing is stored.
 func (h *TestProvider) Handle(ctx context.Context, slug string) (ProviderTested, error) {
 	p, err := providerOf(ctx, h.store, slug)
@@ -63,6 +66,9 @@ func (h *TestProvider) Handle(ctx context.Context, slug string) (ProviderTested,
 	}
 	if err = p.CheckTestable(); err != nil {
 		return ProviderTested{}, err
+	}
+	if p.OAuth2 != nil {
+		return h.testOAuth2(ctx, *p.OAuth2)
 	}
 	if p.SAML != nil {
 		meta, samlErr := h.readMetadata(ctx, p.SAML)

@@ -173,7 +173,7 @@ The target is a share of `resources.requests.cpu` (100m by default), so size the
 
 ## Network policy
 
-With a network plugin that enforces them, `networkPolicy.enabled` restricts the server's pods: ingress to the `http` port from the sources you list (every source when none), to the `metrics` port only from the sources you list, and egress to DNS, PostgreSQL and the rules you add. List everything the instance reaches in `networkPolicy.egress.rules`: webhook receivers, sinks, SMTP servers and identity providers (OIDC and SAML).
+With a network plugin that enforces them, `networkPolicy.enabled` restricts the server's pods: ingress to the `http` port from the sources you list (every source when none), to the `metrics` port only from the sources you list, and egress to DNS, PostgreSQL and the rules you add. List everything the instance reaches in `networkPolicy.egress.rules`: webhook receivers, sinks, SMTP servers and identity providers (OIDC, OAuth2 and SAML).
 
 ```yaml
 networkPolicy:

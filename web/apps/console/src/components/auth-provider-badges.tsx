@@ -18,5 +18,12 @@ export function AuthProviderStateBadge({ provider }: { provider: AuthProvider })
 
 /** Which protocol the provider speaks. */
 export function AuthProviderKind({ kind }: { kind: AuthProvider["kind"] }) {
-  return kind === "oidc" ? <Trans>OpenID Connect</Trans> : <Trans>SAML</Trans>;
+  switch (kind) {
+    case "oidc":
+      return <Trans>OpenID Connect</Trans>;
+    case "oauth2":
+      return <Trans>OAuth 2.0</Trans>;
+    case "saml":
+      return <Trans>SAML</Trans>;
+  }
 }

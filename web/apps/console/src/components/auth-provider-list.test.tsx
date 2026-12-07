@@ -41,6 +41,13 @@ const globex: AuthProvider = {
   enabled: false,
   domains: ["globex.example"],
 };
+const forge: AuthProvider = {
+  ...acme,
+  id: "0192f0c4-0000-7000-8000-000000000012",
+  slug: "forge",
+  kind: "oauth2",
+  display_name: "Code forge",
+};
 
 function renderList() {
   return renderWithRouter(() => <AuthProviderList />);
@@ -55,7 +62,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, provider: string
 describe("the auth provider list", () => {
   it("shows each provider's protocol, state and domains", async () => {
     fakeServer({
-      "GET /instance/auth-providers": { status: 200, body: { items: [acme, globex] } },
+      "GET /instance/auth-providers": { status: 200, body: { items: [acme, globex, forge] } },
     });
     await renderList();
 
@@ -67,6 +74,7 @@ describe("the auth provider list", () => {
     const second = screen.getByRole("row", { name: /Globex/ });
     expect(second).toHaveTextContent("Disabled");
     expect(second).toHaveTextContent("SAML");
+    expect(screen.getByRole("row", { name: /Code forge/ })).toHaveTextContent("OAuth 2.0");
   });
 
   it("says so when there is none, and offers to add one", async () => {

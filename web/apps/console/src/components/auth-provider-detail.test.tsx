@@ -88,6 +88,17 @@ describe("an auth provider's page", () => {
     expect(await screen.findByText("Copied to the clipboard.")).toBeVisible();
   });
 
+  it("shows an OAuth2 provider's redirect URI, and no form of another protocol", async () => {
+    serve({
+      "GET /instance/auth-providers/acme": { status: 200, body: { ...acme, kind: "oauth2" } },
+    });
+    await renderScreen();
+
+    expect(await screen.findByText("https://flags.example/sso/acme/callback")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Settings" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Metadata URL")).not.toBeInTheDocument();
+  });
+
   it("says the redirect URI needs the instance's public address when it has none", async () => {
     const { redirect_uri: _, ...withoutAddress } = acme;
     serve({ "GET /instance/auth-providers/acme": { status: 200, body: withoutAddress } });

@@ -287,6 +287,7 @@ export type {
   AuthProviderClaimsPatch,
   AuthProviderCreate,
   AuthProviderCreateWritable,
+  AuthProviderEndpointTest,
   AuthProviderIcon,
   AuthProviderKind,
   AuthProviderList,

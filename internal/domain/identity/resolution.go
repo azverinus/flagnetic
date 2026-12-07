@@ -170,7 +170,7 @@ func (in ResolveInput) Vouched() bool {
 // is in one of its domains, and verified where the provider requires
 // verification.
 func (p Provider) Vouches(c VerifiedClaims) bool {
-	if p.OIDC != nil && p.OIDC.RequireVerifiedEmail && !c.EmailVerified {
+	if p.requiresVerifiedEmail() && !c.EmailVerified {
 		return false
 	}
 	return p.VouchesForEmail(c.Email)
@@ -180,6 +180,12 @@ func (p Provider) Vouches(c VerifiedClaims) bool {
 // the provider's domains, true of any account where the preset does not ask.
 func (p Provider) hosts(c VerifiedClaims) bool {
 	return !presets[p.Preset].workspaceOnly || p.VouchesForDomain(c.HostedDomain)
+}
+
+// requiresVerifiedEmail is false for a SAML provider, which has no
+// verification of its own to ask for.
+func (p Provider) requiresVerifiedEmail() bool {
+	return (p.OIDC != nil && p.OIDC.RequireVerifiedEmail) || (p.OAuth2 != nil && p.OAuth2.RequireVerifiedEmail)
 }
 
 // InvitationProviders returns those of providers signing in through which

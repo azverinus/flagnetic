@@ -64,7 +64,7 @@ export function AuthProviderList() {
         id: "name",
         header: t`Name`,
         cell: ({ row }) => {
-          const Icon = row.original.kind === "oidc" ? KeyRoundIcon : ShieldIcon;
+          const Icon = row.original.kind === "saml" ? ShieldIcon : KeyRoundIcon;
           return (
             <span className="flex items-center gap-3">
               <span
