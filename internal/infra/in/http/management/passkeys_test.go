@@ -56,7 +56,13 @@ func myPasskeys(t *testing.T, c management.ClientWithResponsesInterface) []manag
 // auth provider that is gone since signed them in.
 func clearPassword(t *testing.T, m testkit.Member) {
 	t.Helper()
-	if err := pgaccess.NewStore(testkit.Pool(t)).ClearPasswordHash(t.Context(), m.ID, time.Now()); err != nil {
+	smtpInstance{pool: testkit.Pool(t)}.clearPassword(t, m)
+}
+
+// clearPassword is clearPassword for a member of the instance in.
+func (in smtpInstance) clearPassword(t *testing.T, m testkit.Member) {
+	t.Helper()
+	if err := pgaccess.NewStore(in.pool).ClearPasswordHash(t.Context(), m.ID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

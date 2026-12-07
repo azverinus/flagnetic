@@ -30,7 +30,8 @@ func freshInstance(t *testing.T, c clock.Clock) (*testkit.Server, *pgxpool.Pool,
 var defaultSettings = management.AuthSettings{
 	SessionIdleTimeoutSeconds: 86400, SessionAbsoluteTimeoutSeconds: 2592000, TokenMaxLifetimeSeconds: 31536000,
 	TokenExpiryRequired: false, PasswordMinLength: 12, SelfServicePasswordReset: true,
-	LocalLoginEnabled: true, PasskeySignInEnabled: new(true), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
+	LocalLoginEnabled: true, PasskeySignInEnabled: new(true),
+	PasskeyRequired: new(management.PasskeyRequirementOff), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
 }
 
 func getSettings(t *testing.T, c *management.ClientWithResponses) management.AuthSettings {
