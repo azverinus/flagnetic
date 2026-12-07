@@ -154,7 +154,10 @@ func (a ssoMembers) EnsureWayIn(ctx context.Context, member appidentity.MemberRe
 // hold, which the identity context keeps.
 type identityDirectory struct{ store *pgidentity.Store }
 
-var _ appaccess.IdentityDirectory = identityDirectory{}
+var (
+	_ appaccess.IdentityDirectory   = identityDirectory{}
+	_ appaccess.IdentitiesOfMembers = identityDirectory{}
+)
 
 func (d identityDirectory) MemberIdentities(ctx context.Context, member access.MemberID) ([]access.IdentityMethod, error) {
 	held, err := d.store.MemberIdentities(ctx, id.FromBytes[identity.Member](member.Bytes()))
@@ -163,9 +166,31 @@ func (d identityDirectory) MemberIdentities(ctx context.Context, member access.M
 	}
 	out := make([]access.IdentityMethod, 0, len(held))
 	for _, i := range held {
-		out = append(out, access.IdentityMethod{ID: i.ID.String(), Provider: i.ProviderSlug, ProviderEnabled: i.ProviderEnabled})
+		out = append(out, identityMethodOf(i))
 	}
 	return out, nil
+}
+
+func (d identityDirectory) IdentitiesOf(ctx context.Context, members []access.MemberID) (map[access.MemberID][]access.IdentityMethod, error) {
+	asked := make([]identity.MemberID, len(members))
+	for i, m := range members {
+		asked[i] = id.FromBytes[identity.Member](m.Bytes())
+	}
+	held, err := d.store.IdentitiesOf(ctx, asked)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[access.MemberID][]access.IdentityMethod, len(members))
+	for _, i := range held {
+		holder := id.FromBytes[access.Member](i.Member.Bytes())
+		out[holder] = append(out[holder], identityMethodOf(i))
+	}
+	return out, nil
+}
+
+// identityMethodOf returns i as far as it is a way in.
+func identityMethodOf(i appidentity.LinkedIdentity) access.IdentityMethod {
+	return access.IdentityMethod{ID: i.ID.String(), Provider: i.ProviderSlug, ProviderEnabled: i.ProviderEnabled}
 }
 
 // sessionResolver tells the identity context who a session cookie signs in.

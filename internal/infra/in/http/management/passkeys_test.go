@@ -18,6 +18,11 @@ import (
 // browsers let a page on localhost use passkeys without TLS.
 const passkeyOrigin = "http://localhost:8080"
 
+// withPasskeys serves an instance that switched passkeys on.
+func withPasskeys() testkit.ServerOption {
+	return testkit.WithExperimentalFeatures(access.FeaturePasskeys)
+}
+
 // beginRegistration returns the creation options b is answered with.
 func beginRegistration(t *testing.T, b *testkit.Browser) json.RawMessage {
 	t.Helper()
@@ -77,7 +82,7 @@ func passkeyNames(passkeys []management.Passkey) []string {
 
 func TestAMemberRegistersPasskeysAndSeesThem(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t), testkit.WithDisplayName("Ada Lovelace"))
 	b := signedIn(t, srv, m)
 	b.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15")
@@ -146,7 +151,7 @@ func TestAMemberRegistersPasskeysAndSeesThem(t *testing.T) {
 
 func TestPasskeysChangeOnlyInASessionThatProvedItsMemberRecently(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	b := signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t)))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	p := registerPasskey(t, b, device, "Laptop")
@@ -167,7 +172,7 @@ func TestPasskeysChangeOnlyInASessionThatProvedItsMemberRecently(t *testing.T) {
 
 func TestARegistrationThatProvesNothingRegistersNothing(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	refused := func(t *testing.T, res *management.RegisterMyPasskeyResponse) {
 		t.Helper()
@@ -230,7 +235,7 @@ func TestARegistrationThatProvesNothingRegistersNothing(t *testing.T) {
 }
 
 func TestARegistrationIsFinishedInTheBrowserThatBeganIt(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	began, other := signedIn(t, srv, m), signedIn(t, srv, m)
 	somebody := signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t)))
@@ -252,7 +257,7 @@ func TestARegistrationIsFinishedInTheBrowserThatBeganIt(t *testing.T) {
 }
 
 func TestACeremonyCookieIsTheBrowsersAlone(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL("https://flags.example.com"))
+	srv := testkit.StartServer(t, testkit.WithBaseURL("https://flags.example.com"), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := testkit.NewBrowser(t, srv.URL)
 	b.SignIn(t, m.Email, m.Password)
@@ -272,7 +277,7 @@ func TestACeremonyCookieIsTheBrowsersAlone(t *testing.T) {
 }
 
 func TestOnlyTheTransportsTheProtocolNamesAreKept(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	b := signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t)))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	// No signature covers them, so a browser may say anything.
@@ -289,7 +294,7 @@ func TestOnlyTheTransportsTheProtocolNamesAreKept(t *testing.T) {
 }
 
 func TestPasskeysAreBoundToTheHostAsABrowserWritesIt(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL("https://Flags.Example.com:443"))
+	srv := testkit.StartServer(t, testkit.WithBaseURL("https://Flags.Example.com:443"), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := testkit.NewBrowser(t, srv.URL)
 	b.SignIn(t, m.Email, m.Password)
@@ -302,7 +307,7 @@ func TestPasskeysAreBoundToTheHostAsABrowserWritesIt(t *testing.T) {
 }
 
 func TestAMemberHoldsTenPasskeysAtMost(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b, late := signedIn(t, srv, m), signedIn(t, srv, m)
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
@@ -322,7 +327,7 @@ func TestAMemberHoldsTenPasskeysAtMost(t *testing.T) {
 }
 
 func TestAMemberRenamesAPasskeyOfTheirs(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := signedIn(t, srv, m)
 	p := registerPasskey(t, b, testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
@@ -356,7 +361,7 @@ func TestAMemberRenamesAPasskeyOfTheirs(t *testing.T) {
 }
 
 func TestAMemberRemovesAPasskeyButNotTheirLastWayIn(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := signedIn(t, srv, m)
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
@@ -390,7 +395,7 @@ func TestAMemberRemovesAPasskeyButNotTheirLastWayIn(t *testing.T) {
 }
 
 func TestAnInstanceAdminRemovesAMembersPasskeys(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	pool := testkit.Pool(t)
 	m := testkit.NewMember(t, pool)
 	testkit.InstanceAdminToken(t) // the instance is bootstrapped before it has another admin
@@ -444,7 +449,7 @@ func TestAnInstanceAdminRemovesAMembersPasskeys(t *testing.T) {
 
 func TestAnInstanceAdminRemovesTheirOwnPasskeysAsAnyMemberDoes(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	pool := testkit.Pool(t)
 	testkit.InstanceAdminToken(t) // the instance is bootstrapped before it has another admin
 	admin := testkit.NewMember(t, pool, testkit.AsInstanceAdmin())
@@ -476,7 +481,7 @@ func TestPasskeysNeedAnAddressTheyCanBeBoundTo(t *testing.T) {
 		"a base URL of one label": {testkit.WithBaseURL("https://flags")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			srv := testkit.StartServer(t, opts...)
+			srv := testkit.StartServer(t, append(opts, withPasskeys())...)
 			testkit.InstanceAdminToken(t) // the instance is bootstrapped before it has another admin
 			admin := testkit.NewMember(t, testkit.Pool(t), testkit.AsInstanceAdmin())
 			b := signedIn(t, srv, admin)
@@ -525,7 +530,7 @@ func TestPasskeysNeedAnAddressTheyCanBeBoundTo(t *testing.T) {
 
 func TestAMemberIsMailedWhenTheirPasskeysChange(t *testing.T) {
 	t.Parallel()
-	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{testkit.WithDefaultLocale("en"), trustLoopback()})
+	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{withPasskeys(), testkit.WithDefaultLocale("en"), trustLoopback()})
 	for _, tt := range []struct {
 		locale                     string
 		added, removed, removedAll string
@@ -587,7 +592,7 @@ func TestAMemberIsMailedWhenTheirPasskeysChange(t *testing.T) {
 func TestTheRetentionWorkerPurgesCeremoniesNobodyFinished(t *testing.T) {
 	c := testkit.Clock()
 	pool := testkit.FreshPool(t)
-	srv := testkit.StartServer(t, testkit.WithPool(pool), testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithPool(pool), testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, pool)
 	abandoned, begun := signedIn(t, srv, m), signedIn(t, srv, m)
 	beginRegistration(t, abandoned)

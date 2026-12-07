@@ -54,6 +54,28 @@ func (s *Store) PasskeyByCredential(ctx context.Context, credential []byte) (acc
 	return passkey(), member(), nil
 }
 
+// PasskeyHolders returns every member who holds a passkey, whatever their
+// status, with how many they hold and when they set their password.
+func (s *Store) PasskeyHolders(ctx context.Context) ([]appaccess.PasskeyHolder, error) {
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT `+memberColumns+`, m.password_set_at, p.held
+		FROM members m JOIN (SELECT member_id, count(*) AS held FROM passkeys GROUP BY member_id) p ON p.member_id = m.id`)
+	if err != nil {
+		return nil, fmt.Errorf("listing the members who hold a passkey: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appaccess.PasskeyHolder, error) {
+		var h appaccess.PasskeyHolder
+		dest, member := scanMember()
+		scanErr := row.Scan(append(dest, &h.PasswordSetAt, &h.Passkeys)...)
+		h.Member = member()
+		return h, scanErr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading the members who hold a passkey: %w", err)
+	}
+	return out, nil
+}
+
 // Passkeys returns the passkeys member holds, the oldest first.
 func (s *Store) Passkeys(ctx context.Context, member access.MemberID) ([]access.Passkey, error) {
 	rows, err := s.db(ctx).Query(ctx, `SELECT `+passkeyColumns+` FROM passkeys p WHERE p.member_id = $1 ORDER BY p.created_at, p.id`, member.Bytes())

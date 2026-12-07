@@ -125,7 +125,7 @@ func (in smtpInstance) requirePasskeys(t *testing.T, requirement management.Pass
 
 func TestAPasswordIsConfirmedWithAPasskeyItsMemberHolds(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	owner := signedIn(t, srv, m)
@@ -171,7 +171,7 @@ func TestAPasswordIsConfirmedWithAPasskeyItsMemberHolds(t *testing.T) {
 }
 
 func TestAPendingSignInsCookieIsTheBrowsersAlone(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(smtpBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(smtpBaseURL), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	registerPasskey(t, signedIn(t, srv, m), testkit.NewSyncedAuthenticator(smtpBaseURL), "Laptop")
 	res := do(testkit.NewBrowser(t, srv.URL).SignInWithResponse(t.Context(), management.SignInRequest{Email: m.Email, Password: m.Password}))
@@ -256,7 +256,7 @@ func TestAPasswordIsNeverEnoughWhereAPasskeyIsHeldOrRequired(t *testing.T) {
 	recordedSources := map[string]string{"sign-in": "sign_in", "password reset": "reset", "invitation": "invitation"}
 	for source, prepare := range givenPasswords {
 		t.Run(source, func(t *testing.T) {
-			in := startSMTPInstance(t, nil)
+			in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 			// wantRecorded fails unless n pending sign-ins are recorded, the
 			// latest for purpose.
 			wantRecorded := func(n int, purpose string) {
@@ -311,7 +311,7 @@ func TestAPasswordIsNeverEnoughWhereAPasskeyIsHeldOrRequired(t *testing.T) {
 }
 
 func TestAnInstanceAdminRegistersThePasskeyRequiredOfThem(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	open := signedIn(t, in.srv, in.member)
 	in.requirePasskeys(t, management.PasskeyRequirementInstanceAdmins)
 	wantSignedIn(t, open, "a session open when the requirement came")
@@ -344,7 +344,7 @@ func TestAnInstanceAdminRegistersThePasskeyRequiredOfThem(t *testing.T) {
 }
 
 func TestEnrolmentAddsNoPasskeyBesideOneTheMemberHolds(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	owner := signedIn(t, in.srv, m)
 	in.requirePasskeys(t, management.PasskeyRequirementEveryone)
@@ -365,7 +365,7 @@ func TestEnrolmentAddsNoPasskeyBesideOneTheMemberHolds(t *testing.T) {
 
 func TestAMemberIsMailedOfThePasskeyRegisteredAtSignIn(t *testing.T) {
 	t.Parallel()
-	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{testkit.WithDefaultLocale("en")})
+	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{withPasskeys(), testkit.WithDefaultLocale("en")})
 	in.requirePasskeys(t, management.PasskeyRequirementEveryone)
 	m := testkit.NewMember(t, in.pool)
 	b := testkit.NewBrowser(t, in.srv.URL)
@@ -378,7 +378,7 @@ func TestAMemberIsMailedOfThePasskeyRegisteredAtSignIn(t *testing.T) {
 
 func TestAWrongPasskeyDoesNotConfirmAPassword(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -431,7 +431,7 @@ func TestAWrongPasskeyDoesNotConfirmAPassword(t *testing.T) {
 }
 
 func TestACopyOfADeviceBoundPasskeyConfirmsNoPassword(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "YubiKey")
@@ -450,7 +450,7 @@ func TestACopyOfADeviceBoundPasskeyConfirmsNoPassword(t *testing.T) {
 }
 
 func TestFiveWrongPasskeysEndAPendingSignIn(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -476,7 +476,7 @@ func TestFiveWrongPasskeysEndAPendingSignIn(t *testing.T) {
 
 func TestWrongSecondFactorsThrottleTheAddress(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback())
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback(), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -496,7 +496,7 @@ func TestWrongSecondFactorsThrottleTheAddress(t *testing.T) {
 
 func TestAPendingSignInIsFinishedInItsOwnBrowserInTime(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -542,7 +542,7 @@ func TestAPendingSignInEndsWithWhatItProved(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			in := startSMTPInstance(t, nil)
+			in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 			admin, m := signedIn(t, in.srv, in.member), testkit.NewMember(t, in.pool)
 			owner := signedIn(t, in.srv, m)
 			device := testkit.NewSyncedAuthenticator(smtpBaseURL)
@@ -563,7 +563,7 @@ func TestAPendingSignInEndsWithWhatItProved(t *testing.T) {
 }
 
 func TestAPendingSignInIsRefusedAsItsPasswordIs(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool, testkit.WithEmail("ann@corp.example"))
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
@@ -578,7 +578,7 @@ func TestAPendingSignInIsRefusedAsItsPasswordIs(t *testing.T) {
 }
 
 func TestAPasswordResetDoesNotStandInForThePasskey(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	admin := testkit.InstanceAdminSession(t, srv)
 	m := testkit.NewMember(t, testkit.Pool(t))
 	owner := signedIn(t, srv, m)
@@ -601,7 +601,7 @@ func TestAPasswordResetDoesNotStandInForThePasskey(t *testing.T) {
 }
 
 func TestRemovingAMembersPasskeysLetsThemRegisterAnother(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	registerPasskey(t, signedIn(t, in.srv, m), testkit.NewSyncedAuthenticator(smtpBaseURL), "Lost phone")
 	in.requirePasskeys(t, management.PasskeyRequirementEveryone)
@@ -618,7 +618,7 @@ func TestRemovingAMembersPasskeysLetsThemRegisterAnother(t *testing.T) {
 }
 
 func TestAPasskeyAloneIsNeverAskedForASecondFactor(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
@@ -643,7 +643,7 @@ func TestAPasskeyAloneIsNeverAskedForASecondFactor(t *testing.T) {
 }
 
 func TestWhoeverRequiresPasskeysHoldsOne(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	b := signedIn(t, in.srv, in.member)
 	put := func(change func(*management.AuthSettings)) *management.UpdateAuthSettingsResponse {
 		t.Helper()
@@ -686,7 +686,7 @@ func TestPasskeysAreRequiredOnlyWhereTheyCanBeBoundToAnAddress(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			pool := testkit.FreshPool(t)
-			srv := testkit.StartServer(t, append(opts, testkit.WithPool(pool))...)
+			srv := testkit.StartServer(t, append(opts, testkit.WithPool(pool), withPasskeys())...)
 			admin := testkit.InstanceAdminSessionOn(t, srv, pool)
 			settings := getSettings(t, admin)
 			settings.PasskeyRequired = new(management.PasskeyRequirementEveryone)
@@ -698,11 +698,11 @@ func TestPasskeysAreRequiredOnlyWhereTheyCanBeBoundToAnAddress(t *testing.T) {
 
 func TestAPendingSignInWaitsForAnAddressPasskeysAreBoundTo(t *testing.T) {
 	m := testkit.NewMember(t, testkit.Pool(t))
-	registerPasskey(t, signedIn(t, testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin)), m), testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
+	registerPasskey(t, signedIn(t, testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys()), m), testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
 
 	// The same instance, started again without its base URL: the passkey is
 	// still owed, though nothing can verify it.
-	b := testkit.NewBrowser(t, testkit.StartServer(t).URL)
+	b := testkit.NewBrowser(t, testkit.StartServer(t, withPasskeys()).URL)
 	givePassword(t, b, m.Email, m.Password, owesSecondFactor)
 	check := func(operation string, status int, body []byte, p *management.Problem) {
 		t.Helper()
@@ -721,7 +721,7 @@ func TestAPendingSignInWaitsForAnAddressPasskeysAreBoundTo(t *testing.T) {
 func TestTheRetentionWorkerPurgesPendingSignInsNobodyFinished(t *testing.T) {
 	c := testkit.Clock()
 	pool := testkit.FreshPool(t)
-	srv := testkit.StartServer(t, testkit.WithPool(pool), testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithPool(pool), testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, pool)
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")

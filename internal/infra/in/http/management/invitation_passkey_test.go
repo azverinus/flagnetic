@@ -37,7 +37,7 @@ func wantStillInvited(t *testing.T, srv *testkit.Server, link, after string) {
 }
 
 func TestAnInvitationIsAcceptedByCreatingAPasskey(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	admin := testkit.InstanceAdminSession(t, srv)
 	p := createProject(t, admin, projectKey())
 	mi, email := inviteTo(t, admin, p.Key, "developer")
@@ -83,7 +83,7 @@ func TestAnInvitationIsAcceptedByCreatingAPasskey(t *testing.T) {
 }
 
 func TestTheOptionsOfAnInvitationNameItsEmailMasked(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	mi := invite(t, testkit.InstanceAdminSession(t, srv), "Grace Hopper")
 	options := beginJoining(t, testkit.NewBrowser(t, srv.URL), *mi.Invitation.Url)
 	var asked struct {
@@ -99,7 +99,7 @@ func TestTheOptionsOfAnInvitationNameItsEmailMasked(t *testing.T) {
 }
 
 func TestAPasskeyThatProvesNothingLeavesTheInvitationOpen(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	admin := testkit.InstanceAdminSession(t, srv)
 	link := *invite(t, admin, "Grace Hopper").Invitation.Url
 	other := *invite(t, admin, "Ada Lovelace").Invitation.Url
@@ -133,7 +133,7 @@ func TestAPasskeyThatProvesNothingLeavesTheInvitationOpen(t *testing.T) {
 }
 
 func TestUnknownInvitationLinksAnsweredByPasskeyCountAgainstTheAddress(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), trustLoopback())
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), trustLoopback(), withPasskeys())
 	b := fromAddress(t, srv, someAddress())
 	unknown := "/invitations/" + strings.Repeat("a", 43)
 	for range access.SourceFailureLimit {
@@ -145,7 +145,7 @@ func TestUnknownInvitationLinksAnsweredByPasskeyCountAgainstTheAddress(t *testin
 }
 
 func TestAnInvitationTakesAPasskeyOnlyWhereItCouldSignTheMemberIn(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	inviteAs := func(email string) string {
 		t.Helper()
 		res := do(in.session(t).InviteMemberWithResponse(t.Context(), management.MemberInvite{Email: email, DisplayName: "Grace"}))
@@ -185,7 +185,7 @@ func TestAnInvitationTakesAPasskeyOnlyWhereItCouldSignTheMemberIn(t *testing.T) 
 
 func TestAMemberWhoJoinsWithAPasskeyIsMailedOfIt(t *testing.T) {
 	t.Parallel()
-	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{testkit.WithDefaultLocale("en")})
+	in := startMailingInstance(t, testkit.MailpitOpen, []testkit.ServerOption{withPasskeys(), testkit.WithDefaultLocale("en")})
 	email := newEmail()
 	inviteMailed(t, in.session(t), email)
 	invitation := in.mp.AwaitMails(t, email, 1)[0]

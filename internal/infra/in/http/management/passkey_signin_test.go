@@ -31,7 +31,7 @@ func answerPasskeySignIn(t *testing.T, b *testkit.Browser, credential json.RawMe
 
 func TestAPasskeyAloneSignsItsMemberIn(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	p := registerPasskey(t, signedIn(t, srv, m), device, "YubiKey")
@@ -96,7 +96,7 @@ func (in smtpInstance) enforce(t *testing.T, domain string) string {
 func passkeySignInOff(s *management.AuthSettings) { s.PasskeySignInEnabled = new(false) }
 
 func TestTheEmailTypedBeforeAPasskeySignInTellsNothingOfItsMember(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -115,7 +115,7 @@ func TestTheEmailTypedBeforeAPasskeySignInTellsNothingOfItsMember(t *testing.T) 
 
 func TestAPasskeyThatProvesNothingSignsNobodyIn(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	owner := signedIn(t, srv, m)
@@ -209,7 +209,7 @@ func TestAPasskeyThatProvesNothingSignsNobodyIn(t *testing.T) {
 }
 
 func TestACopyOfADeviceBoundPasskeySignsNobodyIn(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	p := registerPasskey(t, signedIn(t, srv, m), device, "YubiKey")
@@ -239,7 +239,7 @@ func TestACopyOfADeviceBoundPasskeySignsNobodyIn(t *testing.T) {
 
 func TestFailedPasskeySignInsThrottleTheAddressAndLockNoEmail(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback())
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback(), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -268,7 +268,7 @@ func TestFailedPasskeySignInsThrottleTheAddressAndLockNoEmail(t *testing.T) {
 }
 
 func TestAPasskeySignsInAnActiveMemberOnly(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	admin := testkit.InstanceAdminSession(t, srv)
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
@@ -298,7 +298,7 @@ func TestAPasskeySignsInAnActiveMemberOnly(t *testing.T) {
 }
 
 func TestAMemberInvitedAgainIsNotSignedInByTheirPasskey(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
@@ -318,7 +318,7 @@ func TestAMemberInvitedAgainIsNotSignedInByTheirPasskey(t *testing.T) {
 }
 
 func TestPasskeySignInIsRefusedInAnEnforcedDomain(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool, testkit.WithEmail("ann@corp.example"))
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
@@ -341,7 +341,7 @@ func TestPasskeySignInIsRefusedInAnEnforcedDomain(t *testing.T) {
 }
 
 func TestSwitchingPasskeySignInOffRefusesItAndEndsItsSessions(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	byPassword := signedIn(t, in.srv, m)
@@ -366,7 +366,7 @@ func TestSwitchingPasskeySignInOffRefusesItAndEndsItsSessions(t *testing.T) {
 }
 
 func TestAMemberKeepsAPasskeyAloneWhileItSignsThemIn(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	m := testkit.NewMember(t, in.pool)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	b := signedIn(t, in.srv, m)
@@ -391,7 +391,7 @@ func TestAMemberKeepsAPasskeyAloneWhileItSignsThemIn(t *testing.T) {
 }
 
 func TestAPasskeyIsNoWayInWhileTheInstanceHasNoAddressForIt(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	admin := testkit.InstanceAdminSession(t, srv)
 	staying, leaving := testkit.NewMember(t, testkit.Pool(t)), testkit.NewMember(t, testkit.Pool(t))
 	open := signedIn(t, srv, staying)
@@ -403,7 +403,7 @@ func TestAPasskeyIsNoWayInWhileTheInstanceHasNoAddressForIt(t *testing.T) {
 	}
 
 	// The same instance, started again without its base URL.
-	bare := testkit.StartServer(t)
+	bare := testkit.StartServer(t, withPasskeys())
 	still := testkit.NewBrowser(t, bare.URL)
 	still.SetCookie(management.SecureSessionCookie, open.Cookie(management.SessionCookie))
 	still.SetCookie(management.SessionCookie, open.Cookie(management.SessionCookie))
@@ -417,7 +417,7 @@ func TestAPasskeyIsNoWayInWhileTheInstanceHasNoAddressForIt(t *testing.T) {
 }
 
 func TestThePasskeySignInSettingIsKeptWhenAChangeLeavesItOut(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	available := func() bool {
 		t.Helper()
 		res := do(testkit.NewBrowser(t, in.srv.URL).GetAuthMethodsWithResponse(t.Context(), nil))
@@ -444,7 +444,7 @@ func TestThePasskeySignInSettingIsKeptWhenAChangeLeavesItOut(t *testing.T) {
 }
 
 func TestTurningLocalLoginOffTakesAPasskeyThatSignsTheInstanceAdminIn(t *testing.T) {
-	in := startSMTPInstance(t, nil)
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
 	b := signedIn(t, in.srv, in.member)
 	put := func(b *testkit.Browser, change func(*management.AuthSettings)) *management.UpdateAuthSettingsResponse {
 		settings := getSettings(t, in.admin)
@@ -471,7 +471,7 @@ func TestTurningLocalLoginOffTakesAPasskeyThatSignsTheInstanceAdminIn(t *testing
 }
 
 func TestPasskeySignInTakesSmallJSONOnly(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	large := `{"email":"` + strings.Repeat("a", 8192) + `"}`
 	secret := strings.Repeat("a", 43)
 	for _, path := range []string{"/auth/passkey/options", "/auth/passkey/sign-in", "/auth/invitations/" + secret + "/passkey/options", "/auth/invitations/" + secret + "/passkey"} {

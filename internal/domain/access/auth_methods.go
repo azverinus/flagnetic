@@ -35,7 +35,8 @@ type AuthMethods struct {
 	// verify.
 	Passkeys int
 	// PasskeysRefused is whether the auth settings refuse the member's email a
-	// passkey: passkey sign-in is disabled, or their domain is enforced.
+	// passkey: passkeys are switched off, passkey sign-in is disabled, or their
+	// domain is enforced.
 	PasskeysRefused bool
 	// PasswordRefused is whether the auth settings refuse the member's email
 	// a password: local login is disabled, or their domain is enforced.

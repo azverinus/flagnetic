@@ -73,8 +73,15 @@ func meWith(ctx context.Context, c access.Caller, settings *access.AuthSettings)
 	me := Me{
 		ClientIp:   flaghttp.ClientOf(ctx).IP.String(),
 		Credential: Credential{Method: CredentialMethod(c.Method)},
+		// Without the settings no feature is claimed to be on.
+		ExperimentalFeatures: []ExperimentalFeatureName{},
 	}
 	if settings != nil {
+		for _, f := range access.ExperimentalFeatures() {
+			if settings.Features.Has(f) {
+				me.ExperimentalFeatures = append(me.ExperimentalFeatures, ExperimentalFeatureName(f))
+			}
+		}
 		// The instance always bounds a token's lifetime today; the field is
 		// nullable so that an instance without a bound can say so.
 		lifetime := int64(settings.TokenMaxLifetime / time.Second)

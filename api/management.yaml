@@ -104,7 +104,8 @@ paths:
         `POST /auth/sign-in/second-factor`, when the member holds a passkey,
         and `passkey_enrolment_required`, to finish with
         `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-        passkey alone or through an auth provider never asks for this.
+        passkey alone or through an auth provider never asks for this, nor
+        does any while the experimental feature `passkeys` is off.
       x-permission: public
       x-opens-session: true
       x-checks-password: true
@@ -155,7 +156,8 @@ paths:
         Refused 401 `sign_in_expired` when the browser holds no pending
         sign-in that a passkey confirms: it is finished, over 5 minutes old,
         ended by five wrong answers or begun in another browser, or the
-        member's password, status or passkeys changed since. Signing in with
+        member's password, status or passkeys changed since, or the
+        experimental feature `passkeys` was switched off. Signing in with
         the password begins another. Refused as a password is by now, and 409
         `passkeys_unavailable` while the instance has no public address a
         passkey can be bound to. The body is an empty object, sent as
@@ -372,10 +374,11 @@ paths:
         enforced to an auth provider it is refused `sso_required`, naming the
         `provider`, before the device asks for anything; that is judged from
         the domain alone, whoever holds the email, and the email changes
-        nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-        is disabled, and 409 `passkeys_unavailable` while the instance has no
-        public address a passkey can be bound to. The body must be sent as
-        `application/json`, at most 8 KiB.
+        nothing else. Refused `experimental_feature_disabled` while the
+        experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+        while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+        the instance has no public address a passkey can be bound to. The body
+        must be sent as `application/json`, at most 8 KiB.
       x-permission: public
       x-json-only: true
       x-max-body-bytes: 8192
@@ -434,8 +437,10 @@ paths:
         A passkey that proves who its member is and may not sign them in is
         refused 403: `sso_required`, naming the `provider`, when the domain of
         their email is enforced to an auth provider, `member_deactivated` when
-        they are deactivated, and `passkey_sign_in_disabled` while passkey
-        sign-in is disabled, which is judged before anything is read. Refused
+        they are deactivated. `experimental_feature_disabled`, while the
+        experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+        while passkey sign-in is disabled, are judged before anything is read.
+        Refused
         409 `passkeys_unavailable` while the instance has no public address a
         passkey can be bound to. The body must be sent as `application/json`,
         at most 8 KiB.
@@ -711,7 +716,9 @@ paths:
 
         A passkey accepts an invitation where a password would, while passkey
         sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-        refused, and the invitation stays open: `sso_required`, naming the
+        refused, and the invitation stays open:
+        `experimental_feature_disabled` while the experimental feature
+        `passkeys` is off, `sso_required`, naming the
         `provider`, when the invited email's domain is enforced to an auth
         provider, `local_login_disabled` while local login is disabled,
         `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -1061,7 +1068,9 @@ paths:
         wrong sign-in, so it may lock them (`locked`). The password of a
         caller who holds a passkey is refused 401 `second_factor_required`
         without being checked: they use the passkey. The caller stays signed
-        in then too.
+        in then too. While the experimental feature `passkeys` is off it is the
+        other way round: their password is checked, and a passkey is refused
+        403 `experimental_feature_disabled`.
 
         A password is refused 403 `local_login_disabled` while local login is
         disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -1107,7 +1116,9 @@ paths:
         Answers the WebAuthn request options the browser asks for one of the
         caller's passkeys with, and sets the cookie that binds them to this
         browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
-        once. Refused 409 `no_passkey` for a caller who holds none, 409
+        once. Refused 403 `experimental_feature_disabled` while the
+        experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+        who holds none, 409
         `passkeys_unavailable` while the instance has no public address a
         passkey can be bound to, and 403 `sso_required`, naming the provider,
         for an email in an enforced domain. Only a session may do this.
@@ -1137,8 +1148,11 @@ paths:
       operationId: listMyPasskeys
       summary: Your passkeys
       description: |
-        The passkeys the caller registered, the oldest first. Like every
-        operation on passkeys it is refused 409 `passkeys_unavailable` while
+        The passkeys the caller registered, the oldest first. Passkeys are an
+        experimental feature: like every operation on the caller's own it is
+        refused 403 `experimental_feature_disabled` until an instance admin
+        switches `passkeys` on. Like every operation on passkeys it is refused
+        409 `passkeys_unavailable` while
         `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
         IP address, or a single word other than `localhost`): a passkey is
         bound to the domain name of the instance's public address.
@@ -6597,7 +6611,10 @@ paths:
     get:
       operationId: listMemberPasskeys
       summary: A member's passkeys
-      description: The passkeys the member registered, as `/me/passkeys` lists them.
+      description: |
+        The passkeys the member registered, as `/me/passkeys` lists them.
+        Unlike that, listing and removing a member's passkeys works while the
+        experimental feature `passkeys` is off.
       x-permission: instance_admin
       tags: [members]
       responses:
@@ -6826,7 +6843,10 @@ paths:
         Changing `passkey_required` to other than `off` is refused
         `base_url_required` while the instance has no public address a passkey
         can be bound to, and `passkey_required_for_caller` when it would
-        require a passkey of the caller, who holds none. It asks nothing of
+        require a passkey of the caller, who holds none. Any change of it is
+        refused 403 `experimental_feature_disabled` while the experimental
+        feature `passkeys` is off; both passkey settings keep their stored
+        values then, and ask and allow nothing. It asks nothing of
         sessions already open. `flagnetic admin unlock` sets it to `off`.
         Audited
         `auth_settings.updated`.
@@ -6850,6 +6870,74 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /instance/experimental-features:
+    get:
+      operationId: listExperimentalFeatures
+      summary: The instance's experimental features
+      description: |
+        Every experimental feature, always in the same order, with who uses
+        it. Each is off until an instance admin switches it on.
+      x-permission: instance_admin
+      tags: [instance]
+      responses:
+        "200":
+          description: The experimental features.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExperimentalFeatureList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /instance/experimental-features/{feature}:
+    parameters:
+      - $ref: "#/components/parameters/FeatureName"
+    put:
+      operationId: switchExperimentalFeature
+      summary: Switch an experimental feature on or off
+      description: |
+        Every replica applies it within a second. The value it has already
+        changes and records nothing.
+
+        Switching off deletes nothing: what members registered waits for the
+        feature to be switched on again. It ends the sessions the feature
+        opened, at once, the caller's own included, and is refused 422
+        `identity_required` when the caller would have no usable way in left.
+        Switching `passkeys` off lets a password sign in alone, so it takes a
+        session whose member proved who they are in the last 10 minutes (401
+        `reauthentication_required`).
+
+        Switching `passkeys` on puts the stored `passkey_required` of the auth
+        settings in force again: unless it is `off`, this is refused 422
+        `base_url_required` while the instance has no public address a passkey
+        can be bound to. A name no feature has is not found. Audited
+        `experimental_feature.enabled` and `experimental_feature.disabled`.
+        Only a session may do this.
+      x-permission: instance_admin
+      x-session-required: true
+      tags: [instance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExperimentalFeatureSwitch"
+      responses:
+        "200":
+          description: The feature as switched.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExperimentalFeature"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Invalid"
   /instance/auth-providers:
@@ -9231,6 +9319,13 @@ components:
       schema:
         type: string
         format: uuid
+    FeatureName:
+      name: feature
+      in: path
+      required: true
+      description: The experimental feature's name, such as `passkeys`.
+      schema:
+        type: string
     AuthProviderSlug:
       name: provider
       in: path
@@ -9553,7 +9648,9 @@ components:
             $ref: "#/components/schemas/Problem"
     PasskeyRefused:
       description: |
-        A passkey is no way in: the email's domain is enforced to an auth
+        A passkey is no way in: the experimental feature `passkeys` is off
+        (`experimental_feature_disabled`, with the `feature`), the email's
+        domain is enforced to an auth
         provider (`sso_required`, with the `provider` to sign in through),
         passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
         is deactivated (`member_deactivated`). An invitation is refused a
@@ -9622,6 +9719,9 @@ components:
         provider:
           type: string
           description: The slug of the auth provider to sign in through instead, for `sso_required`.
+        feature:
+          type: string
+          description: The experimental feature that is off, for `experimental_feature_disabled`.
         used_by:
           type: array
           description: What keeps an auth provider from being deleted, disabled or edited, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
@@ -10191,7 +10291,7 @@ components:
           description: "Whether a member can ask for a password reset by mail (`POST /auth/password-reset`): the instance has an SMTP server, self-service password reset is on, local login is enabled and, given an `email`, its domain is not enforced. The sign-in page offers the forgotten-password link only then."
         passkey_sign_in_available:
           type: boolean
-          description: "Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same."
+          description: "Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): the experimental feature `passkeys` is on, passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same."
         providers:
           type: array
           description: The enabled auth providers a member signs in through, ordered by display name.
@@ -10217,7 +10317,7 @@ components:
       enum: [invited, active, deactivated]
     Me:
       type: object
-      required: [credential, client_ip, max_token_lifetime_seconds, require_token_expiry]
+      required: [credential, client_ip, max_token_lifetime_seconds, require_token_expiry, experimental_features]
       properties:
         member:
           $ref: "#/components/schemas/MeMember"
@@ -10234,6 +10334,11 @@ components:
         require_token_expiry:
           type: boolean
           description: Whether the instance refuses an API token that never expires.
+        experimental_features:
+          type: array
+          description: The experimental features that are on, always in the same order; none on a fresh instance. Answered to every caller, so a client offers only what the instance has.
+          items:
+            $ref: "#/components/schemas/ExperimentalFeatureName"
     Member:
       type: object
       description: A member as an instance admin sees them.
@@ -10550,7 +10655,7 @@ components:
           description: Whether the invitation can be accepted with a password; false while local login is disabled or when the invited email's domain is enforced to an auth provider.
         passkey_allowed:
           type: boolean
-          description: Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
+          description: Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while the experimental feature `passkeys` is off or passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
         enforced_provider:
           $ref: "#/components/schemas/AuthMethodProvider"
         providers:
@@ -11007,6 +11112,41 @@ components:
           description: The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
           items:
             $ref: "#/components/schemas/SsoEnforcedDomain"
+    ExperimentalFeatureName:
+      type: string
+      enum: [passkeys, github, google, yandex, oauth2]
+      description: "A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider)."
+    ExperimentalFeature:
+      type: object
+      description: An experimental feature as an instance admin sees it.
+      required: [feature, enabled, members, members_without_other_way_in]
+      properties:
+        feature:
+          $ref: "#/components/schemas/ExperimentalFeatureName"
+        enabled:
+          type: boolean
+          description: Whether it is on. False on a fresh instance.
+        members:
+          type: integer
+          description: How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
+        members_without_other_way_in:
+          type: integer
+          description: How many of them are active and have no usable way in while it is off.
+    ExperimentalFeatureList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExperimentalFeature"
+    ExperimentalFeatureSwitch:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
     PasskeyRequirement:
       type: string
       enum: ["off", instance_admins, everyone]

@@ -361,6 +361,9 @@ import type {
   ListExperimentAlertsData,
   ListExperimentAlertsErrors,
   ListExperimentAlertsResponses,
+  ListExperimentalFeaturesData,
+  ListExperimentalFeaturesErrors,
+  ListExperimentalFeaturesResponses,
   ListExperimentsData,
   ListExperimentsErrors,
   ListExperimentsResponses,
@@ -617,6 +620,9 @@ import type {
   StreamProjectChangesErrors,
   StreamProjectChangesResponse,
   StreamProjectChangesResponses,
+  SwitchExperimentalFeatureData,
+  SwitchExperimentalFeatureErrors,
+  SwitchExperimentalFeatureResponses,
   TestAuthProviderData,
   TestAuthProviderErrors,
   TestAuthProviderResponses,
@@ -744,7 +750,8 @@ export type Options<
  * `POST /auth/sign-in/second-factor`, when the member holds a passkey,
  * and `passkey_enrolment_required`, to finish with
  * `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
- * passkey alone or through an auth provider never asks for this.
+ * passkey alone or through an auth provider never asks for this, nor
+ * does any while the experimental feature `passkeys` is off.
  *
  */
 export const signIn = <ThrowOnError extends boolean = false>(
@@ -770,7 +777,8 @@ export const signIn = <ThrowOnError extends boolean = false>(
  * Refused 401 `sign_in_expired` when the browser holds no pending
  * sign-in that a passkey confirms: it is finished, over 5 minutes old,
  * ended by five wrong answers or begun in another browser, or the
- * member's password, status or passkeys changed since. Signing in with
+ * member's password, status or passkeys changed since, or the
+ * experimental feature `passkeys` was switched off. Signing in with
  * the password begins another. Refused as a password is by now, and 409
  * `passkeys_unavailable` while the instance has no public address a
  * passkey can be bound to. The body is an empty object, sent as
@@ -901,10 +909,11 @@ export const enrolPasskey = <ThrowOnError extends boolean = false>(
  * enforced to an auth provider it is refused `sso_required`, naming the
  * `provider`, before the device asks for anything; that is judged from
  * the domain alone, whoever holds the email, and the email changes
- * nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
- * is disabled, and 409 `passkeys_unavailable` while the instance has no
- * public address a passkey can be bound to. The body must be sent as
- * `application/json`, at most 8 KiB.
+ * nothing else. Refused `experimental_feature_disabled` while the
+ * experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+ * while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+ * the instance has no public address a passkey can be bound to. The body
+ * must be sent as `application/json`, at most 8 KiB.
  *
  */
 export const beginPasskeySignIn = <ThrowOnError extends boolean = false>(
@@ -942,8 +951,10 @@ export const beginPasskeySignIn = <ThrowOnError extends boolean = false>(
  * A passkey that proves who its member is and may not sign them in is
  * refused 403: `sso_required`, naming the `provider`, when the domain of
  * their email is enforced to an auth provider, `member_deactivated` when
- * they are deactivated, and `passkey_sign_in_disabled` while passkey
- * sign-in is disabled, which is judged before anything is read. Refused
+ * they are deactivated. `experimental_feature_disabled`, while the
+ * experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+ * while passkey sign-in is disabled, are judged before anything is read.
+ * Refused
  * 409 `passkeys_unavailable` while the instance has no public address a
  * passkey can be bound to. The body must be sent as `application/json`,
  * at most 8 KiB.
@@ -1108,7 +1119,9 @@ export const beginInvitationPasskey = <ThrowOnError extends boolean = false>(
  *
  * A passkey accepts an invitation where a password would, while passkey
  * sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
- * refused, and the invitation stays open: `sso_required`, naming the
+ * refused, and the invitation stays open:
+ * `experimental_feature_disabled` while the experimental feature
+ * `passkeys` is off, `sso_required`, naming the
  * `provider`, when the invited email's domain is enforced to an auth
  * provider, `local_login_disabled` while local login is disabled,
  * `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -1396,7 +1409,9 @@ export const changeMyPassword = <ThrowOnError extends boolean = false>(
  * wrong sign-in, so it may lock them (`locked`). The password of a
  * caller who holds a passkey is refused 401 `second_factor_required`
  * without being checked: they use the passkey. The caller stays signed
- * in then too.
+ * in then too. While the experimental feature `passkeys` is off it is the
+ * other way round: their password is checked, and a passkey is refused
+ * 403 `experimental_feature_disabled`.
  *
  * A password is refused 403 `local_login_disabled` while local login is
  * disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -1433,7 +1448,9 @@ export const reauthenticate = <ThrowOnError extends boolean = false>(
  * Answers the WebAuthn request options the browser asks for one of the
  * caller's passkeys with, and sets the cookie that binds them to this
  * browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
- * once. Refused 409 `no_passkey` for a caller who holds none, 409
+ * once. Refused 403 `experimental_feature_disabled` while the
+ * experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+ * who holds none, 409
  * `passkeys_unavailable` while the instance has no public address a
  * passkey can be bound to, and 403 `sso_required`, naming the provider,
  * for an email in an enforced domain. Only a session may do this.
@@ -1462,8 +1479,11 @@ export const beginReauthentication = <ThrowOnError extends boolean = false>(
 /**
  * Your passkeys
  *
- * The passkeys the caller registered, the oldest first. Like every
- * operation on passkeys it is refused 409 `passkeys_unavailable` while
+ * The passkeys the caller registered, the oldest first. Passkeys are an
+ * experimental feature: like every operation on the caller's own it is
+ * refused 403 `experimental_feature_disabled` until an instance admin
+ * switches `passkeys` on. Like every operation on passkeys it is refused
+ * 409 `passkeys_unavailable` while
  * `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
  * IP address, or a single word other than `localhost`): a passkey is
  * bound to the domain name of the instance's public address.
@@ -5729,6 +5749,9 @@ export const removeMemberPasskeys = <ThrowOnError extends boolean = false>(
  * A member's passkeys
  *
  * The passkeys the member registered, as `/me/passkeys` lists them.
+ * Unlike that, listing and removing a member's passkeys works while the
+ * experimental feature `passkeys` is off.
+ *
  */
 export const listMemberPasskeys = <ThrowOnError extends boolean = false>(
   options: Options<ListMemberPasskeysData, ThrowOnError>,
@@ -5957,7 +5980,10 @@ export const getAuthSettings = <ThrowOnError extends boolean = false>(
  * Changing `passkey_required` to other than `off` is refused
  * `base_url_required` while the instance has no public address a passkey
  * can be bound to, and `passkey_required_for_caller` when it would
- * require a passkey of the caller, who holds none. It asks nothing of
+ * require a passkey of the caller, who holds none. Any change of it is
+ * refused 403 `experimental_feature_disabled` while the experimental
+ * feature `passkeys` is off; both passkey settings keep their stored
+ * values then, and ask and allow nothing. It asks nothing of
  * sessions already open. `flagnetic admin unlock` sets it to `off`.
  * Audited
  * `auth_settings.updated`.
@@ -5980,6 +6006,83 @@ export const updateAuthSettings = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/instance/auth-settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * The instance's experimental features
+ *
+ * Every experimental feature, always in the same order, with who uses
+ * it. Each is off until an instance admin switches it on.
+ *
+ */
+export const listExperimentalFeatures = <ThrowOnError extends boolean = false>(
+  options?: Options<ListExperimentalFeaturesData, ThrowOnError>,
+): RequestResult<ListExperimentalFeaturesResponses, ListExperimentalFeaturesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListExperimentalFeaturesResponses,
+    ListExperimentalFeaturesErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/instance/experimental-features",
+    ...options,
+  });
+
+/**
+ * Switch an experimental feature on or off
+ *
+ * Every replica applies it within a second. The value it has already
+ * changes and records nothing.
+ *
+ * Switching off deletes nothing: what members registered waits for the
+ * feature to be switched on again. It ends the sessions the feature
+ * opened, at once, the caller's own included, and is refused 422
+ * `identity_required` when the caller would have no usable way in left.
+ * Switching `passkeys` off lets a password sign in alone, so it takes a
+ * session whose member proved who they are in the last 10 minutes (401
+ * `reauthentication_required`).
+ *
+ * Switching `passkeys` on puts the stored `passkey_required` of the auth
+ * settings in force again: unless it is `off`, this is refused 422
+ * `base_url_required` while the instance has no public address a passkey
+ * can be bound to. A name no feature has is not found. Audited
+ * `experimental_feature.enabled` and `experimental_feature.disabled`.
+ * Only a session may do this.
+ *
+ */
+export const switchExperimentalFeature = <ThrowOnError extends boolean = false>(
+  options: Options<SwitchExperimentalFeatureData, ThrowOnError>,
+): RequestResult<
+  SwitchExperimentalFeatureResponses,
+  SwitchExperimentalFeatureErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SwitchExperimentalFeatureResponses,
+    SwitchExperimentalFeatureErrors,
+    ThrowOnError
+  >({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/instance/experimental-features/{feature}",
     ...options,
     headers: {
       "Content-Type": "application/json",

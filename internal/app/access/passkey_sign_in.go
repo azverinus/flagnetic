@@ -82,10 +82,7 @@ func NewBeginPasskeySignIn(d PasskeySignInDeps) *BeginPasskeySignIn { return &Be
 // nobody is asked for a passkey an enforced domain would refuse: the options
 // never depend on who holds it.
 func (h *BeginPasskeySignIn) Handle(ctx context.Context, email string) (PasskeyCeremony, error) {
-	if err := h.d.WebAuthn.Available(); err != nil {
-		return PasskeyCeremony{}, err
-	}
-	settings, err := h.d.Settings.AuthSettings(ctx)
+	settings, err := passkeysAvailable(ctx, h.d.Settings, h.d.WebAuthn)
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
@@ -123,10 +120,7 @@ type SignInWithPasskeyCommand struct {
 // who its member is are they told why it does not sign them in: their domain
 // is enforced, or they are deactivated.
 func (h *SignInWithPasskey) Handle(ctx context.Context, cmd SignInWithPasskeyCommand) (SignInResult, error) {
-	if err := h.d.WebAuthn.Available(); err != nil {
-		return SignInResult{}, err
-	}
-	settings, err := h.d.Settings.AuthSettings(ctx)
+	settings, err := passkeysAvailable(ctx, h.d.Settings, h.d.WebAuthn)
 	if err != nil {
 		return SignInResult{}, err
 	}

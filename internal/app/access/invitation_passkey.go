@@ -33,7 +33,7 @@ func NewBeginInvitationPasskey(d InvitationPasskeyDeps) *BeginInvitationPasskey 
 // email the settings refuse a passkey is refused as accepting would be,
 // before a device creates one the instance would not take.
 func (h *BeginInvitationPasskey) Handle(ctx context.Context, s secret.String) (PasskeyCeremony, error) {
-	if err := h.d.Passkeys.WebAuthn.Available(); err != nil {
+	if err := h.d.Passkeys.available(ctx); err != nil {
 		return PasskeyCeremony{}, err
 	}
 	_, invited, err := openInvitation(ctx, h.d.Accept.Store, s, h.d.Accept.Clock.Now())
@@ -92,7 +92,7 @@ type AcceptInvitationWithPasskeyCommand struct {
 // The name is judged before the ceremony is used up. Whatever is refused
 // leaves the invitation open.
 func (h *AcceptInvitationWithPasskey) Handle(ctx context.Context, cmd AcceptInvitationWithPasskeyCommand) (SignInResult, error) {
-	if err := h.d.Passkeys.WebAuthn.Available(); err != nil {
+	if err := h.d.Passkeys.available(ctx); err != nil {
 		return SignInResult{}, err
 	}
 	return h.d.Accept.attempt(ctx, cmd.Secret, signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},

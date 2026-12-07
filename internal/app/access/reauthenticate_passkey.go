@@ -46,8 +46,8 @@ var ErrNoPasskey = apperrors.Conflict("no_passkey", "you hold no passkey; re-aut
 type PasskeyReauthenticationDeps struct {
 	Tx    Transactor
 	Store PasskeyReauthenticationStore
-	// Settings say whether the member's email is enforced to an auth
-	// provider.
+	// Settings say whether passkeys are switched on, and whether the member's
+	// email is enforced to an auth provider.
 	Settings AuthSettingsReader
 	WebAuthn WebAuthn
 	Audit    AuditLog
@@ -55,17 +55,6 @@ type PasskeyReauthenticationDeps struct {
 	IDs      *id.Source
 	Random   io.Reader
 	Logger   *slog.Logger
-}
-
-// passkeyRefusal returns why a passkey does not vouch again for a member who
-// is signed in: the domain of their email is enforced to an auth provider,
-// which alone does. Passkey sign-in being off does not matter: it closes a way
-// in, and a member who holds a passkey re-authenticates with nothing less.
-func passkeyRefusal(settings access.AuthSettings, email string) error {
-	if d, ok := settings.EnforcedFor(email); ok {
-		return access.SSORequired(d.Provider)
-	}
-	return nil
 }
 
 // BeginPasskeyReauthentication begins re-authenticating the caller with a
@@ -84,14 +73,11 @@ func (h *BeginPasskeyReauthentication) Handle(ctx context.Context, caller access
 	if caller.Member == nil || caller.Session == nil {
 		return PasskeyCeremony{}, access.ErrSessionRequired
 	}
-	if err := h.d.WebAuthn.Available(); err != nil {
-		return PasskeyCeremony{}, err
-	}
-	settings, err := h.d.Settings.AuthSettings(ctx)
+	settings, err := passkeysAvailable(ctx, h.d.Settings, h.d.WebAuthn)
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
-	if err = passkeyRefusal(settings, caller.Member.Email); err != nil {
+	if err = settings.PasskeyProofRefusal(caller.Member.Email); err != nil {
 		return PasskeyCeremony{}, err
 	}
 	held, err := h.d.Store.Passkeys(ctx, caller.Member.ID)
@@ -140,14 +126,11 @@ func (h *ReauthenticateWithPasskey) Handle(ctx context.Context, cmd Reauthentica
 	if cmd.Caller.Member == nil || cmd.Caller.Session == nil {
 		return access.ErrSessionRequired
 	}
-	if err := h.d.WebAuthn.Available(); err != nil {
-		return err
-	}
-	settings, err := h.d.Settings.AuthSettings(ctx)
+	settings, err := passkeysAvailable(ctx, h.d.Settings, h.d.WebAuthn)
 	if err != nil {
 		return err
 	}
-	if err = passkeyRefusal(settings, cmd.Caller.Member.Email); err != nil {
+	if err = settings.PasskeyProofRefusal(cmd.Caller.Member.Email); err != nil {
 		return err
 	}
 	reserved, err := h.d.Store.ReserveSourceAttempt(ctx, access.NewAttempt("", cmd.ClientIP, h.d.Clock.Now()))
@@ -203,7 +186,7 @@ func (h *ReauthenticateWithPasskey) apply(ctx context.Context, cmd Reauthenticat
 	if err != nil {
 		return err
 	}
-	if err = passkeyRefusal(settings, member.Email); err != nil {
+	if err = settings.PasskeyProofRefusal(member.Email); err != nil {
 		return err
 	}
 	used, err := usePasskey(ctx, h.d.Store, h.d.Logger, member.ID, assertion, now, cmd.Request.ID)

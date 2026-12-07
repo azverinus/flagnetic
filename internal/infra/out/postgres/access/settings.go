@@ -16,6 +16,7 @@ const AuthSettingsChannel = "auth_settings"
 
 const authSettingsColumns = `session_idle_timeout_seconds, session_absolute_timeout_seconds, token_max_lifetime_seconds,
 	token_expiry_required, password_min_length, self_service_password_reset, local_login_enabled, passkey_sign_in_enabled, passkey_required,
+	experimental_features,
 	coalesce((SELECT array_agg(domain ORDER BY position) FROM sso_enforced_domains), '{}'),
 	coalesce((SELECT array_agg(provider ORDER BY position) FROM sso_enforced_domains), '{}')`
 
@@ -44,15 +45,20 @@ func (s *Store) readAuthSettings(ctx context.Context, query string) (access.Auth
 	var (
 		idle, absolute, lifetime int64
 		domains, providers       []string
+		features                 []string
 		out                      access.AuthSettings
 	)
 	err := s.db(ctx).QueryRow(ctx, query).Scan(&idle, &absolute, &lifetime, &out.TokenExpiryRequired, &out.PasswordMinLength,
-		&out.SelfServicePasswordReset, &out.LocalLoginEnabled, &out.PasskeySignInEnabled, &out.PasskeyRequired, &domains, &providers)
+		&out.SelfServicePasswordReset, &out.LocalLoginEnabled, &out.PasskeySignInEnabled, &out.PasskeyRequired, &features, &domains, &providers)
 	if err != nil {
 		return access.AuthSettings{}, fmt.Errorf("reading the auth settings: %w", err)
 	}
 	for i, d := range domains {
 		out.SSOEnforcedDomains = append(out.SSOEnforcedDomains, access.EnforcedDomain{Domain: d, Provider: providers[i]})
+	}
+	// One this version does not know, stored by a later one, is left out.
+	for _, f := range features {
+		out.Features = out.Features.With(access.ExperimentalFeature(f), true)
 	}
 	out.SessionIdleTimeout = time.Duration(idle) * time.Second
 	out.SessionAbsoluteTimeout = time.Duration(absolute) * time.Second
@@ -60,7 +66,25 @@ func (s *Store) readAuthSettings(ctx context.Context, query string) (access.Auth
 	return out, nil
 }
 
-// SaveAuthSettings stores settings, the enforced domains replacing those
+// SwitchExperimentalFeature stores whether f is on and announces it on
+// AuthSettingsChannel, as SaveAuthSettings does a change of the settings. It
+// touches no other feature, one it does not know included.
+func (s *Store) SwitchExperimentalFeature(ctx context.Context, f access.ExperimentalFeature, enabled bool) error {
+	_, err := s.db(ctx).Exec(ctx, `
+		WITH saved AS (
+			UPDATE auth_settings SET experimental_features =
+				array_remove(experimental_features, $1) || CASE WHEN $2 THEN ARRAY[$1::text] ELSE '{}' END
+			RETURNING 1
+		)
+		SELECT pg_notify($3, '') FROM saved`, string(f), enabled, AuthSettingsChannel)
+	if err != nil {
+		return fmt.Errorf("switching an experimental feature: %w", err)
+	}
+	return nil
+}
+
+// SaveAuthSettings stores settings but for the experimental features, which
+// SwitchExperimentalFeature stores, the enforced domains replacing those
 // stored, and announces the change on AuthSettingsChannel, which PostgreSQL
 // delivers once the transaction commits and never if it rolls back. It runs
 // in the transaction ctx carries, which holds the settings locked.

@@ -81,7 +81,8 @@ type ReauthenticateCommand struct {
 //
 // A password that would not sign the member in does not re-authenticate them
 // either: the settings refuse it as they refuse a sign-in, before anything is
-// counted. Nor does the password of a member who holds a passkey, which is
+// counted. Nor, unless passkeys are switched off, does the password of a
+// member who holds a passkey, which is
 // refused ErrSecondFactorRequired without being looked at, so the answer
 // tells nothing of it. Any other is checked as a sign-in checks it, counting against the
 // member's email and the source, so a session left open on a shared device
@@ -100,7 +101,7 @@ func (h *Reauthenticate) Handle(ctx context.Context, cmd ReauthenticateCommand) 
 	if err = settings.PasswordRefusal(member.Email); err != nil {
 		return err
 	}
-	if err = h.refusePasskeyHolder(ctx, member.ID); err != nil {
+	if err = h.refusePasskeyHolder(ctx, settings, member); err != nil {
 		return err
 	}
 	a, err := attemptPassword(ctx, h.d.Tx, h.d.Store, h.d.Hasher, access.NewAttempt(member.Email, cmd.ClientIP, h.d.Clock.Now()), cmd.Password)
@@ -118,14 +119,14 @@ func (h *Reauthenticate) Handle(ctx context.Context, cmd ReauthenticateCommand) 
 	return nil
 }
 
-// refusePasskeyHolder refuses the password alone of a member who holds a
-// passkey.
-func (h *Reauthenticate) refusePasskeyHolder(ctx context.Context, member access.MemberID) error {
-	held, err := h.d.Store.Passkeys(ctx, member)
+// refusePasskeyHolder refuses the password alone of a member who would be asked
+// for a passkey they hold after signing in with it under settings.
+func (h *Reauthenticate) refusePasskeyHolder(ctx context.Context, settings access.AuthSettings, member access.Member) error {
+	held, err := h.d.Store.Passkeys(ctx, member.ID)
 	if err != nil {
 		return err
 	}
-	if len(held) > 0 {
+	if owed, _ := settings.OwedAfterPassword(member, len(held)); owed == access.PendingSecondFactor {
 		return ErrSecondFactorRequired
 	}
 	return nil
@@ -154,7 +155,7 @@ func (h *Reauthenticate) apply(ctx context.Context, cmd ReauthenticateCommand, a
 	if stored != a.hash || member.Status != access.MemberActive {
 		return ErrWrongPassword
 	}
-	if err = h.refusePasskeyHolder(ctx, member.ID); err != nil {
+	if err = h.refusePasskeyHolder(ctx, settings, member); err != nil {
 		return err
 	}
 	if err = reauthenticateSession(ctx, h.d.Store, member, cmd.Caller.Session.ID, settings, now); err != nil {

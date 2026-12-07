@@ -49,6 +49,10 @@ func TestASecondFactorHeldWhileWhatItConfirmsChangesOpensNoSession(t *testing.T)
 			t.Helper()
 			closeLocalLogin(t)
 		}, "local_login_disabled"},
+		"passkeys are switched off": {func(t *testing.T, _ passkeyHolder, _ access.Passkey) {
+			t.Helper()
+			switchPasskeysOff(t)
+		}, "sign_in_expired"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newPasskeyHolder(t)
@@ -65,7 +69,7 @@ func TestASecondFactorHeldWhileWhatItConfirmsChangesOpensNoSession(t *testing.T)
 			pool, c := testkit.Pool(t), clock.System{}
 			d := appaccess.SecondFactorDeps{
 				Passkeys: appaccess.PasskeyDeps{
-					Tx: postgres.NewTransactor(pool), Store: store(t), WebAuthn: protocolHeld(t, func() { tt.meanwhile(t, h, p) }),
+					Tx: postgres.NewTransactor(pool), Store: store(t), Settings: store(t), WebAuthn: protocolHeld(t, func() { tt.meanwhile(t, h, p) }),
 					Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c), Random: rand.Reader,
 				},
 				Store: store(t), Settings: store(t), Key: make([]byte, 32), Logger: testkit.NewLogSink().Logger(),
@@ -110,6 +114,11 @@ func TestAnEnrolmentHeldWhileWhatItTrustsChangesRegistersNothing(t *testing.T) {
 			}
 			return 0
 		}, "sign_in_expired"},
+		"passkeys are switched off": {func(t *testing.T, _ passkeyHolder) int {
+			t.Helper()
+			switchPasskeysOff(t)
+			return 0
+		}, "sign_in_expired"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, pool, c := newPasskeyHolder(t), testkit.Pool(t), clock.System{}
@@ -124,7 +133,7 @@ func TestAnEnrolmentHeldWhileWhatItTrustsChangesRegistersNothing(t *testing.T) {
 			holds := 0
 			d := appaccess.SecondFactorDeps{
 				Passkeys: appaccess.PasskeyDeps{
-					Tx: postgres.NewTransactor(pool), Store: store, WebAuthn: protocolHeld(t, func() { holds = tt.meanwhile(t, h) }),
+					Tx: postgres.NewTransactor(pool), Store: store, Settings: store, WebAuthn: protocolHeld(t, func() { holds = tt.meanwhile(t, h) }),
 					Mail: appaccess.NewPasskeyMailer(nil, store), Audit: testkit.Record(pool), Clock: c, IDs: ids, Random: rand.Reader,
 				},
 				Store: store, Settings: store, Key: make([]byte, 32), Logger: testkit.NewLogSink().Logger(),

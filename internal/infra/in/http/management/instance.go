@@ -49,6 +49,33 @@ func (a *api) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsRequ
 	return UpdateAuthSettings200JSONResponse(authSettingsOf(s)), nil
 }
 
+// ListExperimentalFeatures answers every experimental feature.
+func (a *api) ListExperimentalFeatures(ctx context.Context, _ ListExperimentalFeaturesRequestObject) (ListExperimentalFeaturesResponseObject, error) {
+	features, err := a.h.ListExperimentalFeatures.Handle(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ListExperimentalFeatures200JSONResponse{Items: each(features, experimentalFeatureOf)}, nil
+}
+
+// SwitchExperimentalFeature switches an experimental feature on or off.
+func (a *api) SwitchExperimentalFeature(ctx context.Context, req SwitchExperimentalFeatureRequestObject) (SwitchExperimentalFeatureResponseObject, error) {
+	f, err := a.h.SwitchExperimentalFeature.Handle(ctx, appaccess.SwitchExperimentalFeatureCommand{
+		Feature: req.Feature, Enabled: req.Body.Enabled, Caller: callerOf(ctx), Request: requestOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return SwitchExperimentalFeature200JSONResponse(experimentalFeatureOf(f)), nil
+}
+
+func experimentalFeatureOf(f appaccess.FeatureStatus) ExperimentalFeature {
+	return ExperimentalFeature{
+		Feature: ExperimentalFeatureName(f.Feature), Enabled: f.Enabled,
+		Members: f.Members, MembersWithoutOtherWayIn: f.WithoutOtherWayIn,
+	}
+}
+
 // seconds returns n seconds as a duration, saturated at the bounds a
 // duration holds, so a number too large to be one stays out of range rather
 // than wrapping into it.

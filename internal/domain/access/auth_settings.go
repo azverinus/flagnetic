@@ -39,6 +39,10 @@ type AuthSettings struct {
 	// SSOEnforcedDomains are the email domains whose people sign in only
 	// through one auth provider, each named once.
 	SSOEnforcedDomains []EnforcedDomain
+	// Features are the experimental features switched on. They are switched
+	// one at a time and not with the settings, and are judged with them: what
+	// is read or held of the settings says at once whether passkeys are on.
+	Features FeaturesOn
 }
 
 // EnforcedDomain sends the people of an email domain to one auth provider:
@@ -98,7 +102,8 @@ func (s AuthSettings) Equal(t AuthSettings) bool {
 		s.TokenMaxLifetime == t.TokenMaxLifetime && s.TokenExpiryRequired == t.TokenExpiryRequired &&
 		s.PasswordMinLength == t.PasswordMinLength && s.SelfServicePasswordReset == t.SelfServicePasswordReset &&
 		s.LocalLoginEnabled == t.LocalLoginEnabled && s.PasskeySignInEnabled == t.PasskeySignInEnabled &&
-		s.PasskeyRequired == t.PasskeyRequired && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains)
+		s.PasskeyRequired == t.PasskeyRequired && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains) &&
+		slices.Equal(s.Features, t.Features)
 }
 
 // Normalized returns s with each enforced domain trimmed, lowercased and
@@ -158,13 +163,29 @@ func (s AuthSettings) PasswordRefusal(email string) error {
 	return nil
 }
 
-// PasskeyRefusal returns why a passkey alone does not sign email in:
-// sso_required naming the provider when its domain is enforced,
-// passkey_sign_in_disabled while passkey sign-in is off, nil when it may. The
-// enforcement wins, since it says where to go instead.
-func (s AuthSettings) PasskeyRefusal(email string) error {
+// PasskeyProofRefusal returns why a passkey does not prove who the member with
+// email is: experimental_feature_disabled while passkeys are off, sso_required
+// naming the provider when its domain is enforced, nil when it does. The
+// feature comes first: while it is off there are no passkeys, for anybody.
+// Passkey sign-in being off does not matter: it closes a way in, and a member
+// who is signed in and holds a passkey re-authenticates with nothing less.
+func (s AuthSettings) PasskeyProofRefusal(email string) error {
+	if err := s.Features.Refusal(FeaturePasskeys); err != nil {
+		return err
+	}
 	if d, ok := s.EnforcedFor(email); ok {
 		return SSORequired(d.Provider)
+	}
+	return nil
+}
+
+// PasskeyRefusal returns why a passkey alone does not sign email in: what
+// PasskeyProofRefusal says, else passkey_sign_in_disabled while passkey
+// sign-in is off, nil when it may. The enforcement wins over the switch, since
+// it says where to go instead.
+func (s AuthSettings) PasskeyRefusal(email string) error {
+	if err := s.PasskeyProofRefusal(email); err != nil {
+		return err
 	}
 	if !s.PasskeySignInEnabled {
 		return ErrPasskeySignInDisabled
@@ -173,9 +194,12 @@ func (s AuthSettings) PasskeyRefusal(email string) error {
 }
 
 // InvitationPasskeyRefusal returns why email's invitation is not accepted by
-// creating a passkey: what refuses it a password, since a passkey is created
-// in the password's stead, or what refuses it a passkey.
+// creating a passkey: passkeys are off, what refuses it a password, since a
+// passkey is created in the password's stead, or what refuses it a passkey.
 func (s AuthSettings) InvitationPasskeyRefusal(email string) error {
+	if err := s.Features.Refusal(FeaturePasskeys); err != nil {
+		return err
+	}
 	if err := s.PasswordRefusal(email); err != nil {
 		return err
 	}

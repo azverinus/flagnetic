@@ -50,7 +50,7 @@ func wantWrongPasskey(t *testing.T, name string, res *management.ReauthenticateR
 
 func TestAPasskeyReauthenticatesTheSessionItIsUsedIn(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b, other := signedIn(t, srv, m), signedIn(t, srv, m)
 	device := testkit.NewSecurityKey(passkeyOrigin)
@@ -92,7 +92,7 @@ func TestAPasskeyReauthenticatesTheSessionItIsUsedIn(t *testing.T) {
 
 func TestThePasswordAloneOfAPasskeyHolderDoesNotReauthenticate(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := signedIn(t, srv, m)
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
@@ -115,7 +115,7 @@ func TestThePasswordAloneOfAPasskeyHolderDoesNotReauthenticate(t *testing.T) {
 
 func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
 	registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
@@ -173,7 +173,7 @@ func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 }
 
 func TestACopyOfADeviceBoundPasskeyIsRefusedAndLogged(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	b := signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t)))
 	device := testkit.NewSecurityKey(passkeyOrigin)
 	p := registerPasskey(t, b, device, "YubiKey")
@@ -191,7 +191,7 @@ func TestACopyOfADeviceBoundPasskeyIsRefusedAndLogged(t *testing.T) {
 
 func TestWrongPasskeysThrottleTheAddressAndLockNoEmail(t *testing.T) {
 	c := testkit.Clock()
-	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback())
+	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin), trustLoopback(), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	addr := someAddress()
 	b := fromAddress(t, srv, addr)
@@ -220,7 +220,7 @@ func TestWrongPasskeysThrottleTheAddressAndLockNoEmail(t *testing.T) {
 }
 
 func TestReauthenticatingTakesOneProof(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin), withPasskeys())
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := signedIn(t, srv, m)
 	none := do(b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{}))
@@ -234,7 +234,7 @@ func TestReauthenticatingTakesOneProof(t *testing.T) {
 
 func TestAPasskeyDoesNotVouchForAnEmailInAnEnforcedDomain(t *testing.T) {
 	c := testkit.Clock()
-	in := startSMTPInstance(t, []testkit.ServerOption{testkit.WithClock(c)})
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys(), testkit.WithClock(c)})
 	m := testkit.NewMember(t, in.pool, testkit.WithEmail("ann@corp.example"))
 	b := signedIn(t, in.srv, m)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)

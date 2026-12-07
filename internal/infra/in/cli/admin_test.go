@@ -630,7 +630,8 @@ func assertUnlockEntry(t *testing.T, b *testkit.Browser) {
 func addPasskeys(t *testing.T, pool *pgxpool.Pool, m testkit.Member, names ...string) {
 	t.Helper()
 	const origin = "http://localhost:8080"
-	b := signIn(t, testkit.StartServer(t, testkit.WithPool(pool), testkit.WithBaseURL(origin)).URL, m.Email, m.Password)
+	b := signIn(t, testkit.StartServer(t, testkit.WithPool(pool), testkit.WithBaseURL(origin),
+		testkit.WithExperimentalFeatures(access.FeaturePasskeys)).URL, m.Email, m.Password)
 	for _, name := range names {
 		begun, err := b.BeginMyPasskeyRegistrationWithResponse(t.Context())
 		if err != nil || begun.JSON200 == nil {

@@ -148,7 +148,7 @@ func TestAPasswordIsRefusedInAnEnforcedDomainAndWhileLocalLoginIsOff(t *testing.
 }
 
 func TestAPasskeyIsRefusedInAnEnforcedDomainAndWhilePasskeySignInIsOff(t *testing.T) {
-	s := access.DefaultAuthSettings
+	s := passkeysOn()
 	s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}}
 	assertRefusal(t, s.PasskeyRefusal("ann@example.com"), "", "")
 	assertRefusal(t, s.PasskeyRefusal("Ann@CORP.example"), "sso_required", "corp")
@@ -204,7 +204,7 @@ func TestSettingsAreEqualWithTheSameEnforcedDomains(t *testing.T) {
 }
 
 func TestASessionIsRefusedByWhatRefusesTheSameSignIn(t *testing.T) {
-	s := access.DefaultAuthSettings
+	s := passkeysOn()
 	s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}}
 	assertRefusal(t, s.SessionRefusal(access.SignInLocal, "", "ann@corp.example"), "sso_required", "corp")
 	assertRefusal(t, s.SessionRefusal(access.SignInLocal, "", "ann@example.com"), "", "")

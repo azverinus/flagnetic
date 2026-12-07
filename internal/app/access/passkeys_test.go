@@ -1,6 +1,7 @@
 package access_test
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,7 @@ type passkeyHolder struct {
 
 func newPasskeyHolder(t *testing.T) passkeyHolder {
 	t.Helper()
+	testkit.SwitchOn(t, testkit.Pool(t), access.FeaturePasskeys)
 	m := testkit.NewMember(t, testkit.Pool(t))
 	signedIn, err := newSignIn(t, password.NewHasher(password.DefaultParams)).Handle(t.Context(),
 		appaccess.SignInCommand{Email: m.Email, Password: secret.New(m.Password), ClientIP: anAddress()})
@@ -61,6 +63,20 @@ func newPasskeyHolder(t *testing.T) passkeyHolder {
 
 func (h passkeyHolder) request() governance.Request {
 	return governance.Request{Actor: appaccess.ActorOf(h.caller)}
+}
+
+// switchPasskeysOff switches passkeys off until the test ends.
+func switchPasskeysOff(t *testing.T) {
+	t.Helper()
+	pool := testkit.Pool(t)
+	if err := pgaccess.NewStore(pool).SwitchExperimentalFeature(t.Context(), access.FeaturePasskeys, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pgaccess.NewStore(pool).SwitchExperimentalFeature(context.Background(), access.FeaturePasskeys, true); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func protocolHeld(t *testing.T, meanwhile func()) appaccess.WebAuthn {
@@ -78,7 +94,7 @@ func (h passkeyHolder) register(t *testing.T, meanwhile func()) (access.Passkey,
 	pool := testkit.Pool(t)
 	store, c := pgaccess.NewStore(pool), clock.System{}
 	d := appaccess.PasskeyDeps{
-		Tx: postgres.NewTransactor(pool), Store: store, WebAuthn: protocolHeld(t, meanwhile), Mail: appaccess.NewPasskeyMailer(nil, store),
+		Tx: postgres.NewTransactor(pool), Store: store, Settings: store, WebAuthn: protocolHeld(t, meanwhile), Mail: appaccess.NewPasskeyMailer(nil, store),
 		Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c), Random: rand.Reader,
 	}
 	begun, err := appaccess.NewBeginPasskeyRegistration(d).Handle(t.Context(), h.caller)
@@ -136,6 +152,10 @@ func TestAPasskeyReauthenticationHeldWhileWhatItProvesChangesIsRefused(t *testin
 			t.Helper()
 			deactivate(t, h.member)
 		}, "session_expired"},
+		"passkeys are switched off": {func(t *testing.T, _ passkeyHolder, _ access.Passkey) {
+			t.Helper()
+			switchPasskeysOff(t)
+		}, "experimental_feature_disabled"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newPasskeyHolder(t)
