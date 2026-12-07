@@ -554,6 +554,7 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 		t.Fatal("the right password signed in although five wrong ones locked the email")
 	}
 	lockEveryoneOut(t, pool)
+	testkit.SwitchOn(t, pool, access.FeatureOAuth2)
 	if !waitFor(func() bool { return signInStatus(t, srv.baseURL, admin.Email, admin.Password) == http.StatusForbidden }) {
 		t.Fatal("the running server never refused the instance admin's password")
 	}
@@ -580,6 +581,11 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 	}
 	if passkeys := settings.JSON200.PasskeySignInEnabled; !settings.JSON200.LocalLoginEnabled || passkeys == nil || !*passkeys || len(settings.JSON200.SsoEnforcedDomains) != 0 {
 		t.Errorf("settings after the unlock = %+v, want local login and passkey sign-in on and no enforced domain", settings.JSON200)
+	}
+
+	if me, err := b.GetMeWithResponse(t.Context()); err != nil || me.JSON200 == nil ||
+		!slices.Equal(me.JSON200.ExperimentalFeatures, []management.ExperimentalFeatureName{management.ExperimentalFeatureNameOauth2}) {
+		t.Errorf("GET /me after the unlock = %s, %v; want the experimental features left as they were", me.Body, err)
 	}
 
 	again := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "unlock")
@@ -680,6 +686,13 @@ func TestAdminResetPasskeysLetsAMemberInWithTheirPasswordAgain(t *testing.T) {
 	}
 	if got := signInStatus(t, srv.baseURL, other.Email, other.Password); got != http.StatusUnauthorized {
 		t.Errorf("the password of another member who holds one = %d, want 401 still", got)
+	}
+	// It works while passkeys are switched off too.
+	if off, err := b.SwitchExperimentalFeatureWithResponse(t.Context(), "passkeys", management.ExperimentalFeatureSwitch{}); err != nil || off.JSON200 == nil {
+		t.Fatalf("switching passkeys off: %s, %v", off.Body, err)
+	}
+	if r := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "reset-passkeys", other.Email); r.code != 0 || !strings.Contains(r.stderr, "1 passkey(s)") {
+		t.Errorf("reset-passkeys while passkeys are off: exit code = %d, stderr:\n%s\nwant 0 and 1 passkey", r.code, r.stderr)
 	}
 
 	if r := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "reset-passkeys", "nobody@example.com"); r.code != 1 || !strings.Contains(r.stderr, "no member") {

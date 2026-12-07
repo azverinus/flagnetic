@@ -119,6 +119,7 @@ func TestEnforcementAndLocalLoginDecideWhichWaysInAreUsable(t *testing.T) {
 			access.AuthMethods{Identities: []access.IdentityMethod{other}}, true},
 		{"a passkey, local login off", closed, "ann@corp.example", access.AuthMethods{Passkeys: 1}, true},
 		{"a passkey, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
+		{"a passkey, passkeys switched off", access.DefaultAuthSettings, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
 		{"a passkey in an enforced domain", enforced, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
 		{"a password, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{PasswordSetAt: &set, Passkeys: 1}, true},
 	}
