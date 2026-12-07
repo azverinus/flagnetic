@@ -20,6 +20,7 @@ function me(instanceAdmin: boolean): Me {
     },
     max_token_lifetime_seconds: null,
     require_token_expiry: false,
+    experimental_features: [],
   };
 }
 

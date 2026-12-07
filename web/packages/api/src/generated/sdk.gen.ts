@@ -6051,7 +6051,7 @@ export const listExperimentalFeatures = <ThrowOnError extends boolean = false>(
  * opened, at once, the caller's own included, and is refused 422
  * `identity_required` when the caller would have no usable way in left.
  * Switching `passkeys` off lets a password sign in alone, so it takes a
- * session whose member proved who they are in the last 10 minutes (401
+ * session whose member proved who they are in the last 10 minutes (403
  * `reauthentication_required`).
  *
  * Switching `passkeys` on puts the stored `passkey_required` of the auth

@@ -70,7 +70,7 @@ const sessionOnly = [
   /^PATCH \/api\/v1\/instance\/auth-providers\/[^/]+$/,
   /^POST \/api\/v1\/instance\/auth-providers\/[^/]+\/(enable|rotate-certificate\/complete)$/,
   /^PUT \/api\/v1\/instance\/auth-providers\/[^/]+\/group-mappings$/,
-  /^PUT \/api\/v1\/instance\/auth-settings$/,
+  /^PUT \/api\/v1\/instance\/(auth-settings|experimental-features\/[^/]+)$/,
 ];
 
 /**

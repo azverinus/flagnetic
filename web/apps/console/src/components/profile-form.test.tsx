@@ -29,6 +29,7 @@ function answered(changes: Partial<typeof member>) {
       client_ip: "127.0.0.1",
       max_token_lifetime_seconds: 31_536_000,
       require_token_expiry: false,
+      experimental_features: [],
     },
   };
 }

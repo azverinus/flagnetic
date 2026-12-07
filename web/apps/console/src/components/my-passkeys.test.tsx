@@ -61,6 +61,14 @@ describe("the member's passkeys", () => {
     expect(screen.queryByRole("button", { name: "Add a passkey" })).not.toBeInTheDocument();
   });
 
+  it("says when passkeys are switched off, offering no way to add one", async () => {
+    fakeServer({ "GET /me/passkeys": problem(403, "experimental_feature_disabled") });
+    renderWithProviders(<MyPasskeys />, signedInClient("ada", { experimental_features: [] }));
+    expect(await screen.findByText(/they are off on this instance/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add a passkey" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("gains one under the name the member gives it", async () => {
     const { create } = stubAuthenticator();
     let items: Passkey[] = [];

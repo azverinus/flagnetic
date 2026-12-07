@@ -121,10 +121,14 @@ export const myIdentitiesQuery = queryOptions<MemberAuthMethods>({
   queryFn: () => unwrap(listMyIdentities()),
 });
 
+/** The refusals that say the instance has no passkeys, as it is set up now. */
+const noPasskeys = ["passkeys_unavailable", "experimental_feature_disabled"];
+
 /**
  * A list of passkeys, or null on an instance where passkeys are
- * unavailable: that is how the instance is set up and not a failure to
- * retry, so a screen reads it ahead and says so like any other answer.
+ * unavailable or switched off: that is how the instance is set up and not a
+ * failure to retry, so a screen reads it ahead and says so like any other
+ * answer.
  */
 async function passkeysOf(
   list: ReturnType<typeof listMyPasskeys> | ReturnType<typeof listMemberPasskeys>,
@@ -132,12 +136,12 @@ async function passkeysOf(
   try {
     return (await unwrap(list)).items;
   } catch (error) {
-    if (error instanceof ApiError && error.code === "passkeys_unavailable") return null;
+    if (error instanceof ApiError && noPasskeys.includes(error.code)) return null;
     throw error;
   }
 }
 
-/** The passkeys the caller registered, the oldest first; null where passkeys are unavailable. */
+/** The passkeys the caller registered, the oldest first; null where passkeys are unavailable or switched off. */
 export const myPasskeysQuery = queryOptions<Passkey[] | null>({
   queryKey: ["me", "passkeys"],
   queryFn: () => passkeysOf(listMyPasskeys()),

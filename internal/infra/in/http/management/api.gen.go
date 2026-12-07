@@ -3106,7 +3106,7 @@ type ExperimentalFeature struct {
 	// Enabled Whether it is on. False on a fresh instance.
 	Enabled bool `json:"enabled"`
 
-	// Feature A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider).
+	// Feature A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
 	Feature ExperimentalFeatureName `json:"feature"`
 
 	// Members How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
@@ -3121,7 +3121,7 @@ type ExperimentalFeatureList struct {
 	Items []ExperimentalFeature `json:"items"`
 }
 
-// ExperimentalFeatureName A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider).
+// ExperimentalFeatureName A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
 type ExperimentalFeatureName string
 
 // ExperimentalFeatureSwitch defines model for ExperimentalFeatureSwitch.
@@ -9756,7 +9756,7 @@ type ClientInterface interface {
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
-	// session whose member proved who they are in the last 10 minutes (401
+	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
 	//
 	// Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -9781,7 +9781,7 @@ type ClientInterface interface {
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
-	// session whose member proved who they are in the last 10 minutes (401
+	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
 	//
 	// Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -15377,7 +15377,7 @@ func (c *Client) ListExperimentalFeatures(ctx context.Context, reqEditors ...Req
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
-// session whose member proved who they are in the last 10 minutes (401
+// session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
 //
 // Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -15412,7 +15412,7 @@ func (c *Client) SwitchExperimentalFeatureWithBody(ctx context.Context, feature 
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
-// session whose member proved who they are in the last 10 minutes (401
+// session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
 //
 // Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -34937,7 +34937,7 @@ type ClientWithResponsesInterface interface {
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
-	// session whose member proved who they are in the last 10 minutes (401
+	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
 	//
 	// Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -34962,7 +34962,7 @@ type ClientWithResponsesInterface interface {
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
-	// session whose member proved who they are in the last 10 minutes (401
+	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
 	//
 	// Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -59523,7 +59523,7 @@ func (c *ClientWithResponses) ListExperimentalFeaturesWithResponse(ctx context.C
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
-// session whose member proved who they are in the last 10 minutes (401
+// session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
 //
 // Switching `passkeys` on puts the stored `passkey_required` of the auth
@@ -59554,7 +59554,7 @@ func (c *ClientWithResponses) SwitchExperimentalFeatureWithBodyWithResponse(ctx 
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
-// session whose member proved who they are in the last 10 minutes (401
+// session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
 //
 // Switching `passkeys` on puts the stored `passkey_required` of the auth

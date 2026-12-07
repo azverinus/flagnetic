@@ -15,7 +15,12 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { PasskeyList, PasskeyNotice, PasskeysUnavailable } from "@/components/passkey-list";
+import {
+  PasskeyList,
+  PasskeyNotice,
+  PasskeysSwitchedOff,
+  PasskeysUnavailable,
+} from "@/components/passkey-list";
 import { PasskeyRefusal } from "@/components/passkey-refusal";
 import { QueryError } from "@/components/query-error";
 import { type Confirmed, useReauthentication } from "@/components/reauthentication";
@@ -34,7 +39,7 @@ import { type ApiError, unwrap } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
 import { passkeyNameLimit, suggestedPasskeyName } from "@/lib/passkeys";
 import { formRefusal } from "@/lib/problem-messages";
-import { myPasskeysQuery } from "@/lib/queries";
+import { meQuery, myPasskeysQuery } from "@/lib/queries";
 import { type PasskeyResume, resumeAddress } from "@/lib/reauthentication";
 import { createPasskey } from "@/lib/webauthn";
 
@@ -84,7 +89,7 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
       <Skeleton className="h-12 w-full" aria-busy />
     );
   } else if (held === null) {
-    body = <PasskeysUnavailable />;
+    body = <NoPasskeys />;
   } else if (held.length === 0) {
     body = (
       <PasskeyNotice icon={<UserRoundKeyIcon aria-hidden />}>
@@ -175,6 +180,13 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
       {dialog}
     </SettingsSection>
   );
+}
+
+/** Why the instance has no passkeys: they are switched off, or cannot be bound to its address. */
+function NoPasskeys() {
+  const me = useQuery(meQuery);
+  const on = me.data?.experimental_features.includes("passkeys");
+  return on ? <PasskeysUnavailable /> : <PasskeysSwitchedOff />;
 }
 
 /**

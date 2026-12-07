@@ -76,6 +76,14 @@ describe("a refusal in the member's language", () => {
     expect(problemMessage(i18n, refusal(409, { code: "passkeys_unavailable" }))).toBe(
       "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name.",
     );
+    expect(
+      problemMessage(
+        i18n,
+        refusal(403, { code: "experimental_feature_disabled", feature: "passkeys" }),
+      ),
+    ).toBe(
+      "This is an experimental feature, and it is off on this instance. An instance admin can switch it on.",
+    );
     expect(problemMessage(i18n, refusal(403, { code: "passkey_sign_in_disabled" }))).toBe(
       "This instance signs nobody in with a passkey alone. Sign in another way instead.",
     );

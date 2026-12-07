@@ -1335,7 +1335,7 @@ export type AuthSettings = {
 };
 
 /**
- * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider).
+ * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
  */
 export type ExperimentalFeatureName = "passkeys" | "github" | "google" | "yandex" | "oauth2";
 

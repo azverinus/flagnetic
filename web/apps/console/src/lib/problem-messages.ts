@@ -303,6 +303,10 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       return i18n._(
         msg`Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name.`,
       );
+    case "experimental_feature_disabled":
+      return i18n._(
+        msg`This is an experimental feature, and it is off on this instance. An instance admin can switch it on.`,
+      );
     case "sso_sourced":
       return i18n._(
         msg`An auth provider's group mapping made this, so only the provider takes it away. An instance admin changes its group mappings on the provider's page.`,

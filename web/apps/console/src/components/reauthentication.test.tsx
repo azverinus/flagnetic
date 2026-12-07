@@ -120,6 +120,14 @@ describe("an action that needs a recent sign-in", () => {
     expect(await proof!.json()).toEqual({ password: "correct horse" });
   });
 
+  it("resumes with the password while passkeys are switched off", async () => {
+    staleMember({ routes: { "GET /me/passkeys": problem(403, "experimental_feature_disabled") } });
+    const { user, dialog } = await attempt();
+
+    await user.type(within(dialog).getByLabelText("Password"), "correct horse{Enter}");
+    expect(await screen.findByText("success")).toBeInTheDocument();
+  });
+
   it("says under the field that the password is wrong, and asks for one that is missing", async () => {
     staleMember({
       routes: {

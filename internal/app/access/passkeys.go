@@ -135,6 +135,13 @@ type PasskeyDeps struct {
 	Random   io.Reader
 }
 
+// available refuses an operation of a member on their own passkeys while
+// passkeys are switched off or the instance can have none.
+func (d PasskeyDeps) available(ctx context.Context) error {
+	_, err := passkeysAvailable(ctx, d.Settings, d.WebAuthn)
+	return err
+}
+
 // PasskeyCeremony is a ceremony just begun, for the browser.
 type PasskeyCeremony struct {
 	// Options are what the browser asks the authenticator with.
@@ -174,13 +181,6 @@ func takeCeremony(ctx context.Context, store CeremonyStore, purpose access.Cerem
 
 // ListPasskeys answers the passkeys a member holds.
 type ListPasskeys struct{ d PasskeyDeps }
-
-// available refuses an operation of a member on their own passkeys while
-// passkeys are switched off or the instance can have none.
-func (d PasskeyDeps) available(ctx context.Context) error {
-	_, err := passkeysAvailable(ctx, d.Settings, d.WebAuthn)
-	return err
-}
 
 // NewListPasskeys returns the query.
 func NewListPasskeys(d PasskeyDeps) *ListPasskeys { return &ListPasskeys{d: d} }

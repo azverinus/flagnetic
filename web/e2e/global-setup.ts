@@ -6,6 +6,7 @@ import {
   createProject,
   inviteMember,
   listProjects,
+  switchExperimentalFeature,
 } from "@flagnetic/api";
 
 import { adminClient } from "./support/console";
@@ -28,8 +29,8 @@ import {
  * Builds the console and the binary that embeds it, starts Dex, Keycloak
  * and Mailpit in Docker, starts the binary against PostgreSQL with the test clock,
  * bootstraps an instance admin through the CLI, and seeds through the
- * management API with the generated client: two projects and a viewer of
- * the first.
+ * management API with the generated client: the experimental features the
+ * specs use, two projects and a viewer of the first.
  */
 export default async function globalSetup(): Promise<void> {
   const binary = await build();
@@ -51,6 +52,17 @@ export default async function globalSetup(): Promise<void> {
     if (failed) throw failed.reason;
     const { baseURL } = await serve(binary, port);
     const client = adminClient(baseURL, token);
+
+    // The specs share the instance, so the experimental features they use
+    // are on from the start.
+    const switched = await switchExperimentalFeature({
+      client,
+      path: { feature: "passkeys" },
+      body: { enabled: true },
+    });
+    if (switched.error) {
+      throw new Error(`switching passkeys on failed: ${JSON.stringify(switched.error)}`);
+    }
 
     for (const project of [seededProject, secondProject]) {
       const created = await createProject({ client, body: project });
