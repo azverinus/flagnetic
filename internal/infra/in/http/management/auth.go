@@ -84,6 +84,9 @@ type browser struct {
 	// ceremony is the value of the cookie binding a ceremony to the browser,
 	// "" when it holds none.
 	ceremony string
+	// pending is the value of the cookie binding a pending sign-in to the
+	// browser, "" when it holds none.
+	pending string
 }
 
 type browserKey struct{}
@@ -161,7 +164,8 @@ func SessionCookieHeader(value string, secure bool) string {
 }
 
 // SignIn opens a session for the member whose email and password the body
-// names and sets its cookie.
+// names and sets its cookie, or binds the pending sign-in of one who still
+// owes a passkey to the browser.
 func (a *api) SignIn(ctx context.Context, req SignInRequestObject) (SignInResponseObject, error) {
 	res, err := a.h.SignIn.Handle(ctx, appaccess.SignInCommand{
 		Email: req.Body.Email, Password: secret.New(req.Body.Password),
@@ -169,6 +173,9 @@ func (a *api) SignIn(ctx context.Context, req SignInRequestObject) (SignInRespon
 	})
 	if err != nil {
 		return nil, err
+	}
+	if res.Pending != nil {
+		return nil, refusePending(ctx, *res.Pending)
 	}
 	me := a.meAfterWrite(ctx, res.Caller)
 	cookie := sessionCookie(ctx, res.Cookie.Reveal())
@@ -264,6 +271,9 @@ func (a *api) AcceptInvitation(ctx context.Context, req AcceptInvitationRequestO
 	if err != nil {
 		return nil, err
 	}
+	if res.Pending != nil {
+		return nil, refusePending(ctx, *res.Pending)
+	}
 	me := a.meAfterWrite(ctx, res.Caller)
 	cookie := sessionCookie(ctx, res.Cookie.Reveal())
 	return AcceptInvitation200JSONResponse{Body: me, Headers: AcceptInvitation200ResponseHeaders{SetCookie: &cookie}}, nil
@@ -300,6 +310,9 @@ func (a *api) CompletePasswordReset(ctx context.Context, req CompletePasswordRes
 	})
 	if err != nil {
 		return nil, err
+	}
+	if res.Pending != nil {
+		return nil, refusePending(ctx, *res.Pending)
 	}
 	me := a.meAfterWrite(ctx, res.Caller)
 	cookie := sessionCookie(ctx, res.Cookie.Reveal())

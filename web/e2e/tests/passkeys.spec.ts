@@ -177,6 +177,12 @@ test.describe("passkeys", () => {
     await page.reload();
     await expect(myPasskeys(page)).toHaveCount(1);
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // While she holds it, her password alone signs her in nowhere.
+    await choose(page, "Phone", "Remove");
+    await dialogNamed(page, "Remove “Phone”")
+      .getByRole("button", { name: "Remove passkey" })
+      .click();
+    await expect(myPasskeys(page)).toHaveCount(0);
   });
 
   test("lets an instance admin remove every passkey of a member", async ({ page, browser }) => {
@@ -227,6 +233,9 @@ test.describe("passkeys", () => {
     const petraPage = await theirs.newPage();
     await signIn(petraPage, petra);
     await petraPage.goto(signInMethods);
+    await plugAuthenticator(petraPage, { synced: true });
+    await startAdding(petraPage);
+    await nameAndCreate(petraPage, "Phone");
     await petraPage.getByRole("button", { name: "Remove password" }).click();
     await dialogNamed(petraPage, "Remove your password")
       .getByRole("button", { name: "Remove password" })

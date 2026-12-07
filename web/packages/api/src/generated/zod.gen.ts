@@ -353,6 +353,11 @@ export const zPasskeySignIn = z.object({
 /**
  * An empty object.
  */
+export const zPendingSignInStart = z.record(z.string(), z.unknown());
+
+/**
+ * An empty object.
+ */
 export const zInvitationPasskeyStart = z.record(z.string(), z.unknown());
 
 /**
@@ -679,12 +684,18 @@ export const zRoleList = z.object({
 export const zSessionMethod = z.enum(["local", "passkey", "oidc", "saml", "oauth2"]);
 
 /**
+ * What confirms a password before a session opens; `passkey` is a passkey of the member.
+ */
+export const zSessionSecondFactor = z.enum(["passkey"]);
+
+/**
  * One device a member is signed in on.
  */
 export const zSession = z.object({
   id: z.uuid(),
   method: zSessionMethod,
   provider: z.string().optional(),
+  second_factor: zSessionSecondFactor.nullable(),
   client_ip: z.string().nullable(),
   user_agent: z.string(),
   created_at: z.iso.datetime(),
@@ -701,6 +712,11 @@ export const zSessionList = z.object({
 export const zSessionRevocation = z.object({
   revoked: z.int(),
 });
+
+/**
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ */
+export const zPasskeyRequirement = z.enum(["off", "instance_admins", "everyone"]);
 
 /**
  * An email domain sent to one auth provider.
@@ -743,6 +759,7 @@ export const zAuthSettings = z.object({
   self_service_password_reset: z.boolean(),
   local_login_enabled: z.boolean(),
   passkey_sign_in_enabled: z.boolean().optional(),
+  passkey_required: zPasskeyRequirement.optional(),
   sso_enforced_domains: z.array(zSsoEnforcedDomain),
 });
 
@@ -3532,6 +3549,34 @@ export const zSignInBody = zSignInRequest;
  * Signed in. The body is the caller, as `GET /me` answers it.
  */
 export const zSignInResponse = zMe;
+
+export const zBeginSecondFactorBody = zPendingSignInStart;
+
+/**
+ * The options.
+ */
+export const zBeginSecondFactorResponse = zPasskeyRequestOptions;
+
+export const zConfirmSecondFactorBody = zPasskeySignIn;
+
+/**
+ * Signed in. The body is the caller, as `GET /me` answers it.
+ */
+export const zConfirmSecondFactorResponse = zMe;
+
+export const zBeginPasskeyEnrolmentBody = zPendingSignInStart;
+
+/**
+ * The options.
+ */
+export const zBeginPasskeyEnrolmentResponse = zPasskeyCreationOptions;
+
+export const zEnrolPasskeyBody = zPasskeyCreate;
+
+/**
+ * Signed in. The body is the caller, as `GET /me` answers it.
+ */
+export const zEnrolPasskeyResponse = zMe;
 
 export const zBeginPasskeySignInBody = zPasskeySignInStart;
 

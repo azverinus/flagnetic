@@ -31,8 +31,11 @@ type AuthSettings struct {
 	// they sign in through an auth provider or with a passkey.
 	LocalLoginEnabled bool
 	// PasskeySignInEnabled lets members sign in with a passkey alone. It says
-	// nothing of passwords, nor of re-authenticating with a passkey.
+	// nothing of passwords, nor of confirming one or re-authenticating with a
+	// passkey.
 	PasskeySignInEnabled bool
+	// PasskeyRequired is of whom a passkey is required with their password.
+	PasskeyRequired PasskeyRequirement
 	// SSOEnforcedDomains are the email domains whose people sign in only
 	// through one auth provider, each named once.
 	SSOEnforcedDomains []EnforcedDomain
@@ -61,6 +64,7 @@ var DefaultAuthSettings = AuthSettings{
 	SelfServicePasswordReset: true,
 	LocalLoginEnabled:        true,
 	PasskeySignInEnabled:     true,
+	PasskeyRequired:          PasskeyRequiredOff,
 }
 
 // Errors refusing a password or a passkey as a way in.
@@ -93,7 +97,8 @@ func (s AuthSettings) Equal(t AuthSettings) bool {
 	return s.SessionIdleTimeout == t.SessionIdleTimeout && s.SessionAbsoluteTimeout == t.SessionAbsoluteTimeout &&
 		s.TokenMaxLifetime == t.TokenMaxLifetime && s.TokenExpiryRequired == t.TokenExpiryRequired &&
 		s.PasswordMinLength == t.PasswordMinLength && s.SelfServicePasswordReset == t.SelfServicePasswordReset &&
-		s.LocalLoginEnabled == t.LocalLoginEnabled && s.PasskeySignInEnabled == t.PasskeySignInEnabled && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains)
+		s.LocalLoginEnabled == t.LocalLoginEnabled && s.PasskeySignInEnabled == t.PasskeySignInEnabled &&
+		s.PasskeyRequired == t.PasskeyRequired && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains)
 }
 
 // Normalized returns s with each enforced domain trimmed, lowercased and
@@ -230,8 +235,8 @@ func (s AuthSettings) SessionTimeouts() SessionTimeouts {
 // each field: every duration a whole number of seconds from a minute to ten
 // years, the idle timeout at most the absolute one, and the password
 // minimum length from MinPasswordLength to MaxPasswordLength, so a policy
-// never lets weaker passwords in nor refuses every one, and each enforced
-// domain named once, with a provider. Whether the provider exists and
+// never lets weaker passwords in nor refuses every one, the requirement of a
+// passkey one there is, and each enforced domain named once, with a provider. Whether the provider exists and
 // vouches for the domain is the identity context's to say. Check judges the
 // settings as Normalized returns them.
 func (s AuthSettings) Check() error {
@@ -257,6 +262,11 @@ func (s AuthSettings) Check() error {
 	}
 	if s.PasswordMinLength < MinPasswordLength || s.PasswordMinLength > MaxPasswordLength {
 		vs = append(vs, outOfRange("/password_min_length", "a number of characters", MinPasswordLength, MaxPasswordLength))
+	}
+	if !s.PasskeyRequired.known() {
+		vs = append(vs, apperrors.Violation{
+			Pointer: "/passkey_required", Code: "unknown_requirement", Detail: "must be off, instance_admins or everyone",
+		})
 	}
 	vs = append(vs, checkEnforcedDomains(s.SSOEnforcedDomains)...)
 	if len(vs) > 0 {

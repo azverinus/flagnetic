@@ -41,6 +41,12 @@ const (
 	CeremonySignIn CeremonyPurpose = "sign_in"
 	// CeremonyInvitation accepts a member's invitation by creating a passkey.
 	CeremonyInvitation CeremonyPurpose = "invitation"
+	// CeremonySecondFactor confirms the password of a pending sign-in with a
+	// passkey of its member.
+	CeremonySecondFactor CeremonyPurpose = "second_factor"
+	// CeremonyEnrol registers the first passkey of a pending sign-in's
+	// member.
+	CeremonyEnrol CeremonyPurpose = "enrol"
 )
 
 // Ceremony is one exchange with an authenticator, from the options the

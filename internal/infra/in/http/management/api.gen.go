@@ -687,6 +687,27 @@ func (e MemberStatus) Valid() bool {
 	}
 }
 
+// Defines values for PasskeyRequirement.
+const (
+	PasskeyRequirementEveryone       PasskeyRequirement = "everyone"
+	PasskeyRequirementInstanceAdmins PasskeyRequirement = "instance_admins"
+	PasskeyRequirementOff            PasskeyRequirement = "off"
+)
+
+// Valid indicates whether the value is a known member of the PasskeyRequirement enum.
+func (e PasskeyRequirement) Valid() bool {
+	switch e {
+	case PasskeyRequirementEveryone:
+		return true
+	case PasskeyRequirementInstanceAdmins:
+		return true
+	case PasskeyRequirementOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PatchOperationOp.
 const (
 	PatchOperationOpAdd     PatchOperationOp = "add"
@@ -897,6 +918,21 @@ func (e SessionMethod) Valid() bool {
 	case SessionMethodPasskey:
 		return true
 	case SessionMethodSaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionSecondFactor.
+const (
+	SessionSecondFactorPasskey SessionSecondFactor = "passkey"
+)
+
+// Valid indicates whether the value is a known member of the SessionSecondFactor enum.
+func (e SessionSecondFactor) Valid() bool {
+	switch e {
+	case SessionSecondFactorPasskey:
 		return true
 	default:
 		return false
@@ -1929,6 +1965,9 @@ type AuthProviderTest struct {
 type AuthSettings struct {
 	// LocalLoginEnabled Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
+
+	// PasskeyRequired Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	PasskeyRequired *PasskeyRequirement `json:"passkey_required,omitempty"`
 
 	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 	PasskeySignInEnabled *bool `json:"passkey_sign_in_enabled,omitempty"`
@@ -4018,6 +4057,9 @@ type PasskeyList struct {
 // `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
 type PasskeyRequestOptions = json.RawMessage
 
+// PasskeyRequirement Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+type PasskeyRequirement string
+
 // PasskeySignIn defines model for PasskeySignIn.
 type PasskeySignIn struct {
 	// Credential The credential the browser answered the options with, as
@@ -4092,6 +4134,9 @@ type PatchOperation struct {
 
 // PatchOperationOp defines model for PatchOperation.Op.
 type PatchOperationOp string
+
+// PendingSignInStart An empty object.
+type PendingSignInStart = map[string]interface{}
 
 // Permission A permission of the catalog, named entity.verb, such as `environment.manage`.
 type Permission = string
@@ -4909,6 +4954,9 @@ type Session struct {
 	// Provider The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
 	Provider *string `json:"provider,omitempty"`
 
+	// SecondFactor What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
+	SecondFactor *SessionSecondFactor `json:"second_factor"`
+
 	// UserAgent At most 256 bytes of the browser's User-Agent at sign-in.
 	UserAgent string `json:"user_agent"`
 }
@@ -4926,6 +4974,9 @@ type SessionRevocation struct {
 	// Revoked How many sessions were revoked.
 	Revoked int `json:"revoked"`
 }
+
+// SessionSecondFactor What confirms a password before a session opens; `passkey` is a passkey of the member.
+type SessionSecondFactor string
 
 // SignInRequest defines model for SignInRequest.
 type SignInRequest struct {
@@ -6050,11 +6101,17 @@ type PasswordRefused = Problem
 // PasswordResetGone A problem document (RFC 9457). Code-specific values are further members.
 type PasswordResetGone = Problem
 
+// PendingSignInRefused A problem document (RFC 9457). Code-specific values are further members.
+type PendingSignInRefused = Problem
+
 // PreconditionRequired A problem document (RFC 9457). Code-specific values are further members.
 type PreconditionRequired = Problem
 
 // RequestTooLarge A problem document (RFC 9457). Code-specific values are further members.
 type RequestTooLarge = Problem
+
+// SignInUnauthenticated A problem document (RFC 9457). Code-specific values are further members.
+type SignInUnauthenticated = Problem
 
 // SinkChanged A problem document (RFC 9457). Code-specific values are further members.
 type SinkChanged = Problem
@@ -7208,6 +7265,18 @@ type CompletePasswordResetJSONRequestBody = PasswordResetCompletion
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = SignInRequest
+
+// EnrolPasskeyJSONRequestBody defines body for EnrolPasskey for application/json ContentType.
+type EnrolPasskeyJSONRequestBody = PasskeyCreate
+
+// BeginPasskeyEnrolmentJSONRequestBody defines body for BeginPasskeyEnrolment for application/json ContentType.
+type BeginPasskeyEnrolmentJSONRequestBody = PendingSignInStart
+
+// ConfirmSecondFactorJSONRequestBody defines body for ConfirmSecondFactor for application/json ContentType.
+type ConfirmSecondFactorJSONRequestBody = PasskeySignIn
+
+// BeginSecondFactorJSONRequestBody defines body for BeginSecondFactor for application/json ContentType.
+type BeginSecondFactorJSONRequestBody = PendingSignInStart
 
 // CreateAuthProviderJSONRequestBody defines body for CreateAuthProvider for application/json ContentType.
 type CreateAuthProviderJSONRequestBody = AuthProviderCreate
@@ -8565,6 +8634,12 @@ type ClientInterface interface {
 	// `application/json`; anything else is refused
 	// `unsupported_media_type`.
 	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the invitation is accepted and used up all the same, and a pending
+	// sign-in begins instead of the session: 401
+	// `passkey_enrolment_required`, or `second_factor_required` for a member
+	// who holds a passkey from before they were invited again.
+	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens an invitation: a
 	// hundred failures from one address in fifteen minutes, sign-ins
@@ -8585,6 +8660,12 @@ type ClientInterface interface {
 	// login is disabled (`local_login_disabled`). The body must be sent as
 	// `application/json`; anything else is refused
 	// `unsupported_media_type`.
+	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the invitation is accepted and used up all the same, and a pending
+	// sign-in begins instead of the session: 401
+	// `passkey_enrolment_required`, or `second_factor_required` for a member
+	// who holds a passkey from before they were invited again.
 	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens an invitation: a
@@ -8895,6 +8976,12 @@ type ClientInterface interface {
 	// body must be sent as `application/json`; anything else is refused
 	// `unsupported_media_type`.
 	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the password is reset and the link used up all the same, and a
+	// pending sign-in begins instead of the session: 401
+	// `second_factor_required` or `passkey_enrolment_required`. A password
+	// reset never stands in for the passkey.
+	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens a password reset:
 	// a hundred failures from one address in fifteen minutes, sign-ins
@@ -8917,6 +9004,12 @@ type ClientInterface interface {
 	// (`local_login_disabled`). The
 	// body must be sent as `application/json`; anything else is refused
 	// `unsupported_media_type`.
+	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the password is reset and the link used up all the same, and a
+	// pending sign-in begins instead of the session: 401
+	// `second_factor_required` or `passkey_enrolment_required`. A password
+	// reset never stands in for the passkey.
 	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens a password reset:
@@ -8954,6 +9047,16 @@ type ClientInterface interface {
 	// (`local_login_disabled`). Both are judged from the email alone,
 	// before anything is looked up or counted, whoever holds it.
 	//
+	// The right password of a member who holds a passkey, or of whom the
+	// instance requires one (`passkey_required` of the auth settings), opens
+	// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+	// is bound to this browser by a cookie, and is answered 401:
+	// `second_factor_required`, to finish with
+	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+	// and `passkey_enrolment_required`, to finish with
+	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+	// passkey alone or through an auth provider never asks for this.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /auth/sign-in (the `SignIn` operationId).
@@ -8985,10 +9088,180 @@ type ClientInterface interface {
 	// (`local_login_disabled`). Both are judged from the email alone,
 	// before anything is looked up or counted, whoever holds it.
 	//
+	// The right password of a member who holds a passkey, or of whom the
+	// instance requires one (`passkey_required` of the auth settings), opens
+	// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+	// is bound to this browser by a cookie, and is answered 401:
+	// `second_factor_required`, to finish with
+	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+	// and `passkey_enrolment_required`, to finish with
+	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+	// passkey alone or through an auth provider never asks for this.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /auth/sign-in (the `SignIn` operationId).
 	SignIn(ctx context.Context, body SignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnrolPasskeyWithBody Register the passkey a sign-in requires
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/enrol/options`: registers the member's first
+	// passkey, opens a fresh session and sets its cookie. The session's
+	// `method` is `local` and its `second_factor` is `passkey`. Audited
+	// `passkey.registered`, and mailed to the member, as adding a passkey
+	// while signed in is.
+	//
+	// An answer that proves no passkey is refused 422 `invalid_passkey` and
+	// leaves the pending sign-in open to begin again. A member who
+	// registered a passkey elsewhere since confirms with that one instead:
+	// this is refused `sign_in_expired`, and signing in with the password
+	// asks for it. A pending sign-in that cannot be finished is refused as
+	// its options are. The body must be sent as `application/json`, at most
+	// 8 KiB.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+	EnrolPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnrolPasskey Register the passkey a sign-in requires
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/enrol/options`: registers the member's first
+	// passkey, opens a fresh session and sets its cookie. The session's
+	// `method` is `local` and its `second_factor` is `passkey`. Audited
+	// `passkey.registered`, and mailed to the member, as adding a passkey
+	// while signed in is.
+	//
+	// An answer that proves no passkey is refused 422 `invalid_passkey` and
+	// leaves the pending sign-in open to begin again. A member who
+	// registered a passkey elsewhere since confirms with that one instead:
+	// this is refused `sign_in_expired`, and signing in with the password
+	// asks for it. A pending sign-in that cannot be finished is refused as
+	// its options are. The body must be sent as `application/json`, at most
+	// 8 KiB.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+	EnrolPasskey(ctx context.Context, body EnrolPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskeyEnrolmentWithBody Begin registering the passkey a sign-in requires
+	//
+	// Answers the WebAuthn creation options the browser creates the first
+	// passkey of its pending sign-in's member with, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+	// answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that registers a passkey, as
+	// `POST /auth/sign-in/second-factor/options` is for one that confirms
+	// with it, and for the other reasons that operation is. The body is an
+	// empty object, sent as `application/json`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+	BeginPasskeyEnrolmentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskeyEnrolment Begin registering the passkey a sign-in requires
+	//
+	// Answers the WebAuthn creation options the browser creates the first
+	// passkey of its pending sign-in's member with, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+	// answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that registers a passkey, as
+	// `POST /auth/sign-in/second-factor/options` is for one that confirms
+	// with it, and for the other reasons that operation is. The body is an
+	// empty object, sent as `application/json`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+	BeginPasskeyEnrolment(ctx context.Context, body BeginPasskeyEnrolmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmSecondFactorWithBody Confirm a password with a passkey
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+	// of the member and sets its cookie. The session's `method` is `local`
+	// and its `second_factor` is `passkey`.
+	//
+	// An answer that proves none of the member's passkeys is refused 401
+	// `invalid_credentials`. It counts as a failure of the address, as a
+	// sign-in with a passkey alone does (`rate_limited` past a hundred in
+	// fifteen minutes), and the fifth ends the pending sign-in. A pending
+	// sign-in that cannot be finished is refused as its options are. The
+	// body must be sent as `application/json`, at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmSecondFactor Confirm a password with a passkey
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+	// of the member and sets its cookie. The session's `method` is `local`
+	// and its `second_factor` is `passkey`.
+	//
+	// An answer that proves none of the member's passkeys is refused 401
+	// `invalid_credentials`. It counts as a failure of the address, as a
+	// sign-in with a passkey alone does (`rate_limited` past a hundred in
+	// fifteen minutes), and the fifth ends the pending sign-in. A pending
+	// sign-in that cannot be finished is refused as its options are. The
+	// body must be sent as `application/json`, at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactor(ctx context.Context, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginSecondFactorWithBody Begin confirming a password with a passkey
+	//
+	// Answers the WebAuthn request options the browser confirms its pending
+	// sign-in with, naming the member's passkeys, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+	// the answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+	// ended by five wrong answers or begun in another browser, or the
+	// member's password, status or passkeys changed since. Signing in with
+	// the password begins another. Refused as a password is by now, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body is an empty object, sent as
+	// `application/json`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+	BeginSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginSecondFactor Begin confirming a password with a passkey
+	//
+	// Answers the WebAuthn request options the browser confirms its pending
+	// sign-in with, naming the member's passkeys, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+	// the answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+	// ended by five wrong answers or begun in another browser, or the
+	// member's password, status or passkeys changed since. Signing in with
+	// the password begins another. Refused as a password is by now, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body is an empty object, sent as
+	// `application/json`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+	BeginSecondFactor(ctx context.Context, body BeginSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SignOut Sign out
 	//
@@ -9308,10 +9581,9 @@ type ClientInterface interface {
 
 	// UpdateAuthSettingsWithBody Change the instance's auth settings
 	//
-	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-	// its stored value when it is left out. Every replica applies a change
-	// within a
-	// second, and live sessions are judged by lowered timeouts at once: a
+	// Replaces every setting, but for `passkey_sign_in_enabled` and
+	// `passkey_required`, which keep their stored value when they are left
+	// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
 	// one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -9328,7 +9600,14 @@ type ClientInterface interface {
 	// with a passkey while passkey sign-in is on and their domain is not
 	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
-	// enables it again from the server's side. Audited
+	// enables it again from the server's side.
+	//
+	// Changing `passkey_required` to other than `off` is refused
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to, and `passkey_required_for_caller` when it would
+	// require a passkey of the caller, who holds none. It asks nothing of
+	// sessions already open. `flagnetic admin unlock` sets it to `off`.
+	// Audited
 	// `auth_settings.updated`.
 	//
 	// Takes any type of body and a specified content type.
@@ -9338,10 +9617,9 @@ type ClientInterface interface {
 
 	// UpdateAuthSettings Change the instance's auth settings
 	//
-	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-	// its stored value when it is left out. Every replica applies a change
-	// within a
-	// second, and live sessions are judged by lowered timeouts at once: a
+	// Replaces every setting, but for `passkey_sign_in_enabled` and
+	// `passkey_required`, which keep their stored value when they are left
+	// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
 	// one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -9358,7 +9636,14 @@ type ClientInterface interface {
 	// with a passkey while passkey sign-in is on and their domain is not
 	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
-	// enables it again from the server's side. Audited
+	// enables it again from the server's side.
+	//
+	// Changing `passkey_required` to other than `off` is refused
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to, and `passkey_required_for_caller` when it would
+	// require a passkey of the caller, who holds none. It asks nothing of
+	// sessions already open. `flagnetic admin unlock` sets it to `off`.
+	// Audited
 	// `auth_settings.updated`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -13411,6 +13696,12 @@ func (c *Client) GetInvitation(ctx context.Context, secret string, reqEditors ..
 // `application/json`; anything else is refused
 // `unsupported_media_type`.
 //
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the invitation is accepted and used up all the same, and a pending
+// sign-in begins instead of the session: 401
+// `passkey_enrolment_required`, or `second_factor_required` for a member
+// who holds a passkey from before they were invited again.
+//
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens an invitation: a
 // hundred failures from one address in fifteen minutes, sign-ins
@@ -13441,6 +13732,12 @@ func (c *Client) AcceptInvitationWithBody(ctx context.Context, secret string, co
 // login is disabled (`local_login_disabled`). The body must be sent as
 // `application/json`; anything else is refused
 // `unsupported_media_type`.
+//
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the invitation is accepted and used up all the same, and a pending
+// sign-in begins instead of the session: 401
+// `passkey_enrolment_required`, or `second_factor_required` for a member
+// who holds a passkey from before they were invited again.
 //
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens an invitation: a
@@ -13881,6 +14178,12 @@ func (c *Client) GetPasswordReset(ctx context.Context, secret string, reqEditors
 // body must be sent as `application/json`; anything else is refused
 // `unsupported_media_type`.
 //
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the password is reset and the link used up all the same, and a
+// pending sign-in begins instead of the session: 401
+// `second_factor_required` or `passkey_enrolment_required`. A password
+// reset never stands in for the passkey.
+//
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens a password reset:
 // a hundred failures from one address in fifteen minutes, sign-ins
@@ -13913,6 +14216,12 @@ func (c *Client) CompletePasswordResetWithBody(ctx context.Context, secret strin
 // (`local_login_disabled`). The
 // body must be sent as `application/json`; anything else is refused
 // `unsupported_media_type`.
+//
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the password is reset and the link used up all the same, and a
+// pending sign-in begins instead of the session: 401
+// `second_factor_required` or `passkey_enrolment_required`. A password
+// reset never stands in for the passkey.
 //
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens a password reset:
@@ -13960,6 +14269,16 @@ func (c *Client) CompletePasswordReset(ctx context.Context, secret string, body 
 // (`local_login_disabled`). Both are judged from the email alone,
 // before anything is looked up or counted, whoever holds it.
 //
+// The right password of a member who holds a passkey, or of whom the
+// instance requires one (`passkey_required` of the auth settings), opens
+// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+// is bound to this browser by a cookie, and is answered 401:
+// `second_factor_required`, to finish with
+// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+// and `passkey_enrolment_required`, to finish with
+// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+// passkey alone or through an auth provider never asks for this.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /auth/sign-in (the `SignIn` operationId).
@@ -14001,11 +14320,261 @@ func (c *Client) SignInWithBody(ctx context.Context, contentType string, body io
 // (`local_login_disabled`). Both are judged from the email alone,
 // before anything is looked up or counted, whoever holds it.
 //
+// The right password of a member who holds a passkey, or of whom the
+// instance requires one (`passkey_required` of the auth settings), opens
+// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+// is bound to this browser by a cookie, and is answered 401:
+// `second_factor_required`, to finish with
+// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+// and `passkey_enrolment_required`, to finish with
+// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+// passkey alone or through an auth provider never asks for this.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /auth/sign-in (the `SignIn` operationId).
 func (c *Client) SignIn(ctx context.Context, body SignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSignInRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnrolPasskeyWithBody Register the passkey a sign-in requires
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/enrol/options`: registers the member's first
+// passkey, opens a fresh session and sets its cookie. The session's
+// `method` is `local` and its `second_factor` is `passkey`. Audited
+// `passkey.registered`, and mailed to the member, as adding a passkey
+// while signed in is.
+//
+// An answer that proves no passkey is refused 422 `invalid_passkey` and
+// leaves the pending sign-in open to begin again. A member who
+// registered a passkey elsewhere since confirms with that one instead:
+// this is refused `sign_in_expired`, and signing in with the password
+// asks for it. A pending sign-in that cannot be finished is refused as
+// its options are. The body must be sent as `application/json`, at most
+// 8 KiB.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+func (c *Client) EnrolPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnrolPasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnrolPasskey Register the passkey a sign-in requires
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/enrol/options`: registers the member's first
+// passkey, opens a fresh session and sets its cookie. The session's
+// `method` is `local` and its `second_factor` is `passkey`. Audited
+// `passkey.registered`, and mailed to the member, as adding a passkey
+// while signed in is.
+//
+// An answer that proves no passkey is refused 422 `invalid_passkey` and
+// leaves the pending sign-in open to begin again. A member who
+// registered a passkey elsewhere since confirms with that one instead:
+// this is refused `sign_in_expired`, and signing in with the password
+// asks for it. A pending sign-in that cannot be finished is refused as
+// its options are. The body must be sent as `application/json`, at most
+// 8 KiB.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+func (c *Client) EnrolPasskey(ctx context.Context, body EnrolPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnrolPasskeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskeyEnrolmentWithBody Begin registering the passkey a sign-in requires
+//
+// Answers the WebAuthn creation options the browser creates the first
+// passkey of its pending sign-in's member with, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+// answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that registers a passkey, as
+// `POST /auth/sign-in/second-factor/options` is for one that confirms
+// with it, and for the other reasons that operation is. The body is an
+// empty object, sent as `application/json`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+func (c *Client) BeginPasskeyEnrolmentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeyEnrolmentRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskeyEnrolment Begin registering the passkey a sign-in requires
+//
+// Answers the WebAuthn creation options the browser creates the first
+// passkey of its pending sign-in's member with, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+// answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that registers a passkey, as
+// `POST /auth/sign-in/second-factor/options` is for one that confirms
+// with it, and for the other reasons that operation is. The body is an
+// empty object, sent as `application/json`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+func (c *Client) BeginPasskeyEnrolment(ctx context.Context, body BeginPasskeyEnrolmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeyEnrolmentRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmSecondFactorWithBody Confirm a password with a passkey
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+// of the member and sets its cookie. The session's `method` is `local`
+// and its `second_factor` is `passkey`.
+//
+// An answer that proves none of the member's passkeys is refused 401
+// `invalid_credentials`. It counts as a failure of the address, as a
+// sign-in with a passkey alone does (`rate_limited` past a hundred in
+// fifteen minutes), and the fifth ends the pending sign-in. A pending
+// sign-in that cannot be finished is refused as its options are. The
+// body must be sent as `application/json`, at most 8 KiB.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+func (c *Client) ConfirmSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmSecondFactorRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmSecondFactor Confirm a password with a passkey
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+// of the member and sets its cookie. The session's `method` is `local`
+// and its `second_factor` is `passkey`.
+//
+// An answer that proves none of the member's passkeys is refused 401
+// `invalid_credentials`. It counts as a failure of the address, as a
+// sign-in with a passkey alone does (`rate_limited` past a hundred in
+// fifteen minutes), and the fifth ends the pending sign-in. A pending
+// sign-in that cannot be finished is refused as its options are. The
+// body must be sent as `application/json`, at most 8 KiB.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+func (c *Client) ConfirmSecondFactor(ctx context.Context, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmSecondFactorRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginSecondFactorWithBody Begin confirming a password with a passkey
+//
+// Answers the WebAuthn request options the browser confirms its pending
+// sign-in with, naming the member's passkeys, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+// the answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+// ended by five wrong answers or begun in another browser, or the
+// member's password, status or passkeys changed since. Signing in with
+// the password begins another. Refused as a password is by now, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body is an empty object, sent as
+// `application/json`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+func (c *Client) BeginSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginSecondFactorRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginSecondFactor Begin confirming a password with a passkey
+//
+// Answers the WebAuthn request options the browser confirms its pending
+// sign-in with, naming the member's passkeys, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+// the answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+// ended by five wrong answers or begun in another browser, or the
+// member's password, status or passkeys changed since. Signing in with
+// the password begins another. Refused as a password is by now, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body is an empty object, sent as
+// `application/json`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+func (c *Client) BeginSecondFactor(ctx context.Context, body BeginSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginSecondFactorRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14514,10 +15083,9 @@ func (c *Client) GetAuthSettings(ctx context.Context, reqEditors ...RequestEdito
 
 // UpdateAuthSettingsWithBody Change the instance's auth settings
 //
-// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-// its stored value when it is left out. Every replica applies a change
-// within a
-// second, and live sessions are judged by lowered timeouts at once: a
+// Replaces every setting, but for `passkey_sign_in_enabled` and
+// `passkey_required`, which keep their stored value when they are left
+// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
 // one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -14534,7 +15102,14 @@ func (c *Client) GetAuthSettings(ctx context.Context, reqEditors ...RequestEdito
 // with a passkey while passkey sign-in is on and their domain is not
 // enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
-// enables it again from the server's side. Audited
+// enables it again from the server's side.
+//
+// Changing `passkey_required` to other than `off` is refused
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to, and `passkey_required_for_caller` when it would
+// require a passkey of the caller, who holds none. It asks nothing of
+// sessions already open. `flagnetic admin unlock` sets it to `off`.
+// Audited
 // `auth_settings.updated`.
 //
 // Takes any type of body and a specified content type.
@@ -14554,10 +15129,9 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 
 // UpdateAuthSettings Change the instance's auth settings
 //
-// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-// its stored value when it is left out. Every replica applies a change
-// within a
-// second, and live sessions are judged by lowered timeouts at once: a
+// Replaces every setting, but for `passkey_sign_in_enabled` and
+// `passkey_required`, which keep their stored value when they are left
+// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
 // one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -14574,7 +15148,14 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 // with a passkey while passkey sign-in is on and their domain is not
 // enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
-// enables it again from the server's side. Audited
+// enables it again from the server's side.
+//
+// Changing `passkey_required` to other than `off` is refused
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to, and `passkey_required_for_caller` when it would
+// require a passkey of the caller, who holds none. It asks nothing of
+// sessions already open. `flagnetic admin unlock` sets it to `off`.
+// Audited
 // `auth_settings.updated`.
 //
 // Takes a body of the `application/json` content type.
@@ -21969,6 +22550,166 @@ func NewSignInRequestWithBody(server string, contentType string, body io.Reader)
 	}
 
 	operationPath := fmt.Sprintf("/auth/sign-in")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEnrolPasskeyRequest calls the generic EnrolPasskey builder with application/json body
+func NewEnrolPasskeyRequest(server string, body EnrolPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEnrolPasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewEnrolPasskeyRequestWithBody constructs an http.Request for the EnrolPasskey method, with any body, and a specified content type
+func NewEnrolPasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/sign-in/enrol")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginPasskeyEnrolmentRequest calls the generic BeginPasskeyEnrolment builder with application/json body
+func NewBeginPasskeyEnrolmentRequest(server string, body BeginPasskeyEnrolmentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginPasskeyEnrolmentRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginPasskeyEnrolmentRequestWithBody constructs an http.Request for the BeginPasskeyEnrolment method, with any body, and a specified content type
+func NewBeginPasskeyEnrolmentRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/sign-in/enrol/options")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewConfirmSecondFactorRequest calls the generic ConfirmSecondFactor builder with application/json body
+func NewConfirmSecondFactorRequest(server string, body ConfirmSecondFactorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConfirmSecondFactorRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewConfirmSecondFactorRequestWithBody constructs an http.Request for the ConfirmSecondFactor method, with any body, and a specified content type
+func NewConfirmSecondFactorRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/sign-in/second-factor")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginSecondFactorRequest calls the generic BeginSecondFactor builder with application/json body
+func NewBeginSecondFactorRequest(server string, body BeginSecondFactorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginSecondFactorRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginSecondFactorRequestWithBody constructs an http.Request for the BeginSecondFactor method, with any body, and a specified content type
+func NewBeginSecondFactorRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/sign-in/second-factor/options")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -32762,6 +33503,12 @@ type ClientWithResponsesInterface interface {
 	// `application/json`; anything else is refused
 	// `unsupported_media_type`.
 	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the invitation is accepted and used up all the same, and a pending
+	// sign-in begins instead of the session: 401
+	// `passkey_enrolment_required`, or `second_factor_required` for a member
+	// who holds a passkey from before they were invited again.
+	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens an invitation: a
 	// hundred failures from one address in fifteen minutes, sign-ins
@@ -32782,6 +33529,12 @@ type ClientWithResponsesInterface interface {
 	// login is disabled (`local_login_disabled`). The body must be sent as
 	// `application/json`; anything else is refused
 	// `unsupported_media_type`.
+	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the invitation is accepted and used up all the same, and a pending
+	// sign-in begins instead of the session: 401
+	// `passkey_enrolment_required`, or `second_factor_required` for a member
+	// who holds a passkey from before they were invited again.
 	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens an invitation: a
@@ -33096,6 +33849,12 @@ type ClientWithResponsesInterface interface {
 	// body must be sent as `application/json`; anything else is refused
 	// `unsupported_media_type`.
 	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the password is reset and the link used up all the same, and a
+	// pending sign-in begins instead of the session: 401
+	// `second_factor_required` or `passkey_enrolment_required`. A password
+	// reset never stands in for the passkey.
+	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens a password reset:
 	// a hundred failures from one address in fifteen minutes, sign-ins
@@ -33118,6 +33877,12 @@ type ClientWithResponsesInterface interface {
 	// (`local_login_disabled`). The
 	// body must be sent as `application/json`; anything else is refused
 	// `unsupported_media_type`.
+	//
+	// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+	// the password is reset and the link used up all the same, and a
+	// pending sign-in begins instead of the session: 401
+	// `second_factor_required` or `passkey_enrolment_required`. A password
+	// reset never stands in for the passkey.
 	//
 	// Each attempt counts as a failure of its address before the secret is
 	// looked up, and is taken back once the secret opens a password reset:
@@ -33155,6 +33920,16 @@ type ClientWithResponsesInterface interface {
 	// (`local_login_disabled`). Both are judged from the email alone,
 	// before anything is looked up or counted, whoever holds it.
 	//
+	// The right password of a member who holds a passkey, or of whom the
+	// instance requires one (`passkey_required` of the auth settings), opens
+	// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+	// is bound to this browser by a cookie, and is answered 401:
+	// `second_factor_required`, to finish with
+	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+	// and `passkey_enrolment_required`, to finish with
+	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+	// passkey alone or through an auth provider never asks for this.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /auth/sign-in (the `SignIn` operationId).
@@ -33186,10 +33961,180 @@ type ClientWithResponsesInterface interface {
 	// (`local_login_disabled`). Both are judged from the email alone,
 	// before anything is looked up or counted, whoever holds it.
 	//
+	// The right password of a member who holds a passkey, or of whom the
+	// instance requires one (`passkey_required` of the auth settings), opens
+	// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+	// is bound to this browser by a cookie, and is answered 401:
+	// `second_factor_required`, to finish with
+	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+	// and `passkey_enrolment_required`, to finish with
+	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+	// passkey alone or through an auth provider never asks for this.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /auth/sign-in (the `SignIn` operationId).
 	SignInWithResponse(ctx context.Context, body SignInJSONRequestBody, reqEditors ...RequestEditorFn) (*SignInResponse, error)
+
+	// EnrolPasskeyWithBodyWithResponse Register the passkey a sign-in requires
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/enrol/options`: registers the member's first
+	// passkey, opens a fresh session and sets its cookie. The session's
+	// `method` is `local` and its `second_factor` is `passkey`. Audited
+	// `passkey.registered`, and mailed to the member, as adding a passkey
+	// while signed in is.
+	//
+	// An answer that proves no passkey is refused 422 `invalid_passkey` and
+	// leaves the pending sign-in open to begin again. A member who
+	// registered a passkey elsewhere since confirms with that one instead:
+	// this is refused `sign_in_expired`, and signing in with the password
+	// asks for it. A pending sign-in that cannot be finished is refused as
+	// its options are. The body must be sent as `application/json`, at most
+	// 8 KiB.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+	EnrolPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnrolPasskeyResponse, error)
+
+	// EnrolPasskeyWithResponse Register the passkey a sign-in requires
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/enrol/options`: registers the member's first
+	// passkey, opens a fresh session and sets its cookie. The session's
+	// `method` is `local` and its `second_factor` is `passkey`. Audited
+	// `passkey.registered`, and mailed to the member, as adding a passkey
+	// while signed in is.
+	//
+	// An answer that proves no passkey is refused 422 `invalid_passkey` and
+	// leaves the pending sign-in open to begin again. A member who
+	// registered a passkey elsewhere since confirms with that one instead:
+	// this is refused `sign_in_expired`, and signing in with the password
+	// asks for it. A pending sign-in that cannot be finished is refused as
+	// its options are. The body must be sent as `application/json`, at most
+	// 8 KiB.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+	EnrolPasskeyWithResponse(ctx context.Context, body EnrolPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*EnrolPasskeyResponse, error)
+
+	// BeginPasskeyEnrolmentWithBodyWithResponse Begin registering the passkey a sign-in requires
+	//
+	// Answers the WebAuthn creation options the browser creates the first
+	// passkey of its pending sign-in's member with, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+	// answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that registers a passkey, as
+	// `POST /auth/sign-in/second-factor/options` is for one that confirms
+	// with it, and for the other reasons that operation is. The body is an
+	// empty object, sent as `application/json`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+	BeginPasskeyEnrolmentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeyEnrolmentResponse, error)
+
+	// BeginPasskeyEnrolmentWithResponse Begin registering the passkey a sign-in requires
+	//
+	// Answers the WebAuthn creation options the browser creates the first
+	// passkey of its pending sign-in's member with, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+	// answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that registers a passkey, as
+	// `POST /auth/sign-in/second-factor/options` is for one that confirms
+	// with it, and for the other reasons that operation is. The body is an
+	// empty object, sent as `application/json`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+	BeginPasskeyEnrolmentWithResponse(ctx context.Context, body BeginPasskeyEnrolmentJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeyEnrolmentResponse, error)
+
+	// ConfirmSecondFactorWithBodyWithResponse Confirm a password with a passkey
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+	// of the member and sets its cookie. The session's `method` is `local`
+	// and its `second_factor` is `passkey`.
+	//
+	// An answer that proves none of the member's passkeys is refused 401
+	// `invalid_credentials`. It counts as a failure of the address, as a
+	// sign-in with a passkey alone does (`rate_limited` past a hundred in
+	// fifteen minutes), and the fifth ends the pending sign-in. A pending
+	// sign-in that cannot be finished is refused as its options are. The
+	// body must be sent as `application/json`, at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error)
+
+	// ConfirmSecondFactorWithResponse Confirm a password with a passkey
+	//
+	// Finishes the browser's pending sign-in with its answer to the options
+	// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+	// of the member and sets its cookie. The session's `method` is `local`
+	// and its `second_factor` is `passkey`.
+	//
+	// An answer that proves none of the member's passkeys is refused 401
+	// `invalid_credentials`. It counts as a failure of the address, as a
+	// sign-in with a passkey alone does (`rate_limited` past a hundred in
+	// fifteen minutes), and the fifth ends the pending sign-in. A pending
+	// sign-in that cannot be finished is refused as its options are. The
+	// body must be sent as `application/json`, at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithResponse(ctx context.Context, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error)
+
+	// BeginSecondFactorWithBodyWithResponse Begin confirming a password with a passkey
+	//
+	// Answers the WebAuthn request options the browser confirms its pending
+	// sign-in with, naming the member's passkeys, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+	// the answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+	// ended by five wrong answers or begun in another browser, or the
+	// member's password, status or passkeys changed since. Signing in with
+	// the password begins another. Refused as a password is by now, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body is an empty object, sent as
+	// `application/json`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+	BeginSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginSecondFactorResponse, error)
+
+	// BeginSecondFactorWithResponse Begin confirming a password with a passkey
+	//
+	// Answers the WebAuthn request options the browser confirms its pending
+	// sign-in with, naming the member's passkeys, and sets the cookie that
+	// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+	// the answer within 5 minutes, once.
+	//
+	// Refused 401 `sign_in_expired` when the browser holds no pending
+	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+	// ended by five wrong answers or begun in another browser, or the
+	// member's password, status or passkeys changed since. Signing in with
+	// the password begins another. Refused as a password is by now, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body is an empty object, sent as
+	// `application/json`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+	BeginSecondFactorWithResponse(ctx context.Context, body BeginSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginSecondFactorResponse, error)
 
 	// SignOutWithResponse Sign out
 	//
@@ -33533,10 +34478,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthSettingsWithBodyWithResponse Change the instance's auth settings
 	//
-	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-	// its stored value when it is left out. Every replica applies a change
-	// within a
-	// second, and live sessions are judged by lowered timeouts at once: a
+	// Replaces every setting, but for `passkey_sign_in_enabled` and
+	// `passkey_required`, which keep their stored value when they are left
+	// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
 	// one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -33553,7 +34497,14 @@ type ClientWithResponsesInterface interface {
 	// with a passkey while passkey sign-in is on and their domain is not
 	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
-	// enables it again from the server's side. Audited
+	// enables it again from the server's side.
+	//
+	// Changing `passkey_required` to other than `off` is refused
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to, and `passkey_required_for_caller` when it would
+	// require a passkey of the caller, who holds none. It asks nothing of
+	// sessions already open. `flagnetic admin unlock` sets it to `off`.
+	// Audited
 	// `auth_settings.updated`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -33563,10 +34514,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthSettingsWithResponse Change the instance's auth settings
 	//
-	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-	// its stored value when it is left out. Every replica applies a change
-	// within a
-	// second, and live sessions are judged by lowered timeouts at once: a
+	// Replaces every setting, but for `passkey_sign_in_enabled` and
+	// `passkey_required`, which keep their stored value when they are left
+	// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
 	// one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -33583,7 +34533,14 @@ type ClientWithResponsesInterface interface {
 	// with a passkey while passkey sign-in is on and their domain is not
 	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
-	// enables it again from the server's side. Audited
+	// enables it again from the server's side.
+	//
+	// Changing `passkey_required` to other than `off` is refused
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to, and `passkey_required_for_caller` when it would
+	// require a passkey of the caller, who holds none. It asks nothing of
+	// sessions already open. `flagnetic admin unlock` sets it to `off`.
+	// Audited
 	// `auth_settings.updated`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -38048,6 +39005,7 @@ type AcceptInvitationResponse200Headers struct {
 
 // AcceptInvitationResponse401Headers the declared response headers of an HTTP 401 response for AcceptInvitation
 type AcceptInvitationResponse401Headers struct {
+	SetCookie       *string
 	WWWAuthenticate *string
 }
 
@@ -38069,7 +39027,7 @@ type AcceptInvitationResponse struct {
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *BadRequest
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Unauthenticated
+	ApplicationproblemJSON401 *SignInUnauthenticated
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *PasswordRefused
 	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
@@ -38105,7 +39063,7 @@ func (r AcceptInvitationResponse) GetApplicationproblemJSON400() *BadRequest {
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r AcceptInvitationResponse) GetApplicationproblemJSON401() *Unauthenticated {
+func (r AcceptInvitationResponse) GetApplicationproblemJSON401() *SignInUnauthenticated {
 	return r.ApplicationproblemJSON401
 }
 
@@ -38838,6 +39796,7 @@ type CompletePasswordResetResponse200Headers struct {
 
 // CompletePasswordResetResponse401Headers the declared response headers of an HTTP 401 response for CompletePasswordReset
 type CompletePasswordResetResponse401Headers struct {
+	SetCookie       *string
 	WWWAuthenticate *string
 }
 
@@ -38859,7 +39818,7 @@ type CompletePasswordResetResponse struct {
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *BadRequest
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Unauthenticated
+	ApplicationproblemJSON401 *SignInUnauthenticated
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *PasswordRefused
 	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
@@ -38895,7 +39854,7 @@ func (r CompletePasswordResetResponse) GetApplicationproblemJSON400() *BadReques
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r CompletePasswordResetResponse) GetApplicationproblemJSON401() *Unauthenticated {
+func (r CompletePasswordResetResponse) GetApplicationproblemJSON401() *SignInUnauthenticated {
 	return r.ApplicationproblemJSON401
 }
 
@@ -38970,6 +39929,7 @@ type SignInResponse200Headers struct {
 
 // SignInResponse401Headers the declared response headers of an HTTP 401 response for SignIn
 type SignInResponse401Headers struct {
+	SetCookie       *string
 	WWWAuthenticate *string
 }
 
@@ -38991,7 +39951,7 @@ type SignInResponse struct {
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *BadRequest
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Unauthenticated
+	ApplicationproblemJSON401 *SignInUnauthenticated
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *PasswordRefused
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
@@ -39023,7 +39983,7 @@ func (r SignInResponse) GetApplicationproblemJSON400() *BadRequest {
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r SignInResponse) GetApplicationproblemJSON401() *Unauthenticated {
+func (r SignInResponse) GetApplicationproblemJSON401() *SignInUnauthenticated {
 	return r.ApplicationproblemJSON401
 }
 
@@ -39075,6 +40035,422 @@ func (r SignInResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// EnrolPasskeyResponse200Headers the declared response headers of an HTTP 200 response for EnrolPasskey
+type EnrolPasskeyResponse200Headers struct {
+	SetCookie *string
+}
+
+// EnrolPasskeyResponse401Headers the declared response headers of an HTTP 401 response for EnrolPasskey
+type EnrolPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type EnrolPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Me
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *PendingSignInRefused
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasswordRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *EnrolPasskeyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *EnrolPasskeyResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EnrolPasskeyResponse) GetJSON200() *Me {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON401() *PendingSignInRefused {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON403() *PasswordRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r EnrolPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r EnrolPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnrolPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnrolPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnrolPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginPasskeyEnrolmentResponse200Headers the declared response headers of an HTTP 200 response for BeginPasskeyEnrolment
+type BeginPasskeyEnrolmentResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginPasskeyEnrolmentResponse401Headers the declared response headers of an HTTP 401 response for BeginPasskeyEnrolment
+type BeginPasskeyEnrolmentResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginPasskeyEnrolmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyCreationOptions
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *PendingSignInRefused
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasswordRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginPasskeyEnrolmentResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginPasskeyEnrolmentResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginPasskeyEnrolmentResponse) GetJSON200() *PasskeyCreationOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON401() *PendingSignInRefused {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON403() *PasswordRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r BeginPasskeyEnrolmentResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginPasskeyEnrolmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginPasskeyEnrolmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginPasskeyEnrolmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginPasskeyEnrolmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ConfirmSecondFactorResponse200Headers the declared response headers of an HTTP 200 response for ConfirmSecondFactor
+type ConfirmSecondFactorResponse200Headers struct {
+	SetCookie *string
+}
+
+// ConfirmSecondFactorResponse401Headers the declared response headers of an HTTP 401 response for ConfirmSecondFactor
+type ConfirmSecondFactorResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ConfirmSecondFactorResponse429Headers the declared response headers of an HTTP 429 response for ConfirmSecondFactor
+type ConfirmSecondFactorResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ConfirmSecondFactorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Me
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *PendingSignInRefused
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasswordRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyAttempts
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ConfirmSecondFactorResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ConfirmSecondFactorResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ConfirmSecondFactorResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConfirmSecondFactorResponse) GetJSON200() *Me {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON401() *PendingSignInRefused {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON403() *PasswordRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ConfirmSecondFactorResponse) GetApplicationproblemJSON429() *TooManyAttempts {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ConfirmSecondFactorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConfirmSecondFactorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConfirmSecondFactorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConfirmSecondFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginSecondFactorResponse200Headers the declared response headers of an HTTP 200 response for BeginSecondFactor
+type BeginSecondFactorResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginSecondFactorResponse401Headers the declared response headers of an HTTP 401 response for BeginSecondFactor
+type BeginSecondFactorResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginSecondFactorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyRequestOptions
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *PendingSignInRefused
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasswordRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginSecondFactorResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginSecondFactorResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginSecondFactorResponse) GetJSON200() *PasskeyRequestOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON401() *PendingSignInRefused {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON403() *PasswordRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r BeginSecondFactorResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginSecondFactorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginSecondFactorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginSecondFactorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginSecondFactorResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -56202,6 +57578,12 @@ func (c *ClientWithResponses) GetInvitationWithResponse(ctx context.Context, sec
 // `application/json`; anything else is refused
 // `unsupported_media_type`.
 //
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the invitation is accepted and used up all the same, and a pending
+// sign-in begins instead of the session: 401
+// `passkey_enrolment_required`, or `second_factor_required` for a member
+// who holds a passkey from before they were invited again.
+//
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens an invitation: a
 // hundred failures from one address in fifteen minutes, sign-ins
@@ -56228,6 +57610,12 @@ func (c *ClientWithResponses) AcceptInvitationWithBodyWithResponse(ctx context.C
 // login is disabled (`local_login_disabled`). The body must be sent as
 // `application/json`; anything else is refused
 // `unsupported_media_type`.
+//
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the invitation is accepted and used up all the same, and a pending
+// sign-in begins instead of the session: 401
+// `passkey_enrolment_required`, or `second_factor_required` for a member
+// who holds a passkey from before they were invited again.
 //
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens an invitation: a
@@ -56620,6 +58008,12 @@ func (c *ClientWithResponses) GetPasswordResetWithResponse(ctx context.Context, 
 // body must be sent as `application/json`; anything else is refused
 // `unsupported_media_type`.
 //
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the password is reset and the link used up all the same, and a
+// pending sign-in begins instead of the session: 401
+// `second_factor_required` or `passkey_enrolment_required`. A password
+// reset never stands in for the passkey.
+//
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens a password reset:
 // a hundred failures from one address in fifteen minutes, sign-ins
@@ -56648,6 +58042,12 @@ func (c *ClientWithResponses) CompletePasswordResetWithBodyWithResponse(ctx cont
 // (`local_login_disabled`). The
 // body must be sent as `application/json`; anything else is refused
 // `unsupported_media_type`.
+//
+// When a passkey is owed with the password, as at `POST /auth/sign-in`,
+// the password is reset and the link used up all the same, and a
+// pending sign-in begins instead of the session: 401
+// `second_factor_required` or `passkey_enrolment_required`. A password
+// reset never stands in for the passkey.
 //
 // Each attempt counts as a failure of its address before the secret is
 // looked up, and is taken back once the secret opens a password reset:
@@ -56691,6 +58091,16 @@ func (c *ClientWithResponses) CompletePasswordResetWithResponse(ctx context.Cont
 // (`local_login_disabled`). Both are judged from the email alone,
 // before anything is looked up or counted, whoever holds it.
 //
+// The right password of a member who holds a passkey, or of whom the
+// instance requires one (`passkey_required` of the auth settings), opens
+// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+// is bound to this browser by a cookie, and is answered 401:
+// `second_factor_required`, to finish with
+// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+// and `passkey_enrolment_required`, to finish with
+// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+// passkey alone or through an auth provider never asks for this.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /auth/sign-in (the `SignIn` operationId).
@@ -56728,6 +58138,16 @@ func (c *ClientWithResponses) SignInWithBodyWithResponse(ctx context.Context, co
 // (`local_login_disabled`). Both are judged from the email alone,
 // before anything is looked up or counted, whoever holds it.
 //
+// The right password of a member who holds a passkey, or of whom the
+// instance requires one (`passkey_required` of the auth settings), opens
+// no session yet. It begins a pending sign-in, which lasts 5 minutes and
+// is bound to this browser by a cookie, and is answered 401:
+// `second_factor_required`, to finish with
+// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+// and `passkey_enrolment_required`, to finish with
+// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+// passkey alone or through an auth provider never asks for this.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /auth/sign-in (the `SignIn` operationId).
@@ -56737,6 +58157,214 @@ func (c *ClientWithResponses) SignInWithResponse(ctx context.Context, body SignI
 		return nil, err
 	}
 	return ParseSignInResponse(rsp)
+}
+
+// EnrolPasskeyWithBodyWithResponse Register the passkey a sign-in requires
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/enrol/options`: registers the member's first
+// passkey, opens a fresh session and sets its cookie. The session's
+// `method` is `local` and its `second_factor` is `passkey`. Audited
+// `passkey.registered`, and mailed to the member, as adding a passkey
+// while signed in is.
+//
+// An answer that proves no passkey is refused 422 `invalid_passkey` and
+// leaves the pending sign-in open to begin again. A member who
+// registered a passkey elsewhere since confirms with that one instead:
+// this is refused `sign_in_expired`, and signing in with the password
+// asks for it. A pending sign-in that cannot be finished is refused as
+// its options are. The body must be sent as `application/json`, at most
+// 8 KiB.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+func (c *ClientWithResponses) EnrolPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnrolPasskeyResponse, error) {
+	rsp, err := c.EnrolPasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnrolPasskeyResponse(rsp)
+}
+
+// EnrolPasskeyWithResponse Register the passkey a sign-in requires
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/enrol/options`: registers the member's first
+// passkey, opens a fresh session and sets its cookie. The session's
+// `method` is `local` and its `second_factor` is `passkey`. Audited
+// `passkey.registered`, and mailed to the member, as adding a passkey
+// while signed in is.
+//
+// An answer that proves no passkey is refused 422 `invalid_passkey` and
+// leaves the pending sign-in open to begin again. A member who
+// registered a passkey elsewhere since confirms with that one instead:
+// this is refused `sign_in_expired`, and signing in with the password
+// asks for it. A pending sign-in that cannot be finished is refused as
+// its options are. The body must be sent as `application/json`, at most
+// 8 KiB.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/enrol (the `EnrolPasskey` operationId).
+func (c *ClientWithResponses) EnrolPasskeyWithResponse(ctx context.Context, body EnrolPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*EnrolPasskeyResponse, error) {
+	rsp, err := c.EnrolPasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnrolPasskeyResponse(rsp)
+}
+
+// BeginPasskeyEnrolmentWithBodyWithResponse Begin registering the passkey a sign-in requires
+//
+// Answers the WebAuthn creation options the browser creates the first
+// passkey of its pending sign-in's member with, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+// answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that registers a passkey, as
+// `POST /auth/sign-in/second-factor/options` is for one that confirms
+// with it, and for the other reasons that operation is. The body is an
+// empty object, sent as `application/json`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+func (c *ClientWithResponses) BeginPasskeyEnrolmentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeyEnrolmentResponse, error) {
+	rsp, err := c.BeginPasskeyEnrolmentWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeyEnrolmentResponse(rsp)
+}
+
+// BeginPasskeyEnrolmentWithResponse Begin registering the passkey a sign-in requires
+//
+// Answers the WebAuthn creation options the browser creates the first
+// passkey of its pending sign-in's member with, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/enrol` takes the
+// answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that registers a passkey, as
+// `POST /auth/sign-in/second-factor/options` is for one that confirms
+// with it, and for the other reasons that operation is. The body is an
+// empty object, sent as `application/json`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/enrol/options (the `BeginPasskeyEnrolment` operationId).
+func (c *ClientWithResponses) BeginPasskeyEnrolmentWithResponse(ctx context.Context, body BeginPasskeyEnrolmentJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeyEnrolmentResponse, error) {
+	rsp, err := c.BeginPasskeyEnrolment(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeyEnrolmentResponse(rsp)
+}
+
+// ConfirmSecondFactorWithBodyWithResponse Confirm a password with a passkey
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+// of the member and sets its cookie. The session's `method` is `local`
+// and its `second_factor` is `passkey`.
+//
+// An answer that proves none of the member's passkeys is refused 401
+// `invalid_credentials`. It counts as a failure of the address, as a
+// sign-in with a passkey alone does (`rate_limited` past a hundred in
+// fifteen minutes), and the fifth ends the pending sign-in. A pending
+// sign-in that cannot be finished is refused as its options are. The
+// body must be sent as `application/json`, at most 8 KiB.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+func (c *ClientWithResponses) ConfirmSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error) {
+	rsp, err := c.ConfirmSecondFactorWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmSecondFactorResponse(rsp)
+}
+
+// ConfirmSecondFactorWithResponse Confirm a password with a passkey
+//
+// Finishes the browser's pending sign-in with its answer to the options
+// of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+// of the member and sets its cookie. The session's `method` is `local`
+// and its `second_factor` is `passkey`.
+//
+// An answer that proves none of the member's passkeys is refused 401
+// `invalid_credentials`. It counts as a failure of the address, as a
+// sign-in with a passkey alone does (`rate_limited` past a hundred in
+// fifteen minutes), and the fifth ends the pending sign-in. A pending
+// sign-in that cannot be finished is refused as its options are. The
+// body must be sent as `application/json`, at most 8 KiB.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/second-factor (the `ConfirmSecondFactor` operationId).
+func (c *ClientWithResponses) ConfirmSecondFactorWithResponse(ctx context.Context, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error) {
+	rsp, err := c.ConfirmSecondFactor(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmSecondFactorResponse(rsp)
+}
+
+// BeginSecondFactorWithBodyWithResponse Begin confirming a password with a passkey
+//
+// Answers the WebAuthn request options the browser confirms its pending
+// sign-in with, naming the member's passkeys, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+// the answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+// ended by five wrong answers or begun in another browser, or the
+// member's password, status or passkeys changed since. Signing in with
+// the password begins another. Refused as a password is by now, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body is an empty object, sent as
+// `application/json`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+func (c *ClientWithResponses) BeginSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginSecondFactorResponse, error) {
+	rsp, err := c.BeginSecondFactorWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginSecondFactorResponse(rsp)
+}
+
+// BeginSecondFactorWithResponse Begin confirming a password with a passkey
+//
+// Answers the WebAuthn request options the browser confirms its pending
+// sign-in with, naming the member's passkeys, and sets the cookie that
+// binds them to this browser; `POST /auth/sign-in/second-factor` takes
+// the answer within 5 minutes, once.
+//
+// Refused 401 `sign_in_expired` when the browser holds no pending
+// sign-in that a passkey confirms: it is finished, over 5 minutes old,
+// ended by five wrong answers or begun in another browser, or the
+// member's password, status or passkeys changed since. Signing in with
+// the password begins another. Refused as a password is by now, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body is an empty object, sent as
+// `application/json`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/sign-in/second-factor/options (the `BeginSecondFactor` operationId).
+func (c *ClientWithResponses) BeginSecondFactorWithResponse(ctx context.Context, body BeginSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginSecondFactorResponse, error) {
+	rsp, err := c.BeginSecondFactor(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginSecondFactorResponse(rsp)
 }
 
 // SignOutWithResponse Sign out
@@ -57189,10 +58817,9 @@ func (c *ClientWithResponses) GetAuthSettingsWithResponse(ctx context.Context, r
 
 // UpdateAuthSettingsWithBodyWithResponse Change the instance's auth settings
 //
-// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-// its stored value when it is left out. Every replica applies a change
-// within a
-// second, and live sessions are judged by lowered timeouts at once: a
+// Replaces every setting, but for `passkey_sign_in_enabled` and
+// `passkey_required`, which keep their stored value when they are left
+// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
 // one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -57209,7 +58836,14 @@ func (c *ClientWithResponses) GetAuthSettingsWithResponse(ctx context.Context, r
 // with a passkey while passkey sign-in is on and their domain is not
 // enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
-// enables it again from the server's side. Audited
+// enables it again from the server's side.
+//
+// Changing `passkey_required` to other than `off` is refused
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to, and `passkey_required_for_caller` when it would
+// require a passkey of the caller, who holds none. It asks nothing of
+// sessions already open. `flagnetic admin unlock` sets it to `off`.
+// Audited
 // `auth_settings.updated`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -57225,10 +58859,9 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithBodyWithResponse(ctx context
 
 // UpdateAuthSettingsWithResponse Change the instance's auth settings
 //
-// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-// its stored value when it is left out. Every replica applies a change
-// within a
-// second, and live sessions are judged by lowered timeouts at once: a
+// Replaces every setting, but for `passkey_sign_in_enabled` and
+// `passkey_required`, which keep their stored value when they are left
+// out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
 // one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -57245,7 +58878,14 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithBodyWithResponse(ctx context
 // with a passkey while passkey sign-in is on and their domain is not
 // enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
-// enables it again from the server's side. Audited
+// enables it again from the server's side.
+//
+// Changing `passkey_required` to other than `off` is refused
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to, and `passkey_required_for_caller` when it would
+// require a passkey of the caller, who holds none. It asks nothing of
+// sessions already open. `flagnetic admin unlock` sets it to `off`.
+// Audited
 // `auth_settings.updated`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -63246,7 +64886,7 @@ func ParseAcceptInvitationResponse(rsp *http.Response) (*AcceptInvitationRespons
 		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthenticated
+		var dest SignInUnauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -63316,6 +64956,13 @@ func ParseAcceptInvitationResponse(rsp *http.Response) (*AcceptInvitationRespons
 		response.Headers200 = &headers
 	case rsp.StatusCode == 401:
 		var headers AcceptInvitationResponse401Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -63997,7 +65644,7 @@ func ParseCompletePasswordResetResponse(rsp *http.Response) (*CompletePasswordRe
 		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthenticated
+		var dest SignInUnauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64067,6 +65714,13 @@ func ParseCompletePasswordResetResponse(rsp *http.Response) (*CompletePasswordRe
 		response.Headers200 = &headers
 	case rsp.StatusCode == 401:
 		var headers CompletePasswordResetResponse401Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -64129,7 +65783,7 @@ func ParseSignInResponse(rsp *http.Response) (*SignInResponse, error) {
 		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthenticated
+		var dest SignInUnauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64185,6 +65839,13 @@ func ParseSignInResponse(rsp *http.Response) (*SignInResponse, error) {
 		response.Headers200 = &headers
 	case rsp.StatusCode == 401:
 		var headers SignInResponse401Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -64213,6 +65874,401 @@ func ParseSignInResponse(rsp *http.Response) (*SignInResponse, error) {
 			headers.RetryAfter = &value
 		}
 		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseEnrolPasskeyResponse parses an HTTP response from a EnrolPasskeyWithResponse call
+func ParseEnrolPasskeyResponse(rsp *http.Response) (*EnrolPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnrolPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Me
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PendingSignInRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasswordRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers EnrolPasskeyResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers EnrolPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginPasskeyEnrolmentResponse parses an HTTP response from a BeginPasskeyEnrolmentWithResponse call
+func ParseBeginPasskeyEnrolmentResponse(rsp *http.Response) (*BeginPasskeyEnrolmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginPasskeyEnrolmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyCreationOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PendingSignInRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasswordRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginPasskeyEnrolmentResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginPasskeyEnrolmentResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseConfirmSecondFactorResponse parses an HTTP response from a ConfirmSecondFactorWithResponse call
+func ParseConfirmSecondFactorResponse(rsp *http.Response) (*ConfirmSecondFactorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConfirmSecondFactorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Me
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PendingSignInRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasswordRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyAttempts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ConfirmSecondFactorResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers ConfirmSecondFactorResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ConfirmSecondFactorResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginSecondFactorResponse parses an HTTP response from a BeginSecondFactorWithResponse call
+func ParseBeginSecondFactorResponse(rsp *http.Response) (*BeginSecondFactorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginSecondFactorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyRequestOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PendingSignInRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasswordRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginSecondFactorResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginSecondFactorResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
 	}
 
 	return response, nil
@@ -79804,6 +81860,18 @@ type ServerInterface interface {
 	// SignIn Sign in with an email and a password
 	// (POST /auth/sign-in)
 	SignIn(w http.ResponseWriter, r *http.Request)
+	// EnrolPasskey Register the passkey a sign-in requires
+	// (POST /auth/sign-in/enrol)
+	EnrolPasskey(w http.ResponseWriter, r *http.Request)
+	// BeginPasskeyEnrolment Begin registering the passkey a sign-in requires
+	// (POST /auth/sign-in/enrol/options)
+	BeginPasskeyEnrolment(w http.ResponseWriter, r *http.Request)
+	// ConfirmSecondFactor Confirm a password with a passkey
+	// (POST /auth/sign-in/second-factor)
+	ConfirmSecondFactor(w http.ResponseWriter, r *http.Request)
+	// BeginSecondFactor Begin confirming a password with a passkey
+	// (POST /auth/sign-in/second-factor/options)
+	BeginSecondFactor(w http.ResponseWriter, r *http.Request)
 	// SignOut Sign out
 	// (POST /auth/sign-out)
 	SignOut(w http.ResponseWriter, r *http.Request)
@@ -81095,6 +83163,62 @@ func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnrolPasskey operation middleware
+func (siw *ServerInterfaceWrapper) EnrolPasskey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnrolPasskey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginPasskeyEnrolment operation middleware
+func (siw *ServerInterfaceWrapper) BeginPasskeyEnrolment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginPasskeyEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmSecondFactor operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmSecondFactor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmSecondFactor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginSecondFactor operation middleware
+func (siw *ServerInterfaceWrapper) BeginSecondFactor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginSecondFactor(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -89665,6 +91789,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in", wrapper.SignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in/second-factor/options", wrapper.BeginSecondFactor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in/second-factor", wrapper.ConfirmSecondFactor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in/enrol/options", wrapper.BeginPasskeyEnrolment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in/enrol", wrapper.EnrolPasskey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/options", wrapper.BeginPasskeySignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/sign-in", wrapper.SignInWithPasskey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-out", wrapper.SignOut)
@@ -89919,9 +92047,28 @@ type PasswordRefusedApplicationProblemPlusJSONResponse Problem
 
 type PasswordResetGoneApplicationProblemPlusJSONResponse Problem
 
+type PendingSignInRefusedResponseHeaders struct {
+	WWWAuthenticate *string
+}
+type PendingSignInRefusedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers PendingSignInRefusedResponseHeaders
+}
+
 type PreconditionRequiredApplicationProblemPlusJSONResponse Problem
 
 type RequestTooLargeApplicationProblemPlusJSONResponse Problem
+
+type SignInUnauthenticatedResponseHeaders struct {
+	SetCookie       *string
+	WWWAuthenticate *string
+}
+type SignInUnauthenticatedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers SignInUnauthenticatedResponseHeaders
+}
 
 type SinkChangedApplicationProblemPlusJSONResponse Problem
 
@@ -90333,7 +92480,7 @@ func (response AcceptInvitation400ApplicationProblemPlusJSONResponse) VisitAccep
 }
 
 type AcceptInvitation401ApplicationProblemPlusJSONResponse struct {
-	UnauthenticatedApplicationProblemPlusJSONResponse
+	SignInUnauthenticatedApplicationProblemPlusJSONResponse
 }
 
 func (response AcceptInvitation401ApplicationProblemPlusJSONResponse) VisitAcceptInvitationResponse(w http.ResponseWriter) error {
@@ -90343,6 +92490,9 @@ func (response AcceptInvitation401ApplicationProblemPlusJSONResponse) VisitAccep
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
 	if response.Headers.WWWAuthenticate != nil {
 		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
 	}
@@ -91379,7 +93529,7 @@ func (response CompletePasswordReset400ApplicationProblemPlusJSONResponse) Visit
 }
 
 type CompletePasswordReset401ApplicationProblemPlusJSONResponse struct {
-	UnauthenticatedApplicationProblemPlusJSONResponse
+	SignInUnauthenticatedApplicationProblemPlusJSONResponse
 }
 
 func (response CompletePasswordReset401ApplicationProblemPlusJSONResponse) VisitCompletePasswordResetResponse(w http.ResponseWriter) error {
@@ -91389,6 +93539,9 @@ func (response CompletePasswordReset401ApplicationProblemPlusJSONResponse) Visit
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
 	if response.Headers.WWWAuthenticate != nil {
 		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
 	}
@@ -91564,7 +93717,7 @@ func (response SignIn400ApplicationProblemPlusJSONResponse) VisitSignInResponse(
 }
 
 type SignIn401ApplicationProblemPlusJSONResponse struct {
-	UnauthenticatedApplicationProblemPlusJSONResponse
+	SignInUnauthenticatedApplicationProblemPlusJSONResponse
 }
 
 func (response SignIn401ApplicationProblemPlusJSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
@@ -91574,6 +93727,9 @@ func (response SignIn401ApplicationProblemPlusJSONResponse) VisitSignInResponse(
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
 	if response.Headers.WWWAuthenticate != nil {
 		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
 	}
@@ -91664,6 +93820,581 @@ func (response SignIn503ApplicationProblemPlusJSONResponse) VisitSignInResponse(
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskeyRequestObject struct {
+	Body *EnrolPasskeyJSONRequestBody
+}
+
+type EnrolPasskeyResponseObject interface {
+	VisitEnrolPasskeyResponse(w http.ResponseWriter) error
+}
+
+type EnrolPasskey200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type EnrolPasskey200JSONResponse struct {
+	Body    Me
+	Headers EnrolPasskey200ResponseHeaders
+}
+
+func (response EnrolPasskey200JSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey400ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey401ApplicationProblemPlusJSONResponse struct {
+	PendingSignInRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey401ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey403ApplicationProblemPlusJSONResponse struct {
+	PasswordRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey403ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey409ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey413ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey415ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnrolPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response EnrolPasskey422ApplicationProblemPlusJSONResponse) VisitEnrolPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolmentRequestObject struct {
+	Body *BeginPasskeyEnrolmentJSONRequestBody
+}
+
+type BeginPasskeyEnrolmentResponseObject interface {
+	VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error
+}
+
+type BeginPasskeyEnrolment200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginPasskeyEnrolment200JSONResponse struct {
+	Body    PasskeyCreationOptions
+	Headers BeginPasskeyEnrolment200ResponseHeaders
+}
+
+func (response BeginPasskeyEnrolment200JSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment400ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment401ApplicationProblemPlusJSONResponse struct {
+	PendingSignInRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment401ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment403ApplicationProblemPlusJSONResponse struct {
+	PasswordRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment403ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment409ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment413ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyEnrolment415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyEnrolment415ApplicationProblemPlusJSONResponse) VisitBeginPasskeyEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactorRequestObject struct {
+	Body *ConfirmSecondFactorJSONRequestBody
+}
+
+type ConfirmSecondFactorResponseObject interface {
+	VisitConfirmSecondFactorResponse(w http.ResponseWriter) error
+}
+
+type ConfirmSecondFactor200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type ConfirmSecondFactor200JSONResponse struct {
+	Body    Me
+	Headers ConfirmSecondFactor200ResponseHeaders
+}
+
+func (response ConfirmSecondFactor200JSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor400ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor401ApplicationProblemPlusJSONResponse struct {
+	PendingSignInRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor401ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor403ApplicationProblemPlusJSONResponse struct {
+	PasswordRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor403ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor409ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor413ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor415ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor422ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSecondFactor429ApplicationProblemPlusJSONResponse struct {
+	TooManyAttemptsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmSecondFactor429ApplicationProblemPlusJSONResponse) VisitConfirmSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactorRequestObject struct {
+	Body *BeginSecondFactorJSONRequestBody
+}
+
+type BeginSecondFactorResponseObject interface {
+	VisitBeginSecondFactorResponse(w http.ResponseWriter) error
+}
+
+type BeginSecondFactor200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginSecondFactor200JSONResponse struct {
+	Body    PasskeyRequestOptions
+	Headers BeginSecondFactor200ResponseHeaders
+}
+
+func (response BeginSecondFactor200JSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor400ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor401ApplicationProblemPlusJSONResponse struct {
+	PendingSignInRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor401ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor403ApplicationProblemPlusJSONResponse struct {
+	PasswordRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor403ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor409ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor413ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactor415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginSecondFactor415ApplicationProblemPlusJSONResponse) VisitBeginSecondFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -112919,6 +115650,18 @@ type StrictServerInterface interface {
 	// SignIn Sign in with an email and a password
 	// (POST /auth/sign-in)
 	SignIn(ctx context.Context, request SignInRequestObject) (SignInResponseObject, error)
+	// EnrolPasskey Register the passkey a sign-in requires
+	// (POST /auth/sign-in/enrol)
+	EnrolPasskey(ctx context.Context, request EnrolPasskeyRequestObject) (EnrolPasskeyResponseObject, error)
+	// BeginPasskeyEnrolment Begin registering the passkey a sign-in requires
+	// (POST /auth/sign-in/enrol/options)
+	BeginPasskeyEnrolment(ctx context.Context, request BeginPasskeyEnrolmentRequestObject) (BeginPasskeyEnrolmentResponseObject, error)
+	// ConfirmSecondFactor Confirm a password with a passkey
+	// (POST /auth/sign-in/second-factor)
+	ConfirmSecondFactor(ctx context.Context, request ConfirmSecondFactorRequestObject) (ConfirmSecondFactorResponseObject, error)
+	// BeginSecondFactor Begin confirming a password with a passkey
+	// (POST /auth/sign-in/second-factor/options)
+	BeginSecondFactor(ctx context.Context, request BeginSecondFactorRequestObject) (BeginSecondFactorResponseObject, error)
 	// SignOut Sign out
 	// (POST /auth/sign-out)
 	SignOut(ctx context.Context, request SignOutRequestObject) (SignOutResponseObject, error)
@@ -113966,6 +116709,130 @@ func (sh *strictHandler) SignIn(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SignInResponseObject); ok {
 		if err := validResponse.VisitSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnrolPasskey operation middleware
+func (sh *strictHandler) EnrolPasskey(w http.ResponseWriter, r *http.Request) {
+	var request EnrolPasskeyRequestObject
+
+	var body EnrolPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EnrolPasskey(ctx, request.(EnrolPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnrolPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnrolPasskeyResponseObject); ok {
+		if err := validResponse.VisitEnrolPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginPasskeyEnrolment operation middleware
+func (sh *strictHandler) BeginPasskeyEnrolment(w http.ResponseWriter, r *http.Request) {
+	var request BeginPasskeyEnrolmentRequestObject
+
+	var body BeginPasskeyEnrolmentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginPasskeyEnrolment(ctx, request.(BeginPasskeyEnrolmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginPasskeyEnrolment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginPasskeyEnrolmentResponseObject); ok {
+		if err := validResponse.VisitBeginPasskeyEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmSecondFactor operation middleware
+func (sh *strictHandler) ConfirmSecondFactor(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmSecondFactorRequestObject
+
+	var body ConfirmSecondFactorJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmSecondFactor(ctx, request.(ConfirmSecondFactorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmSecondFactor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmSecondFactorResponseObject); ok {
+		if err := validResponse.VisitConfirmSecondFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginSecondFactor operation middleware
+func (sh *strictHandler) BeginSecondFactor(w http.ResponseWriter, r *http.Request) {
+	var request BeginSecondFactorRequestObject
+
+	var body BeginSecondFactorJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginSecondFactor(ctx, request.(BeginSecondFactorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginSecondFactor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginSecondFactorResponseObject); ok {
+		if err := validResponse.VisitBeginSecondFactorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

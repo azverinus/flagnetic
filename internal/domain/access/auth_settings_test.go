@@ -14,6 +14,7 @@ func TestAFreshInstanceHasTheDefaultAuthSettings(t *testing.T) {
 		SessionIdleTimeout: 24 * time.Hour, SessionAbsoluteTimeout: 30 * 24 * time.Hour,
 		TokenMaxLifetime: 365 * 24 * time.Hour, TokenExpiryRequired: false, PasswordMinLength: 12,
 		SelfServicePasswordReset: true, LocalLoginEnabled: true, PasskeySignInEnabled: true,
+		PasskeyRequired: access.PasskeyRequiredOff,
 	}
 	if !access.DefaultAuthSettings.Equal(want) {
 		t.Errorf("defaults = %+v, want %+v", access.DefaultAuthSettings, want)
@@ -56,6 +57,8 @@ func TestAuthSettingsAreBoundedAndConsistent(t *testing.T) {
 			[]string{"/session_idle_timeout_seconds out_of_range"}},
 		"absolute beyond ten years": {func(s *access.AuthSettings) { s.SessionAbsoluteTimeout = tenYears + time.Second },
 			[]string{"/session_absolute_timeout_seconds out_of_range"}},
+		"a requirement there is not": {func(s *access.AuthSettings) { s.PasskeyRequired = "some" },
+			[]string{"/passkey_required unknown_requirement"}},
 		"token lifetime below a minute": {func(s *access.AuthSettings) { s.TokenMaxLifetime = 0 },
 			[]string{"/token_max_lifetime_seconds out_of_range"}},
 		"token lifetime beyond ten years": {func(s *access.AuthSettings) { s.TokenMaxLifetime = tenYears + time.Second },
@@ -76,8 +79,8 @@ func TestAuthSettingsAreBoundedAndConsistent(t *testing.T) {
 		}
 	}
 	for name, s := range map[string]access.AuthSettings{
-		"the smallest": {SessionIdleTimeout: time.Minute, SessionAbsoluteTimeout: time.Minute, TokenMaxLifetime: time.Minute, PasswordMinLength: 12},
-		"the largest":  {SessionIdleTimeout: tenYears, SessionAbsoluteTimeout: tenYears, TokenMaxLifetime: tenYears, TokenExpiryRequired: true, PasswordMinLength: 128},
+		"the smallest": {SessionIdleTimeout: time.Minute, SessionAbsoluteTimeout: time.Minute, TokenMaxLifetime: time.Minute, PasswordMinLength: 12, PasskeyRequired: access.PasskeyRequiredOff},
+		"the largest":  {SessionIdleTimeout: tenYears, SessionAbsoluteTimeout: tenYears, TokenMaxLifetime: tenYears, TokenExpiryRequired: true, PasswordMinLength: 128, PasskeyRequired: access.PasskeyRequiredEveryone},
 	} {
 		if err := s.Check(); err != nil {
 			t.Errorf("%s refused: %v", name, err)

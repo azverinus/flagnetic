@@ -23,7 +23,8 @@ Any number of replicas can run against one database; every replica serves every 
 | `flagnetic serve` | Runs a replica. |
 | `flagnetic migrate` | Applies pending migrations and exits. Safe to run again, and safe to run from several places at once. |
 | `flagnetic admin bootstrap` | Creates the first instance admin and their API token; see [The first instance admin](#the-first-instance-admin). |
-| `flagnetic admin unlock` | Turns local login and passkey sign-in back on, lifts every SSO-enforced domain and clears every lockout; see [Break-glass](#break-glass-flagnetic-admin-unlock). |
+| `flagnetic admin unlock` | Turns local login and passkey sign-in back on, stops requiring passkeys, lifts every SSO-enforced domain and clears every lockout; see [Break-glass](#break-glass-flagnetic-admin-unlock). |
+| `flagnetic admin reset-passkeys <email>` | Removes every passkey of a member who lost theirs; see [A lost passkey](#a-lost-passkey-flagnetic-admin-reset-passkeys). |
 | `flagnetic hash-check` | Runs the [uniformity check](experiments.md#the-uniformity-check) offline on a list of unit IDs; needs neither a database nor a configuration. |
 | `flagnetic healthcheck` | Asks the replica on the configured listen address whether it is ready; exits 0 when it is, 1 otherwise. |
 | `flagnetic export` | Writes a project's document, YAML by default, to standard output or `--output`, over the API with `--token`, `--token-file` or `FLAGNETIC_TOKEN` at `--url` or `FLAGNETIC_URL` (default `http://localhost:8080`); needs neither a database nor a configuration. |
@@ -85,12 +86,25 @@ When nobody can sign in, because the auth provider an email domain is [enforced]
 flagnetic admin unlock
 ```
 
-- In one transaction it turns local login and [passkey sign-in](access.md#signing-in-with-a-passkey) on, lifts every enforced domain, and clears every lockout and failure count: those of emails, of known sources and of addresses. Auth providers, identities, passwords, passkeys and sessions are left as they are.
+- In one transaction it turns local login and [passkey sign-in](access.md#signing-in-with-a-passkey) on, sets `passkey_required` to `off`, lifts every enforced domain, and clears every lockout and failure count: those of emails, of known sources and of addresses. Auth providers, identities, passwords, passkeys and sessions are left as they are, so a member who holds a passkey still [confirms their password](access.md#confirming-a-password-with-a-passkey) with it.
 - Every replica applies it within a second, as any change to the auth settings.
 - It is recorded in the instance audit log as `auth_settings.unlocked` with the CLI as its actor, the settings before and after, and how many lockouts it cleared.
 - It prints what it did on standard error, and takes no arguments (exit code 2 otherwise). Running it again does no harm.
 
 Instance admins are not exempt from enforcement, so this command, not an exemption, is the way back in. Fix or replace the provider, then enforce the domains again in the auth settings.
+
+### A lost passkey: `flagnetic admin reset-passkeys`
+
+A member who holds a passkey cannot sign in with their password alone. When they lost it, an instance admin [removes it](access.md#passkeys). When the instance admin is the one who lost it, or the instance lost the `FLAGNETIC_BASE_URL` its passkeys are bound to, an operator with the database's credentials removes them:
+
+```sh
+flagnetic admin reset-passkeys ada@example.com
+```
+
+- It removes every passkey of the member with that email, whatever its case, and prints how many there were on standard error. Their password then signs them in; where `passkey_required` covers them, they register a new passkey as they do.
+- It works on the database alone, also while `FLAGNETIC_BASE_URL` is not set. On such an instance run `flagnetic admin unlock` too if passkeys are required, since nobody can register one there.
+- Each passkey is recorded in the instance audit log as `passkey.removed` with the CLI as its actor. The member is not mailed.
+- An email no member has exits 1, a wrong command line 2.
 
 ## Signing in to the console
 
@@ -108,6 +122,7 @@ An instance admin changes the instance's auth settings at runtime (`/instance/au
 | `self_service_password_reset` | true | Whether a member can ask for a password reset by mail ([Access](access.md#asking-for-a-password-reset-by-mail)); it also takes an SMTP server. An instance admin can issue a password reset whatever this says. |
 | `local_login_enabled` | true | Whether a password signs anybody in; see [SSO enforcement](sso.md#sso-enforcement-and-local-login). |
 | `passkey_sign_in_enabled` | true | Whether a [passkey](access.md#signing-in-with-a-passkey) alone signs its member in. Off, it ends the sessions opened by passkey; passkeys still [re-authenticate](access.md#re-authenticating). A change that leaves it out keeps its value. |
+| `passkey_required` | `off` | Of whom a passkey is required [with their password](access.md#confirming-a-password-with-a-passkey): `off` for nobody, `instance_admins` or `everyone`. A covered member who holds none registers one at their next sign-in with a password; sessions already open stay. Whoever requires it must hold one (`422 passkey_required_for_caller`), and the instance an address passkeys can be bound to (`422 base_url_required`); both are judged when this setting changes. A change that leaves it out keeps its value. |
 | `sso_enforced_domains` | none | Email domains whose members sign in only through their auth provider; see [SSO enforcement](sso.md#sso-enforcement-and-local-login). |
 
 Durations are whole seconds from a minute to ten years, and the idle timeout is at most the absolute one. Every replica applies a change within a second: each keeps a copy of the settings and drops it when PostgreSQL notifies it of a change, and reads the settings from PostgreSQL on every use while its listener is down (`flagnetic_listener_up{channel="auth_settings"}` at 0). Live sessions are judged by the timeouts in force, so lowering one signs out every session already past it; raising the absolute timeout never lengthens a session opened under a lower one. Each change is recorded in the instance audit log as `auth_settings.updated`, with the settings before and after.
@@ -135,7 +150,7 @@ An instance admin invites someone by email (`POST /members`, optionally with a r
 
 In the console, an instance admin does all of this under **Members** in the instance navigation: the list finds members by name or email and filters them by one or more statuses, and each member's page holds the changes above in its **More actions** menu and, as the tabs **Sessions**, **API tokens** and **Sign-in methods**, the member's sessions, to revoke one at a time or all at once, and personal access tokens, to revoke, and their [passkeys](access.md#passkeys), to remove, with their linked identities. A link an invitation, a reissue or a reactivation issues is shown once, in a dialog that stays until the instance admin says they stored it. The invited person opens the link in the console, sees whose invitation it is (the email masked), and sets their password there.
 
-Every replica runs the auth retention worker once an hour. It deletes ended sessions (revoked, or past the idle or absolute timeout in force), an email's failed sign-ins a day after the last one once no lock holds it (those from a known source too), a source's failures once its fifteen-minute window is over, a member's known source 30 days after they last signed in from it, invitations used, replaced or expired more than 30 days ago, except each member's latest, password resets used, ended or expired more than 30 days ago, and exchanges with a [passkey](access.md#passkeys) nobody finished within their 5 minutes, a thousand rows per transaction until nothing is left. Each batch runs under an advisory lock, so one replica purges at a time; a replica that finds another purging leaves the rest of its round to it.
+Every replica runs the auth retention worker once an hour. It deletes ended sessions (revoked, or past the idle or absolute timeout in force), an email's failed sign-ins a day after the last one once no lock holds it (those from a known source too), a source's failures once its fifteen-minute window is over, a member's known source 30 days after they last signed in from it, invitations used, replaced or expired more than 30 days ago, except each member's latest, password resets used, ended or expired more than 30 days ago, and exchanges with a [passkey](access.md#passkeys) and [pending sign-ins](access.md#confirming-a-password-with-a-passkey) nobody finished within their 5 minutes, a thousand rows per transaction until nothing is left. Each batch runs under an advisory lock, so one replica purges at a time; a replica that finds another purging leaves the rest of its round to it.
 
 Every replica runs the `saml_metadata_refresh` worker once an hour. It reads again the metadata of each enabled SAML auth provider whose metadata comes from a URL and was read a day ago, one replica at a time under an advisory lock, and applies new certificates that keep one the provider trusts, refuses a changed entity ID or a certificate set that shares none with the trusted one, and logs a fetch that failed; see [Refreshing the metadata](sso.md#refreshing-the-metadata).
 
@@ -383,7 +398,7 @@ Prometheus metrics are served on `/metrics` of a listener of their own, `FLAGNET
 | `flagnetic_db_pool_acquires_total`, `_empty_acquires_total`, `_acquire_wait_seconds_total` | | Connections taken from the pool, how many had to wait, and how long they waited in total. |
 | `flagnetic_worker_rounds_total`, `_failures_total`, `_panics_total` | `worker` | Rounds of each background worker, how many failed, and how many panicked. A failed or panicking round is logged and the next round runs. |
 | `flagnetic_worker_round_duration_seconds` | `worker` | Time a worker's round took (histogram). |
-| `flagnetic_auth_purged_rows_total` | `kind` | Rows the auth retention worker deleted: `sessions`, `email_failures`, `source_failures`, `known_source_failures`, `known_sources`, `invitations`, `password_resets`, `ceremonies` (exchanges with a [passkey](access.md#passkeys) nobody finished in time). |
+| `flagnetic_auth_purged_rows_total` | `kind` | Rows the auth retention worker deleted: `sessions`, `email_failures`, `source_failures`, `known_source_failures`, `known_sources`, `invitations`, `password_resets`, `ceremonies` (exchanges with a [passkey](access.md#passkeys) nobody finished in time), `pending_sign_ins` (right passwords nobody [confirmed with a passkey](access.md#confirming-a-password-with-a-passkey) in time). |
 | `flagnetic_management_refusals_total` | `operation`, `code` | Requests to the management API refused before their operation ran, by the operation and the problem code: no credential (`401 unauthenticated`), a bad or ended one (`401 invalid_token`, `token_expired`, `token_revoked`, `session_expired`), another origin (`403 cross_origin`), a project token outside its project (`403 forbidden`), an API token where a session is required (`403 session_required`), a missing scope (`403 insufficient_scope`), an unknown project (`404 not_found`), a missing permission (`403 forbidden`) and a sign-in that is not recent enough (`403 reauthentication_required`). See [How a request is judged](access.md#how-a-request-is-judged). |
 | `flagnetic_management_streams` | | Management change streams (`GET /api/v1/projects/{project}/stream`, which the console holds for the project it shows) open on the replica. |
 | `flagnetic_management_streams_refused_total` | | Management change streams refused `429 too_many_streams`: a member, or a project token, holds at most 10 open on one replica, whatever credentials they use. |

@@ -86,12 +86,20 @@ The credential an identity provider presents to `/scim/v2` to provision and depr
 _Avoid_: SCIM secret, provisioning key
 
 **Session**:
-A member's sign-in to the UI, held server-side and referred to by an httpOnly cookie. Every browser sign-in, whatever the method, ends in one; it ends at sign-out, revocation or timeout. It remembers when the member last proved who they are.
+A member's sign-in to the UI, held server-side and referred to by an httpOnly cookie. Every browser sign-in, whatever the method, ends in one, and none exists before the sign-in is complete, its second factor included; it ends at sign-out, revocation or timeout. It remembers when the member last proved who they are.
 _Avoid_: JWT, auth cookie, session token
 
 **Passkey**:
-A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It signs the member in by itself, and proves who they are when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
+A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It signs the member in by itself, is the second factor of their password, and proves who they are when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
 _Avoid_: security key (one kind of device that holds passkeys), WebAuthn credential, biometric login
+
+**Second factor**:
+The passkey a password must be confirmed with before a session opens. It is asked of every member who holds a passkey, and of those the instance requires one from (instance admins, or everyone who signs in with a password), who register one on the spot when they hold none. A sign-in with a passkey alone or through an auth provider never asks for it.
+_Avoid_: 2FA, MFA, two-step verification, OTP
+
+**Pending sign-in**:
+A sign-in whose password was right and whose second factor is still owed. It belongs to the browser that gave the password, lasts 5 minutes, is used once, and allows nothing but confirming with a passkey or registering the first one.
+_Avoid_: partial session, half session, sign-in attempt (a trip through an auth provider)
 
 **Re-authentication**:
 A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with a passkey, with the password by a member who holds no passkey, or through an auth provider, and opens no new session.

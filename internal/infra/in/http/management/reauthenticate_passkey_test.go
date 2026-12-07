@@ -95,7 +95,8 @@ func TestThePasswordAloneOfAPasskeyHolderDoesNotReauthenticate(t *testing.T) {
 	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
 	m := testkit.NewMember(t, testkit.Pool(t))
 	b := signedIn(t, srv, m)
-	p := registerPasskey(t, b, testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
+	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
+	p := registerPasskey(t, b, device, "Laptop")
 
 	// The right one and wrong ones are answered alike, and lock nothing.
 	for _, password := range []string{m.Password, wrongPassword, wrongPassword, wrongPassword, wrongPassword, wrongPassword} {
@@ -103,7 +104,7 @@ func TestThePasswordAloneOfAPasskeyHolderDoesNotReauthenticate(t *testing.T) {
 		refusedWith(t, "a password", res.StatusCode(), res.Body, res.ApplicationproblemJSON401, "second_factor_required", "", "")
 	}
 	wantSignedIn(t, b, "the session refused")
-	signedIn(t, srv, m)
+	confirmedIn(t, srv, m, device)
 	if res := do(b.RemoveMyPasskeyWithResponse(t.Context(), p.Id.String())); res.StatusCode() != http.StatusNoContent {
 		t.Fatalf("DELETE /me/passkeys/{passkey} = %d %s", res.StatusCode(), res.Body)
 	}
@@ -127,7 +128,7 @@ func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 		"another kind of passkey":     func(a *testkit.Authenticator) { a.BackupEligible, a.BackedUp = false, false },
 	} {
 		t.Run(name, func(t *testing.T) {
-			b := signedIn(t, srv, m)
+			b := confirmedIn(t, srv, m, device)
 			spoiled := *device
 			spoil(&spoiled)
 			wantWrongPasskey(t, name, answerReauthentication(t, b, spoiled.Get(t, beginReauthentication(t, b))))
@@ -136,16 +137,16 @@ func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 	t.Run("a passkey of another member", func(t *testing.T) {
 		theirs := testkit.NewSyncedAuthenticator(passkeyOrigin)
 		registerPasskey(t, signedIn(t, srv, testkit.NewMember(t, testkit.Pool(t))), theirs, "Laptop")
-		b := signedIn(t, srv, m)
+		b := confirmedIn(t, srv, m, device)
 		wantWrongPasskey(t, "their passkey", answerReauthentication(t, b, theirs.GetUnasked(t, beginReauthentication(t, b))))
 	})
 	t.Run("no credential at all", func(t *testing.T) {
-		b := signedIn(t, srv, m)
+		b := confirmedIn(t, srv, m, device)
 		beginReauthentication(t, b)
 		wantWrongPasskey(t, "an empty object", answerReauthentication(t, b, json.RawMessage(`{}`)))
 	})
 	t.Run("an answer sent twice", func(t *testing.T) {
-		b := signedIn(t, srv, m)
+		b := confirmedIn(t, srv, m, device)
 		answer := device.Get(t, beginReauthentication(t, b))
 		if res := answerReauthentication(t, b, answer); res.StatusCode() != http.StatusNoContent {
 			t.Fatalf("the first = %d %s, want 204", res.StatusCode(), res.Body)
@@ -153,7 +154,7 @@ func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 		wantWrongPasskey(t, "the second", answerReauthentication(t, b, answer))
 	})
 	t.Run("an answer from another browser", func(t *testing.T) {
-		began, other := signedIn(t, srv, m), signedIn(t, srv, m)
+		began, other := confirmedIn(t, srv, m, device), confirmedIn(t, srv, m, device)
 		answer := device.Get(t, beginReauthentication(t, began))
 		wantWrongPasskey(t, "the other browser", answerReauthentication(t, other, answer))
 		if res := answerReauthentication(t, began, answer); res.StatusCode() != http.StatusNoContent {
@@ -161,7 +162,7 @@ func TestAPasskeyThatProvesNothingDoesNotReauthenticate(t *testing.T) {
 		}
 	})
 	t.Run("a challenge of five minutes ago", func(t *testing.T) {
-		b := signedIn(t, srv, m)
+		b := confirmedIn(t, srv, m, device)
 		answer := device.Get(t, beginReauthentication(t, b))
 		c.Advance(5 * time.Minute)
 		wantWrongPasskey(t, "the late answer", answerReauthentication(t, b, answer))
@@ -213,7 +214,8 @@ func TestWrongPasskeysThrottleTheAddressAndLockNoEmail(t *testing.T) {
 		t.Fatal("two hundred wrong answers from one address were not throttled")
 	}
 	elsewhere := fromAddress(t, srv, someAddress())
-	elsewhere.SignIn(t, m.Email, m.Password)
+	givePassword(t, elsewhere, m.Email, m.Password, owesSecondFactor)
+	confirmWith(t, elsewhere, device)
 	reauthenticateWithPasskey(t, elsewhere, device)
 }
 

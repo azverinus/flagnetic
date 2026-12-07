@@ -112,8 +112,11 @@ type UpdateAuthSettingsCommand struct {
 	// KeepPasskeySignIn leaves passkey sign-in as it is stored, whatever
 	// Settings say: a client written before the setting does not name it.
 	KeepPasskeySignIn bool
-	Caller            access.Caller
-	Request           governance.Request
+	// KeepPasskeyRequired leaves the requirement of a passkey as it is stored,
+	// for the same reason.
+	KeepPasskeyRequired bool
+	Caller              access.Caller
+	Request             governance.Request
 }
 
 // Handle checks the settings, stores them and records auth_settings.updated
@@ -123,6 +126,9 @@ type UpdateAuthSettingsCommand struct {
 // otherwise). Disabling local login is refused identity_required unless the
 // caller holds an identity or a passkey that the new settings still let sign
 // them in, so the instance admin who closes the door keeps a way through it.
+// Changing of whom a passkey is required is refused base_url_required while
+// the instance can have none, and access.ErrPasskeyRequiredForCaller when it
+// would be required of the caller, who holds none; sessions already open stay.
 // Closing local login or passkey sign-in, or enforcing a domain, ends the
 // sessions the new settings would not let sign in, the caller's
 // own included, and records how many in sessions_revoked; personal access
@@ -145,6 +151,9 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		if cmd.KeepPasskeySignIn {
 			s.PasskeySignInEnabled = before.PasskeySignInEnabled
 		}
+		if cmd.KeepPasskeyRequired {
+			s.PasskeyRequired = before.PasskeyRequired
+		}
 		if before.Equal(s) {
 			return nil
 		}
@@ -158,6 +167,13 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		// API token can still edit the timeouts.
 		if !s.LocalLoginEnabled && tightens(before, s) {
 			if err = h.requireWayIn(ctx, cmd.Caller, s); err != nil {
+				return err
+			}
+		}
+		// Judged only when it changes, as the ways in are: an instance admin
+		// who signs in through a provider can still edit the timeouts.
+		if s.PasskeyRequired != before.PasskeyRequired {
+			if err = h.checkPasskeyRequired(ctx, cmd.Caller, s.PasskeyRequired); err != nil {
 				return err
 			}
 		}
@@ -243,6 +259,36 @@ func (h *UpdateAuthSettings) requireWayIn(ctx context.Context, caller access.Cal
 	return nil
 }
 
+// errBaseURLRequiredForPasskeys refuses requiring passkeys of an instance that
+// can have none: nobody could register the one they owe.
+var errBaseURLRequiredForPasskeys = apperrors.Invalid("base_url_required",
+	"FLAGNETIC_BASE_URL must be set to an address with a domain name before a passkey is required: passkeys are bound to it")
+
+// checkPasskeyRequired refuses a requirement nobody could meet, and one that
+// covers caller while they hold no passkey.
+func (h *UpdateAuthSettings) checkPasskeyRequired(ctx context.Context, caller access.Caller, r access.PasskeyRequirement) error {
+	if r == access.PasskeyRequiredOff {
+		return nil
+	}
+	if err := h.d.Ways.passkeys.Available(); err != nil {
+		return errBaseURLRequiredForPasskeys.WithCause(err)
+	}
+	if caller.Member == nil {
+		return access.ErrPasskeyRequiredForCaller
+	}
+	if !r.Covers(*caller.Member) {
+		return nil
+	}
+	held, err := h.d.Ways.store.Passkeys(ctx, caller.Member.ID)
+	if err != nil {
+		return err
+	}
+	if len(held) == 0 {
+		return access.ErrPasskeyRequiredForCaller
+	}
+	return nil
+}
+
 // tightens reports whether after closes a way in before left open: local
 // login or passkey sign-in switched off, or the enforced domains changed.
 func tightens(before, after access.AuthSettings) bool {
@@ -261,6 +307,7 @@ func authSettingsRecord(s access.AuthSettings) map[string]any {
 		"self_service_password_reset":      s.SelfServicePasswordReset,
 		"local_login_enabled":              s.LocalLoginEnabled,
 		"passkey_sign_in_enabled":          s.PasskeySignInEnabled,
+		"passkey_required":                 s.PasskeyRequired,
 		"sso_enforced_domains":             enforcedDomainsRecord(s.SSOEnforcedDomains),
 	}
 }

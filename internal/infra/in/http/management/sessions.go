@@ -137,6 +137,10 @@ func sessionList(views []appaccess.SessionView) SessionList {
 			provider := v.Provider
 			items[i].Provider = &provider
 		}
+		if v.SecondFactor != "" {
+			factor := SessionSecondFactor(v.SecondFactor)
+			items[i].SecondFactor = &factor
+		}
 		if v.ClientIP.IsValid() {
 			ip := v.ClientIP.String()
 			items[i].ClientIp = &ip

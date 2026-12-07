@@ -16,8 +16,8 @@ const AuthRetentionName = "auth_retention"
 
 // AuthRetention returns the worker purging ended sessions, failed sign-ins
 // that no longer count, sources no longer known to their members,
-// invitations and password resets long past use and ceremonies nobody
-// finished in time, once an hour: nothing
+// invitations and password resets long past use, and ceremonies and pending
+// sign-ins nobody finished in time, once an hour: nothing
 // waits on the purge, which only keeps the tables small. Its metric
 // flagnetic_auth_purged_rows_total, registered on reg, counts the rows each
 // kind lost.
@@ -25,10 +25,10 @@ func AuthRetention(h *appaccess.PurgeAuthRecords, reg prometheus.Registerer) Wor
 	purged := prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: metrics.Namespace, Subsystem: "auth", Name: "purged_rows_total",
 		Help: "Rows the auth retention worker deleted: ended sessions, email failures, source failures, " +
-			"known source failures, known sources, invitations, password resets and ceremonies.",
+			"known source failures, known sources, invitations, password resets, ceremonies and pending sign-ins.",
 	}, []string{"kind"})
 	reg.MustRegister(purged)
-	for _, kind := range []string{"sessions", "email_failures", "source_failures", "known_source_failures", "known_sources", "invitations", "password_resets", "ceremonies"} {
+	for _, kind := range []string{"sessions", "email_failures", "source_failures", "known_source_failures", "known_sources", "invitations", "password_resets", "ceremonies", "pending_sign_ins"} {
 		purged.WithLabelValues(kind)
 	}
 	return Worker{
@@ -46,6 +46,7 @@ func AuthRetention(h *appaccess.PurgeAuthRecords, reg prometheus.Registerer) Wor
 			purged.WithLabelValues("invitations").Add(float64(n.Invitations))
 			purged.WithLabelValues("password_resets").Add(float64(n.PasswordResets))
 			purged.WithLabelValues("ceremonies").Add(float64(n.Ceremonies))
+			purged.WithLabelValues("pending_sign_ins").Add(float64(n.PendingSignIns))
 			return err
 		},
 	}

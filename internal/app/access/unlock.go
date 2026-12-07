@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/shared/clock"
 	"github.com/azverinus/flagnetic/internal/shared/id"
@@ -40,6 +41,8 @@ type Unlocked struct {
 	LocalLoginWasDisabled bool
 	// PasskeySignInWasDisabled is whether passkey sign-in was off.
 	PasskeySignInWasDisabled bool
+	// PasskeyWasRequired is whether a passkey was required of anybody.
+	PasskeyWasRequired bool
 	// DomainsLifted counts the enforced domains lifted.
 	DomainsLifted int
 	// LockoutsCleared counts the emails that were locked out, alone or from a
@@ -47,10 +50,12 @@ type Unlocked struct {
 	LockoutsCleared int
 }
 
-// Handle enables local login and passkey sign-in, lifts every enforced domain
-// and forgets every failed sign-in, of emails and of sources alike, in one unit of work, and
-// records auth_settings.unlocked with the settings before and after and the
-// lockouts cleared. It records the same when there was nothing to undo, so
+// Handle enables local login and passkey sign-in, requires a passkey of
+// nobody, lifts every enforced domain and forgets every failed sign-in, of
+// emails and of sources alike, in one unit of work, and records
+// auth_settings.unlocked with the settings before and after and the lockouts
+// cleared. A member who holds a passkey is still asked for it with their
+// password: ResetPasskeys is for one who lost it. It records the same when there was nothing to undo, so
 // the trail shows every use of the break-glass. Every replica applies the
 // change once the notification reaches it.
 func (h *Unlock) Handle(ctx context.Context, req governance.Request) (Unlocked, error) {
@@ -63,6 +68,7 @@ func (h *Unlock) Handle(ctx context.Context, req governance.Request) (Unlocked, 
 		}
 		after := before
 		after.LocalLoginEnabled, after.PasskeySignInEnabled, after.SSOEnforcedDomains = true, true, nil
+		after.PasskeyRequired = access.PasskeyRequiredOff
 		if err = h.store.SaveAuthSettings(ctx, after); err != nil {
 			return err
 		}
@@ -72,7 +78,8 @@ func (h *Unlock) Handle(ctx context.Context, req governance.Request) (Unlocked, 
 		}
 		out = Unlocked{
 			LocalLoginWasDisabled: !before.LocalLoginEnabled, PasskeySignInWasDisabled: !before.PasskeySignInEnabled,
-			DomainsLifted: len(before.SSOEnforcedDomains), LockoutsCleared: cleared,
+			PasskeyWasRequired: before.PasskeyRequired != access.PasskeyRequiredOff,
+			DomainsLifted:      len(before.SSOEnforcedDomains), LockoutsCleared: cleared,
 		}
 		record := authSettingsRecord(after)
 		record["lockouts_cleared"] = cleared

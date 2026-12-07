@@ -175,9 +175,7 @@ type CompletePasswordResetStore interface {
 	// ClearSignInFailures ends the consecutive failed sign-ins counted
 	// under email, which lifts any lockout of it.
 	ClearSignInFailures(ctx context.Context, email string) error
-	RecordSignIn(ctx context.Context, member access.MemberID, at time.Time) error
-	knownSourceRecorder
-	CreateSession(ctx context.Context, s access.Session) error
+	afterPasswordStore
 	// ReserveSourceAttempt counts a as a failure of its source alone,
 	// before what it presents is checked, and returns what it found.
 	ReserveSourceAttempt(ctx context.Context, a access.Attempt) (access.Reservation, error)
@@ -225,7 +223,10 @@ type CompletePasswordResetCommand struct {
 // Handle sets the member's new password, clears the lockout of their email,
 // revokes every session of theirs, ends every open password reset and
 // invitation of theirs, this one included, and opens a session, in one unit
-// of work, recording password.reset and auth.signed_in. The attempt counts
+// of work, recording password.reset and auth.signed_in. A member who holds a
+// passkey, or of whom one is required, still owes it: a pending sign-in begins,
+// recorded as auth.sign_in_pending, instead of the session, so a mailbox alone
+// opens none. The attempt counts
 // as a failure of its source before the secret is looked up, so a source
 // hammering completion is throttled with its sign-ins; a throttled source is
 // refused rate_limited before anything else. A secret that opens no password
@@ -296,7 +297,7 @@ func (h *CompletePasswordReset) complete(ctx context.Context, cmd CompletePasswo
 
 // reset stores the password hash of the member of opened, ends their
 // sessions, password resets and invitations, clears the lockout of their
-// email and opens their session, in the unit of work ctx carries;
+// email and signs them in, in the unit of work ctx carries;
 // reset_gone when the password reset was completed, ended or expired since
 // it was read, or its member left the active status. The member is locked
 // before their password reset, the order deactivating them and changing
@@ -345,26 +346,18 @@ func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordR
 	if err = st.ReleaseAttempt(ctx, reserved); err != nil {
 		return SignInResult{}, err
 	}
-	session, cookie := access.NewSession(id.New[access.Session](h.d.IDs), access.NewSessionInput{
-		Member: m.ID, Method: access.SignInLocal, ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent,
-		Timeouts: settings.SessionTimeouts(), Now: now,
-	}, h.d.Random, h.d.Key)
-	if err = st.RecordSignIn(ctx, m.ID, now); err != nil {
-		return SignInResult{}, err
-	}
 	// Completing signs the member in, so where they completed from is a
 	// source they sign in from, as after a sign-in.
-	if err = recordKnownSource(ctx, st, m.ID, cmd.ClientIP, now); err != nil {
+	res, records, err := afterPassword{store: st, ids: h.d.IDs, random: h.d.Random, key: h.d.Key}.open(ctx, settings, givenPassword{
+		member: m, source: access.PendingFromReset, at: now,
+		device: signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
+	})
+	if err != nil {
 		return SignInResult{}, err
 	}
-	if err = st.CreateSession(ctx, session); err != nil {
-		return SignInResult{}, err
-	}
-	res := SignInResult{Caller: access.SessionCaller(session, m), Cookie: cookie}
 	return res, recordAll(ctx, h.d.Audit, h.d.IDs, now, governance.Request{Actor: memberActor(m), ID: cmd.RequestID},
-		governance.Record{
+		append([]governance.Record{{
 			Action: "password.reset", Entity: memberEntity(m),
 			After: map[string]any{"email": m.Email, "sessions_revoked": revoked},
-		},
-		authRecord("auth.signed_in", m, nil))
+		}}, records...)...)
 }

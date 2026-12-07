@@ -95,6 +95,16 @@ paths:
         through) nor, while local login is disabled, for anybody
         (`local_login_disabled`). Both are judged from the email alone,
         before anything is looked up or counted, whoever holds it.
+
+        The right password of a member who holds a passkey, or of whom the
+        instance requires one (`passkey_required` of the auth settings), opens
+        no session yet. It begins a pending sign-in, which lasts 5 minutes and
+        is bound to this browser by a cookie, and is answered 401:
+        `second_factor_required`, to finish with
+        `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+        and `passkey_enrolment_required`, to finish with
+        `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+        passkey alone or through an auth provider never asks for this.
       x-permission: public
       x-opens-session: true
       x-checks-password: true
@@ -121,7 +131,7 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          $ref: "#/components/responses/Unauthenticated"
+          $ref: "#/components/responses/SignInUnauthenticated"
         "403":
           $ref: "#/components/responses/PasswordRefused"
         "413":
@@ -132,6 +142,220 @@ paths:
           $ref: "#/components/responses/TooManyAttempts"
         "503":
           $ref: "#/components/responses/Busy"
+  /auth/sign-in/second-factor/options:
+    post:
+      operationId: beginSecondFactor
+      summary: Begin confirming a password with a passkey
+      description: |
+        Answers the WebAuthn request options the browser confirms its pending
+        sign-in with, naming the member's passkeys, and sets the cookie that
+        binds them to this browser; `POST /auth/sign-in/second-factor` takes
+        the answer within 5 minutes, once.
+
+        Refused 401 `sign_in_expired` when the browser holds no pending
+        sign-in that a passkey confirms: it is finished, over 5 minutes old,
+        ended by five wrong answers or begun in another browser, or the
+        member's password, status or passkeys changed since. Signing in with
+        the password begins another. Refused as a password is by now, and 409
+        `passkeys_unavailable` while the instance has no public address a
+        passkey can be bound to. The body is an empty object, sent as
+        `application/json`.
+      x-permission: public
+      x-json-only: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PendingSignInStart"
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRequestOptions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/PendingSignInRefused"
+        "403":
+          $ref: "#/components/responses/PasswordRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+  /auth/sign-in/second-factor:
+    post:
+      operationId: confirmSecondFactor
+      summary: Confirm a password with a passkey
+      description: |
+        Finishes the browser's pending sign-in with its answer to the options
+        of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+        of the member and sets its cookie. The session's `method` is `local`
+        and its `second_factor` is `passkey`.
+
+        An answer that proves none of the member's passkeys is refused 401
+        `invalid_credentials`. It counts as a failure of the address, as a
+        sign-in with a passkey alone does (`rate_limited` past a hundred in
+        fifteen minutes), and the fifth ends the pending sign-in. A pending
+        sign-in that cannot be finished is refused as its options are. The
+        body must be sent as `application/json`, at most 8 KiB.
+      x-permission: public
+      x-opens-session: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeySignIn"
+      responses:
+        "200":
+          description: Signed in. The body is the caller, as `GET /me` answers it.
+          headers:
+            Set-Cookie:
+              description: The session cookie, as sign-in sets it.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/PendingSignInRefused"
+        "403":
+          $ref: "#/components/responses/PasswordRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+  /auth/sign-in/enrol/options:
+    post:
+      operationId: beginPasskeyEnrolment
+      summary: Begin registering the passkey a sign-in requires
+      description: |
+        Answers the WebAuthn creation options the browser creates the first
+        passkey of its pending sign-in's member with, and sets the cookie that
+        binds them to this browser; `POST /auth/sign-in/enrol` takes the
+        answer within 5 minutes, once.
+
+        Refused 401 `sign_in_expired` when the browser holds no pending
+        sign-in that registers a passkey, as
+        `POST /auth/sign-in/second-factor/options` is for one that confirms
+        with it, and for the other reasons that operation is. The body is an
+        empty object, sent as `application/json`.
+      x-permission: public
+      x-json-only: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PendingSignInStart"
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyCreationOptions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/PendingSignInRefused"
+        "403":
+          $ref: "#/components/responses/PasswordRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+  /auth/sign-in/enrol:
+    post:
+      operationId: enrolPasskey
+      summary: Register the passkey a sign-in requires
+      description: |
+        Finishes the browser's pending sign-in with its answer to the options
+        of `POST /auth/sign-in/enrol/options`: registers the member's first
+        passkey, opens a fresh session and sets its cookie. The session's
+        `method` is `local` and its `second_factor` is `passkey`. Audited
+        `passkey.registered`, and mailed to the member, as adding a passkey
+        while signed in is.
+
+        An answer that proves no passkey is refused 422 `invalid_passkey` and
+        leaves the pending sign-in open to begin again. A member who
+        registered a passkey elsewhere since confirms with that one instead:
+        this is refused `sign_in_expired`, and signing in with the password
+        asks for it. A pending sign-in that cannot be finished is refused as
+        its options are. The body must be sent as `application/json`, at most
+        8 KiB.
+      x-permission: public
+      x-opens-session: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCreate"
+      responses:
+        "200":
+          description: Signed in. The body is the caller, as `GET /me` answers it.
+          headers:
+            Set-Cookie:
+              description: The session cookie, as sign-in sets it.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/PendingSignInRefused"
+        "403":
+          $ref: "#/components/responses/PasswordRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
   /auth/passkey/options:
     post:
       operationId: beginPasskeySignIn
@@ -354,6 +578,12 @@ paths:
         `application/json`; anything else is refused
         `unsupported_media_type`.
 
+        When a passkey is owed with the password, as at `POST /auth/sign-in`,
+        the invitation is accepted and used up all the same, and a pending
+        sign-in begins instead of the session: 401
+        `passkey_enrolment_required`, or `second_factor_required` for a member
+        who holds a passkey from before they were invited again.
+
         Each attempt counts as a failure of its address before the secret is
         looked up, and is taken back once the secret opens an invitation: a
         hundred failures from one address in fifteen minutes, sign-ins
@@ -384,7 +614,7 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          $ref: "#/components/responses/Unauthenticated"
+          $ref: "#/components/responses/SignInUnauthenticated"
         "403":
           $ref: "#/components/responses/PasswordRefused"
         "410":
@@ -634,6 +864,12 @@ paths:
         body must be sent as `application/json`; anything else is refused
         `unsupported_media_type`.
 
+        When a passkey is owed with the password, as at `POST /auth/sign-in`,
+        the password is reset and the link used up all the same, and a
+        pending sign-in begins instead of the session: 401
+        `second_factor_required` or `passkey_enrolment_required`. A password
+        reset never stands in for the passkey.
+
         Each attempt counts as a failure of its address before the secret is
         looked up, and is taken back once the secret opens a password reset:
         a hundred failures from one address in fifteen minutes, sign-ins
@@ -664,7 +900,7 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          $ref: "#/components/responses/Unauthenticated"
+          $ref: "#/components/responses/SignInUnauthenticated"
         "403":
           $ref: "#/components/responses/PasswordRefused"
         "410":
@@ -6566,10 +6802,9 @@ paths:
       operationId: updateAuthSettings
       summary: Change the instance's auth settings
       description: |
-        Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
-        its stored value when it is left out. Every replica applies a change
-        within a
-        second, and live sessions are judged by lowered timeouts at once: a
+        Replaces every setting, but for `passkey_sign_in_enabled` and
+        `passkey_required`, which keep their stored value when they are left
+        out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
         session past a lowered idle or absolute timeout ends. A raised
         absolute timeout never lengthens a session that opened under a lower
         one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -6586,7 +6821,14 @@ paths:
         with a passkey while passkey sign-in is on and their domain is not
         enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
         way through it; `flagnetic admin unlock`
-        enables it again from the server's side. Audited
+        enables it again from the server's side.
+
+        Changing `passkey_required` to other than `off` is refused
+        `base_url_required` while the instance has no public address a passkey
+        can be bound to, and `passkey_required_for_caller` when it would
+        require a passkey of the caller, who holds none. It asks nothing of
+        sessions already open. `flagnetic admin unlock` sets it to `off`.
+        Audited
         `auth_settings.updated`.
       x-permission: instance_admin
       x-session-required: true
@@ -9203,6 +9445,39 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    SignInUnauthenticated:
+      description: |
+        As for every operation, `invalid_credentials` for a sign-in; or the
+        password was right and a passkey is still owed, and a pending sign-in
+        began instead of a session: `second_factor_required` to confirm with
+        one the member holds, `passkey_enrolment_required` to register their
+        first.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+        Set-Cookie:
+          description: For `second_factor_required` and `passkey_enrolment_required`, the cookie that binds the pending sign-in to this browser for 5 minutes, `HttpOnly; Path=/; SameSite=Strict`, `Secure` and named `__Host-flagnetic_pending` where the session cookie is, and `flagnetic_pending` elsewhere.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    PendingSignInRefused:
+      description: |
+        As for every operation; `sign_in_expired` when the browser holds no
+        pending sign-in that this operation can finish, and
+        `invalid_credentials` for an answer that proves none of the member's
+        passkeys.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     RequestTooLarge:
       description: "`request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB."
       content:
@@ -10068,6 +10343,9 @@ components:
       properties:
         credential:
           $ref: "#/components/schemas/PasskeyAnswer"
+    PendingSignInStart:
+      type: object
+      description: An empty object.
     InvitationPasskeyStart:
       type: object
       description: An empty object.
@@ -10628,10 +10906,14 @@ components:
       description: >-
         How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through
         an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+    SessionSecondFactor:
+      type: string
+      enum: [passkey]
+      description: What confirms a password before a session opens; `passkey` is a passkey of the member.
     Session:
       type: object
       description: One device a member is signed in on.
-      required: [id, method, client_ip, user_agent, created_at, authenticated_at, last_seen_at, expires_at, current]
+      required: [id, method, second_factor, client_ip, user_agent, created_at, authenticated_at, last_seen_at, expires_at, current]
       properties:
         id:
           type: string
@@ -10641,6 +10923,11 @@ components:
         provider:
           type: string
           description: The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
+        second_factor:
+          allOf:
+            - $ref: "#/components/schemas/SessionSecondFactor"
+          nullable: true
+          description: What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
         client_ip:
           type: string
           nullable: true
@@ -10713,11 +11000,17 @@ components:
         passkey_sign_in_enabled:
           type: boolean
           description: Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+        passkey_required:
+          $ref: "#/components/schemas/PasskeyRequirement"
         sso_enforced_domains:
           type: array
           description: The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
           items:
             $ref: "#/components/schemas/SsoEnforcedDomain"
+    PasskeyRequirement:
+      type: string
+      enum: ["off", instance_admins, everyone]
+      description: Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
     SsoEnforcedDomain:
       type: object
       description: An email domain sent to one auth provider.

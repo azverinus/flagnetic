@@ -26,10 +26,11 @@ func (s *Store) CreateSession(ctx context.Context, sess access.Session) error {
 		provider = &sess.Provider
 	}
 	_, err := s.db(ctx).Exec(ctx, `
-		INSERT INTO sessions (id, secret_hash, member_id, method, provider, client_ip, user_agent, created_at, last_seen_at, expires_at, revoked_at, authenticated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		INSERT INTO sessions (id, secret_hash, member_id, method, provider, client_ip, user_agent, created_at, last_seen_at, expires_at, revoked_at, authenticated_at,
+			second_factor)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))`,
 		sess.ID.Bytes(), sess.Hash[:], sess.Member.Bytes(), string(sess.Method), provider, ip, sess.UserAgent,
-		sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt, sess.RevokedAt, sess.AuthenticatedAt)
+		sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt, sess.RevokedAt, sess.AuthenticatedAt, string(sess.SecondFactor))
 	return err
 }
 
@@ -38,7 +39,7 @@ func (s *Store) CreateSession(ctx context.Context, sess access.Session) error {
 // during a rolling upgrade, opens sessions without authenticated_at: such a
 // session was authenticated when it was opened.
 const sessionColumns = `s.id, s.secret_hash, s.member_id, s.method, s.provider, s.client_ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at,
-	COALESCE(s.authenticated_at, s.created_at)`
+	COALESCE(s.authenticated_at, s.created_at), COALESCE(s.second_factor, '')`
 
 // scanSession returns a scan target of sessionColumns and the session it
 // fills.
@@ -53,7 +54,7 @@ func scanSession() ([]any, func() access.Session) {
 	)
 	dest := []any{
 		&sessionID, &secret, &member, &method, &provider, &ip, &sess.UserAgent, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt, &sess.RevokedAt,
-		&sess.AuthenticatedAt,
+		&sess.AuthenticatedAt, &sess.SecondFactor,
 	}
 	fill := func() access.Session {
 		sess.ID, sess.Hash, sess.Method = id.FromBytes[access.Session](sessionID), access.SessionHash(secret), access.SignInMethod(method)

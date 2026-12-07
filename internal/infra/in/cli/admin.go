@@ -45,11 +45,18 @@ Commands:
   unlock
       Let everybody sign in with a password or a passkey again, for an
       instance whose members are locked out, for example by a broken auth
-      provider: enable local login and passkey sign-in, lift every
-      SSO-enforced email domain and clear every lockout of an email and every
-      throttled address. Works on the database alone; running servers apply
+      provider: enable local login and passkey sign-in, require a passkey of
+      nobody, lift every SSO-enforced email domain and clear every lockout of
+      an email and every throttled address. A member who holds a passkey still
+      confirms their password with it: see reset-passkeys. Works on the database alone; running servers apply
       it within a second. Recorded in the audit log as auth_settings.unlocked
       by the command line.
+
+  reset-passkeys <email>
+      Remove every passkey of the member with this email, who lost theirs, so
+      that their password signs them in again, and print how many there were.
+      Works on the database alone, also while FLAGNETIC_BASE_URL is not set.
+      Recorded in the audit log as passkey.removed by the command line.
 
 A password given in FLAGNETIC_ADMIN_PASSWORD must pass the password policy:
 12 to 128 characters, not containing the part of the email before the @,
@@ -67,7 +74,8 @@ type commandLine struct {
 // any configuration is read: help on request, the usage and exit 2 otherwise.
 func adminHelp(args []string, stdout, stderr io.Writer) (code int, done bool) {
 	switch {
-	case len(args) > 0 && (args[0] == "bootstrap" || args[0] == "create" || args[0] == "promote" || args[0] == "unlock"):
+	case len(args) > 0 && (args[0] == "bootstrap" || args[0] == "create" || args[0] == "promote" || args[0] == "unlock" ||
+		args[0] == "reset-passkeys"):
 		return 0, false
 	case len(args) > 0 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help"):
 		fmt.Fprint(stdout, adminUsage)
@@ -87,6 +95,8 @@ func admin(ctx context.Context, cl commandLine, cfg config.Config, log *slog.Log
 		return adminPromote(ctx, cl, cfg, log, o)
 	case "unlock":
 		return adminUnlock(ctx, cl, cfg, log, o)
+	case "reset-passkeys":
+		return adminResetPasskeys(ctx, cl, cfg, log, o)
 	}
 	return adminBootstrap(ctx, cl, cfg, log, o)
 }
@@ -211,8 +221,41 @@ func adminUnlock(ctx context.Context, cl commandLine, cfg config.Config, log *sl
 	if !res.PasskeySignInWasDisabled {
 		passkeySignIn = "passkey sign-in was enabled already"
 	}
-	fmt.Fprintf(cl.stderr, "Unlocked: %s; %s; %d SSO-enforced domain(s) lifted; %d lockout(s) cleared.\n",
-		localLogin, passkeySignIn, res.DomainsLifted, res.LockoutsCleared)
+	passkeyRequired := "passkeys no longer required"
+	if !res.PasskeyWasRequired {
+		passkeyRequired = "passkeys were not required"
+	}
+	fmt.Fprintf(cl.stderr, "Unlocked: %s; %s; %s; %d SSO-enforced domain(s) lifted; %d lockout(s) cleared.\n",
+		localLogin, passkeySignIn, passkeyRequired, res.DomainsLifted, res.LockoutsCleared)
+	return exitOK
+}
+
+func adminResetPasskeys(ctx context.Context, cl commandLine, cfg config.Config, log *slog.Logger, o options) int {
+	fs := flag.NewFlagSet("admin reset-passkeys", flag.ContinueOnError)
+	fs.SetOutput(cl.stderr)
+	if err := fs.Parse(cl.args); err != nil {
+		return exitUsage
+	}
+	if fs.NArg() != 1 || fs.Arg(0) == "" {
+		fmt.Fprint(cl.stderr, "admin reset-passkeys: takes the email of one member, and nothing else\n\n"+adminUsage)
+		return exitUsage
+	}
+	email := fs.Arg(0)
+	pool, code := adminDatabase(ctx, "reset-passkeys", cfg, log, o)
+	if pool == nil {
+		return code
+	}
+	defer pool.Close()
+
+	removed, err := compose.ResetPasskeys(compose.NewDeps(pool, clock.System{})).Handle(ctx, email,
+		governance.Request{Actor: governance.CLIActor("admin reset-passkeys")})
+	if e, ok := apperrors.From(err); ok {
+		return adminRefusal(cl, "reset-passkeys", e)
+	}
+	if err != nil {
+		return fail(log, "admin reset-passkeys failed", err)
+	}
+	fmt.Fprintf(cl.stderr, "%d passkey(s) of %s removed.\n", removed, email)
 	return exitOK
 }
 

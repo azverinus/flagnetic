@@ -37,12 +37,18 @@ import type {
   BeginMyPasskeyRegistrationData,
   BeginMyPasskeyRegistrationErrors,
   BeginMyPasskeyRegistrationResponses,
+  BeginPasskeyEnrolmentData,
+  BeginPasskeyEnrolmentErrors,
+  BeginPasskeyEnrolmentResponses,
   BeginPasskeySignInData,
   BeginPasskeySignInErrors,
   BeginPasskeySignInResponses,
   BeginReauthenticationData,
   BeginReauthenticationErrors,
   BeginReauthenticationResponses,
+  BeginSecondFactorData,
+  BeginSecondFactorErrors,
+  BeginSecondFactorResponses,
   CancelChangeRequestData,
   CancelChangeRequestErrors,
   CancelChangeRequestResponses,
@@ -61,6 +67,9 @@ import type {
   CompletePasswordResetData,
   CompletePasswordResetErrors,
   CompletePasswordResetResponses,
+  ConfirmSecondFactorData,
+  ConfirmSecondFactorErrors,
+  ConfirmSecondFactorResponses,
   CopyChangeRequestData,
   CopyChangeRequestErrors,
   CopyChangeRequestResponses,
@@ -190,6 +199,9 @@ import type {
   EnableWebhookData,
   EnableWebhookErrors,
   EnableWebhookResponses,
+  EnrolPasskeyData,
+  EnrolPasskeyErrors,
+  EnrolPasskeyResponses,
   EvaluateData,
   EvaluateErrors,
   EvaluateResponses,
@@ -724,12 +736,150 @@ export type Options<
  * (`local_login_disabled`). Both are judged from the email alone,
  * before anything is looked up or counted, whoever holds it.
  *
+ * The right password of a member who holds a passkey, or of whom the
+ * instance requires one (`passkey_required` of the auth settings), opens
+ * no session yet. It begins a pending sign-in, which lasts 5 minutes and
+ * is bound to this browser by a cookie, and is answered 401:
+ * `second_factor_required`, to finish with
+ * `POST /auth/sign-in/second-factor`, when the member holds a passkey,
+ * and `passkey_enrolment_required`, to finish with
+ * `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
+ * passkey alone or through an auth provider never asks for this.
+ *
  */
 export const signIn = <ThrowOnError extends boolean = false>(
   options: Options<SignInData, ThrowOnError>,
 ): RequestResult<SignInResponses, SignInErrors, ThrowOnError> =>
   (options.client ?? client).post<SignInResponses, SignInErrors, ThrowOnError>({
     url: "/auth/sign-in",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Begin confirming a password with a passkey
+ *
+ * Answers the WebAuthn request options the browser confirms its pending
+ * sign-in with, naming the member's passkeys, and sets the cookie that
+ * binds them to this browser; `POST /auth/sign-in/second-factor` takes
+ * the answer within 5 minutes, once.
+ *
+ * Refused 401 `sign_in_expired` when the browser holds no pending
+ * sign-in that a passkey confirms: it is finished, over 5 minutes old,
+ * ended by five wrong answers or begun in another browser, or the
+ * member's password, status or passkeys changed since. Signing in with
+ * the password begins another. Refused as a password is by now, and 409
+ * `passkeys_unavailable` while the instance has no public address a
+ * passkey can be bound to. The body is an empty object, sent as
+ * `application/json`.
+ *
+ */
+export const beginSecondFactor = <ThrowOnError extends boolean = false>(
+  options: Options<BeginSecondFactorData, ThrowOnError>,
+): RequestResult<BeginSecondFactorResponses, BeginSecondFactorErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    BeginSecondFactorResponses,
+    BeginSecondFactorErrors,
+    ThrowOnError
+  >({
+    url: "/auth/sign-in/second-factor/options",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Confirm a password with a passkey
+ *
+ * Finishes the browser's pending sign-in with its answer to the options
+ * of `POST /auth/sign-in/second-factor/options`: opens a fresh session
+ * of the member and sets its cookie. The session's `method` is `local`
+ * and its `second_factor` is `passkey`.
+ *
+ * An answer that proves none of the member's passkeys is refused 401
+ * `invalid_credentials`. It counts as a failure of the address, as a
+ * sign-in with a passkey alone does (`rate_limited` past a hundred in
+ * fifteen minutes), and the fifth ends the pending sign-in. A pending
+ * sign-in that cannot be finished is refused as its options are. The
+ * body must be sent as `application/json`, at most 8 KiB.
+ *
+ */
+export const confirmSecondFactor = <ThrowOnError extends boolean = false>(
+  options: Options<ConfirmSecondFactorData, ThrowOnError>,
+): RequestResult<ConfirmSecondFactorResponses, ConfirmSecondFactorErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ConfirmSecondFactorResponses,
+    ConfirmSecondFactorErrors,
+    ThrowOnError
+  >({
+    url: "/auth/sign-in/second-factor",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Begin registering the passkey a sign-in requires
+ *
+ * Answers the WebAuthn creation options the browser creates the first
+ * passkey of its pending sign-in's member with, and sets the cookie that
+ * binds them to this browser; `POST /auth/sign-in/enrol` takes the
+ * answer within 5 minutes, once.
+ *
+ * Refused 401 `sign_in_expired` when the browser holds no pending
+ * sign-in that registers a passkey, as
+ * `POST /auth/sign-in/second-factor/options` is for one that confirms
+ * with it, and for the other reasons that operation is. The body is an
+ * empty object, sent as `application/json`.
+ *
+ */
+export const beginPasskeyEnrolment = <ThrowOnError extends boolean = false>(
+  options: Options<BeginPasskeyEnrolmentData, ThrowOnError>,
+): RequestResult<BeginPasskeyEnrolmentResponses, BeginPasskeyEnrolmentErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    BeginPasskeyEnrolmentResponses,
+    BeginPasskeyEnrolmentErrors,
+    ThrowOnError
+  >({
+    url: "/auth/sign-in/enrol/options",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Register the passkey a sign-in requires
+ *
+ * Finishes the browser's pending sign-in with its answer to the options
+ * of `POST /auth/sign-in/enrol/options`: registers the member's first
+ * passkey, opens a fresh session and sets its cookie. The session's
+ * `method` is `local` and its `second_factor` is `passkey`. Audited
+ * `passkey.registered`, and mailed to the member, as adding a passkey
+ * while signed in is.
+ *
+ * An answer that proves no passkey is refused 422 `invalid_passkey` and
+ * leaves the pending sign-in open to begin again. A member who
+ * registered a passkey elsewhere since confirms with that one instead:
+ * this is refused `sign_in_expired`, and signing in with the password
+ * asks for it. A pending sign-in that cannot be finished is refused as
+ * its options are. The body must be sent as `application/json`, at most
+ * 8 KiB.
+ *
+ */
+export const enrolPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<EnrolPasskeyData, ThrowOnError>,
+): RequestResult<EnrolPasskeyResponses, EnrolPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).post<EnrolPasskeyResponses, EnrolPasskeyErrors, ThrowOnError>({
+    url: "/auth/sign-in/enrol",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -890,6 +1040,12 @@ export const getInvitation = <ThrowOnError extends boolean = false>(
  * login is disabled (`local_login_disabled`). The body must be sent as
  * `application/json`; anything else is refused
  * `unsupported_media_type`.
+ *
+ * When a passkey is owed with the password, as at `POST /auth/sign-in`,
+ * the invitation is accepted and used up all the same, and a pending
+ * sign-in begins instead of the session: 401
+ * `passkey_enrolment_required`, or `second_factor_required` for a member
+ * who holds a passkey from before they were invited again.
  *
  * Each attempt counts as a failure of its address before the secret is
  * looked up, and is taken back once the secret opens an invitation: a
@@ -1063,6 +1219,12 @@ export const getPasswordReset = <ThrowOnError extends boolean = false>(
  * (`local_login_disabled`). The
  * body must be sent as `application/json`; anything else is refused
  * `unsupported_media_type`.
+ *
+ * When a passkey is owed with the password, as at `POST /auth/sign-in`,
+ * the password is reset and the link used up all the same, and a
+ * pending sign-in begins instead of the session: 401
+ * `second_factor_required` or `passkey_enrolment_required`. A password
+ * reset never stands in for the passkey.
  *
  * Each attempt counts as a failure of its address before the secret is
  * looked up, and is taken back once the secret opens a password reset:
@@ -5771,10 +5933,9 @@ export const getAuthSettings = <ThrowOnError extends boolean = false>(
 /**
  * Change the instance's auth settings
  *
- * Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
- * its stored value when it is left out. Every replica applies a change
- * within a
- * second, and live sessions are judged by lowered timeouts at once: a
+ * Replaces every setting, but for `passkey_sign_in_enabled` and
+ * `passkey_required`, which keep their stored value when they are left
+ * out. Every replica applies a change within a second, and live sessions are judged by lowered timeouts at once: a
  * session past a lowered idle or absolute timeout ends. A raised
  * absolute timeout never lengthens a session that opened under a lower
  * one. Refused `invalid_auth_settings` naming each field that breaks a
@@ -5791,7 +5952,14 @@ export const getAuthSettings = <ThrowOnError extends boolean = false>(
  * with a passkey while passkey sign-in is on and their domain is not
  * enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
  * way through it; `flagnetic admin unlock`
- * enables it again from the server's side. Audited
+ * enables it again from the server's side.
+ *
+ * Changing `passkey_required` to other than `off` is refused
+ * `base_url_required` while the instance has no public address a passkey
+ * can be bound to, and `passkey_required_for_caller` when it would
+ * require a passkey of the caller, who holds none. It asks nothing of
+ * sessions already open. `flagnetic admin unlock` sets it to `off`.
+ * Audited
  * `auth_settings.updated`.
  *
  */

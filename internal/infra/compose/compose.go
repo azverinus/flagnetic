@@ -473,6 +473,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		Random: rand.Reader, Key: sessionKey, Logger: edge.Logger(),
 	}
+	secondFactor := appaccess.SecondFactorDeps{Passkeys: passkeys, Store: accessStore, Settings: settings, Key: sessionKey, Logger: edge.Logger()}
 	acceptInvitation := appaccess.AcceptInvitationDeps{
 		Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		Random: rand.Reader, Key: sessionKey,
@@ -576,6 +577,10 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RemovePasskeys:               appaccess.NewRemovePasskeys(passkeys),
 		BeginPasskeySignIn:           appaccess.NewBeginPasskeySignIn(passkeySignIn),
 		SignInWithPasskey:            appaccess.NewSignInWithPasskey(passkeySignIn),
+		BeginSecondFactor:            appaccess.NewBeginSecondFactor(secondFactor),
+		ConfirmSecondFactor:          appaccess.NewConfirmSecondFactor(secondFactor),
+		BeginPasskeyEnrolment:        appaccess.NewBeginPasskeyEnrolment(secondFactor),
+		EnrolPasskey:                 appaccess.NewEnrolPasskey(secondFactor),
 		BeginInvitationPasskey:       appaccess.NewBeginInvitationPasskey(invitationPasskey),
 		AcceptInvitationWithPasskey:  appaccess.NewAcceptInvitationWithPasskey(invitationPasskey),
 
@@ -969,6 +974,12 @@ func PromoteMember(d Deps) *appaccess.PromoteMember {
 // the command line.
 func Unlock(d Deps) *appaccess.Unlock {
 	return appaccess.NewUnlock(postgres.NewTransactor(d.Pool), pgaccess.NewStore(d.Pool), record(d), d.Clock, d.IDs)
+}
+
+// ResetPasskeys returns the use case removing a member's passkeys from the
+// command line.
+func ResetPasskeys(d Deps) *appaccess.ResetPasskeys {
+	return appaccess.NewResetPasskeys(postgres.NewTransactor(d.Pool), pgaccess.NewStore(d.Pool), record(d), d.Clock, d.IDs)
 }
 
 // InstanceAdminExists returns the query telling whether the instance has an

@@ -389,6 +389,7 @@ var entryOnlyActions = []string{
 	"auth.locked_out",
 	"auth.reauthenticated",
 	"auth.sign_in_failed",
+	"auth.sign_in_pending",
 	"auth.signed_in",
 	"auth.signed_out",
 	"auth_provider.certificate_rotation_completed",
