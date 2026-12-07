@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { activateForTests } from "@/test/render";
 
-import { linkErrorMessage, ssoErrorMessage } from "./sso-errors";
+import { linkErrorMessage, reauthenticationErrorMessage, ssoErrorMessage } from "./sso-errors";
 
 beforeEach(() => activateForTests("en"));
 
@@ -59,5 +59,21 @@ describe("the sentence for an error the personal settings were sent with after l
     expect(linkErrorMessage(i18n, "something_new")).toBe(
       "Linking did not work (something_new). Try again, or ask your instance admin.",
     );
+  });
+});
+
+describe("the sentence for an error the personal settings were sent with after re-authenticating", () => {
+  it.each([
+    ["attempt_mismatch", "You signed in at the provider as somebody else"],
+    ["sso_failed", "The identity provider did not confirm it is you"],
+    ["idp_error", "The identity provider refused to confirm it is you"],
+    ["group_not_allowed", "The identity provider no longer lists you in a group"],
+    ["sso_required", "Your email address signs in only through the auth provider"],
+    ["something_new", "Confirming it is you did not work (something_new)"],
+  ])("explains %s, and says nothing was changed", (code, start) => {
+    const sentence = reauthenticationErrorMessage(i18n, code);
+    expect(sentence.startsWith(start)).toBe(true);
+    expect(sentence).toContain("nothing was changed");
+    expect(sentence).not.toContain("link");
   });
 });

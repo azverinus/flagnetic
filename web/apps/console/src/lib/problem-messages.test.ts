@@ -272,7 +272,7 @@ describe("a refusal to change who an identity is, or to act without a recent sig
       "Sign out and sign in again, then link the provider.",
     );
     expect(problemMessage(i18n, refusal(403, { code: "reauthentication_required" }))).toBe(
-      "This needs a recent sign-in. Sign out and sign in again, then repeat it.",
+      "You proved who you are too long ago for this. Start it again, and confirm it is you.",
     );
   });
 });

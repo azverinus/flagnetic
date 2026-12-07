@@ -8,10 +8,11 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { KeyRoundIcon, ShieldCheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { IdentityList, UnlinkIdentityDialog } from "@/components/identity-list";
+import { MyPasskeys } from "@/components/my-passkeys";
 import { PasswordForm } from "@/components/password-form";
 import { QueryError } from "@/components/query-error";
 import { Banner } from "@/components/ui/banner";
@@ -25,32 +26,44 @@ import { unwrap } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
 import { formRefusal } from "@/lib/problem-messages";
 import { authMethodsQuery, myIdentitiesQuery } from "@/lib/queries";
-import { linkErrorMessage } from "@/lib/sso-errors";
+import {
+  forgetReauthenticating,
+  type PasskeyResume,
+  wasReauthenticating,
+} from "@/lib/reauthentication";
+import { linkErrorMessage, reauthenticationErrorMessage } from "@/lib/sso-errors";
 
 /** Where linking returns the browser to: the page the member started it from. */
 const signInMethodsPath = "/settings/sign-in-methods";
 
 export type SignInMethodsProps = {
-  /** The code a failed linking sent the member back with. */
+  /** The code a failed linking or re-authentication sent the member back with. */
   error?: string;
+  /** What to pick up after a provider confirmed who the member is. */
+  resume?: PasskeyResume;
   /** Sends the browser to the provider; replaced in tests, since a page cannot leave one. */
   navigate?: (url: string) => void;
 };
 
 /**
- * The member's ways in: whether they hold a password, which they may
- * change or remove, and the identities they linked at auth providers,
+ * The member's ways in: their passkeys, whether they hold a password, which
+ * they may change or remove, and the identities they linked at auth providers,
  * which they may unlink, with the providers they may still link. Removing
  * the password or an identity is refused while it is their last usable way
  * in, and the page says why rather than leaving it to a toast.
  */
 export function SignInMethods({
   error,
+  resume,
   navigate = (url) => window.location.assign(url),
 }: SignInMethodsProps) {
   const { i18n, t } = useLingui();
   const methods = useQuery(myIdentitiesQuery);
   const [unlinking, setUnlinking] = useState<LinkedIdentity>();
+  // Read once and then forgotten, so that a linking that fails later is not
+  // taken for the re-authentication.
+  const [confirming] = useState(wasReauthenticating);
+  useEffect(forgetReauthenticating, []);
 
   if (methods.isError) {
     return <QueryError error={methods.error} onRetry={() => void methods.refetch()} />;
@@ -60,7 +73,16 @@ export function SignInMethods({
 
   return (
     <div className="flex flex-col gap-5">
-      {error ? <Banner tone="error" role="alert" title={linkErrorMessage(i18n, error)} /> : null}
+      {error ? (
+        <Banner
+          tone="error"
+          role="alert"
+          title={
+            confirming ? reauthenticationErrorMessage(i18n, error) : linkErrorMessage(i18n, error)
+          }
+        />
+      ) : null}
+      <MyPasskeys resume={resume} />
       <SettingsSection
         title={<Trans>Password</Trans>}
         description={
@@ -80,8 +102,9 @@ export function SignInMethods({
         ) : (
           <p className="text-sm text-muted-foreground">
             <Trans>
-              You have no password, so you sign in through a provider below. To set one, use “Forgot
-              your password?” on the sign-in page, or ask an instance admin for a reset link.
+              You have no password, so you sign in with a passkey or through a provider you linked.
+              To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin
+              for a reset link.
             </Trans>
           </p>
         )}
@@ -184,9 +207,9 @@ function PasswordSet({ setAt }: { setAt?: string }) {
       >
         <p>
           <Trans>
-            You will sign in only through the providers you linked. Any invitation link or password
-            reset link still open for you stops working. This device and your other sessions stay
-            signed in. It is refused while no linked provider is left that lets you in.
+            You will sign in with your passkeys and through the providers you linked. Any invitation
+            link or password reset link still open for you stops working. This device and your other
+            sessions stay signed in. It is refused while neither would let you in.
           </Trans>
         </p>
       </ConfirmDialog>

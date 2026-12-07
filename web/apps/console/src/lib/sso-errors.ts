@@ -72,3 +72,38 @@ export function linkErrorMessage(i18n: I18n, code: string): string {
       return i18n._(msg`Linking did not work (${code}). Try again, or ask your instance admin.`);
   }
 }
+
+/**
+ * The sentence for the error a failed re-authentication through a provider
+ * sends the member back to their personal settings with. The codes and the
+ * address are those of a failed linking, but nothing was being linked: what
+ * the member was about to change is as it was.
+ */
+export function reauthenticationErrorMessage(i18n: I18n, code: string): string {
+  switch (code) {
+    case "attempt_mismatch":
+      return i18n._(
+        msg`You signed in at the provider as somebody else, or came back in another browser or session, so nothing was changed. Start again, and use your own account there.`,
+      );
+    case "sso_failed":
+      return i18n._(
+        msg`The identity provider did not confirm it is you, so nothing was changed. Try again; if it keeps failing, ask your instance admin to check the provider.`,
+      );
+    case "idp_error":
+      return i18n._(
+        msg`The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin.`,
+      );
+    case "group_not_allowed":
+      return i18n._(
+        msg`The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin.`,
+      );
+    case "sso_required":
+      return i18n._(
+        msg`Your email address signs in only through the auth provider its domain is enforced to, so nothing was changed. Confirm through that one.`,
+      );
+    default:
+      return i18n._(
+        msg`Confirming it is you did not work (${code}), so nothing was changed. Try again, or ask your instance admin.`,
+      );
+  }
+}

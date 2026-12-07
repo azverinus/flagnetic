@@ -14,16 +14,19 @@ import { Button } from "@/components/ui/button";
 export function ProviderButton({
   kind,
   href,
+  onClick,
   children,
 }: {
   kind: AuthProviderKind;
   href: string;
+  /** Called as the link is followed, before the browser leaves for the provider. */
+  onClick?: () => void;
   children: ReactNode;
 }) {
   const Icon = kind === "saml" ? ShieldCheckIcon : KeyRoundIcon;
   return (
     <Button variant="outline" className="w-full" asChild>
-      <a href={href}>
+      <a href={href} onClick={onClick}>
         <Icon aria-hidden data-kind={kind} />
         {children}
       </a>

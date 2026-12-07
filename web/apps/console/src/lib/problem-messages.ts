@@ -281,7 +281,9 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
     case "recent_sign_in_required":
       return i18n._(msg`Sign out and sign in again, then link the provider.`);
     case "reauthentication_required":
-      return i18n._(msg`This needs a recent sign-in. Sign out and sign in again, then repeat it.`);
+      return i18n._(
+        msg`You proved who you are too long ago for this. Start it again, and confirm it is you.`,
+      );
     case "second_factor_required":
       return i18n._(
         msg`You hold a passkey, so your password alone is not enough. Use the passkey.`,

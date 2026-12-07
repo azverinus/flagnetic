@@ -163,6 +163,12 @@ describe("a member's page", () => {
     [`GET /members/${grace.id}`]: reply(grace),
     [`GET /members/${grace.id}/sessions`]: reply({ items: [] }),
     [`GET /members/${grace.id}/tokens`]: reply({ items: [] }),
+    [`GET /members/${grace.id}/passkeys`]: reply({ items: [] }),
+    "GET /auth/methods": reply({
+      local_login_enabled: true,
+      password_reset_available: false,
+      providers: [],
+    }),
     [`GET /members/${grace.id}/identities`]: reply({ password: { set: false }, identities: [] }),
   } as const;
 

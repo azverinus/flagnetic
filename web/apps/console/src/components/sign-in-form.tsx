@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { OrDivider } from "@/components/or-divider";
 import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -18,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { signInStartPath } from "@/lib/auth-providers";
 import { ApiError, unwrap } from "@/lib/errors";
 import { problemMessage, retryWait } from "@/lib/problem-messages";
-import { authMethodsQuery } from "@/lib/queries";
+import { authMethodsQuery, domainOnly } from "@/lib/queries";
 import { forgetsSecret } from "@/lib/mutations";
 import { ssoErrorMessage } from "@/lib/sso-errors";
 
@@ -41,18 +42,6 @@ export type SignInFormProps = {
 };
 
 const leaveFor = (href: string) => window.location.assign(href);
-
-/**
- * What of an email the methods lookup is sent: its domain alone, as `@domain`.
- * The answer is judged from the domain, and the address travels in the
- * query string, where a proxy's access log would record it. Text with no
- * `@` has no domain, and the server answers a bare `@` as it would that
- * text, so none of it is sent.
- */
-function domainOnly(email: string): string {
-  const at = email.lastIndexOf("@");
-  return at < 0 ? "@" : email.slice(at);
-}
 
 /**
  * The ways to sign in: email and password when the instance allows them,
@@ -276,14 +265,7 @@ export function SignInForm({
       ) : null}
       {providers.length > 0 && !leaving ? (
         <>
-          {localLogin ? (
-            <p
-              aria-hidden
-              className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-            >
-              <Trans>or</Trans>
-            </p>
-          ) : null}
+          {localLogin ? <OrDivider /> : null}
           <ul aria-label={t`Sign in with a provider`} className="flex flex-col gap-2">
             {providers.map((provider) => {
               const name = provider.display_name;

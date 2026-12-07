@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { QueryError } from "@/components/query-error";
+import { OrDivider } from "@/components/or-divider";
 import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -117,14 +118,7 @@ function AcceptForm({
       {passwordAllowed ? (
         <PasswordForm secret={secret} onAccepted={onAccepted} onGone={() => setGone(true)} />
       ) : null}
-      {passwordAllowed && providers.length > 0 ? (
-        <p
-          aria-hidden
-          className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-        >
-          <Trans>or</Trans>
-        </p>
-      ) : null}
+      {passwordAllowed && providers.length > 0 ? <OrDivider /> : null}
       {providers.length > 0 ? <ProviderButtons providers={providers} /> : null}
     </div>
   );
