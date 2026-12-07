@@ -61,17 +61,12 @@ export function defaultPage(): Page {
 
 /**
  * The page's `navigator.sendBeacon`, posting a string body as
- * `text/plain;charset=UTF-8`, or undefined outside a browser. A beacon the
- * browser throws on counts as refused.
+ * `text/plain;charset=UTF-8`, or undefined outside a browser. The function
+ * is bound, not wrapped: the browser can stop a closing page's script as it
+ * enters a wrapper, when the caller has already noted the batch as sent.
+ * It throws what the browser throws.
  */
 export function defaultBeacon(): ((url: string, body: string) => boolean) | undefined {
   const nav = (globalThis as { navigator?: { sendBeacon?: (url: string, data: string) => boolean } }).navigator;
-  if (typeof nav?.sendBeacon !== "function") return undefined;
-  return (url, body) => {
-    try {
-      return nav.sendBeacon?.(url, body) === true;
-    } catch {
-      return false;
-    }
-  };
+  return typeof nav?.sendBeacon === "function" ? nav.sendBeacon.bind(nav) : undefined;
 }

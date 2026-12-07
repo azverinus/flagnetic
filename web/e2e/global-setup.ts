@@ -13,6 +13,7 @@ import { startDex, stopDex } from "./support/dex";
 import { startKeycloak, stopKeycloak } from "./support/keycloak";
 import { startMailpit, stopMailpit } from "./support/mailpit";
 import {
+  addressOf,
   bootstrap,
   build,
   freePort,
@@ -37,7 +38,7 @@ export default async function globalSetup(): Promise<void> {
   // configured with the address the instance is about to listen on.
   // Keycloak takes the longest to start: the three start at once.
   const port = await freePort();
-  const instance = `http://127.0.0.1:${port}`;
+  const instance = addressOf(port);
   try {
     // Nothing mails until a spec configures the SMTP server; Mailpit only
     // waits for it.

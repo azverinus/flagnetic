@@ -21,6 +21,12 @@ export type ConfirmDialogProps = {
   refusal?: unknown;
   /** Explains the refusal where the general message would mislead, as for an archived experiment. */
   refusalMessage?: (i18n: I18n, error: ApiError) => string;
+  /**
+   * A banner for a refusal that asks for something else first, in place of
+   * the plain line; the action is then not offered again. Undefined for a
+   * refusal it has none for.
+   */
+  refusalBanner?: (error: ApiError) => ReactNode;
   /** What the member must type out before the action is offered. */
   typeToConfirm?: string;
   onConfirm: () => void;
@@ -48,6 +54,7 @@ function Confirmation({
   pending = false,
   refusal,
   refusalMessage = problemMessage,
+  refusalBanner,
   typeToConfirm,
   onConfirm,
   onCancel,
@@ -58,6 +65,7 @@ function Confirmation({
   const field = useId();
   const ready = typeToConfirm === undefined || typed.trim() === typeToConfirm;
   const error = refusal instanceof ApiError ? refusal : undefined;
+  const banner = error && refusalBanner?.(error);
 
   return (
     <>
@@ -75,7 +83,9 @@ function Confirmation({
           />
         </div>
       )}
-      {error ? (
+      {banner ? (
+        banner
+      ) : error ? (
         <p role="alert" className="flex items-start gap-2 text-sm">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
           {refusalMessage(i18n, error)}
@@ -88,7 +98,7 @@ function Confirmation({
         <Button
           variant={destructive ? "destructiveFilled" : "default"}
           onClick={onConfirm}
-          disabled={pending || !ready}
+          disabled={pending || !ready || Boolean(banner)}
         >
           {confirmLabel}
         </Button>

@@ -49,7 +49,8 @@ export const dexGroup = "engineering";
  * are accounts for the specs of sign-in methods: Lena is linked to a
  * member and keeps that identity, Mara is linked and then unlinked by an
  * instance admin, and Ines is invited by her address and accepts through
- * the provider.
+ * the provider. Petra is linked to a member who confirms who they are
+ * through the provider before adding a passkey.
  */
 export const dexUsers = {
   vera: {
@@ -82,6 +83,12 @@ export const dexUsers = {
     name: "Ines Invitee",
     password: "dex-ochre-meadow-6639",
     hash: "$2a$10$tv5Qzml8FyJgrU5gU/3I.e4Li.rKkSKuce7ybbgmzwgkIDUGAECJa",
+  },
+  petra: {
+    email: "petra.passkey@flagnetic.test",
+    name: "Petra Passkey",
+    password: "dex-walnut-beacon-7751",
+    hash: "$2a$10$ChZoLxXXDoAUFE4tspUDYObE.EABDZqnER6TcGSIRbD87ZXa3ezLe",
   },
   // Ellis has an address in `enforcedDomain`, which only the enforcement spec
   // makes one the instance vouches for through Dex.

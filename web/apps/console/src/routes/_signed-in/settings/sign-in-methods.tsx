@@ -1,20 +1,35 @@
 import { msg } from "@lingui/core/macro";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { SignInMethods } from "@/components/sign-in-methods";
-import { authMethodsQuery, myIdentitiesQuery } from "@/lib/queries";
+import { authMethodsQuery, myIdentitiesQuery, myPasskeysQuery } from "@/lib/queries";
 import { readAhead } from "@/lib/read-ahead";
+import { validatePasskeyResume } from "@/lib/reauthentication";
 import { validateLinkErrorSearch } from "@/lib/signed-in";
 
 export const Route = createFileRoute("/_signed-in/settings/sign-in-methods")({
-  validateSearch: validateLinkErrorSearch,
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...validateLinkErrorSearch(search),
+    ...validatePasskeyResume(search),
+  }),
   staticData: { crumb: msg`Sign-in methods` },
   loader: ({ context }) =>
-    readAhead(context, (read) => [read(myIdentitiesQuery), read(authMethodsQuery)]),
+    readAhead(context, (read) => [
+      read(myPasskeysQuery),
+      read(myIdentitiesQuery),
+      read(authMethodsQuery),
+    ]),
   component: SignInMethodsPage,
 });
 
 function SignInMethodsPage() {
-  const { error } = Route.useSearch();
-  return <SignInMethods error={error} />;
+  const { error, ...resume } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const resuming = Object.keys(resume).length > 0;
+  // The page picked it up as it opened; a reload must not open it again.
+  useEffect(() => {
+    if (resuming) void navigate({ search: {}, replace: true });
+  }, [navigate, resuming]);
+  return <SignInMethods error={error} resume={resume} />;
 }

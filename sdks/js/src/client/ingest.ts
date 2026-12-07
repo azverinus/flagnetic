@@ -79,6 +79,8 @@ const MAX_BEACON_BYTES = 64 * 1024;
 export class Ingest {
   /** The event IDs of the batch this tab is posting, which a beacon leaves to it. */
   private inFlight = new Set<string>();
+  /** The batch given to the beacon, which the next read takes out of the queue. */
+  private handedOver: readonly QueuedEvent[] = [];
   private timer: unknown;
   private summaryTimer: unknown;
   private retryTimer: unknown;
@@ -164,6 +166,15 @@ export class Ingest {
    * What the quota leaves stays queued for the next load; a batch in flight
    * is left to its own request. Where there is no beacon, or the browser
    * takes none, the queue is flushed by a request, which may still land.
+   *
+   * The browser may stop this call anywhere: Firefox ends a closing page's
+   * `pagehide` handler midway, skipping even a `finally`, and then delivers
+   * `visibilitychange`. It can stop between the beacon's return and the next
+   * statement, so a batch is noted as sent before the browser is given it and
+   * the note is withdrawn if the browser refuses. Whatever reads the queue
+   * next, another hide or the application's own flush or close, first removes
+   * what a stopped one had sent but left in it. A lock would not do: the
+   * stopped call would never release it.
    */
   beacon(): void {
     if (this.closed) return;
@@ -183,14 +194,31 @@ export class Ingest {
         batch.push(e);
         size += cost;
       }
-      if (batch.length === 0 || !beacon?.(url, this.envelope(batch))) {
+      if (batch.length === 0 || !beacon || !this.handOver(beacon, url, batch)) {
         if (first) void this.drain();
         else this.log("warn", "events_failed", { cause: "beacon_refused", events: pending.length });
         return;
       }
+      // The read of the next round takes the batch out of the queue.
       budget -= size;
-      this.remove(batch);
     }
+  }
+
+  // Gives a batch to the beacon; false when the browser refuses it or throws.
+  private handOver(beacon: (url: string, body: string) => boolean, url: string, batch: readonly QueuedEvent[]): boolean {
+    const body = this.envelope(batch);
+    let taken = false;
+    try {
+      // A stop between these two would lose the batch, so no code of ours
+      // runs there: the beacon is the browser's function, and the body is
+      // ready.
+      this.handedOver = batch;
+      taken = beacon(url, body);
+    } catch {
+      // Refused.
+    }
+    if (!taken) this.handedOver = [];
+    return taken;
   }
 
   /**
@@ -218,7 +246,18 @@ export class Ingest {
 
   // ----------------------------------------------------------------- queue
 
+  /** The stored queue, without the batch the beacon took. */
   private read(): QueuedEvent[] {
+    const queue = this.stored();
+    if (this.handedOver.length === 0) return queue;
+    const sent = new Set(this.handedOver.map((e) => e.event_id));
+    const left = queue.filter((e) => !sent.has(e.event_id));
+    this.write(left);
+    this.handedOver = [];
+    return left;
+  }
+
+  private stored(): QueuedEvent[] {
     const raw = this.store.get(this.config.queueKey);
     if (raw === null) return [];
     try {

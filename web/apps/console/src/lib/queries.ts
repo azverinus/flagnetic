@@ -6,7 +6,10 @@ import {
   getAuthMethods,
   listMySessions,
   listMyIdentities,
+  listMyPasskeys,
   listMemberIdentities,
+  listMemberPasskeys,
+  type Passkey,
   type MemberAuthMethods,
   listMyTokens,
   type ApiToken,
@@ -94,7 +97,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { type AuditSearch, auditQueryOf } from "./audit";
 import { type ChangeRequestsSearch, listChangeRequestsQueryOf } from "./change-requests";
 import { type EnvironmentFlagsSearch, environmentFlagsQueryOf } from "./environment-page";
-import { unwrap } from "./errors";
+import { ApiError, unwrap } from "./errors";
 import { type ExperimentsSearch, listExperimentsQueryOf } from "./experiments";
 import { type FlagsSearch, listFlagsQueryOf } from "./flags";
 
@@ -118,6 +121,28 @@ export const myIdentitiesQuery = queryOptions<MemberAuthMethods>({
   queryFn: () => unwrap(listMyIdentities()),
 });
 
+/**
+ * A list of passkeys, or null on an instance where passkeys are
+ * unavailable: that is how the instance is set up and not a failure to
+ * retry, so a screen reads it ahead and says so like any other answer.
+ */
+async function passkeysOf(
+  list: ReturnType<typeof listMyPasskeys> | ReturnType<typeof listMemberPasskeys>,
+): Promise<Passkey[] | null> {
+  try {
+    return (await unwrap(list)).items;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "passkeys_unavailable") return null;
+    throw error;
+  }
+}
+
+/** The passkeys the caller registered, the oldest first; null where passkeys are unavailable. */
+export const myPasskeysQuery = queryOptions<Passkey[] | null>({
+  queryKey: ["me", "passkeys"],
+  queryFn: () => passkeysOf(listMyPasskeys()),
+});
+
 /** The caller's personal access tokens, revoked and expired ones included, the newest first. */
 export const myTokensQuery = queryOptions<ApiToken[]>({
   queryKey: ["me", "tokens"],
@@ -130,6 +155,27 @@ export const authMethodsQuery = queryOptions<AuthMethods>({
   queryFn: () => unwrap(getAuthMethods()),
   staleTime: 5 * 60_000,
 });
+
+/**
+ * What of an email the methods lookup is sent: its domain alone, as `@domain`.
+ * The answer is judged from the domain, and the address travels in the
+ * query string, where a proxy's access log would record it. Text with no
+ * `@` has no domain, and the server answers a bare `@` as it would that
+ * text, so none of it is sent.
+ */
+export function domainOnly(email: string): string {
+  const at = email.lastIndexOf("@");
+  return at < 0 ? "@" : email.slice(at);
+}
+
+/** The ways this instance lets an email sign in: also the provider its domain is enforced to. */
+export function authMethodsOfQuery(email: string) {
+  const domain = domainOnly(email);
+  return queryOptions<AuthMethods>({
+    queryKey: [...authMethodsQuery.queryKey, domain],
+    queryFn: () => unwrap(getAuthMethods({ query: { email: domain } })),
+  });
+}
 
 /**
  * Every role a grant may hold, built-in and custom, with its permissions:
@@ -728,6 +774,14 @@ export function memberIdentitiesQuery(member: string) {
   return queryOptions<MemberAuthMethods>({
     queryKey: ["members", member, "identities"],
     queryFn: () => unwrap(listMemberIdentities({ path: { member } })),
+  });
+}
+
+/** The passkeys a member registered, for an instance admin; null where passkeys are unavailable. */
+export function memberPasskeysQuery(member: string) {
+  return queryOptions<Passkey[] | null>({
+    queryKey: ["members", member, "passkeys"],
+    queryFn: () => passkeysOf(listMemberPasskeys({ path: { member } })),
   });
 }
 

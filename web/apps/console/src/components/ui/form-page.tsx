@@ -55,13 +55,18 @@ export function FormPage({
 export function FormRefusal({ refusal }: { refusal: unknown }) {
   const { i18n } = useLingui();
   if (!(refusal instanceof ApiError)) return null;
+  return <RefusalNotice>{problemMessage(i18n, refusal)}</RefusalNotice>;
+}
+
+/** Why what the member just asked for was not done, above a form's actions. */
+export function RefusalNotice({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
       className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
     >
       <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-      {problemMessage(i18n, refusal)}
+      {children}
     </p>
   );
 }

@@ -184,8 +184,9 @@ describe("a page on another origin", () => {
     await commands.crossOriginServe(key, values(1, true));
     await commands.closePage(baseUrl, key);
     await until(async () => (await requests("/sdk/v1/events", "POST")).length > 0, "the beacon of the closed page");
-    const [beacon, ...more] = await requests("/sdk/v1/events", "POST");
-    expect(more, "one beacon, nothing sent twice").toHaveLength(0);
+    const posted = await requests("/sdk/v1/events", "POST");
+    expect(posted, `one beacon, nothing sent twice: ${JSON.stringify(posted, null, 2)}`).toHaveLength(1);
+    const [beacon] = posted;
     expect(beacon?.query).toBe(`?sdk_key=${key}`);
     expect(beacon?.headers["content-type"]).toMatch(/^text\/plain/);
     expect(beacon?.headers.authorization).toBeUndefined();

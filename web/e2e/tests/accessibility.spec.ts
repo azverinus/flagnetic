@@ -257,6 +257,7 @@ const signedIn: Route[] = [
 const dialogs: { path: (seeded: Seeded) => string; button: string }[] = [
   { path: () => "/", button: "New project" },
   { path: () => "/settings/tokens", button: "New API token" },
+  { path: () => "/settings/sign-in-methods", button: "Add a passkey" },
   { path: () => "/admin/members", button: "Invite member" },
   { path: () => "/admin/auth-providers", button: "New provider" },
   { path: () => "/admin/scim-tokens", button: "New SCIM token" },
