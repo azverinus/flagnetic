@@ -151,6 +151,7 @@ function WaysToConfirm({
       (identity) =>
         identity.provider_enabled && (enforced === undefined || identity.provider === enforced),
     );
+    const icons = new Map(methods.data.providers.map(({ slug, icon }) => [slug, icon]));
     const byPasskey = enforced === undefined && (passkeys.data?.length ?? 0) > 0;
     const byPassword =
       enforced === undefined &&
@@ -167,7 +168,7 @@ function WaysToConfirm({
           return (
             <ProviderButton
               key={identity.id}
-              kind={identity.kind}
+              icon={icons.get(identity.provider) ?? "key"}
               href={reauthenticateStartPath(identity.provider, returnTo)}
               onClick={rememberReauthenticating}
             >

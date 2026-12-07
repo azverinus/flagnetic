@@ -18,11 +18,19 @@ export type SignInSearch = {
   error?: string;
   /** The slug of the provider the error names, as `sso_required` does. */
   provider?: string;
+  /** The address the error refuses, as `email_not_allowed` does. */
+  email?: string;
 };
 
 /** What a code or slug in the address may look like; anything else is dropped. */
 const errorCodePattern = /^[a-z][a-z0-9_]{0,63}$/;
 const providerSlugPattern = /^[a-z][a-z0-9_-]{0,63}$/;
+/**
+ * What an address shown on the sign-in page may look like: one word with an
+ * `@` in it, no longer than mail allows, so that a link somebody made up
+ * cannot put a sentence of theirs on the page.
+ */
+const emailPattern = /^(?=.{3,254}$)[^\s@]+@[^\s@]+$/;
 
 /** Reads the sign-in page's search parameters, dropping anything unsafe. */
 export function validateSignInSearch(search: Record<string, unknown>): SignInSearch {
@@ -37,6 +45,9 @@ export function validateSignInSearch(search: Record<string, unknown>): SignInSea
     if (typeof search.provider === "string" && providerSlugPattern.test(search.provider)) {
       out.provider = search.provider;
     }
+    if (typeof search.email === "string" && emailPattern.test(search.email)) {
+      out.email = search.email;
+    }
   }
   return out;
 }
@@ -45,13 +56,14 @@ export function validateSignInSearch(search: Record<string, unknown>): SignInSea
 export type LinkErrorSearch = {
   /** The code a failed linking sent the member back with. */
   error?: string;
+  /** The slug of the provider the error names, as `group_not_allowed` does. */
+  provider?: string;
 };
 
-/** Reads the code a failed linking returned the member with, dropping anything unsafe. */
+/** Reads what a failed linking returned the member with, dropping anything unsafe. */
 export function validateLinkErrorSearch(search: Record<string, unknown>): LinkErrorSearch {
-  return typeof search.error === "string" && errorCodePattern.test(search.error)
-    ? { error: search.error }
-    : {};
+  const { error, provider } = validateSignInSearch(search);
+  return { ...(error ? { error } : {}), ...(provider ? { provider } : {}) };
 }
 
 /** The sign-in page's path. */

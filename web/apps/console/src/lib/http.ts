@@ -3,8 +3,8 @@ import { client } from "@flagnetic/api";
 import { errorOf } from "./errors";
 import { hideLossyNumbers, revealLossless, stringifyLossless } from "./lossless-json";
 
-/** Signing in is the one place a 401 means "wrong password", not "signed out". */
-const signInOperationPath = "/api/v1/auth/sign-in";
+/** Signing in is where a 401 means a wrong password or passkey, not "signed out". */
+const signInOperationPaths = ["/api/v1/auth/sign-in", "/api/v1/auth/passkey/sign-in"];
 
 /**
  * Re-authenticating, where a 401 `second_factor_required` refuses the
@@ -62,7 +62,7 @@ async function keepingNumbers(response: Response, url: string): Promise<Response
 /** Whether a 401 says the caller is not signed in, rather than that what they gave is not enough. */
 async function saysSignedOut(response: Response, url: string): Promise<boolean> {
   const { pathname } = new URL(url, "http://origin.invalid");
-  if (pathname === signInOperationPath) return false;
+  if (signInOperationPaths.includes(pathname)) return false;
   if (pathname !== reauthenticateOperationPath) return true;
   return (await errorOf(response)).code !== "second_factor_required";
 }

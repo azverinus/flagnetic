@@ -1,8 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
+import { requestOptions, stubAuthenticator } from "@/test/passkeys";
 import { renderWithProviders, renderWithRouter } from "@/test/render";
 
 import { SignInForm, SignInLead } from "./sign-in-form";
@@ -104,8 +105,8 @@ describe("the sign-in form", () => {
 
   describe("with auth providers", () => {
     const providers = [
-      { slug: "acme", display_name: "Acme SSO", kind: "oidc" },
-      { slug: "globex", display_name: "Globex", kind: "saml" },
+      { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" },
+      { slug: "globex", display_name: "Globex", kind: "saml", icon: "shield" },
     ];
     const withProviders = {
       status: 200,
@@ -127,14 +128,14 @@ describe("the sign-in form", () => {
         "href",
         "/sso/acme/start?return_to=%2Fprojects%2Fcheckout%3Ftab%3Da",
       );
-      expect(acme.querySelector("svg")).toHaveAttribute("data-kind", "oidc");
+      expect(acme.querySelector("svg")).toHaveAttribute("data-icon", "okta");
       expect(screen.getByRole("link", { name: "Sign in with Globex" })).toHaveAttribute(
         "href",
         expect.stringMatching(/^\/sso\/globex\/start/),
       );
       expect(
         screen.getByRole("link", { name: "Sign in with Globex" }).querySelector("svg"),
-      ).toHaveAttribute("data-kind", "saml");
+      ).toHaveAttribute("data-icon", "shield");
     });
 
     it("asks for the email first, and for the password only once it is known to need one", async () => {
@@ -376,20 +377,351 @@ describe("the sign-in form", () => {
   });
 });
 
+describe("signing in with a passkey", () => {
+  const github = { slug: "github", display_name: "GitHub", kind: "oauth2", icon: "github" };
+  const offered = (extra: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: {
+      local_login_enabled: true,
+      password_reset_available: false,
+      passkey_sign_in_available: true,
+      providers: [github],
+      ...extra,
+    },
+  });
+  const button = () => screen.findByRole("button", { name: "Sign in with a passkey" });
+  const begun = (server: ReturnType<typeof fakeServer>) =>
+    server.requests.filter((r) => r.url.endsWith("/auth/passkey/options"));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("comes first after the email, before the providers, where the instance takes one", async () => {
+    fakeServer({ "GET /auth/methods": offered() });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    const passkey = await button();
+    const follows = (before: HTMLElement, after: HTMLElement) =>
+      before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows(screen.getByRole("button", { name: "Continue" }), passkey)).toBeTruthy();
+    expect(
+      follows(passkey, screen.getByRole("link", { name: "Sign in with GitHub" })),
+    ).toBeTruthy();
+  });
+
+  it("is not offered where the instance takes none", async () => {
+    fakeServer({ "GET /auth/methods": offered({ passkey_sign_in_available: false }) });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Email")).toHaveAttribute("autocomplete", "username");
+    expect(screen.queryByRole("button", { name: "Sign in with a passkey" })).toBeNull();
+  });
+
+  it("is the way in on its own when the instance has no other", async () => {
+    stubAuthenticator();
+    fakeServer({
+      "GET /auth/methods": offered({ local_login_enabled: false, providers: [] }),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      "POST /auth/passkey/sign-in": problem(401, "invalid_credentials"),
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    await userEvent.setup().click(await button());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That passkey was not accepted.");
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("signs in the person the passkey belongs to, sending no more of a typed email than its domain", async () => {
+    stubAuthenticator();
+    const server = fakeServer({
+      "GET /auth/methods": offered(),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      "POST /auth/passkey/sign-in": { status: 200, body: me },
+    });
+    const onSignedIn = vi.fn();
+    renderWithProviders(<SignInForm onSignedIn={onSignedIn} />);
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+    await user.click(await button());
+
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
+    expect(onSignedIn.mock.calls[0]![0]).toMatchObject({ member: { email: "ada@example.com" } });
+    expect(await begun(server)[0]!.json()).toEqual({ email: "@example.com" });
+    const finished = server.requests.find((r) => r.url.endsWith("/auth/passkey/sign-in"))!;
+    expect(await finished.json()).toMatchObject({ credential: { id: "AQID", type: "public-key" } });
+  });
+
+  it("goes back to the form without a word when the person closes the browser's window", async () => {
+    const device = stubAuthenticator();
+    device.get.mockRejectedValueOnce(new DOMException("closed", "NotAllowedError"));
+    const server = fakeServer({
+      "GET /auth/methods": offered(),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    const passkey = await button();
+    await userEvent.setup().click(passkey);
+
+    await waitFor(() => expect(device.get).toHaveBeenCalled());
+    await waitFor(() => expect(passkey).toBeEnabled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(begun(server)).toHaveLength(1);
+  });
+
+  it("says why the browser cannot use one", async () => {
+    vi.stubGlobal("PublicKeyCredential", undefined);
+    fakeServer({
+      "GET /auth/methods": offered(),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    await userEvent.setup().click(await button());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This browser cannot use passkeys here.",
+    );
+  });
+
+  it.each([
+    [problem(401, "invalid_credentials"), "That passkey was not accepted."],
+    [problem(403, "member_deactivated"), "You are deactivated here. Ask an instance admin"],
+    [
+      problem(403, "sso_required", { provider: "github" }),
+      "Your email address signs in through GitHub only. Use its button.",
+    ],
+    [
+      problem(429, "rate_limited", { retry_after: 600 }),
+      "Too many sign-in attempts from your network. Try again in 10 minutes.",
+    ],
+  ])("explains the refusal %#", async (answer, message) => {
+    stubAuthenticator();
+    fakeServer({
+      "GET /auth/methods": offered(),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      "POST /auth/passkey/sign-in": answer,
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+    await userEvent.setup().click(await button());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it.each([problem(403, "passkey_sign_in_disabled"), problem(409, "passkeys_unavailable")])(
+    "is no longer offered once the instance stopped taking one %#",
+    async (answer) => {
+      let available = true;
+      stubAuthenticator();
+      fakeServer({
+        "GET /auth/methods": () => offered({ passkey_sign_in_available: available }),
+        "POST /auth/passkey/options": () => {
+          available = false;
+          return answer;
+        },
+      });
+      renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+      const passkey = await button();
+      await userEvent.setup().click(passkey);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "This instance signs nobody in with a passkey alone. Sign in another way instead.",
+      );
+      await waitFor(() => expect(passkey).not.toBeInTheDocument());
+    },
+  );
+
+  it("forgets how it ended once another way in is tried", async () => {
+    stubAuthenticator();
+    fakeServer({
+      "GET /auth/methods": offered({ providers: [] }),
+      "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      "POST /auth/passkey/sign-in": problem(401, "invalid_credentials"),
+      "POST /auth/sign-in": problem(401, "invalid_credentials"),
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+    const user = userEvent.setup();
+
+    await user.click(await button());
+    expect(await screen.findByText(/That passkey was not accepted/)).toBeVisible();
+    await signIn("ada@example.com", "a password");
+    expect(await screen.findByText("The email or the password is not right.")).toBeVisible();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    await user.click(await button());
+    expect(await screen.findByText(/That passkey was not accepted/)).toBeVisible();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  describe("among the suggestions of the email", () => {
+    it("signs in the person who chooses one, with no button pressed", async () => {
+      const device = stubAuthenticator({ autofill: true });
+      const server = fakeServer({
+        "GET /auth/methods": offered(),
+        "POST /auth/passkey/options": { status: 200, body: requestOptions },
+        "POST /auth/passkey/sign-in": { status: 200, body: me },
+      });
+      const onSignedIn = vi.fn();
+      renderWithProviders(<SignInForm onSignedIn={onSignedIn} />);
+
+      expect(await screen.findByLabelText("Email")).toHaveAttribute(
+        "autocomplete",
+        "username webauthn",
+      );
+      await waitFor(() => expect(device.suggests()).toBe(true));
+      expect(await begun(server)[0]!.json()).toEqual({});
+      device.choose();
+
+      await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+      expect(begun(server)).toHaveLength(1);
+    });
+
+    it("gives way to the button, and comes back when its window is closed", async () => {
+      const device = stubAuthenticator({ autofill: true });
+      const server = fakeServer({
+        "GET /auth/methods": offered(),
+        "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      });
+      renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+      const passkey = await button();
+      await waitFor(() => expect(device.suggests()).toBe(true));
+
+      let suggestedMeanwhile: boolean | undefined;
+      device.get.mockImplementationOnce(async () => {
+        suggestedMeanwhile = device.suggests();
+        throw new DOMException("closed", "NotAllowedError");
+      });
+      await userEvent.setup().click(passkey);
+
+      await waitFor(() => expect(begun(server)).toHaveLength(3));
+      expect(suggestedMeanwhile).toBe(false);
+      await waitFor(() => expect(device.suggests()).toBe(true));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("ends once the email is settled", async () => {
+      const device = stubAuthenticator({ autofill: true });
+      fakeServer({
+        "GET /auth/methods": offered(),
+        "POST /auth/passkey/options": { status: 200, body: requestOptions },
+      });
+      const onStep = vi.fn();
+      renderWithProviders(<SignInForm onStep={onStep} onSignedIn={vi.fn()} />);
+      const user = userEvent.setup();
+      await waitFor(() => expect(device.suggests()).toBe(true));
+
+      await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByLabelText("Password");
+      expect(onStep).toHaveBeenLastCalledWith("password");
+      expect(device.suggests()).toBe(false);
+
+      await user.click(screen.getByRole("button", { name: "Use another email" }));
+      expect(onStep).toHaveBeenLastCalledWith("email");
+      await waitFor(() => expect(device.suggests()).toBe(true));
+    });
+
+    it("is silent while the server gives no options", async () => {
+      stubAuthenticator({ autofill: true });
+      const server = fakeServer({
+        "GET /auth/methods": offered(),
+        "POST /auth/passkey/options": problem(503, "busy"),
+      });
+      renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+
+      await button();
+      await waitFor(() => expect(begun(server)).toHaveLength(1));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+});
+
+describe("a person their provider knows and the instance refuses", () => {
+  const github = { slug: "github", display_name: "GitHub", kind: "oauth2", icon: "github" };
+  const withGitHub = { status: 200, body: { local_login_enabled: true, providers: [github] } };
+
+  it("is told which address they used, and what to do", async () => {
+    fakeServer({ "GET /auth/methods": withGitHub });
+    renderWithProviders(
+      <SignInForm
+        error="email_not_allowed"
+        errorEmail="ivan.petrov@mail.example"
+        onSignedIn={vi.fn()}
+      />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Only work addresses can sign in this way");
+    expect(alert).toHaveTextContent(
+      "You used ivan.petrov@mail.example. Try again and choose your work account, or ask an instance admin to invite you.",
+    );
+  });
+
+  it("is told what to do when the address did not come along", async () => {
+    fakeServer({ "GET /auth/methods": withGitHub });
+    renderWithProviders(<SignInForm error="email_not_allowed" onSignedIn={vi.fn()} />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Try again and choose your work account");
+    expect(alert).not.toHaveTextContent("You used");
+  });
+
+  it.each([
+    ["github", "Your GitHub account is not in a group that may sign in here"],
+    ["gone", "Your account is not in a group that may sign in here"],
+  ])("is told whose groups they are not in, sent back by %s", async (provider, title) => {
+    fakeServer({ "GET /auth/methods": withGitHub });
+    renderWithProviders(
+      <SignInForm error="group_not_allowed" errorProvider={provider} onSignedIn={vi.fn()} />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(title);
+    expect(alert).toHaveTextContent("Ask an instance admin which group you need to be in");
+  });
+});
+
 describe("the sign-in page's lead", () => {
-  const provider = { slug: "acme", display_name: "Acme SSO", kind: "oidc" };
+  const provider = { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" };
   it.each([
     [{ local_login_enabled: true, providers: [] }, "Enter your email and password."],
     [
       { local_login_enabled: true, providers: [provider] },
-      "Enter your email, or choose your identity provider.",
+      "Enter your email, or choose another way.",
     ],
     [{ local_login_enabled: false, providers: [provider] }, "Choose your identity provider."],
+    [
+      { local_login_enabled: true, passkey_sign_in_available: true, providers: [] },
+      "Enter your email and password, or use a passkey.",
+    ],
+    [
+      { local_login_enabled: false, passkey_sign_in_available: true, providers: [provider] },
+      "Use a passkey, or choose your identity provider.",
+    ],
+    [
+      { local_login_enabled: false, passkey_sign_in_available: true, providers: [] },
+      "Use a passkey you added to your account.",
+    ],
   ])("says what the page asks for %#", async (body, lead) => {
     fakeServer({ "GET /auth/methods": { status: 200, body } });
     renderWithProviders(<SignInLead />);
 
     expect(await screen.findByText(lead)).toBeInTheDocument();
+  });
+
+  it("asks for the password once the form does", async () => {
+    fakeServer({
+      "GET /auth/methods": {
+        status: 200,
+        body: { local_login_enabled: true, providers: [provider] },
+      },
+    });
+    renderWithProviders(<SignInLead step="password" />);
+
+    expect(await screen.findByText("Enter your password.")).toBeInTheDocument();
   });
 
   it("says nothing when no way to sign in is enabled", async () => {

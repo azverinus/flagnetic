@@ -7,13 +7,13 @@ import {
 } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { KeyRoundIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { IdentityList, UnlinkIdentityDialog } from "@/components/identity-list";
 import { MyPasskeys } from "@/components/my-passkeys";
 import { PasswordForm } from "@/components/password-form";
+import { ProviderIcon } from "@/components/provider-icon";
 import { QueryError } from "@/components/query-error";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,8 @@ const signInMethodsPath = "/settings/sign-in-methods";
 export type SignInMethodsProps = {
   /** The code a failed linking or re-authentication sent the member back with. */
   error?: string;
+  /** The slug of the provider the error names. */
+  errorProvider?: string;
   /** What to pick up after a provider confirmed who the member is. */
   resume?: PasskeyResume;
   /** Sends the browser to the provider; replaced in tests, since a page cannot leave one. */
@@ -54,11 +56,14 @@ export type SignInMethodsProps = {
  */
 export function SignInMethods({
   error,
+  errorProvider,
   resume,
   navigate = (url) => window.location.assign(url),
 }: SignInMethodsProps) {
   const { i18n, t } = useLingui();
   const methods = useQuery(myIdentitiesQuery);
+  const offered = useQuery(authMethodsQuery);
+  const refusedBy = offered.data?.providers.find(({ slug }) => slug === errorProvider);
   const [unlinking, setUnlinking] = useState<LinkedIdentity>();
   // Kept while the address still says the error, so that a reload words it
   // the same; a linking forgets it as it starts.
@@ -80,7 +85,9 @@ export function SignInMethods({
           tone="error"
           role="alert"
           title={
-            confirming ? reauthenticationErrorMessage(i18n, error) : linkErrorMessage(i18n, error)
+            confirming
+              ? reauthenticationErrorMessage(i18n, error, refusedBy?.display_name)
+              : linkErrorMessage(i18n, error, refusedBy?.display_name)
           }
         />
       ) : null}
@@ -274,8 +281,6 @@ function LinkableProviders({
       <ul aria-label={t`Providers you can link`} className="flex flex-wrap gap-2">
         {providers.map((provider) => {
           const name = provider.display_name;
-          // The kind's icon, as on the sign-in page, so a member finds their organization's provider at a glance.
-          const Icon = provider.kind === "saml" ? ShieldCheckIcon : KeyRoundIcon;
           return (
             <li key={provider.slug}>
               <Button
@@ -283,7 +288,7 @@ function LinkableProviders({
                 disabled={link.isPending}
                 onClick={() => link.mutate(provider)}
               >
-                <Icon aria-hidden data-kind={provider.kind} />
+                <ProviderIcon icon={provider.icon} />
                 <Trans>Link {name}</Trans>
               </Button>
             </li>

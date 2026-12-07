@@ -24,12 +24,12 @@ export const Route = createFileRoute("/_signed-in/settings/sign-in-methods")({
 });
 
 function SignInMethodsPage() {
-  const { error, ...resume } = Route.useSearch();
+  const { error, provider, ...resume } = Route.useSearch();
   const navigate = Route.useNavigate();
   const resuming = Object.keys(resume).length > 0;
   // The page picked it up as it opened; a reload must not open it again.
   useEffect(() => {
     if (resuming) void navigate({ search: {}, replace: true });
   }, [navigate, resuming]);
-  return <SignInMethods error={error} resume={resume} />;
+  return <SignInMethods error={error} errorProvider={provider} resume={resume} />;
 }

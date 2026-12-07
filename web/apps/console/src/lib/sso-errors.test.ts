@@ -43,6 +43,7 @@ describe("the sentence for an error the personal settings were sent with after l
     ["attempt_mismatch", "That linking was started in another browser"],
     ["sso_failed", "Linking through the identity provider failed"],
     ["idp_error", "The identity provider refused the request"],
+    ["group_not_allowed", "That account is not in a group"],
   ])("explains %s, and says nothing was linked", (code, start) => {
     const sentence = linkErrorMessage(i18n, code);
     expect(sentence).toMatch(new RegExp(`^${start}`));
@@ -60,6 +61,15 @@ describe("the sentence for an error the personal settings were sent with after l
       "Linking did not work (something_new). Try again, or ask your instance admin.",
     );
   });
+});
+
+it("names the provider whose required groups refused a linking or a re-authentication", () => {
+  expect(linkErrorMessage(i18n, "group_not_allowed", "GitHub")).toMatch(
+    /^Your GitHub account is not in a group that may sign in here, so nothing was linked\./,
+  );
+  expect(reauthenticationErrorMessage(i18n, "group_not_allowed", "GitHub")).toMatch(
+    /^Your GitHub account is no longer in a group that may sign in here, so nothing was changed\./,
+  );
 });
 
 describe("the sentence for an error the personal settings were sent with after re-authenticating", () => {

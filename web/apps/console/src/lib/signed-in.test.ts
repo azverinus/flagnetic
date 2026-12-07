@@ -142,6 +142,17 @@ describe("the sign-in page's search", () => {
     expect(validateSignInSearch({ provider: "acme" })).toEqual({});
   });
 
+  it("keeps the address an error refuses, only when it can be one", () => {
+    const error = "email_not_allowed";
+    const of = (email: unknown) => validateSignInSearch({ error, email });
+    expect(of("ivan.petrov@mail.example")).toEqual({ error, email: "ivan.petrov@mail.example" });
+    expect(of("call us at +1 555 0100 or x@evil.example")).toEqual({ error });
+    expect(of("nobody")).toEqual({ error });
+    expect(of(`${"a".repeat(250)}@mail.example`)).toEqual({ error });
+    expect(of(["a@b.example"])).toEqual({ error });
+    expect(validateSignInSearch({ email: "ivan@mail.example" })).toEqual({});
+  });
+
   it("does not send a member back to the sign-in page itself", () => {
     expect(signInSearch({ pathname: "/sign-in", searchStr: "?ended=true" }, true)).toEqual({
       ended: true,
@@ -154,6 +165,10 @@ describe("the search of the page a failed linking returns to", () => {
   it("keeps the error only as a code", () => {
     expect(validateLinkErrorSearch({ error: "identity_linked" })).toEqual({
       error: "identity_linked",
+    });
+    expect(validateLinkErrorSearch({ error: "group_not_allowed", provider: "github" })).toEqual({
+      error: "group_not_allowed",
+      provider: "github",
     });
     expect(validateLinkErrorSearch({ error: "<script>" })).toEqual({});
     expect(validateLinkErrorSearch({ error: 3 })).toEqual({});
