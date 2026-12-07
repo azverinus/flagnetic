@@ -228,7 +228,7 @@ The console's personal settings do all of this: the **Sign-in methods** page lis
 
 ### Passkeys
 
-> **Experimental.** Passkeys are off until an instance admin [switches them on](operations.md#experimental-features). Until then every operation of this section and the two below is refused `403 experimental_feature_disabled`, with `passkeys` in `feature`, but for an instance admin's on another member's passkeys. They may still change between minor versions.
+> **Experimental.** Passkeys are off until an instance admin [switches them on](operations.md#experimental-features). Until then a member's operations on their own passkeys, signing in with one and accepting an invitation with one are refused `403 experimental_feature_disabled`, with `passkeys` in `feature`, and a password is never [to be confirmed](#confirming-a-password-with-a-passkey). An instance admin still lists a member's passkeys and removes another member's. They may still change between minor versions.
 
 A passkey is a credential the member's device, security key or password manager holds and unlocks with a fingerprint, a face or a PIN. The instance stores its public key alone. A member registers passkeys to [sign in](#signing-in-with-a-passkey) and to [re-authenticate](#re-authenticating) with them; once they hold one, their password alone neither [signs them in](#confirming-a-password-with-a-passkey) nor re-authenticates them.
 
@@ -287,7 +287,7 @@ Each takes `application/json` of at most 8 KiB, `{}` for the options, and needs 
 
 | Refusal | When |
 |---|---|
-| `401 sign_in_expired` | The browser holds no pending sign-in this can finish: it is finished, older than 5 minutes, ended by five wrong passkeys or begun in another browser, or the member's password, status or passkeys changed since. Giving the password again begins another. |
+| `401 sign_in_expired` | The browser holds no pending sign-in this can finish: it is finished, older than 5 minutes, ended by five wrong passkeys or begun in another browser, the member's password, status or passkeys changed since, or passkeys are [switched off](operations.md#experimental-features). Giving the password again begins another, or signs in where no passkey is owed. |
 | `401 invalid_credentials` | The answer proves none of the member's passkeys. It counts against the [address's throttle](operations.md#signing-in-to-the-console) and never locks the email; the fifth ends the pending sign-in. |
 | `422 invalid_passkey` | The answer to the enrolment proves no passkey. The pending sign-in stays open. |
 | `403 sso_required`, `403 local_login_disabled` | The password would be refused by now. |

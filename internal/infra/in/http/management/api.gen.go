@@ -1993,10 +1993,10 @@ type AuthSettings struct {
 	// LocalLoginEnabled Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
 
-	// PasskeyRequired Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	// PasskeyRequired Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 	PasskeyRequired *PasskeyRequirement `json:"passkey_required,omitempty"`
 
-	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. Does nothing while the experimental feature `passkeys` is off. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 	PasskeySignInEnabled *bool `json:"passkey_sign_in_enabled,omitempty"`
 
 	// PasswordMinLength The fewest characters a password chosen from now on has, never below 12. 12 on a fresh instance.
@@ -4115,7 +4115,7 @@ type PasskeyList struct {
 // `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
 type PasskeyRequestOptions = json.RawMessage
 
-// PasskeyRequirement Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+// PasskeyRequirement Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 type PasskeyRequirement string
 
 // PasskeySignIn defines model for PasskeySignIn.
@@ -4520,7 +4520,7 @@ type Reauthentication struct {
 	// `PublicKeyCredential.toJSON()` writes it.
 	Credential *PasskeyAnswer `json:"credential,omitempty"`
 
-	// Password The caller's current password, from a caller who holds no passkey.
+	// Password The caller's current password, from a caller who holds no passkey, or from any while the experimental feature `passkeys` is off.
 	Password *string `json:"password,omitempty"`
 }
 
@@ -10543,8 +10543,8 @@ type ClientInterface interface {
 	// ListMemberPasskeys A member's passkeys
 	//
 	// The passkeys the member registered, as `/me/passkeys` lists them.
-	// Unlike that, listing and removing a member's passkeys works while the
-	// experimental feature `passkeys` is off.
+	// Unlike that, listing a member's passkeys, and removing another
+	// member's, works while the experimental feature `passkeys` is off.
 	//
 	// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
 	ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10558,8 +10558,9 @@ type ClientInterface interface {
 	// admin as its actor. An instance admin removes their own passkeys under
 	// the rules of `/me/passkeys`: from a session (`session_required`) whose
 	// member proved who they are in the last 10 minutes
-	// (`reauthentication_required`), and not the last way in
-	// (`last_auth_method`).
+	// (`reauthentication_required`), not the last way in
+	// (`last_auth_method`), and not while the experimental feature
+	// `passkeys` is off (`experimental_feature_disabled`).
 	//
 	// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
 	RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16654,8 +16655,8 @@ func (c *Client) RemoveMemberPasskeys(ctx context.Context, member MemberID, reqE
 // ListMemberPasskeys A member's passkeys
 //
 // The passkeys the member registered, as `/me/passkeys` lists them.
-// Unlike that, listing and removing a member's passkeys works while the
-// experimental feature `passkeys` is off.
+// Unlike that, listing a member's passkeys, and removing another
+// member's, works while the experimental feature `passkeys` is off.
 //
 // Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
 func (c *Client) ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16679,8 +16680,9 @@ func (c *Client) ListMemberPasskeys(ctx context.Context, member MemberID, reqEdi
 // admin as its actor. An instance admin removes their own passkeys under
 // the rules of `/me/passkeys`: from a session (`session_required`) whose
 // member proved who they are in the last 10 minutes
-// (`reauthentication_required`), and not the last way in
-// (`last_auth_method`).
+// (`reauthentication_required`), not the last way in
+// (`last_auth_method`), and not while the experimental feature
+// `passkeys` is off (`experimental_feature_disabled`).
 //
 // Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
 func (c *Client) RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35774,8 +35776,8 @@ type ClientWithResponsesInterface interface {
 	// ListMemberPasskeysWithResponse A member's passkeys
 	//
 	// The passkeys the member registered, as `/me/passkeys` lists them.
-	// Unlike that, listing and removing a member's passkeys works while the
-	// experimental feature `passkeys` is off.
+	// Unlike that, listing a member's passkeys, and removing another
+	// member's, works while the experimental feature `passkeys` is off.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -35791,8 +35793,9 @@ type ClientWithResponsesInterface interface {
 	// admin as its actor. An instance admin removes their own passkeys under
 	// the rules of `/me/passkeys`: from a session (`session_required`) whose
 	// member proved who they are in the last 10 minutes
-	// (`reauthentication_required`), and not the last way in
-	// (`last_auth_method`).
+	// (`reauthentication_required`), not the last way in
+	// (`last_auth_method`), and not while the experimental feature
+	// `passkeys` is off (`experimental_feature_disabled`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -60654,8 +60657,8 @@ func (c *ClientWithResponses) RemoveMemberPasskeysWithResponse(ctx context.Conte
 // ListMemberPasskeysWithResponse A member's passkeys
 //
 // The passkeys the member registered, as `/me/passkeys` lists them.
-// Unlike that, listing and removing a member's passkeys works while the
-// experimental feature `passkeys` is off.
+// Unlike that, listing a member's passkeys, and removing another
+// member's, works while the experimental feature `passkeys` is off.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60677,8 +60680,9 @@ func (c *ClientWithResponses) ListMemberPasskeysWithResponse(ctx context.Context
 // admin as its actor. An instance admin removes their own passkeys under
 // the rules of `/me/passkeys`: from a session (`session_required`) whose
 // member proved who they are in the last 10 minutes
-// (`reauthentication_required`), and not the last way in
-// (`last_auth_method`).
+// (`reauthentication_required`), not the last way in
+// (`last_auth_method`), and not while the experimental feature
+// `passkeys` is off (`experimental_feature_disabled`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

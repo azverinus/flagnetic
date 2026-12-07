@@ -744,7 +744,7 @@ export const zExperimentalFeatureSwitch = z.object({
 });
 
 /**
- * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
  */
 export const zPasskeyRequirement = z.enum(["off", "instance_admins", "everyone"]);
 

@@ -706,7 +706,7 @@ export type PasswordChange = {
 export type Reauthentication = {
   credential?: PasskeyAnswer;
   /**
-   * The caller's current password, from a caller who holds no passkey.
+   * The caller's current password, from a caller who holds no passkey, or from any while the experimental feature `passkeys` is off.
    */
   password?: string;
 };
@@ -1324,7 +1324,7 @@ export type AuthSettings = {
    */
   local_login_enabled: boolean;
   /**
-   * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+   * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. Does nothing while the experimental feature `passkeys` is off. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
    */
   passkey_sign_in_enabled?: boolean;
   passkey_required?: PasskeyRequirement;
@@ -1367,7 +1367,7 @@ export type ExperimentalFeatureSwitch = {
 };
 
 /**
- * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
  */
 export type PasskeyRequirement = "off" | "instance_admins" | "everyone";
 

@@ -6613,8 +6613,8 @@ paths:
       summary: A member's passkeys
       description: |
         The passkeys the member registered, as `/me/passkeys` lists them.
-        Unlike that, listing and removing a member's passkeys works while the
-        experimental feature `passkeys` is off.
+        Unlike that, listing a member's passkeys, and removing another
+        member's, works while the experimental feature `passkeys` is off.
       x-permission: instance_admin
       tags: [members]
       responses:
@@ -6666,8 +6666,9 @@ paths:
         admin as its actor. An instance admin removes their own passkeys under
         the rules of `/me/passkeys`: from a session (`session_required`) whose
         member proved who they are in the last 10 minutes
-        (`reauthentication_required`), and not the last way in
-        (`last_auth_method`).
+        (`reauthentication_required`), not the last way in
+        (`last_auth_method`), and not while the experimental feature
+        `passkeys` is off (`experimental_feature_disabled`).
       x-permission: instance_admin
       tags: [members]
       responses:
@@ -10427,7 +10428,7 @@ components:
         password:
           type: string
           format: password
-          description: The caller's current password, from a caller who holds no passkey.
+          description: The caller's current password, from a caller who holds no passkey, or from any while the experimental feature `passkeys` is off.
     PasskeyAnswer:
       type: object
       additionalProperties: true
@@ -11104,7 +11105,7 @@ components:
           description: Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
         passkey_sign_in_enabled:
           type: boolean
-          description: Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+          description: Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. Does nothing while the experimental feature `passkeys` is off. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
         passkey_required:
           $ref: "#/components/schemas/PasskeyRequirement"
         sso_enforced_domains:
@@ -11150,7 +11151,7 @@ components:
     PasskeyRequirement:
       type: string
       enum: ["off", instance_admins, everyone]
-      description: Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+      description: Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
     SsoEnforcedDomain:
       type: object
       description: An email domain sent to one auth provider.

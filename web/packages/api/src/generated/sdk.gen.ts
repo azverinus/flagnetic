@@ -5749,8 +5749,8 @@ export const removeMemberPasskeys = <ThrowOnError extends boolean = false>(
  * A member's passkeys
  *
  * The passkeys the member registered, as `/me/passkeys` lists them.
- * Unlike that, listing and removing a member's passkeys works while the
- * experimental feature `passkeys` is off.
+ * Unlike that, listing a member's passkeys, and removing another
+ * member's, works while the experimental feature `passkeys` is off.
  *
  */
 export const listMemberPasskeys = <ThrowOnError extends boolean = false>(
@@ -5783,8 +5783,9 @@ export const listMemberPasskeys = <ThrowOnError extends boolean = false>(
  * admin as its actor. An instance admin removes their own passkeys under
  * the rules of `/me/passkeys`: from a session (`session_required`) whose
  * member proved who they are in the last 10 minutes
- * (`reauthentication_required`), and not the last way in
- * (`last_auth_method`).
+ * (`reauthentication_required`), not the last way in
+ * (`last_auth_method`), and not while the experimental feature
+ * `passkeys` is off (`experimental_feature_disabled`).
  *
  */
 export const removeMemberPasskey = <ThrowOnError extends boolean = false>(

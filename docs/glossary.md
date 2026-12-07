@@ -98,7 +98,7 @@ A part of the release that is off until an instance admin switches it on, becaus
 _Avoid_: beta, preview, lab, feature flag, feature toggle
 
 **Second factor**:
-The passkey a password must be confirmed with before a session opens. It is asked of every member who holds a passkey, and of those the instance requires one from (instance admins, or everyone who signs in with a password), who register one on the spot when they hold none. A sign-in with a passkey alone or through an auth provider never asks for it.
+The passkey a password must be confirmed with before a session opens. While passkeys are switched on, it is asked of every member who holds a passkey, and of those the instance requires one from (instance admins, or everyone who signs in with a password), who register one on the spot when they hold none. A sign-in with a passkey alone or through an auth provider never asks for it.
 _Avoid_: 2FA, MFA, two-step verification, OTP
 
 **Pending sign-in**:

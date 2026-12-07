@@ -102,7 +102,7 @@ flagnetic admin reset-passkeys ada@example.com
 ```
 
 - It removes every passkey of the member with that email, whatever its case, and prints how many there were on standard error. Their password then signs them in; where `passkey_required` covers them, they register a new passkey as they do.
-- It works on the database alone, also while `FLAGNETIC_BASE_URL` is not set or passkeys are [switched off](#experimental-features). On such an instance run `flagnetic admin unlock` too if passkeys are required, since nobody can register one there.
+- It works on the database alone, also while passkeys are [switched off](#experimental-features) or `FLAGNETIC_BASE_URL` is not set. Without that address run `flagnetic admin unlock` too if passkeys are required, since nobody can register one there.
 - Each passkey is recorded in the instance audit log as `passkey.removed` with the CLI as its actor. The member is not mailed.
 - An email no member has exits 1, a wrong command line 2.
 
@@ -128,30 +128,6 @@ An instance admin changes the instance's auth settings at runtime (`/instance/au
 Durations are whole seconds from a minute to ten years, and the idle timeout is at most the absolute one. Every replica applies a change within a second: each keeps a copy of the settings and drops it when PostgreSQL notifies it of a change, and reads the settings from PostgreSQL on every use while its listener is down (`flagnetic_listener_up{channel="auth_settings"}` at 0). Live sessions are judged by the timeouts in force, so lowering one signs out every session already past it; raising the absolute timeout never lengthens a session opened under a lower one. Each change is recorded in the instance audit log as `auth_settings.updated`, with the settings before and after.
 
 In the console, an instance admin edits them under **Auth settings** in the instance navigation, each duration entered in minutes, hours, days or seconds.
-
-## Experimental features
-
-An experimental feature is a part of Flagnetic that has not been proven on real deployments yet. It is off until an instance admin switches it on, after an upgrade too, and the [compatibility promise](compatibility.md) does not cover it.
-
-| Feature | What it switches |
-|---|---|
-| `passkeys` | [Passkeys](access.md#passkeys): signing in with one, confirming a password with one, and requiring them (`passkey_required`). |
-| `github`, `google`, `yandex`, `oauth2` | Nothing yet: they are listed and stored, and the [auth providers](sso.md) they are named after work whether they are on or off. |
-
-`GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it, and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
-
-```sh
-curl -c cookies -H 'Content-Type: application/json' https://flags.example.com/api/v1/auth/sign-in \
-  -d '{"email": "ada@example.com", "password": "..."}'
-curl -b cookies -X PUT -H 'Content-Type: application/json' \
-  https://flags.example.com/api/v1/instance/experimental-features/passkeys -d '{"enabled": true}'
-rm cookies
-```
-
-- **Off**, passkeys are neither offered nor accepted. Members who hold one sign in and [re-authenticate](access.md#re-authenticating) with their password alone, and a sign-in waiting for a passkey has expired. The passkeys are kept, as are `passkey_sign_in_enabled` and `passkey_required`, and an instance admin can still list and remove a member's.
-- **Switching off** ends, in the same transaction, the sessions the feature opened, the caller's own included. It is refused `422 identity_required` to an instance admin who would have no usable way in left. Switching `passkeys` off makes a password enough again, so it takes a [recent sign-in](access.md#re-authenticating) (`403 reauthentication_required`). Look at `members_without_other_way_in` first: those members need a [password reset](access.md#resetting-a-members-password).
-- **Switching on** puts what was kept to use again: whoever holds a passkey is asked for it with their password, and so is whoever `passkey_required` covers. While that is not `off`, the instance needs an address passkeys can be bound to (`422 base_url_required`).
-- Every replica applies a switch within a second, as any change to the auth settings. It is recorded in the instance audit log as `experimental_feature.enabled` or `experimental_feature.disabled`, with `sessions_revoked` when it ended any; the value a feature has already changes and records nothing.
 
 - The cookie is `Secure` whenever the console is reached over HTTPS, and also over plain HTTP unless the host is `localhost` (or a loopback address), where browsers accept it without TLS. To try Flagnetic over plain HTTP on another host, set `FLAGNETIC_INSECURE_COOKIES=true`; never do so on a network you do not trust.
 - Sign-in accepts only a JSON body (`415 unsupported_media_type` otherwise), which a form on another site cannot send, so no page elsewhere can sign a visitor in as a member of its choosing.
@@ -179,6 +155,30 @@ Every replica runs the auth retention worker once an hour. It deletes ended sess
 Every replica runs the `saml_metadata_refresh` worker once an hour. It reads again the metadata of each enabled SAML auth provider whose metadata comes from a URL and was read a day ago, one replica at a time under an advisory lock, and applies new certificates that keep one the provider trusts, refuses a changed entity ID or a certificate set that shares none with the trusted one, and logs a fetch that failed; see [Refreshing the metadata](sso.md#refreshing-the-metadata).
 
 Every replica also runs the `token_last_use` worker once a minute. A replica gathers in memory when and from where each API token it authenticates was used, and the worker writes the latest use of each, at most one per token a minute across replicas. A replica that stops loses at most its last minute of uses; a write that fails is dropped and the token's next use is recorded instead. See [Access](access.md) for API tokens themselves.
+
+## Experimental features
+
+An experimental feature is a part of Flagnetic that has not been proven on real deployments yet. It is off until an instance admin switches it on, after an upgrade too, and the [compatibility promise](compatibility.md) does not cover it.
+
+| Feature | What it switches |
+|---|---|
+| `passkeys` | [Passkeys](access.md#passkeys): signing in with one, confirming a password with one, and requiring them (`passkey_required`). |
+| `github`, `google`, `yandex`, `oauth2` | Nothing yet: they are listed and stored, and the [auth providers](sso.md) they are named after work whether they are on or off. |
+
+`GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it, and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
+
+```sh
+curl -c cookies -H 'Content-Type: application/json' https://flags.example.com/api/v1/auth/sign-in \
+  -d '{"email": "ada@example.com", "password": "..."}'
+curl -b cookies -X PUT -H 'Content-Type: application/json' \
+  https://flags.example.com/api/v1/instance/experimental-features/passkeys -d '{"enabled": true}'
+rm cookies
+```
+
+- **Off**, passkeys are neither offered nor accepted. Members who hold one sign in and [re-authenticate](access.md#re-authenticating) with their password alone, and a sign-in waiting for a passkey has expired. The passkeys are kept, as are `passkey_sign_in_enabled` and `passkey_required`, and an instance admin can still list and remove a member's.
+- **Switching off** ends, in the same transaction, the sessions the feature opened, the caller's own included. It is refused `422 identity_required` to an instance admin who would have no usable way in left. Switching `passkeys` off makes a password enough again, so it takes a [recent sign-in](access.md#re-authenticating) (`403 reauthentication_required`). Look at `members_without_other_way_in` first: those members need a [password reset](access.md#resetting-a-members-password).
+- **Switching on** puts what was kept to use again: whoever holds a passkey is asked for it with their password, and so is whoever `passkey_required` covers. While that is not `off`, the instance needs an address passkeys can be bound to (`422 base_url_required`).
+- Every replica applies a switch within a second, as any change to the auth settings. It is recorded in the instance audit log as `experimental_feature.enabled` or `experimental_feature.disabled`, with `sessions_revoked` when it ended any; the value a feature has already changes and records nothing.
 
 ## The console
 
