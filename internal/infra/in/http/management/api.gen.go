@@ -9539,7 +9539,8 @@ type ClientInterface interface {
 	// none, is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. Only a session
 	// may do this.
@@ -10069,7 +10070,8 @@ type ClientInterface interface {
 	// that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. The instance admin is
 	// its actor.
@@ -14893,7 +14895,8 @@ func (c *Client) ListMyIdentities(ctx context.Context, reqEditors ...RequestEdit
 // none, is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. Only a session
 // may do this.
@@ -15733,7 +15736,8 @@ func (c *Client) ListMemberIdentities(ctx context.Context, member MemberID, reqE
 // that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. The instance admin is
 // its actor.
@@ -33774,7 +33778,8 @@ type ClientWithResponsesInterface interface {
 	// none, is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. Only a session
 	// may do this.
@@ -34334,7 +34339,8 @@ type ClientWithResponsesInterface interface {
 	// that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. The instance admin is
 	// its actor.
@@ -57518,7 +57524,8 @@ func (c *ClientWithResponses) ListMyIdentitiesWithResponse(ctx context.Context, 
 // none, is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. Only a session
 // may do this.
@@ -58264,7 +58271,8 @@ func (c *ClientWithResponses) ListMemberIdentitiesWithResponse(ctx context.Conte
 // that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. The instance admin is
 // its actor.

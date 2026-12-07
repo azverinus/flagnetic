@@ -824,6 +824,27 @@ func TestEveryMemberKeepsWhatTheyAreGrantedWhenTheirGroupsGo(t *testing.T) {
 	}
 }
 
+func TestANewcomerWithoutAGroupsClaimIsGrantedWhatEveryMemberIsBesideAMappedGroup(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	alpha := e.project(t)
+	e.mapGroups(t, slug, projectMapping("eng", alpha, "developer"), allMembersMapping(alpha, "viewer"))
+	email := uniqueEmail()
+	logged := len(e.srv.Logs.Find(missingClaimLog))
+
+	member := idOf(t, e.forgedPerson(t, idp, slug, email, nil))
+
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, slug, "viewer")
+	if n := len(e.srv.Logs.Find(missingClaimLog)); n != logged+1 {
+		t.Errorf("the missing claim was logged %d times, want once", n-logged)
+	}
+	recorded := e.audited(t, "auth.groups_claim_missing", "member_email", email)
+	if len(recorded) != 1 || recorded[0]["treated_as_empty"] != false {
+		t.Errorf("auth.groups_claim_missing = %v, want one entry that emptied no claim", recorded)
+	}
+}
+
 func TestEditingAnAllMembersMappingRunsItForEverybodyTheProviderKnows(t *testing.T) {
 	idp := testkit.StartForgingIDP(t)
 	e := start(t)

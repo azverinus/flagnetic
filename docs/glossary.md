@@ -122,7 +122,7 @@ An auth provider's rule that a group in the identity provider's directory makes 
 _Avoid_: group sync, role mapping, SSO rule
 
 **SCIM group**:
-A group an identity provider pushes through `/scim/v2/Groups`, with the members SCIM provisions. It belongs to the auth provider its SCIM token is bound to, and its name is matched against that provider's group mappings alone, so joining, leaving, renaming or deleting it changes the roles its members hold without waiting for their next sign-in. A SCIM group no mapping names is kept and grants nothing.
+A group an identity provider pushes through `/scim/v2/Groups`, with the members SCIM provisions. It belongs to the auth provider its SCIM token is bound to, and its name is matched against that provider's group mappings alone, so joining, leaving, renaming or deleting it changes the roles its members hold without waiting for their next sign-in. A SCIM group no mapping names is kept and grants nothing by its name, but its members are among those a mapping of every member matches.
 _Avoid_: team, directory group, role group
 
 **Provisioned member**:

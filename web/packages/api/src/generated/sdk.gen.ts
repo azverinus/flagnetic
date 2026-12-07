@@ -1537,7 +1537,8 @@ export const linkMyIdentity = <ThrowOnError extends boolean = false>(
  * none, is not found. When the last identity of the member at an auth provider goes,
  * what the provider brought them goes too, in the same transaction: the
  * groups they claimed there, the grants and instance admin its group
- * mappings gave for them (what its SCIM groups give stays), and the
+ * mappings gave for them or to every member (what its SCIM groups give
+ * stays, and what every member gets while they are in one), and the
  * sessions opened through it. `identity.unlinked` records what was taken
  * back in `after`. Only a session
  * may do this.
@@ -5508,7 +5509,8 @@ export const listMemberIdentities = <ThrowOnError extends boolean = false>(
  * that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
  * what the provider brought them goes too, in the same transaction: the
  * groups they claimed there, the grants and instance admin its group
- * mappings gave for them (what its SCIM groups give stays), and the
+ * mappings gave for them or to every member (what its SCIM groups give
+ * stays, and what every member gets while they are in one), and the
  * sessions opened through it. `identity.unlinked` records what was taken
  * back in `after`. The instance admin is
  * its actor.
