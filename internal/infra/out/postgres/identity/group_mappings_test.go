@@ -35,8 +35,8 @@ func TestGroupMappingStoreOperationsFailWhenTheDatabaseCannotBeReached(t *testin
 	if _, err := store.KnownGroups(ctx, provider); err == nil {
 		t.Error("KnownGroups succeeded")
 	}
-	if _, err := store.GroupsOf(ctx, provider, member); err == nil {
-		t.Error("GroupsOf succeeded")
+	if _, err := store.MembershipOf(ctx, provider, member); err == nil {
+		t.Error("MembershipOf succeeded")
 	}
 
 	group := appidentity.SCIMGroupRecord{ID: id.New[identity.SCIMGroup](ids), Provider: provider}

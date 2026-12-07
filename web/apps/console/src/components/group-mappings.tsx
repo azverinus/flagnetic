@@ -278,13 +278,18 @@ function MappingRowFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label={<Trans>Directory group</Trans>}
-          hint={<Trans>Matched exactly as the provider claims it, case included</Trans>}
+          hint={
+            row.allMembers ? undefined : (
+              <Trans>Matched exactly as the provider claims it, case included</Trans>
+            )
+          }
           error={errors?.group}
           refusal={refusal}
           pointer={`${at}/group`}
         >
           <Input
-            value={row.group}
+            value={row.allMembers ? t`Every member the provider knows` : row.group}
+            disabled={row.allMembers}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => onChange({ group: event.target.value })}
@@ -293,6 +298,7 @@ function MappingRowFields({
         <Field label={<Trans>Maps to</Trans>} refusal={refusal} pointer={`${at}/instance_admin`}>
           <Select
             value={row.target}
+            disabled={row.allMembers}
             onValueChange={(target) => onChange({ target: target as MappingTarget })}
           >
             <SelectItem value="role">{t`A role in a project`}</SelectItem>

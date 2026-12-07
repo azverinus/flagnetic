@@ -97,7 +97,7 @@ func adminMapping(group string) management.GroupMapping {
 // mapGroups replaces the group mappings of provider.
 func (e env) mapGroups(t *testing.T, provider string, items ...management.GroupMapping) management.GroupMappingsRun {
 	t.Helper()
-	res, err := e.browser.ReplaceAuthProviderGroupMappingsWithResponse(t.Context(), provider, &management.ReplaceAuthProviderGroupMappingsParams{IfMatch: e.mappingsVersion(t, provider)}, management.GroupMappings{Items: items})
+	res, err := e.browser.ReplaceAuthProviderGroupMappingsWithResponse(t.Context(), provider, &management.ReplaceAuthProviderGroupMappingsParams{IfMatch: e.mappingsVersion(t, provider)}, management.GroupMappings{Items: append([]management.GroupMapping{}, items...)})
 	if err != nil || res.JSON200 == nil {
 		t.Fatalf("replacing the group mappings of %s: %v, %d: %s", provider, err, res.StatusCode(), res.Body)
 	}
@@ -490,6 +490,40 @@ func TestGroupMembershipDrivesTheProvidersGroupMappings(t *testing.T) {
 		t.Errorf("mapping sales granted %d, want 1", run.Granted)
 	}
 	e.wantRoles(t, "sales mapped", gamma, dana, management.GrantSourceSso, "viewer")
+}
+
+func TestAMemberOfAnySCIMGroupIsGrantedWhatEveryMemberIs(t *testing.T) {
+	e := start(t)
+	slug := e.provider(t)
+	token := e.token(t, slug)
+	alpha := e.project(t)
+	everybody := management.GroupMapping{AllMembers: ptr(true), Project: &alpha, Role: ptr("viewer")}
+	e.mapGroups(t, slug, everybody)
+	dana := e.user(t, token)
+	e.wantRoles(t, "in no group and never signed in", alpha, dana, management.GrantSourceSso)
+
+	path := "/Groups/" + e.mustCreateGroup(t, token, groupBody("sales", map[string]any{"members": memberRefs(dana)}))
+	e.wantRoles(t, "joining a group no mapping names", alpha, dana, management.GrantSourceSso, "viewer")
+
+	active := func(v bool) {
+		t.Helper()
+		e.patch(t, token, "/Users/"+dana, map[string]any{"op": "replace", "value": map[string]any{"active": v}})
+	}
+	active(false)
+	e.wantRoles(t, "deactivated", alpha, dana, management.GrantSourceSso)
+	active(true)
+	e.wantRoles(t, "reactivated", alpha, dana, management.GrantSourceSso, "viewer")
+
+	if run := e.mapGroups(t, slug); run.Revoked != 1 {
+		t.Errorf("removing the mapping revoked %d, want 1", run.Revoked)
+	}
+	if run := e.mapGroups(t, slug, everybody); run.Granted != 1 {
+		t.Errorf("adding the mapping granted %d, want 1", run.Granted)
+	}
+
+	// Without a group, a claim or an identity the provider knows them no more.
+	e.patch(t, token, path, map[string]any{"op": "remove", "path": `members[value eq "` + dana + `"]`})
+	e.wantRoles(t, "leaving the last group", alpha, dana, management.GrantSourceSso)
 }
 
 func TestAGroupNameIsUniquePerProviderAndATokenReachesOnlyItsProvidersGroups(t *testing.T) {

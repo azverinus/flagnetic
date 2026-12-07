@@ -16,9 +16,10 @@ import (
 )
 
 // MappingStore keeps the group mappings of auth providers and the groups the
-// members last claimed at them, and reads the groups a member is in at a
-// provider: those they last claimed and the provider's SCIM groups they are
-// members of.
+// members last claimed at them, and reads what a provider knows of a member:
+// the groups they last claimed and the provider's SCIM groups they are
+// members of, and whether it knows them at all, by either or by an identity
+// they hold at it.
 type MappingStore interface {
 	// GroupMappings returns the provider's mappings in order.
 	GroupMappings(ctx context.Context, provider identity.ProviderID) ([]identity.GroupMapping, error)
@@ -39,16 +40,16 @@ type MappingStore interface {
 	// HasGroupClaim reports whether the provider ever stored a groups claim
 	// for member, an empty one included.
 	HasGroupClaim(ctx context.Context, provider identity.ProviderID, member identity.MemberID) (bool, error)
-	// KnownGroups returns the groups of every member who claimed groups at the
-	// provider or is a member of one of its SCIM groups: the union of both.
+	// KnownGroups returns the groups of every member the provider knows, those
+	// in no group included: the union of their claim and their SCIM groups.
 	KnownGroups(ctx context.Context, provider identity.ProviderID) ([]GroupClaim, error)
-	// GroupsOf returns the groups member is in at provider: the union of what
-	// they last claimed there and the names of its SCIM groups they are
-	// members of.
-	GroupsOf(ctx context.Context, provider identity.ProviderID, member identity.MemberID) ([]string, error)
+	// MembershipOf returns what provider knows of member; their groups are the
+	// union of what they last claimed there and the names of its SCIM groups
+	// they are members of.
+	MembershipOf(ctx context.Context, provider identity.ProviderID, member identity.MemberID) (identity.Membership, error)
 }
 
-// GroupClaim is the groups a member is in at a provider.
+// GroupClaim is the groups a member the provider knows is in there.
 type GroupClaim struct {
 	Member identity.MemberID
 	Groups []string
@@ -109,13 +110,13 @@ type GroupMappingDeps struct {
 
 func (d GroupMappingDeps) now() time.Time { return d.Clock.Now().UTC().Truncate(time.Microsecond) }
 
-// replaceAccess gives member what the mappings give a person in groups at
-// provider p, and logs when the last active instance admin was kept. The
+// replaceAccess gives member what the mappings give a person with membership
+// at provider p, and logs when the last active instance admin was kept. The
 // changes are recorded for actor, the provider when it is the zero actor.
 func (d GroupMappingDeps) replaceAccess(ctx context.Context, p identity.Provider, member identity.MemberID,
-	mappings []identity.GroupMapping, groups []string, actor governance.Actor, requestID string,
+	mappings []identity.GroupMapping, membership identity.Membership, actor governance.Actor, requestID string,
 ) (AccessChange, error) {
-	entitled := identity.Entitle(mappings, groups)
+	entitled := identity.Entitle(mappings, membership)
 	change, err := d.Access.ReplaceAccess(ctx, AccessCommand{
 		Provider: p, Member: member, Grants: entitled.Grants, InstanceAdmin: entitled.InstanceAdmin, Actor: actor, RequestID: requestID,
 	})
@@ -192,9 +193,8 @@ type GroupMappingsRun struct {
 }
 
 // Handle replaces the provider's mappings and, in the same unit of work, runs
-// them again for every member who claimed groups at the provider or is in one
-// of its SCIM groups, so a mapping removed stops granting at once. An unknown provider is not found;
-// mappings that break a rule, or name a project no instance holds, are
+// them again for every member the provider knows, so a mapping removed stops
+// granting at once. An unknown provider is not found; mappings that break a rule, or name a project no instance holds, are
 // invalid_group_mappings. A replacement that names no version is
 // precondition.ErrRequired, and one based on a version the list has moved on
 // from is version_mismatch: the list is then not stored and nothing runs.
@@ -243,7 +243,7 @@ func (h *ReplaceGroupMappings) Handle(ctx context.Context, cmd ReplaceGroupMappi
 			return err
 		}
 		for _, c := range claims {
-			change, replaceErr := h.d.replaceAccess(ctx, p, c.Member, mappings, c.Groups, governance.Actor{}, cmd.Request.ID)
+			change, replaceErr := h.d.replaceAccess(ctx, p, c.Member, mappings, identity.Membership{Known: true, Groups: c.Groups}, governance.Actor{}, cmd.Request.ID)
 			if replaceErr != nil {
 				return replaceErr
 			}
@@ -287,7 +287,7 @@ func (h *ReplaceGroupMappings) resolve(ctx context.Context, items []identity.Gro
 	var unknown []apperrors.Violation
 	out := make([]identity.GroupMapping, len(items))
 	for i, m := range items {
-		out[i] = identity.GroupMapping{Group: m.Group, ProjectKey: m.Project, Role: m.Role, InstanceAdmin: m.InstanceAdmin}
+		out[i] = identity.GroupMapping{Group: m.Group, AllMembers: m.AllMembers, ProjectKey: m.Project, Role: m.Role, InstanceAdmin: m.InstanceAdmin}
 		if m.Project == "" {
 			continue
 		}
@@ -327,11 +327,14 @@ func (h *ReplaceGroupMappings) record(ctx context.Context, p identity.Provider, 
 func mappingValues(mappings []identity.GroupMapping) []map[string]any {
 	out := make([]map[string]any, len(mappings))
 	for i, m := range mappings {
-		if m.InstanceAdmin {
+		switch {
+		case m.AllMembers:
+			out[i] = map[string]any{"all_members": true, "project": m.ProjectKey, "role": m.Role}
+		case m.InstanceAdmin:
 			out[i] = map[string]any{"group": m.Group, "instance_admin": true}
-			continue
+		default:
+			out[i] = map[string]any{"group": m.Group, "project": m.ProjectKey, "role": m.Role}
 		}
-		out[i] = map[string]any{"group": m.Group, "project": m.ProjectKey, "role": m.Role}
 	}
 	return out
 }
@@ -343,7 +346,7 @@ func sameMappings(a, b []identity.GroupMapping) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].Group != b[i].Group || a[i].Project != b[i].Project || a[i].Role != b[i].Role || a[i].InstanceAdmin != b[i].InstanceAdmin {
+		if a[i].Group != b[i].Group || a[i].AllMembers != b[i].AllMembers || a[i].Project != b[i].Project || a[i].Role != b[i].Role || a[i].InstanceAdmin != b[i].InstanceAdmin {
 			return false
 		}
 	}

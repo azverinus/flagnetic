@@ -19,6 +19,7 @@ func TestWellFormedGroupMappingsAreKeptInOrder(t *testing.T) {
 		{Group: "eng", Project: "alpha", Role: "developer"},
 		{Group: "it-admins", InstanceAdmin: true},
 		{Group: "eng", Project: "beta", Role: "viewer"},
+		{AllMembers: true, Project: "beta", Role: "viewer"},
 	}
 	got, err := identity.CheckGroupMappings(in, knownRole)
 	if err != nil {
@@ -50,6 +51,10 @@ func TestAMalformedGroupMappingIsNamedByItsPosition(t *testing.T) {
 		"admin beside a project":       {identity.GroupMappingInput{Group: "eng", Project: "alpha", Role: "viewer", InstanceAdmin: true}, "/items/0/instance_admin", "exclusive"},
 		"admin beside a role":          {identity.GroupMappingInput{Group: "eng", Role: "viewer", InstanceAdmin: true}, "/items/0/instance_admin", "exclusive"},
 		"admin beside a project alone": {identity.GroupMappingInput{Group: "eng", Project: "alpha", InstanceAdmin: true}, "/items/0/instance_admin", "exclusive"},
+		"all members made admin":       {identity.GroupMappingInput{AllMembers: true, InstanceAdmin: true}, "/items/0/instance_admin", "exclusive"},
+		"all members beside a group":   {identity.GroupMappingInput{AllMembers: true, Group: "eng", Project: "alpha", Role: "viewer"}, "/items/0/all_members", "exclusive"},
+		"all members granted nothing":  {identity.GroupMappingInput{AllMembers: true}, "/items/0/role", "required"},
+		"all members without a role":   {identity.GroupMappingInput{AllMembers: true, Project: "alpha"}, "/items/0/role", "required"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := identity.CheckGroupMappings([]identity.GroupMappingInput{tc.in}, knownRole)
@@ -79,6 +84,11 @@ var ids = id.NewSource(clock.System{})
 
 func projectID() workspace.ProjectID { return id.New[workspace.Project](ids) }
 
+// in is the membership of a person the provider knows, in groups.
+func in(groups ...string) identity.Membership {
+	return identity.Membership{Known: true, Groups: groups}
+}
+
 func TestGroupsMapToTheUnionOfTheirGrantsAndInstanceAdmin(t *testing.T) {
 	alpha, beta := projectID(), projectID()
 	mappings := []identity.GroupMapping{
@@ -89,13 +99,13 @@ func TestGroupsMapToTheUnionOfTheirGrantsAndInstanceAdmin(t *testing.T) {
 		{Group: "it-admins", InstanceAdmin: true},
 	}
 
-	got := identity.Entitle(mappings, []string{"eng", "leads", "sales"})
+	got := identity.Entitle(mappings, in("eng", "leads", "sales"))
 	want := []identity.ProjectRole{{Project: alpha, Role: "developer"}, {Project: alpha, Role: "owner"}, {Project: beta, Role: "viewer"}}
 	if !slices.Equal(got.Grants, want) || got.InstanceAdmin {
 		t.Errorf("entitled = %+v, want %v and no instance admin", got, want)
 	}
 
-	got = identity.Entitle(mappings, []string{"it-admins"})
+	got = identity.Entitle(mappings, in("it-admins"))
 	if len(got.Grants) != 0 || !got.InstanceAdmin {
 		t.Errorf("entitled = %+v, want instance admin alone", got)
 	}
@@ -104,9 +114,34 @@ func TestGroupsMapToTheUnionOfTheirGrantsAndInstanceAdmin(t *testing.T) {
 func TestGroupsMatchExactlyAndNoGroupsGrantNothing(t *testing.T) {
 	mappings := []identity.GroupMapping{{Group: "Eng", Project: projectID(), Role: "viewer"}}
 	for _, groups := range [][]string{nil, {}, {"eng"}, {"Eng "}, {"ENG"}} {
-		if got := identity.Entitle(mappings, groups); len(got.Grants) != 0 || got.InstanceAdmin {
+		if got := identity.Entitle(mappings, in(groups...)); len(got.Grants) != 0 || got.InstanceAdmin {
 			t.Errorf("groups %q entitle %+v", groups, got)
 		}
+	}
+}
+
+func TestAnAllMembersMappingMatchesEverybodyTheProviderKnowsWhateverTheirGroups(t *testing.T) {
+	alpha, beta := projectID(), projectID()
+	mappings := []identity.GroupMapping{
+		{Group: "eng", Project: alpha, Role: "developer"},
+		{AllMembers: true, Project: alpha, Role: "viewer"},
+		{AllMembers: true, Project: beta, Role: "viewer"},
+	}
+	everybody := []identity.ProjectRole{{Project: alpha, Role: "viewer"}, {Project: beta, Role: "viewer"}}
+	for name, tc := range map[string]struct {
+		person identity.Membership
+		want   []identity.ProjectRole
+	}{
+		"in no group":             {in(), everybody},
+		"in an unmapped group":    {in("sales"), everybody},
+		"in a mapped group":       {in("eng"), append([]identity.ProjectRole{{Project: alpha, Role: "developer"}}, everybody...)},
+		"unknown to the provider": {identity.Membership{}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := identity.Entitle(mappings, tc.person); !slices.Equal(got.Grants, tc.want) || got.InstanceAdmin {
+				t.Errorf("entitled = %+v, want %v and no instance admin", got, tc.want)
+			}
+		})
 	}
 }
 

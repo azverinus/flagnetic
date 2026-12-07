@@ -158,11 +158,13 @@ export const zAuthProvider = z.object({
 
 /**
  * What members of a directory group are granted: a role in a project, or
- * instance admin.
+ * instance admin. Or what every member the provider knows is granted: a
+ * role in a project.
  *
  */
 export const zGroupMapping = z.object({
-  group: z.string(),
+  group: z.string().optional(),
+  all_members: z.boolean().optional(),
   project: z.string().optional(),
   role: z.string().optional(),
   instance_admin: z.boolean().optional(),

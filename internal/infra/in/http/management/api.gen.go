@@ -3542,10 +3542,15 @@ type GrantList struct {
 }
 
 // GroupMapping What members of a directory group are granted: a role in a project, or
-// instance admin.
+// instance admin. Or what every member the provider knows is granted: a
+// role in a project.
 type GroupMapping struct {
-	// Group The directory group, matched exactly as the provider claims it. Not blank.
-	Group string `json:"group"`
+	// AllMembers Matches every member the provider knows, in place of a `group`: who claimed groups at it on a sign-in, even none,
+	// is in one of its SCIM groups or holds an identity at it. Sent with `project` and `role`, and only as `true`.
+	AllMembers *bool `json:"all_members,omitempty"`
+
+	// Group The directory group, matched exactly as the provider claims it. Not blank; absent with `all_members`, and required without.
+	Group string `json:"group,omitempty"`
 
 	// InstanceAdmin Makes the members of the group instance admins. Sent alone, and only as `true`.
 	InstanceAdmin *bool `json:"instance_admin,omitempty"`
@@ -9447,7 +9452,8 @@ type ClientInterface interface {
 	// GetAuthProviderGroupMappings An auth provider's group mappings
 	//
 	// What the provider's directory groups grant, in order: a role in a
-	// project, or instance admin. The `ETag` is the version of the list, which
+	// project, or instance admin; and what every member it knows is granted, a
+	// role in a project. The `ETag` is the version of the list, which
 	// a replacement names in `If-Match`.
 	//
 	// Corresponds with GET /instance/auth-providers/{provider}/group-mappings (the `GetAuthProviderGroupMappings` operationId).
@@ -9456,15 +9462,17 @@ type ClientInterface interface {
 	// ReplaceAuthProviderGroupMappingsWithBody Replace an auth provider's group mappings
 	//
 	// Replaces the whole list, then runs it at once for every member the
-	// provider knows, those who claimed groups at it on a sign-in: each is
-	// granted what their groups now map to and loses what the provider
-	// granted and no longer maps. A grant of a mapping is `source` `sso` and
+	// provider knows, those who claimed groups at it on a sign-in, are in one
+	// of its SCIM groups or hold an identity at it: each is granted what their
+	// groups, and the mappings of every member, now map to and loses what the
+	// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 	// names the provider; grants of other sources, and an instance admin made
 	// by hand or by another provider, are left alone. The last active
 	// instance admin is never demoted by a mapping, and is counted in
 	// `kept_instance_admin` instead. A mapping has a non-blank `group` and
 	// either a `project` (key) with a built-in `role`, or `instance_admin`
-	// alone; a mapping that breaks that, or names a project that does not
+	// alone; a mapping with `all_members` has no `group`, and a `project` with
+	// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 	// exist, is 422 `invalid_group_mappings` naming each field and nothing
 	// changes. Audited `group_mappings.updated`, and each grant and promotion
 	// under the provider as the `sso` actor; a replacement that changes
@@ -9483,15 +9491,17 @@ type ClientInterface interface {
 	// ReplaceAuthProviderGroupMappings Replace an auth provider's group mappings
 	//
 	// Replaces the whole list, then runs it at once for every member the
-	// provider knows, those who claimed groups at it on a sign-in: each is
-	// granted what their groups now map to and loses what the provider
-	// granted and no longer maps. A grant of a mapping is `source` `sso` and
+	// provider knows, those who claimed groups at it on a sign-in, are in one
+	// of its SCIM groups or hold an identity at it: each is granted what their
+	// groups, and the mappings of every member, now map to and loses what the
+	// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 	// names the provider; grants of other sources, and an instance admin made
 	// by hand or by another provider, are left alone. The last active
 	// instance admin is never demoted by a mapping, and is counted in
 	// `kept_instance_admin` instead. A mapping has a non-blank `group` and
 	// either a `project` (key) with a built-in `role`, or `instance_admin`
-	// alone; a mapping that breaks that, or names a project that does not
+	// alone; a mapping with `all_members` has no `group`, and a `project` with
+	// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 	// exist, is 422 `invalid_group_mappings` naming each field and nothing
 	// changes. Audited `group_mappings.updated`, and each grant and promotion
 	// under the provider as the `sso` actor; a replacement that changes
@@ -9814,7 +9824,8 @@ type ClientInterface interface {
 	// none, is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. Only a session
 	// may do this.
@@ -10344,7 +10355,8 @@ type ClientInterface interface {
 	// that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. The instance admin is
 	// its actor.
@@ -14862,7 +14874,8 @@ func (c *Client) EnableAuthProvider(ctx context.Context, provider AuthProviderSl
 // GetAuthProviderGroupMappings An auth provider's group mappings
 //
 // What the provider's directory groups grant, in order: a role in a
-// project, or instance admin. The `ETag` is the version of the list, which
+// project, or instance admin; and what every member it knows is granted, a
+// role in a project. The `ETag` is the version of the list, which
 // a replacement names in `If-Match`.
 //
 // Corresponds with GET /instance/auth-providers/{provider}/group-mappings (the `GetAuthProviderGroupMappings` operationId).
@@ -14881,15 +14894,17 @@ func (c *Client) GetAuthProviderGroupMappings(ctx context.Context, provider Auth
 // ReplaceAuthProviderGroupMappingsWithBody Replace an auth provider's group mappings
 //
 // Replaces the whole list, then runs it at once for every member the
-// provider knows, those who claimed groups at it on a sign-in: each is
-// granted what their groups now map to and loses what the provider
-// granted and no longer maps. A grant of a mapping is `source` `sso` and
+// provider knows, those who claimed groups at it on a sign-in, are in one
+// of its SCIM groups or hold an identity at it: each is granted what their
+// groups, and the mappings of every member, now map to and loses what the
+// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 // names the provider; grants of other sources, and an instance admin made
 // by hand or by another provider, are left alone. The last active
 // instance admin is never demoted by a mapping, and is counted in
 // `kept_instance_admin` instead. A mapping has a non-blank `group` and
 // either a `project` (key) with a built-in `role`, or `instance_admin`
-// alone; a mapping that breaks that, or names a project that does not
+// alone; a mapping with `all_members` has no `group`, and a `project` with
+// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 // exist, is 422 `invalid_group_mappings` naming each field and nothing
 // changes. Audited `group_mappings.updated`, and each grant and promotion
 // under the provider as the `sso` actor; a replacement that changes
@@ -14918,15 +14933,17 @@ func (c *Client) ReplaceAuthProviderGroupMappingsWithBody(ctx context.Context, p
 // ReplaceAuthProviderGroupMappings Replace an auth provider's group mappings
 //
 // Replaces the whole list, then runs it at once for every member the
-// provider knows, those who claimed groups at it on a sign-in: each is
-// granted what their groups now map to and loses what the provider
-// granted and no longer maps. A grant of a mapping is `source` `sso` and
+// provider knows, those who claimed groups at it on a sign-in, are in one
+// of its SCIM groups or hold an identity at it: each is granted what their
+// groups, and the mappings of every member, now map to and loses what the
+// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 // names the provider; grants of other sources, and an instance admin made
 // by hand or by another provider, are left alone. The last active
 // instance admin is never demoted by a mapping, and is counted in
 // `kept_instance_admin` instead. A mapping has a non-blank `group` and
 // either a `project` (key) with a built-in `role`, or `instance_admin`
-// alone; a mapping that breaks that, or names a project that does not
+// alone; a mapping with `all_members` has no `group`, and a `project` with
+// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 // exist, is 422 `invalid_group_mappings` naming each field and nothing
 // changes. Audited `group_mappings.updated`, and each grant and promotion
 // under the provider as the `sso` actor; a replacement that changes
@@ -15459,7 +15476,8 @@ func (c *Client) ListMyIdentities(ctx context.Context, reqEditors ...RequestEdit
 // none, is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. Only a session
 // may do this.
@@ -16299,7 +16317,8 @@ func (c *Client) ListMemberIdentities(ctx context.Context, member MemberID, reqE
 // that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. The instance admin is
 // its actor.
@@ -34318,7 +34337,8 @@ type ClientWithResponsesInterface interface {
 	// GetAuthProviderGroupMappingsWithResponse An auth provider's group mappings
 	//
 	// What the provider's directory groups grant, in order: a role in a
-	// project, or instance admin. The `ETag` is the version of the list, which
+	// project, or instance admin; and what every member it knows is granted, a
+	// role in a project. The `ETag` is the version of the list, which
 	// a replacement names in `If-Match`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34329,15 +34349,17 @@ type ClientWithResponsesInterface interface {
 	// ReplaceAuthProviderGroupMappingsWithBodyWithResponse Replace an auth provider's group mappings
 	//
 	// Replaces the whole list, then runs it at once for every member the
-	// provider knows, those who claimed groups at it on a sign-in: each is
-	// granted what their groups now map to and loses what the provider
-	// granted and no longer maps. A grant of a mapping is `source` `sso` and
+	// provider knows, those who claimed groups at it on a sign-in, are in one
+	// of its SCIM groups or hold an identity at it: each is granted what their
+	// groups, and the mappings of every member, now map to and loses what the
+	// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 	// names the provider; grants of other sources, and an instance admin made
 	// by hand or by another provider, are left alone. The last active
 	// instance admin is never demoted by a mapping, and is counted in
 	// `kept_instance_admin` instead. A mapping has a non-blank `group` and
 	// either a `project` (key) with a built-in `role`, or `instance_admin`
-	// alone; a mapping that breaks that, or names a project that does not
+	// alone; a mapping with `all_members` has no `group`, and a `project` with
+	// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 	// exist, is 422 `invalid_group_mappings` naming each field and nothing
 	// changes. Audited `group_mappings.updated`, and each grant and promotion
 	// under the provider as the `sso` actor; a replacement that changes
@@ -34356,15 +34378,17 @@ type ClientWithResponsesInterface interface {
 	// ReplaceAuthProviderGroupMappingsWithResponse Replace an auth provider's group mappings
 	//
 	// Replaces the whole list, then runs it at once for every member the
-	// provider knows, those who claimed groups at it on a sign-in: each is
-	// granted what their groups now map to and loses what the provider
-	// granted and no longer maps. A grant of a mapping is `source` `sso` and
+	// provider knows, those who claimed groups at it on a sign-in, are in one
+	// of its SCIM groups or hold an identity at it: each is granted what their
+	// groups, and the mappings of every member, now map to and loses what the
+	// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 	// names the provider; grants of other sources, and an instance admin made
 	// by hand or by another provider, are left alone. The last active
 	// instance admin is never demoted by a mapping, and is counted in
 	// `kept_instance_admin` instead. A mapping has a non-blank `group` and
 	// either a `project` (key) with a built-in `role`, or `instance_admin`
-	// alone; a mapping that breaks that, or names a project that does not
+	// alone; a mapping with `all_members` has no `group`, and a `project` with
+	// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 	// exist, is 422 `invalid_group_mappings` naming each field and nothing
 	// changes. Audited `group_mappings.updated`, and each grant and promotion
 	// under the provider as the `sso` actor; a replacement that changes
@@ -34711,7 +34735,8 @@ type ClientWithResponsesInterface interface {
 	// none, is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. Only a session
 	// may do this.
@@ -35271,7 +35296,8 @@ type ClientWithResponsesInterface interface {
 	// that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 	// what the provider brought them goes too, in the same transaction: the
 	// groups they claimed there, the grants and instance admin its group
-	// mappings gave for them (what its SCIM groups give stays), and the
+	// mappings gave for them or to every member (what its SCIM groups give
+	// stays, and what every member gets while they are in one), and the
 	// sessions opened through it. `identity.unlinked` records what was taken
 	// back in `after`. The instance admin is
 	// its actor.
@@ -58602,7 +58628,8 @@ func (c *ClientWithResponses) EnableAuthProviderWithResponse(ctx context.Context
 // GetAuthProviderGroupMappingsWithResponse An auth provider's group mappings
 //
 // What the provider's directory groups grant, in order: a role in a
-// project, or instance admin. The `ETag` is the version of the list, which
+// project, or instance admin; and what every member it knows is granted, a
+// role in a project. The `ETag` is the version of the list, which
 // a replacement names in `If-Match`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58619,15 +58646,17 @@ func (c *ClientWithResponses) GetAuthProviderGroupMappingsWithResponse(ctx conte
 // ReplaceAuthProviderGroupMappingsWithBodyWithResponse Replace an auth provider's group mappings
 //
 // Replaces the whole list, then runs it at once for every member the
-// provider knows, those who claimed groups at it on a sign-in: each is
-// granted what their groups now map to and loses what the provider
-// granted and no longer maps. A grant of a mapping is `source` `sso` and
+// provider knows, those who claimed groups at it on a sign-in, are in one
+// of its SCIM groups or hold an identity at it: each is granted what their
+// groups, and the mappings of every member, now map to and loses what the
+// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 // names the provider; grants of other sources, and an instance admin made
 // by hand or by another provider, are left alone. The last active
 // instance admin is never demoted by a mapping, and is counted in
 // `kept_instance_admin` instead. A mapping has a non-blank `group` and
 // either a `project` (key) with a built-in `role`, or `instance_admin`
-// alone; a mapping that breaks that, or names a project that does not
+// alone; a mapping with `all_members` has no `group`, and a `project` with
+// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 // exist, is 422 `invalid_group_mappings` naming each field and nothing
 // changes. Audited `group_mappings.updated`, and each grant and promotion
 // under the provider as the `sso` actor; a replacement that changes
@@ -58652,15 +58681,17 @@ func (c *ClientWithResponses) ReplaceAuthProviderGroupMappingsWithBodyWithRespon
 // ReplaceAuthProviderGroupMappingsWithResponse Replace an auth provider's group mappings
 //
 // Replaces the whole list, then runs it at once for every member the
-// provider knows, those who claimed groups at it on a sign-in: each is
-// granted what their groups now map to and loses what the provider
-// granted and no longer maps. A grant of a mapping is `source` `sso` and
+// provider knows, those who claimed groups at it on a sign-in, are in one
+// of its SCIM groups or hold an identity at it: each is granted what their
+// groups, and the mappings of every member, now map to and loses what the
+// provider granted and no longer maps. A grant of a mapping is `source` `sso` and
 // names the provider; grants of other sources, and an instance admin made
 // by hand or by another provider, are left alone. The last active
 // instance admin is never demoted by a mapping, and is counted in
 // `kept_instance_admin` instead. A mapping has a non-blank `group` and
 // either a `project` (key) with a built-in `role`, or `instance_admin`
-// alone; a mapping that breaks that, or names a project that does not
+// alone; a mapping with `all_members` has no `group`, and a `project` with
+// a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
 // exist, is 422 `invalid_group_mappings` naming each field and nothing
 // changes. Audited `group_mappings.updated`, and each grant and promotion
 // under the provider as the `sso` actor; a replacement that changes
@@ -59133,7 +59164,8 @@ func (c *ClientWithResponses) ListMyIdentitiesWithResponse(ctx context.Context, 
 // none, is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. Only a session
 // may do this.
@@ -59879,7 +59911,8 @@ func (c *ClientWithResponses) ListMemberIdentitiesWithResponse(ctx context.Conte
 // that does not belong to the member is not found. When the last identity of the member at an auth provider goes,
 // what the provider brought them goes too, in the same transaction: the
 // groups they claimed there, the grants and instance admin its group
-// mappings gave for them (what its SCIM groups give stays), and the
+// mappings gave for them or to every member (what its SCIM groups give
+// stays, and what every member gets while they are in one), and the
 // sessions opened through it. `identity.unlinked` records what was taken
 // back in `after`. The instance admin is
 // its actor.

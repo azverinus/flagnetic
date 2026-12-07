@@ -313,8 +313,8 @@ func (t takenBack) values() map[string]any {
 
 // takeBack takes back what the provider of the identity brought member when
 // no other identity of theirs remains there: the groups they claimed, the
-// access the provider's mappings gave them for those groups (what the
-// provider's SCIM groups give stays), and the sessions opened through it. It
+// access the provider's mappings gave them for those groups and for being
+// known to it (what the provider's SCIM groups give stays), and the sessions opened through it. It
 // does nothing while another identity of the member is at the provider, whose
 // identities the member held before the unlink.
 func (h *UnlinkIdentity) takeBack(ctx context.Context, member identity.MemberID, held []LinkedIdentity, unlinked *LinkedIdentity, requestID string) (takenBack, error) {
@@ -333,11 +333,11 @@ func (h *UnlinkIdentity) takeBack(ctx context.Context, member identity.MemberID,
 	if err != nil {
 		return taken, err
 	}
-	groups, err := h.d.Mappings.GroupsOf(ctx, p.ID, member)
+	membership, err := h.d.Mappings.MembershipOf(ctx, p.ID, member)
 	if err != nil {
 		return taken, err
 	}
-	change, err := GroupMappingDeps{Access: h.d.Access, Logger: h.d.Logger}.replaceAccess(ctx, p, member, mappings, groups, governance.Actor{}, requestID)
+	change, err := GroupMappingDeps{Access: h.d.Access, Logger: h.d.Logger}.replaceAccess(ctx, p, member, mappings, membership, governance.Actor{}, requestID)
 	if err != nil {
 		return taken, err
 	}

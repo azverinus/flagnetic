@@ -59,6 +59,8 @@ export type MappingRow = {
   /** Identifies the row while it moves, as the position of a list is not stable. */
   id: string;
   group: string;
+  /** Matches every member the provider knows, in place of a group; kept as the server sent it. */
+  allMembers: boolean;
   target: MappingTarget;
   project: string;
   role: string;
@@ -69,14 +71,22 @@ let rowCount = 0;
 /** A new row: no group, and a role in a project not chosen yet. */
 export function newRow(): MappingRow {
   rowCount += 1;
-  return { id: `mapping-${rowCount}`, group: "", target: "role", project: "", role: "" };
+  return {
+    id: `mapping-${rowCount}`,
+    group: "",
+    allMembers: false,
+    target: "role",
+    project: "",
+    role: "",
+  };
 }
 
 /** The rows of the mappings a provider holds, in their order. */
 export function mappingRows(items: readonly GroupMapping[]): MappingRow[] {
   return items.map((item) => ({
     ...newRow(),
-    group: item.group,
+    group: item.group ?? "",
+    allMembers: item.all_members === true,
     target: item.instance_admin === true ? "instance_admin" : "role",
     project: item.project ?? "",
     role: item.role ?? "",
@@ -84,6 +94,7 @@ export function mappingRows(items: readonly GroupMapping[]): MappingRow[] {
 }
 
 function mappingOf(row: MappingRow): GroupMapping {
+  if (row.allMembers) return { all_members: true, project: row.project, role: row.role };
   const group = row.group.trim();
   return row.target === "instance_admin"
     ? { group, instance_admin: true }
@@ -103,6 +114,7 @@ export function sameMappings(rows: readonly MappingRow[], saved: readonly GroupM
     sent.every(
       (item, at) =>
         item.group === saved[at]?.group &&
+        item.all_members === saved[at]?.all_members &&
         item.project === saved[at]?.project &&
         item.role === saved[at]?.role &&
         item.instance_admin === saved[at]?.instance_admin,
@@ -126,7 +138,8 @@ export type RowErrors = Partial<Record<"group" | "project" | "role", string>>;
 export function checkRows(i18n: I18n, rows: readonly MappingRow[]): (RowErrors | undefined)[] {
   return rows.map((row) => {
     const errors: RowErrors = {};
-    if (row.group.trim() === "") errors.group = i18n._(msg`Enter the directory group.`);
+    if (!row.allMembers && row.group.trim() === "")
+      errors.group = i18n._(msg`Enter the directory group.`);
     if (row.target === "role") {
       if (row.project === "") errors.project = i18n._(msg`Choose a project.`);
       if (row.role === "") errors.role = i18n._(msg`Choose a role.`);

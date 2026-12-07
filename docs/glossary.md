@@ -126,11 +126,11 @@ An email domain an instance admin sends to one auth provider: neither a password
 _Avoid_: SSO-only domain, domain lock, forced SSO
 
 **Group mapping**:
-An auth provider's rule that a group in the identity provider's directory makes a grant of a role in one project, or instance admin. Every sign-in through the provider, and every change to a SCIM group, grants what the member's groups map to and takes away what they no longer do; the member's groups are those their last sign-in through the provider claimed together with their SCIM groups from that provider. Replacing a provider's group mappings does the same at once for every member the provider knows. A grant made by hand or by another provider is never touched, and the mapping's grant sits beside it.
+An auth provider's rule that a group in the identity provider's directory makes a grant of a role in one project, or instance admin. A mapping may match every member of the provider instead of a group; it then grants a role in one project and never instance admin. Every sign-in through the provider, and every change to a SCIM group, grants what the member's groups map to and takes away what they no longer do; the member's groups are those their last sign-in through the provider claimed together with their SCIM groups from that provider. Replacing a provider's group mappings does the same at once for every member the provider knows. A grant made by hand or by another provider is never touched, and the mapping's grant sits beside it.
 _Avoid_: group sync, role mapping, SSO rule
 
 **SCIM group**:
-A group an identity provider pushes through `/scim/v2/Groups`, with the members SCIM provisions. It belongs to the auth provider its SCIM token is bound to, and its name is matched against that provider's group mappings alone, so joining, leaving, renaming or deleting it changes the roles its members hold without waiting for their next sign-in. A SCIM group no mapping names is kept and grants nothing.
+A group an identity provider pushes through `/scim/v2/Groups`, with the members SCIM provisions. It belongs to the auth provider its SCIM token is bound to, and its name is matched against that provider's group mappings alone, so joining, leaving, renaming or deleting it changes the roles its members hold without waiting for their next sign-in. A SCIM group no mapping names is kept and grants nothing by its name, but its members are among those a mapping of every member matches.
 _Avoid_: team, directory group, role group
 
 **Provisioned member**:
