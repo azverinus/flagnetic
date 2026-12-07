@@ -515,7 +515,7 @@ func lockEveryoneOut(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	s := access.DefaultAuthSettings
-	s.LocalLoginEnabled, s.PasskeySignInEnabled = false, false
+	s.LocalLoginEnabled, s.PasskeySignInEnabled, s.PasskeyRequired = false, false, access.PasskeyRequiredEveryone
 	s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "broken"}}
 	if err = pgaccess.NewStore(pool).SaveAuthSettings(t.Context(), s); err != nil {
 		t.Fatal(err)
@@ -562,7 +562,7 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 	if r.code != 0 || r.stdout != "" {
 		t.Fatalf("unlock: exit code = %d, stdout = %q; stderr:\n%s", r.code, r.stdout, r.stderr)
 	}
-	for _, want := range []string{"local login enabled", "passkey sign-in enabled", "1 SSO-enforced domain(s) lifted", "1 lockout(s) cleared"} {
+	for _, want := range []string{"local login enabled", "passkey sign-in enabled", "passkeys no longer required", "1 SSO-enforced domain(s) lifted", "1 lockout(s) cleared"} {
 		if !strings.Contains(r.stderr, want) {
 			t.Errorf("stderr does not say %q:\n%s", want, r.stderr)
 		}
@@ -583,7 +583,7 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 	}
 
 	again := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "unlock")
-	if again.code != 0 || !strings.Contains(again.stderr, "local login was enabled already; passkey sign-in was enabled already; 0 SSO-enforced domain(s) lifted; 0 lockout(s) cleared") {
+	if again.code != 0 || !strings.Contains(again.stderr, "local login was enabled already; passkey sign-in was enabled already; passkeys were not required; 0 SSO-enforced domain(s) lifted; 0 lockout(s) cleared") {
 		t.Errorf("a second unlock: exit code = %d; stderr:\n%s", again.code, again.stderr)
 	}
 	if bad := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "unlock", "--force"); bad.code != 2 {
@@ -614,10 +614,79 @@ func assertUnlockEntry(t *testing.T, b *testkit.Browser) {
 	if before["passkey_sign_in_enabled"] != false || after["passkey_sign_in_enabled"] != true {
 		t.Errorf("entry before %v, after %v; want passkey sign-in off then on", before, after)
 	}
+	if before["passkey_required"] != "everyone" || after["passkey_required"] != "off" {
+		t.Errorf("entry before %v, after %v; want a passkey required of everyone, then of nobody", before, after)
+	}
 	if domains, _ := before["sso_enforced_domains"].([]any); len(domains) != 1 {
 		t.Errorf("enforced domains before = %v, want one", before["sso_enforced_domains"])
 	}
 	if domains, _ := after["sso_enforced_domains"].([]any); len(domains) != 0 {
 		t.Errorf("enforced domains after = %v, want none", after["sso_enforced_domains"])
+	}
+}
+
+// addPasskeys registers a passkey of m for each name, on an instance served
+// from pool at a public address.
+func addPasskeys(t *testing.T, pool *pgxpool.Pool, m testkit.Member, names ...string) {
+	t.Helper()
+	const origin = "http://localhost:8080"
+	b := signIn(t, testkit.StartServer(t, testkit.WithPool(pool), testkit.WithBaseURL(origin)).URL, m.Email, m.Password)
+	for _, name := range names {
+		begun, err := b.BeginMyPasskeyRegistrationWithResponse(t.Context())
+		if err != nil || begun.JSON200 == nil {
+			t.Fatalf("POST /me/passkeys/options: %v", err)
+		}
+		created := testkit.NewSyncedAuthenticator(origin).Create(t, *begun.JSON200)
+		res, err := b.RegisterMyPasskeyWithResponse(t.Context(), management.PasskeyCreate{Credential: created, Name: &name})
+		if err != nil || res.JSON201 == nil {
+			t.Fatalf("POST /me/passkeys: %v", err)
+		}
+	}
+}
+
+func TestAdminResetPasskeysLetsAMemberInWithTheirPasswordAgain(t *testing.T) {
+	url := testkit.EmptyDatabase(t)
+	if r := migrate(url); r.code != 0 {
+		t.Fatalf("migrate: %s", r.stderr)
+	}
+	pool, err := pgxpool.New(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	admin := testkit.NewMember(t, pool, testkit.AsInstanceAdmin(), testkit.WithEmail("first@example.com"))
+	other := testkit.NewMember(t, pool, testkit.WithEmail("other@example.com"))
+	addPasskeys(t, pool, admin, "Laptop", "Phone")
+	addPasskeys(t, pool, other, "Tablet")
+	// Served without a base URL, the instance can verify no passkey.
+	srv := serve(t, map[string]string{"DATABASE_URL": url})
+	if got := signInStatus(t, srv.baseURL, admin.Email, admin.Password); got != http.StatusUnauthorized {
+		t.Fatalf("the password of a member who holds passkeys = %d, want 401", got)
+	}
+
+	for _, want := range []string{"2 passkey(s)", "0 passkey(s)"} {
+		r := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "reset-passkeys", "First@Example.com")
+		if r.code != 0 || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Fatalf("reset-passkeys: exit code = %d, stdout = %q, want 0 and %q; stderr:\n%s", r.code, r.stdout, want, r.stderr)
+		}
+	}
+	b := signIn(t, srv.baseURL, admin.Email, admin.Password)
+	audit := cliAudit(t, b)
+	slices.Sort(audit)
+	want := []string{"flagnetic admin reset-passkeys passkey.removed Laptop", "flagnetic admin reset-passkeys passkey.removed Phone"}
+	if !slices.Equal(audit, want) {
+		t.Errorf("command line audit = %q, want %q", audit, want)
+	}
+	if got := signInStatus(t, srv.baseURL, other.Email, other.Password); got != http.StatusUnauthorized {
+		t.Errorf("the password of another member who holds one = %d, want 401 still", got)
+	}
+
+	if r := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "reset-passkeys", "nobody@example.com"); r.code != 1 || !strings.Contains(r.stderr, "no member") {
+		t.Errorf("an unknown email: exit code = %d, stderr:\n%s\nwant 1 and no member", r.code, r.stderr)
+	}
+	for _, args := range [][]string{nil, {""}, {"a@example.com", "b@example.com"}, {"--email", "a@example.com"}} {
+		if r := run(map[string]string{"DATABASE_URL": url}, nil, append([]string{"admin", "reset-passkeys"}, args...)...); r.code != 2 {
+			t.Errorf("reset-passkeys %q: exit code = %d, want 2", args, r.code)
+		}
 	}
 }
