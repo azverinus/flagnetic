@@ -54,7 +54,9 @@ const (
 
 // PendingSignIn is a sign-in whose password was right and whose passkey is
 // still owed. It is bound by a cookie to the browser the password was given
-// in, is used once, and allows nothing but finishing it.
+// in, is used once, and allows nothing but finishing it. Setting or removing
+// the member's password deletes it, so one begun with an old password is never
+// finished.
 type PendingSignIn struct {
 	ID      PendingSignInID
 	Member  MemberID
@@ -62,10 +64,6 @@ type PendingSignIn struct {
 	Source  PendingSource
 	// CookieHash binds it to the browser.
 	CookieHash PendingCookieHash
-	// PasswordDigest is the SHA-256 of the stored hash of the password given.
-	// A password changed or removed since has another, or none, so a sign-in
-	// begun with the old one is not finished.
-	PasswordDigest [sha256.Size]byte
 	// Failures counts the wrong answers given.
 	Failures  int
 	CreatedAt time.Time
@@ -77,9 +75,7 @@ type NewPendingSignInInput struct {
 	Member  MemberID
 	Purpose PendingPurpose
 	Source  PendingSource
-	// PasswordHash is the stored hash of the password that proved right.
-	PasswordHash string
-	Now          time.Time
+	Now     time.Time
 }
 
 // NewPendingSignIn begins a pending sign-in and returns it with the value of
@@ -94,7 +90,7 @@ func NewPendingSignIn(pendingID PendingSignInID, in NewPendingSignInInput, rando
 	}
 	return PendingSignIn{
 		ID: pendingID, Member: in.Member, Purpose: in.Purpose, Source: in.Source, CookieHash: sha256.Sum256(raw),
-		PasswordDigest: sha256.Sum256([]byte(in.PasswordHash)), CreatedAt: in.Now, ExpiresAt: in.Now.Add(PendingSignInLifetime),
+		CreatedAt: in.Now, ExpiresAt: in.Now.Add(PendingSignInLifetime),
 	}, secret.New(base64.RawURLEncoding.EncodeToString(raw))
 }
 
@@ -114,14 +110,12 @@ func (p PendingSignIn) Open(now time.Time) bool {
 	return now.Before(p.ExpiresAt) && p.Failures < MaxPendingSignInFailures
 }
 
-// Stands reports whether what p proved and what it waits for still hold of
-// holder, its member, whose stored password hash is passwordHash and who holds
-// passkeys of them: they are active, the password is the one given, and they
-// hold a passkey to confirm it with, or none yet when p registers their first.
-// Enrolment trusts the password alone, so it never adds one beside another.
-func (p PendingSignIn) Stands(holder Member, passwordHash string, passkeys int) bool {
-	return holder.Status == MemberActive && sha256.Sum256([]byte(passwordHash)) == p.PasswordDigest &&
-		(p.Purpose == PendingEnrol) == (passkeys == 0)
+// Stands reports whether what p waits for still holds of holder, its member,
+// who holds passkeys of them: they are active, and hold a passkey to confirm
+// the password with, or none yet when p registers their first. Enrolment
+// trusts the password alone, so it never adds one beside another.
+func (p PendingSignIn) Stands(holder Member, passkeys int) bool {
+	return holder.Status == MemberActive && (p.Purpose == PendingEnrol) == (passkeys == 0)
 }
 
 // ErrSignInExpired refuses finishing a sign-in the browser holds none of,

@@ -15,7 +15,7 @@ import (
 
 // pendingSignInColumns are the columns scanPendingSignIn reads, prefixed by
 // the pending_sign_ins table's alias p.
-const pendingSignInColumns = `p.id, p.member_id, p.purpose, p.source, p.cookie_hash, p.password_digest, p.failures, p.created_at, p.expires_at`
+const pendingSignInColumns = `p.id, p.member_id, p.purpose, p.source, p.cookie_hash, p.failures, p.created_at, p.expires_at`
 
 // scanPendingSignIn returns a scan target of pendingSignInColumns and the
 // pending sign-in it fills.
@@ -24,13 +24,13 @@ func scanPendingSignIn() ([]any, func() access.PendingSignIn) {
 		p                 access.PendingSignIn
 		pendingID, holder [16]byte
 		purpose, source   string
-		cookie, digest    []byte
+		cookie            []byte
 	)
-	dest := []any{&pendingID, &holder, &purpose, &source, &cookie, &digest, &p.Failures, &p.CreatedAt, &p.ExpiresAt}
+	dest := []any{&pendingID, &holder, &purpose, &source, &cookie, &p.Failures, &p.CreatedAt, &p.ExpiresAt}
 	return dest, func() access.PendingSignIn {
 		p.ID, p.Member = id.FromBytes[access.PendingSignIn](pendingID), id.FromBytes[access.Member](holder)
 		p.Purpose, p.Source = access.PendingPurpose(purpose), access.PendingSource(source)
-		p.CookieHash, p.PasswordDigest = access.PendingCookieHash(cookie), [32]byte(digest)
+		p.CookieHash = access.PendingCookieHash(cookie)
 		return p
 	}
 }
@@ -38,34 +38,32 @@ func scanPendingSignIn() ([]any, func() access.PendingSignIn) {
 // CreatePendingSignIn stores p.
 func (s *Store) CreatePendingSignIn(ctx context.Context, p access.PendingSignIn) error {
 	if _, err := s.db(ctx).Exec(ctx, `
-		INSERT INTO pending_sign_ins (id, member_id, purpose, source, cookie_hash, password_digest, failures, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		p.ID.Bytes(), p.Member.Bytes(), string(p.Purpose), string(p.Source), p.CookieHash[:], p.PasswordDigest[:], p.Failures,
-		p.CreatedAt, p.ExpiresAt); err != nil {
+		INSERT INTO pending_sign_ins (id, member_id, purpose, source, cookie_hash, failures, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		p.ID.Bytes(), p.Member.Bytes(), string(p.Purpose), string(p.Source), p.CookieHash[:], p.Failures, p.CreatedAt, p.ExpiresAt); err != nil {
 		return fmt.Errorf("storing a pending sign-in: %w", err)
 	}
 	return nil
 }
 
 // PendingSignIn returns the pending sign-in for purpose that the cookie
-// hashing to cookie binds to a browser, and its member with their password
-// hash ("" for none); ErrNotFound when there is none.
+// hashing to cookie binds to a browser, and its member; ErrNotFound when
+// there is none.
 func (s *Store) PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash,
-) (access.PendingSignIn, access.Member, string, error) {
+) (access.PendingSignIn, access.Member, error) {
 	pendingDest, pending := scanPendingSignIn()
 	memberDest, member := scanMember()
-	var hash string
 	err := s.db(ctx).QueryRow(ctx, `
-		SELECT `+pendingSignInColumns+`, `+memberColumns+`, COALESCE(m.password_hash, '')
+		SELECT `+pendingSignInColumns+`, `+memberColumns+`
 		FROM pending_sign_ins p JOIN members m ON m.id = p.member_id
-		WHERE p.cookie_hash = $1 AND p.purpose = $2`, cookie[:], string(purpose)).Scan(append(append(pendingDest, memberDest...), &hash)...)
+		WHERE p.cookie_hash = $1 AND p.purpose = $2`, cookie[:], string(purpose)).Scan(append(pendingDest, memberDest...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return access.PendingSignIn{}, access.Member{}, "", appaccess.ErrNotFound
+		return access.PendingSignIn{}, access.Member{}, appaccess.ErrNotFound
 	}
 	if err != nil {
-		return access.PendingSignIn{}, access.Member{}, "", fmt.Errorf("reading a pending sign-in: %w", err)
+		return access.PendingSignIn{}, access.Member{}, fmt.Errorf("reading a pending sign-in: %w", err)
 	}
-	return pending(), member(), hash, nil
+	return pending(), member(), nil
 }
 
 // FailPendingSignIn counts one more wrong answer to pending; one finished
@@ -89,6 +87,15 @@ func (s *Store) TakePendingSignIn(ctx context.Context, pending access.PendingSig
 		return access.PendingSignIn{}, fmt.Errorf("taking a pending sign-in: %w", err)
 	}
 	return taken(), nil
+}
+
+// endPendingSignIns deletes the pending sign-ins of member, whose password
+// changed.
+func (s *Store) endPendingSignIns(ctx context.Context, member access.MemberID) error {
+	if _, err := s.db(ctx).Exec(ctx, `DELETE FROM pending_sign_ins WHERE member_id = $1`, member.Bytes()); err != nil {
+		return fmt.Errorf("ending the pending sign-ins of a member: %w", err)
+	}
+	return nil
 }
 
 // PurgePendingSignIns deletes at most limit pending sign-ins that expired at

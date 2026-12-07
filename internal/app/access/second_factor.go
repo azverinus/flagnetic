@@ -67,8 +67,6 @@ type afterPassword struct {
 // givenPassword is a password that proved right.
 type givenPassword struct {
 	member access.Member
-	// hash is the password's as stored from now on.
-	hash   string
 	source access.PendingSource
 	device signInDevice
 	at     time.Time
@@ -87,7 +85,7 @@ func (a afterPassword) open(ctx context.Context, settings access.AuthSettings, i
 	}
 	if purpose, owed := settings.OwedAfterPassword(in.member, len(held)); owed {
 		pending, cookie := access.NewPendingSignIn(id.New[access.PendingSignIn](a.ids), access.NewPendingSignInInput{
-			Member: in.member.ID, Purpose: purpose, Source: in.source, PasswordHash: in.hash, Now: in.at,
+			Member: in.member.ID, Purpose: purpose, Source: in.source, Now: in.at,
 		}, a.random)
 		begun := PendingSignInBegun{Purpose: purpose, Cookie: cookie, Lifetime: access.PendingSignInLifetime}
 		return SignInResult{Pending: &begun}, []governance.Record{
@@ -108,18 +106,17 @@ type SecondFactorStore interface {
 	AuthSettingsSharer
 	sessionOpener
 	// PendingSignIn returns the pending sign-in for purpose that the cookie
-	// hashing to cookie binds to a browser, and its member with their password
-	// hash ("" for none); ErrNotFound when there is none.
-	PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash) (access.PendingSignIn, access.Member, string, error)
+	// hashing to cookie binds to a browser, and its member; ErrNotFound when
+	// there is none.
+	PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash) (access.PendingSignIn, access.Member, error)
 	// FailPendingSignIn counts one more wrong answer to pending.
 	FailPendingSignIn(ctx context.Context, pending access.PendingSignInID) error
 	// TakePendingSignIn deletes and returns pending; ErrNotFound when there
 	// is none.
 	TakePendingSignIn(ctx context.Context, pending access.PendingSignInID) (access.PendingSignIn, error)
-	// LockMemberPassword returns member with their password hash ("" for
-	// none), locked until the unit of work ends; ErrNotFound when there is
-	// none.
-	LockMemberPassword(ctx context.Context, member access.MemberID) (access.Member, string, error)
+	// LockMember returns member, locked until the unit of work ends, and
+	// whether they hold a password; ErrNotFound when there is none.
+	LockMember(ctx context.Context, member access.MemberID) (access.Member, bool, error)
 	// SavePasskeyUse stores what using p changed: its signature count,
 	// whether it is backed up and when it was last used.
 	SavePasskeyUse(ctx context.Context, p access.Passkey) error
@@ -158,7 +155,7 @@ func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpos
 	if !ok {
 		return foundSignIn{}, access.ErrSignInExpired
 	}
-	pending, member, passwordHash, err := d.Store.PendingSignIn(ctx, purpose, cookieHash)
+	pending, member, err := d.Store.PendingSignIn(ctx, purpose, cookieHash)
 	if errors.Is(err, ErrNotFound) || (err == nil && !pending.Open(d.Passkeys.Clock.Now())) {
 		return foundSignIn{}, access.ErrSignInExpired
 	}
@@ -176,7 +173,7 @@ func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpos
 	if err != nil {
 		return foundSignIn{}, err
 	}
-	if !pending.Stands(member, passwordHash, len(held)) {
+	if !pending.Stands(member, len(held)) {
 		return foundSignIn{}, access.ErrSignInExpired
 	}
 	return foundSignIn{pending: pending, member: member, held: held}, nil
@@ -186,13 +183,13 @@ func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpos
 // the unit of work ctx carries. The answer was verified outside it, so the
 // settings, the member, their password, their passkeys or the pending sign-in
 // may have changed since: the settings are held and the member locked, and
-// each is judged again.
+// each is judged again. A password set or removed since deleted pending.
 func (d SecondFactorDeps) take(ctx context.Context, pending access.PendingSignIn, now time.Time) (access.AuthSettings, access.Member, error) {
 	settings, err := d.Store.ShareAuthSettings(ctx)
 	if err != nil {
 		return access.AuthSettings{}, access.Member{}, err
 	}
-	member, hash, err := d.Store.LockMemberPassword(ctx, pending.Member)
+	member, _, err := d.Store.LockMember(ctx, pending.Member)
 	if err != nil {
 		return access.AuthSettings{}, access.Member{}, err
 	}
@@ -210,7 +207,7 @@ func (d SecondFactorDeps) take(ctx context.Context, pending access.PendingSignIn
 	if err != nil {
 		return access.AuthSettings{}, access.Member{}, err
 	}
-	if !taken.Open(now) || !taken.Stands(member, hash, len(held)) {
+	if !taken.Open(now) || !taken.Stands(member, len(held)) {
 		return access.AuthSettings{}, access.Member{}, access.ErrSignInExpired
 	}
 	return settings, member, nil

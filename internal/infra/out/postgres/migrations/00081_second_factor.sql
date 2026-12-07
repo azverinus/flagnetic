@@ -14,7 +14,8 @@ ALTER TABLE sessions ADD CONSTRAINT sessions_second_factor_check CHECK (
 ) NOT VALID;
 
 -- Pending sign-ins: the password was right and the passkey is still owed.
--- Finishing one deletes it, so it is used once.
+-- Finishing one deletes it, so it is used once, and so does changing the
+-- member's password, so one begun with the old password is not finished.
 CREATE TABLE pending_sign_ins (
     id              uuid        PRIMARY KEY,
     member_id       uuid        NOT NULL REFERENCES members (id),
@@ -25,13 +26,11 @@ CREATE TABLE pending_sign_ins (
     -- Binds it to the browser the password was given in: the SHA-256 of its
     -- cookie.
     cookie_hash     bytea       NOT NULL CONSTRAINT pending_sign_ins_cookie_hash_key UNIQUE CHECK (length(cookie_hash) = 32),
-    -- The SHA-256 of the member's stored password hash, so that a sign-in begun
-    -- with a password changed since is not finished.
-    password_digest bytea       NOT NULL CHECK (length(password_digest) = 32),
     -- The wrong answers given.
     failures        integer     NOT NULL DEFAULT 0 CHECK (failures >= 0),
     created_at      timestamptz NOT NULL,
     expires_at      timestamptz NOT NULL
 );
 
+CREATE INDEX pending_sign_ins_member ON pending_sign_ins (member_id);
 CREATE INDEX pending_sign_ins_expiry ON pending_sign_ins (expires_at);

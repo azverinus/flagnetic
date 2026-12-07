@@ -35,18 +35,18 @@ func TestWhatAMemberOwesAfterTheirPassword(t *testing.T) {
 	}
 }
 
-// pendingSignIn returns a pending sign-in begun at begun with the password
-// stored as hash, and its cookie's value.
-func pendingSignIn(begun time.Time, hash string) (access.PendingSignIn, string) {
+// pendingSignIn returns a pending sign-in begun at begun, and its cookie's
+// value.
+func pendingSignIn(begun time.Time) (access.PendingSignIn, string) {
 	p, cookie := access.NewPendingSignIn(id.FromBytes[access.PendingSignIn]([16]byte{2}), access.NewPendingSignInInput{
 		Member: id.FromBytes[access.Member]([16]byte{1}), Purpose: access.PendingEnrol, Source: access.PendingFromReset,
-		PasswordHash: hash, Now: begun,
+		Now: begun,
 	}, bytes.NewReader(bytes.Repeat([]byte{7}, 32)))
 	return p, cookie.Reveal()
 }
 
 func TestAPendingSignInBelongsToTheBrowserItsCookieIsIn(t *testing.T) {
-	p, cookie := pendingSignIn(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), "argon")
+	p, cookie := pendingSignIn(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC))
 	if p.Member != id.FromBytes[access.Member]([16]byte{1}) || p.Purpose != access.PendingEnrol || p.Source != access.PendingFromReset {
 		t.Errorf("the pending sign-in = %+v, want the member's, to enrol after a reset", p)
 	}
@@ -72,7 +72,7 @@ func TestAPendingSignInEndsAfterFiveMinutesOrFiveWrongAnswers(t *testing.T) {
 		"five minutes later":          {5 * time.Minute, 0, false},
 		"five failures":               {0, 5, false},
 	} {
-		p, _ := pendingSignIn(begun, "argon")
+		p, _ := pendingSignIn(begun)
 		p.Failures = tt.failures
 		if got := p.Open(begun.Add(tt.after)); got != tt.open {
 			t.Errorf("%s: open = %t, want %t", name, got, tt.open)
@@ -80,26 +80,23 @@ func TestAPendingSignInEndsAfterFiveMinutesOrFiveWrongAnswers(t *testing.T) {
 	}
 }
 
-func TestAPendingSignInStandsWhileItsPasswordMemberAndPasskeysDo(t *testing.T) {
-	p, _ := pendingSignIn(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), "argon")
+func TestAPendingSignInStandsWhileItsMemberAndPasskeysDo(t *testing.T) {
+	p, _ := pendingSignIn(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC))
 	for name, tt := range map[string]struct {
 		purpose  access.PendingPurpose
 		status   access.MemberStatus
-		hash     string
 		passkeys int
 		stands   bool
 	}{
-		"to enrol, as they were":            {access.PendingEnrol, access.MemberActive, "argon", 0, true},
-		"to enrol, one registered since":    {access.PendingEnrol, access.MemberActive, "argon", 1, false},
-		"to confirm, as they were":          {access.PendingSecondFactor, access.MemberActive, "argon", 2, true},
-		"to confirm, all removed since":     {access.PendingSecondFactor, access.MemberActive, "argon", 0, false},
-		"to confirm, another password":      {access.PendingSecondFactor, access.MemberActive, "other", 1, false},
-		"to enrol, no password":             {access.PendingEnrol, access.MemberActive, "", 0, false},
-		"to enrol, a deactivated member":    {access.PendingEnrol, access.MemberDeactivated, "argon", 0, false},
-		"to confirm, a member invited anew": {access.PendingSecondFactor, access.MemberInvited, "argon", 1, false},
+		"to enrol, as they were":            {access.PendingEnrol, access.MemberActive, 0, true},
+		"to enrol, one registered since":    {access.PendingEnrol, access.MemberActive, 1, false},
+		"to confirm, as they were":          {access.PendingSecondFactor, access.MemberActive, 2, true},
+		"to confirm, all removed since":     {access.PendingSecondFactor, access.MemberActive, 0, false},
+		"to enrol, a deactivated member":    {access.PendingEnrol, access.MemberDeactivated, 0, false},
+		"to confirm, a member invited anew": {access.PendingSecondFactor, access.MemberInvited, 1, false},
 	} {
 		p.Purpose = tt.purpose
-		if got := p.Stands(access.Member{Status: tt.status}, tt.hash, tt.passkeys); got != tt.stands {
+		if got := p.Stands(access.Member{Status: tt.status}, tt.passkeys); got != tt.stands {
 			t.Errorf("%s: stands = %t, want %t", name, got, tt.stands)
 		}
 	}

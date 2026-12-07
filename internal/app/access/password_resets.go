@@ -349,7 +349,7 @@ func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordR
 	// Completing signs the member in, so where they completed from is a
 	// source they sign in from, as after a sign-in.
 	res, records, err := afterPassword{store: st, ids: h.d.IDs, random: h.d.Random, key: h.d.Key}.open(ctx, settings, givenPassword{
-		member: m, hash: hash, source: access.PendingFromReset, at: now,
+		member: m, source: access.PendingFromReset, at: now,
 		device: signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
 	})
 	if err != nil {

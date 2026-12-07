@@ -461,7 +461,7 @@ func (h *AcceptInvitation) prove(ctx context.Context, cmd AcceptInvitationComman
 		return invitationProof{}, err
 	}
 	return invitationProof{
-		method: access.SignInLocal, passwordHash: hash, refusal: access.AuthSettings.PasswordRefusal,
+		method: access.SignInLocal, refusal: access.AuthSettings.PasswordRefusal,
 		store: func(ctx context.Context, joined access.Member, now time.Time) ([]governance.Record, error) {
 			return nil, h.d.Store.SetPasswordHash(ctx, joined.ID, hash, now)
 		},
@@ -471,10 +471,8 @@ func (h *AcceptInvitation) prove(ctx context.Context, cmd AcceptInvitationComman
 // invitationProof is what an invited person accepts their invitation with,
 // checked and ready to be stored as their first way in.
 type invitationProof struct {
+	// method is local for a password, or passkey, which owes nothing more.
 	method access.SignInMethod
-	// passwordHash is the hash of the password they accept with, "" when they
-	// accept with a passkey, which owes nothing more.
-	passwordHash string
 	// refusal returns why the settings refuse an email this way in, judged
 	// again where the session is stored.
 	refusal func(s access.AuthSettings, email string) error
@@ -592,9 +590,9 @@ func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation
 func (d AcceptInvitationDeps) signIn(ctx context.Context, settings access.AuthSettings, joined access.Member, proof invitationProof,
 	device signInDevice, now time.Time,
 ) (SignInResult, []governance.Record, error) {
-	if proof.passwordHash != "" {
+	if proof.method == access.SignInLocal {
 		return afterPassword{store: d.Store, ids: d.IDs, random: d.Random, key: d.Key}.open(ctx, settings, givenPassword{
-			member: joined, hash: proof.passwordHash, source: access.PendingFromInvitation, device: device, at: now,
+			member: joined, source: access.PendingFromInvitation, device: device, at: now,
 		})
 	}
 	session, cookie := access.NewSession(id.New[access.Session](d.IDs), access.NewSessionInput{

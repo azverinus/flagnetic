@@ -114,15 +114,11 @@ func TestAnEnrolmentHeldWhileWhatItTrustsChangesRegistersNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h, pool, c := newPasskeyHolder(t), testkit.Pool(t), clock.System{}
 			store, ids := pgaccess.NewStore(pool), id.NewSource(c)
-			_, hash, err := store.MemberByEmail(t.Context(), h.member.Email)
-			if err != nil {
-				t.Fatal(err)
-			}
 			pending, cookie := access.NewPendingSignIn(id.New[access.PendingSignIn](ids), access.NewPendingSignInInput{
-				Member: h.member.ID, Purpose: access.PendingEnrol, Source: access.PendingFromSignIn, PasswordHash: hash, Now: c.Now(),
+				Member: h.member.ID, Purpose: access.PendingEnrol, Source: access.PendingFromSignIn, Now: c.Now(),
 			}, rand.Reader)
 			testkit.RecordSecret(cookie.Reveal())
-			if err = store.CreatePendingSignIn(t.Context(), pending); err != nil {
+			if err := store.CreatePendingSignIn(t.Context(), pending); err != nil {
 				t.Fatal(err)
 			}
 			holds := 0

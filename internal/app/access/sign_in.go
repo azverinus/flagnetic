@@ -358,15 +358,13 @@ func (h *SignIn) open(ctx context.Context, cmd SignInCommand, a passwordAttempt,
 	if err = h.d.Store.ClearAttempt(ctx, a.reserved); err != nil {
 		return SignInResult{}, err
 	}
-	hash := a.hash
 	if rehash != "" {
-		hash = rehash
 		if err = h.d.Store.SetPasswordHash(ctx, member.ID, rehash, now); err != nil {
 			return SignInResult{}, err
 		}
 	}
 	res, records, err := afterPassword{store: h.d.Store, ids: h.d.IDs, random: h.d.Random, key: h.d.Key}.open(ctx, settings, givenPassword{
-		member: member, hash: hash, source: access.PendingFromSignIn, at: now,
+		member: member, source: access.PendingFromSignIn, at: now,
 		device: signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
 	})
 	if err != nil {
