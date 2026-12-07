@@ -107,6 +107,7 @@ type CeremonyStore interface {
 type PasskeyStore interface {
 	PasskeyReader
 	CeremonyStore
+	AuthSettingsSharer
 	// MemberByID returns the member with the identifier; ErrNotFound when
 	// none has it.
 	MemberByID(ctx context.Context, member access.MemberID) (access.Member, error)
@@ -140,6 +141,19 @@ type PasskeyDeps struct {
 func (d PasskeyDeps) available(ctx context.Context) error {
 	_, err := passkeysAvailable(ctx, d.Settings, d.WebAuthn)
 	return err
+}
+
+// hold returns the auth settings as stored and holds them against a change
+// until the unit of work ctx carries ends, refusing an operation of a member
+// on their own passkeys while those are switched off. A replica that has not
+// heard of the switch yet, or a request it overtook, is refused here. It is
+// taken before the member's lock, the order a sign-in takes.
+func (d PasskeyDeps) hold(ctx context.Context) (access.AuthSettings, error) {
+	settings, err := d.Store.ShareAuthSettings(ctx)
+	if err != nil {
+		return access.AuthSettings{}, err
+	}
+	return settings, settings.Features.Refusal(access.FeaturePasskeys)
 }
 
 // PasskeyCeremony is a ceremony just begun, for the browser.
@@ -312,6 +326,9 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 		return access.Passkey{}, err
 	}
 	return p, h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		if _, err := h.d.hold(ctx); err != nil {
+			return err
+		}
 		m, _, err := h.d.Store.LockMember(ctx, p.Member)
 		if err != nil {
 			return err
@@ -391,6 +408,9 @@ func (h *RenamePasskey) Handle(ctx context.Context, cmd RenamePasskeyCommand) (a
 	}
 	var renamed access.Passkey
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		if _, holdErr := h.d.hold(ctx); holdErr != nil {
+			return holdErr
+		}
 		m, held, lockErr := lockPasskeys(ctx, h.d.Store, cmd.Caller.Member.ID)
 		if lockErr != nil {
 			return lockErr
@@ -466,22 +486,30 @@ type RemovePasskeysCommand struct {
 // admin still removes those of another member then.
 func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) error {
 	now := h.d.Clock.Now()
-	available := func() error { return h.d.WebAuthn.Available() }
 	own := cmd.Member.IsZero() || (cmd.Caller.Member != nil && cmd.Caller.Member.ID == cmd.Member)
 	if own {
 		if cmd.Caller.Member == nil || cmd.Caller.Session == nil {
 			return access.ErrSessionRequired
 		}
+		// First, so that nobody is sent to re-authenticate for nothing.
+		if err := h.d.available(ctx); err != nil {
+			return err
+		}
 		if !cmd.Caller.Session.RecentlyAuthenticated(now) {
 			return access.ErrReauthenticationRequired
 		}
 		cmd.Member = cmd.Caller.Member.ID
-		available = func() error { return h.d.available(ctx) }
-	}
-	if err := available(); err != nil {
+	} else if err := h.d.WebAuthn.Available(); err != nil {
 		return err
 	}
 	return h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		var settings access.AuthSettings
+		if own {
+			var err error
+			if settings, err = h.d.hold(ctx); err != nil {
+				return err
+			}
+		}
 		m, held, err := lockPasskeys(ctx, h.d.Store, cmd.Member)
 		if err != nil {
 			return err
@@ -497,7 +525,7 @@ func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) 
 			return nil
 		}
 		if own {
-			if err := h.ensureWayIn(ctx, m, len(held)-len(removed)); err != nil {
+			if err := h.ensureWayIn(ctx, m, settings, len(held)-len(removed)); err != nil {
 				return err
 			}
 		}
@@ -516,9 +544,9 @@ func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) 
 }
 
 // ensureWayIn refuses leaving m without a way in when remaining passkeys of
-// theirs stay.
-func (h *RemovePasskeys) ensureWayIn(ctx context.Context, m access.Member, remaining int) error {
-	methods, err := h.d.Ways.Methods(ctx, m)
+// theirs stay, judged under settings.
+func (h *RemovePasskeys) ensureWayIn(ctx context.Context, m access.Member, settings access.AuthSettings, remaining int) error {
+	methods, err := h.d.Ways.methodsUnder(ctx, m, settings)
 	if err != nil {
 		return err
 	}

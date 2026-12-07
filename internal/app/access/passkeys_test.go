@@ -117,6 +117,57 @@ func TestAPasskeyOfAMemberDeactivatedMeanwhileIsNotRegistered(t *testing.T) {
 	}
 }
 
+// settingsRead are auth settings as a replica read them once, before a change
+// it has not heard of.
+type settingsRead access.AuthSettings
+
+func (s settingsRead) AuthSettings(context.Context) (access.AuthSettings, error) {
+	return access.AuthSettings(s), nil
+}
+
+func TestAMemberChangesNoPasskeyOnAReplicaThatHasNotHeardTheyAreSwitchedOff(t *testing.T) {
+	h := newPasskeyHolder(t)
+	p, err := h.register(t, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, c := testkit.Pool(t), clock.System{}
+	store := pgaccess.NewStore(pool)
+	before, err := store.AuthSettings(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := appaccess.PasskeyDeps{
+		Tx: postgres.NewTransactor(pool), Store: store, Settings: settingsRead(before), WebAuthn: protocolHeld(t, func() {}),
+		Ways: appaccess.NewWaysIn(store, holdsIdentity("corp"), store, protocolHeld(t, func() {})),
+		Mail: appaccess.NewPasskeyMailer(nil, store), Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c), Random: rand.Reader,
+	}
+	phone := testkit.NewSyncedAuthenticator(passkeyOrigin)
+	begun, err := appaccess.NewBeginPasskeyRegistration(d).Handle(t.Context(), h.caller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	switchPasskeysOff(t)
+	for operation, err := range map[string]error{
+		"register": second(appaccess.NewRegisterPasskey(d).Handle(t.Context(), appaccess.RegisterPasskeyCommand{
+			Caller: h.caller, Cookie: begun.Cookie.Reveal(), Credential: phone.Create(t, begun.Options), ClientIP: anAddress(), Request: h.request(),
+		})),
+		"rename": second(appaccess.NewRenamePasskey(d).Handle(t.Context(), appaccess.RenamePasskeyCommand{
+			Caller: h.caller, Passkey: p.ID, Name: "Desk", Request: h.request(),
+		})),
+		"remove": appaccess.NewRemovePasskeys(d).Handle(t.Context(), appaccess.RemovePasskeysCommand{
+			Caller: h.caller, Passkey: &p.ID, ClientIP: anAddress(), Request: h.request(),
+		}),
+	} {
+		if codeOf(err) != "experimental_feature_disabled" {
+			t.Errorf("%s = %v, want experimental_feature_disabled", operation, err)
+		}
+	}
+	if held, err := store.Passkeys(t.Context(), h.member.ID); err != nil || len(held) != 1 || held[0].Name != p.Name {
+		t.Errorf("the passkeys = %+v, %v; want the one held before, as it was", held, err)
+	}
+}
+
 func TestACredentialIsRegisteredOnce(t *testing.T) {
 	h := newPasskeyHolder(t)
 	p, err := h.register(t, func() {})

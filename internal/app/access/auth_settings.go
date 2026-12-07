@@ -19,7 +19,7 @@ type AuthSettingsReader interface {
 }
 
 // AuthSettingsSharer reads the auth settings as stored, for a unit of work
-// that opens a session.
+// that opens a session or changes what the settings decide about.
 type AuthSettingsSharer interface {
 	// ShareAuthSettings returns the settings and holds them against a change
 	// until the unit of work ends. A change locks them first and ends the
