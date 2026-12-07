@@ -95,7 +95,7 @@ func (h *AcceptInvitationWithPasskey) Handle(ctx context.Context, cmd AcceptInvi
 	if err := h.d.Passkeys.WebAuthn.Available(); err != nil {
 		return SignInResult{}, err
 	}
-	return h.d.Accept.attempt(ctx, cmd.Secret, invitationDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
+	return h.d.Accept.attempt(ctx, cmd.Secret, signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
 		func(invited access.Member) (invitationProof, error) { return h.prove(ctx, cmd, invited) })
 }
 

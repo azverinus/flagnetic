@@ -21,8 +21,12 @@ func (a *api) GetAuthSettings(ctx context.Context, _ GetAuthSettingsRequestObjec
 // UpdateAuthSettings replaces the instance's auth settings.
 func (a *api) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsRequestObject) (UpdateAuthSettingsResponseObject, error) {
 	b := req.Body
+	passkeyRequired := access.PasskeyRequiredOff
+	if b.PasskeyRequired != nil {
+		passkeyRequired = access.PasskeyRequirement(*b.PasskeyRequired)
+	}
 	s, err := a.h.UpdateAuthSettings.Handle(ctx, appaccess.UpdateAuthSettingsCommand{
-		KeepPasskeySignIn: b.PasskeySignInEnabled == nil,
+		KeepPasskeySignIn: b.PasskeySignInEnabled == nil, KeepPasskeyRequired: b.PasskeyRequired == nil,
 		Settings: access.AuthSettings{
 			SessionIdleTimeout:       seconds(b.SessionIdleTimeoutSeconds),
 			SessionAbsoluteTimeout:   seconds(b.SessionAbsoluteTimeoutSeconds),
@@ -32,6 +36,7 @@ func (a *api) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsRequ
 			SelfServicePasswordReset: b.SelfServicePasswordReset,
 			LocalLoginEnabled:        b.LocalLoginEnabled,
 			PasskeySignInEnabled:     b.PasskeySignInEnabled != nil && *b.PasskeySignInEnabled,
+			PasskeyRequired:          passkeyRequired,
 			SSOEnforcedDomains: each(b.SsoEnforcedDomains, func(d SsoEnforcedDomain) access.EnforcedDomain {
 				return access.EnforcedDomain{Domain: d.Domain, Provider: d.Provider}
 			}),
@@ -59,6 +64,7 @@ func seconds(n int64) time.Duration {
 }
 
 func authSettingsOf(s access.AuthSettings) AuthSettings {
+	passkeyRequired := PasskeyRequirement(s.PasskeyRequired)
 	return AuthSettings{
 		SessionIdleTimeoutSeconds:     int64(s.SessionIdleTimeout / time.Second),
 		SessionAbsoluteTimeoutSeconds: int64(s.SessionAbsoluteTimeout / time.Second),
@@ -68,6 +74,7 @@ func authSettingsOf(s access.AuthSettings) AuthSettings {
 		SelfServicePasswordReset:      s.SelfServicePasswordReset,
 		LocalLoginEnabled:             s.LocalLoginEnabled,
 		PasskeySignInEnabled:          &s.PasskeySignInEnabled,
+		PasskeyRequired:               &passkeyRequired,
 		SsoEnforcedDomains: each(s.SSOEnforcedDomains, func(d access.EnforcedDomain) SsoEnforcedDomain {
 			return SsoEnforcedDomain{Domain: d.Domain, Provider: d.Provider}
 		}),

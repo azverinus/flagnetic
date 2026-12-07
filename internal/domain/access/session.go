@@ -70,6 +70,9 @@ type Session struct {
 	// Provider is the slug of the auth provider a single sign-on session
 	// opened through; empty for a local one and a passkey's.
 	Provider string
+	// SecondFactor is what confirmed the password of a local session, empty
+	// when the password was enough and for every other method.
+	SecondFactor SecondFactor
 	// ClientIP and UserAgent describe the device the session opened on, so
 	// a member notices a session they do not recognise.
 	ClientIP   netip.Addr
@@ -87,13 +90,14 @@ type Session struct {
 
 // NewSessionInput is what a session is opened with.
 type NewSessionInput struct {
-	Member    MemberID
-	Method    SignInMethod
-	Provider  string
-	ClientIP  netip.Addr
-	UserAgent string
-	Timeouts  SessionTimeouts
-	Now       time.Time
+	Member       MemberID
+	Method       SignInMethod
+	Provider     string
+	SecondFactor SecondFactor
+	ClientIP     netip.Addr
+	UserAgent    string
+	Timeouts     SessionTimeouts
+	Now          time.Time
 }
 
 // NewSession opens a session and returns it with the value of its cookie:
@@ -113,7 +117,7 @@ func NewSession(sessionID SessionID, in NewSessionInput, random io.Reader, key [
 	}
 	s := Session{
 		ID: sessionID, Hash: sha256.Sum256(raw), Member: in.Member, Method: in.Method, Provider: in.Provider,
-		ClientIP: in.ClientIP, UserAgent: ua, CreatedAt: in.Now, LastSeenAt: in.Now,
+		SecondFactor: in.SecondFactor, ClientIP: in.ClientIP, UserAgent: ua, CreatedAt: in.Now, LastSeenAt: in.Now,
 		AuthenticatedAt: in.Now, ExpiresAt: in.Now.Add(in.Timeouts.Absolute),
 	}
 	return s, secret.New(base64.RawURLEncoding.EncodeToString(raw) + "." + base64.RawURLEncoding.EncodeToString(tag(raw, key)))
