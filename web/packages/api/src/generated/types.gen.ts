@@ -41,6 +41,10 @@ export type Problem = {
    */
   provider?: string;
   /**
+   * The experimental feature that is off, for `experimental_feature_disabled`.
+   */
+  feature?: string;
+  /**
    * What keeps an auth provider from being deleted, disabled or edited, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
    */
   used_by?: Array<string>;
@@ -590,7 +594,7 @@ export type AuthMethods = {
    */
   password_reset_available: boolean;
   /**
-   * Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
+   * Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): the experimental feature `passkeys` is on, passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
    */
   passkey_sign_in_available: boolean;
   /**
@@ -627,6 +631,10 @@ export type Me = {
    * Whether the instance refuses an API token that never expires.
    */
   require_token_expiry: boolean;
+  /**
+   * The experimental features that are on, always in the same order; none on a fresh instance. Answered to every caller, so a client offers only what the instance has.
+   */
+  experimental_features: Array<ExperimentalFeatureName>;
 };
 
 /**
@@ -698,7 +706,7 @@ export type PasswordChange = {
 export type Reauthentication = {
   credential?: PasskeyAnswer;
   /**
-   * The caller's current password, from a caller who holds no passkey.
+   * The caller's current password, from a caller who holds no passkey, or from any while the experimental feature `passkeys` is off.
    */
   password?: string;
 };
@@ -921,7 +929,7 @@ export type Invitation = {
    */
   password_allowed: boolean;
   /**
-   * Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
+   * Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while the experimental feature `passkeys` is off or passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
    */
   passkey_allowed: boolean;
   enforced_provider?: AuthMethodProvider;
@@ -1316,7 +1324,7 @@ export type AuthSettings = {
    */
   local_login_enabled: boolean;
   /**
-   * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+   * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. Does nothing while the experimental feature `passkeys` is off. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
    */
   passkey_sign_in_enabled?: boolean;
   passkey_required?: PasskeyRequirement;
@@ -1327,7 +1335,39 @@ export type AuthSettings = {
 };
 
 /**
- * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+ */
+export type ExperimentalFeatureName = "passkeys" | "github" | "google" | "yandex" | "oauth2";
+
+/**
+ * An experimental feature as an instance admin sees it.
+ */
+export type ExperimentalFeature = {
+  feature: ExperimentalFeatureName;
+  /**
+   * Whether it is on. False on a fresh instance.
+   */
+  enabled: boolean;
+  /**
+   * How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
+   */
+  members: number;
+  /**
+   * How many of them are active and have no usable way in while it is off.
+   */
+  members_without_other_way_in: number;
+};
+
+export type ExperimentalFeatureList = {
+  items: Array<ExperimentalFeature>;
+};
+
+export type ExperimentalFeatureSwitch = {
+  enabled: boolean;
+};
+
+/**
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
  */
 export type PasskeyRequirement = "off" | "instance_admins" | "everyone";
 
@@ -5120,6 +5160,11 @@ export type FlagKey = string;
 export type ChangeRequestId = string;
 
 /**
+ * The experimental feature's name, such as `passkeys`.
+ */
+export type FeatureName = string;
+
+/**
  * The auth provider's slug.
  */
 export type AuthProviderSlug = string;
@@ -5547,7 +5592,9 @@ export type BeginPasskeySignInErrors = {
    */
   401: Problem;
   /**
-   * A passkey is no way in: the email's domain is enforced to an auth
+   * A passkey is no way in: the experimental feature `passkeys` is off
+   * (`experimental_feature_disabled`, with the `feature`), the email's
+   * domain is enforced to an auth
    * provider (`sso_required`, with the `provider` to sign in through),
    * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
    * is deactivated (`member_deactivated`). An invitation is refused a
@@ -5608,7 +5655,9 @@ export type SignInWithPasskeyErrors = {
    */
   401: Problem;
   /**
-   * A passkey is no way in: the email's domain is enforced to an auth
+   * A passkey is no way in: the experimental feature `passkeys` is off
+   * (`experimental_feature_disabled`, with the `feature`), the email's
+   * domain is enforced to an auth
    * provider (`sso_required`, with the `provider` to sign in through),
    * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
    * is deactivated (`member_deactivated`). An invitation is refused a
@@ -5881,7 +5930,9 @@ export type BeginInvitationPasskeyErrors = {
    */
   401: Problem;
   /**
-   * A passkey is no way in: the email's domain is enforced to an auth
+   * A passkey is no way in: the experimental feature `passkeys` is off
+   * (`experimental_feature_disabled`, with the `feature`), the email's
+   * domain is enforced to an auth
    * provider (`sso_required`, with the `provider` to sign in through),
    * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
    * is deactivated (`member_deactivated`). An invitation is refused a
@@ -5952,7 +6003,9 @@ export type AcceptInvitationWithPasskeyErrors = {
    */
   401: Problem;
   /**
-   * A passkey is no way in: the email's domain is enforced to an auth
+   * A passkey is no way in: the experimental feature `passkeys` is off
+   * (`experimental_feature_disabled`, with the `feature`), the email's
+   * domain is enforced to an auth
    * provider (`sso_required`, with the `provider` to sign in through),
    * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
    * is deactivated (`member_deactivated`). An invitation is refused a
@@ -16045,6 +16098,107 @@ export type UpdateAuthSettingsResponses = {
 
 export type UpdateAuthSettingsResponse =
   UpdateAuthSettingsResponses[keyof UpdateAuthSettingsResponses];
+
+export type ListExperimentalFeaturesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/instance/experimental-features";
+};
+
+export type ListExperimentalFeaturesErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+};
+
+export type ListExperimentalFeaturesError =
+  ListExperimentalFeaturesErrors[keyof ListExperimentalFeaturesErrors];
+
+export type ListExperimentalFeaturesResponses = {
+  /**
+   * The experimental features.
+   */
+  200: ExperimentalFeatureList;
+};
+
+export type ListExperimentalFeaturesResponse =
+  ListExperimentalFeaturesResponses[keyof ListExperimentalFeaturesResponses];
+
+export type SwitchExperimentalFeatureData = {
+  body: ExperimentalFeatureSwitch;
+  path: {
+    /**
+     * The experimental feature's name, such as `passkeys`.
+     */
+    feature: string;
+  };
+  query?: never;
+  url: "/instance/experimental-features/{feature}";
+};
+
+export type SwitchExperimentalFeatureErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type SwitchExperimentalFeatureError =
+  SwitchExperimentalFeatureErrors[keyof SwitchExperimentalFeatureErrors];
+
+export type SwitchExperimentalFeatureResponses = {
+  /**
+   * The feature as switched.
+   */
+  200: ExperimentalFeature;
+};
+
+export type SwitchExperimentalFeatureResponse =
+  SwitchExperimentalFeatureResponses[keyof SwitchExperimentalFeatureResponses];
 
 export type ListAuthProvidersData = {
   body?: never;

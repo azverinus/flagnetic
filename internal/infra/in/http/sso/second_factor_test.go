@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/infra/in/http/management"
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
@@ -25,6 +26,7 @@ func addPasskey(t *testing.T, b *testkit.Browser) {
 func TestASignInThroughAProviderIsNeverAskedForAPasskey(t *testing.T) {
 	idp := testkit.StartForgingIDP(t)
 	e := startIsolated(t)
+	testkit.SwitchOn(t, e.pool, access.FeaturePasskeys)
 	corp := e.forged(t, idp, nil)
 	holder := testkit.NewMember(t, e.pool)
 	holderAt := testkit.NewBrowser(t, e.srv.URL)

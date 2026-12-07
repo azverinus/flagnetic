@@ -57,6 +57,7 @@ describe("the instance's token policy", () => {
       client_ip: "127.0.0.1",
       max_token_lifetime_seconds: 86_400,
       require_token_expiry: true,
+      experimental_features: [],
     };
     expect(tokenPolicy(me)).toEqual({ maxLifetimeSeconds: 86_400, expiryRequired: true });
     expect(

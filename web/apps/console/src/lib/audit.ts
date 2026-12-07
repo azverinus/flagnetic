@@ -264,6 +264,8 @@ const actionLabels: Record<string, MessageDescriptor> = {
   "password.reset": msg`Password reset`,
   "auth_settings.updated": msg`Authentication settings updated`,
   "auth_settings.unlocked": msg`Sign-in lock lifted`,
+  "experimental_feature.enabled": msg`Experimental feature switched on`,
+  "experimental_feature.disabled": msg`Experimental feature switched off`,
   "auth_provider.created": msg`Auth provider created`,
   "auth_provider.updated": msg`Auth provider updated`,
   "auth_provider.deleted": msg`Auth provider deleted`,
@@ -317,6 +319,10 @@ const entityKindLabels: Record<string, MessageDescriptor> = {
   passkey: msg({ message: "Passkey", comment: "A kind of entity in the audit log." }),
   auth_settings: msg({
     message: "Authentication settings",
+    comment: "A kind of entity in the audit log.",
+  }),
+  experimental_feature: msg({
+    message: "Experimental feature",
     comment: "A kind of entity in the audit log.",
   }),
   experiment: msg({ message: "Experiment", comment: "A kind of entity in the audit log." }),

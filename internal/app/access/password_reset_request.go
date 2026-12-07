@@ -53,7 +53,7 @@ func (q *GetSignInRules) Handle(ctx context.Context, email string) (SignInRules,
 	if err != nil {
 		return SignInRules{}, err
 	}
-	out := SignInRules{LocalLoginEnabled: s.LocalLoginEnabled, PasskeySignInAvailable: s.PasskeySignInEnabled && q.passkeys.Available() == nil}
+	out := SignInRules{LocalLoginEnabled: s.LocalLoginEnabled, PasskeySignInAvailable: s.PasskeyRefusal("") == nil && q.passkeys.Available() == nil}
 	if d, ok := s.EnforcedFor(email); ok {
 		out.EnforcedProvider = d.Provider
 	}

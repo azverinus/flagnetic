@@ -41,9 +41,12 @@ const SecondFactorPasskey SecondFactor = "passkey"
 // password proved right, still owes before a session opens: confirming with a
 // passkey when they hold one, whatever the requirement, and registering their
 // first when they hold none and the requirement covers them. It returns false
-// when the password is enough.
+// when the password is enough, as it is for everybody while passkeys are
+// switched off.
 func (s AuthSettings) OwedAfterPassword(m Member, passkeys int) (PendingPurpose, bool) {
 	switch {
+	case !s.Features.Has(FeaturePasskeys):
+		return "", false
 	case passkeys > 0:
 		return PendingSecondFactor, true
 	case s.PasskeyRequired.Covers(m):

@@ -653,22 +653,6 @@ export const zCredential = z.object({
   role: zRoleName.optional(),
 });
 
-export const zMe = z.object({
-  member: zMeMember.optional(),
-  credential: zCredential,
-  client_ip: z.string(),
-  max_token_lifetime_seconds: z.coerce
-    .bigint()
-    .min(BigInt("-9223372036854775808"), {
-      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
-    })
-    .max(BigInt("9223372036854775807"), {
-      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
-    })
-    .nullable(),
-  require_token_expiry: z.boolean(),
-});
-
 export const zRole = z.object({
   name: zRoleName,
   permissions: z.array(zPermission),
@@ -714,7 +698,53 @@ export const zSessionRevocation = z.object({
 });
 
 /**
- * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+ */
+export const zExperimentalFeatureName = z.enum([
+  "passkeys",
+  "github",
+  "google",
+  "yandex",
+  "oauth2",
+]);
+
+export const zMe = z.object({
+  member: zMeMember.optional(),
+  credential: zCredential,
+  client_ip: z.string(),
+  max_token_lifetime_seconds: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    })
+    .nullable(),
+  require_token_expiry: z.boolean(),
+  experimental_features: z.array(zExperimentalFeatureName),
+});
+
+/**
+ * An experimental feature as an instance admin sees it.
+ */
+export const zExperimentalFeature = z.object({
+  feature: zExperimentalFeatureName,
+  enabled: z.boolean(),
+  members: z.int(),
+  members_without_other_way_in: z.int(),
+});
+
+export const zExperimentalFeatureList = z.object({
+  items: z.array(zExperimentalFeature),
+});
+
+export const zExperimentalFeatureSwitch = z.object({
+  enabled: z.boolean(),
+});
+
+/**
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
  */
 export const zPasskeyRequirement = z.enum(["off", "instance_admins", "everyone"]);
 
@@ -1227,6 +1257,7 @@ export const zProblem = z.object({
     .optional(),
   references: z.array(zReference).optional(),
   provider: z.string().optional(),
+  feature: z.string().optional(),
   used_by: z.array(z.string()).optional(),
   missing: z.array(z.string()).optional(),
   failure: z.string().optional(),
@@ -3435,6 +3466,11 @@ export const zFlagKey = z.string();
 export const zChangeRequestId = z.uuid();
 
 /**
+ * The experimental feature's name, such as `passkeys`.
+ */
+export const zFeatureName = z.string();
+
+/**
  * The auth provider's slug.
  */
 export const zAuthProviderSlug = z.string();
@@ -5405,6 +5441,22 @@ export const zUpdateAuthSettingsBody = zAuthSettings;
  * The settings as changed.
  */
 export const zUpdateAuthSettingsResponse = zAuthSettings;
+
+/**
+ * The experimental features.
+ */
+export const zListExperimentalFeaturesResponse = zExperimentalFeatureList;
+
+export const zSwitchExperimentalFeatureBody = zExperimentalFeatureSwitch;
+
+export const zSwitchExperimentalFeaturePath = z.object({
+  feature: z.string(),
+});
+
+/**
+ * The feature as switched.
+ */
+export const zSwitchExperimentalFeatureResponse = zExperimentalFeature;
 
 /**
  * The auth providers.

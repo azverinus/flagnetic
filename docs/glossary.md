@@ -93,8 +93,12 @@ _Avoid_: JWT, auth cookie, session token
 A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It signs the member in by itself, is the second factor of their password, and proves who they are when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
 _Avoid_: security key (one kind of device that holds passkeys), WebAuthn credential, biometric login
 
+**Experimental feature**:
+A part of the release that is off until an instance admin switches it on, because it has not been proven on real deployments: passkeys, and the auth providers GitHub, Google, Yandex ID and OAuth 2.0, each on its own. While it is off it is neither offered nor accepted, and what was set up with it is kept. It has nothing to do with an experiment.
+_Avoid_: beta, preview, lab, feature flag, feature toggle
+
 **Second factor**:
-The passkey a password must be confirmed with before a session opens. It is asked of every member who holds a passkey, and of those the instance requires one from (instance admins, or everyone who signs in with a password), who register one on the spot when they hold none. A sign-in with a passkey alone or through an auth provider never asks for it.
+The passkey a password must be confirmed with before a session opens. While passkeys are switched on, it is asked of every member who holds a passkey, and of those the instance requires one from (instance admins, or everyone who signs in with a password), who register one on the spot when they hold none. A sign-in with a passkey alone or through an auth provider never asks for it.
 _Avoid_: 2FA, MFA, two-step verification, OTP
 
 **Pending sign-in**:
@@ -146,7 +150,7 @@ One browser's trip through an auth provider, from the start of a sign-in to its 
 _Avoid_: SSO session, login flow, handshake
 
 **Auth method**:
-One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkey sign-in is on and their email domain is not enforced, or the identity's auth provider is enabled; nothing removes a member's last usable one.
+One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkeys and passkey sign-in are on and their email domain is not enforced, or the identity's auth provider is enabled; nothing removes a member's last usable one.
 _Avoid_: login method, sign-in option, credential (the password alone)
 
 **Assertion**:

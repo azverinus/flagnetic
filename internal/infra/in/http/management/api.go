@@ -63,6 +63,8 @@ type Handlers struct {
 
 	ReauthenticateWithPasskey    *appaccess.ReauthenticateWithPasskey
 	BeginPasskeyReauthentication *appaccess.BeginPasskeyReauthentication
+	ListExperimentalFeatures     *appaccess.ListExperimentalFeatures
+	SwitchExperimentalFeature    *appaccess.SwitchExperimentalFeature
 	ListPasskeys                 *appaccess.ListPasskeys
 	BeginPasskeyRegistration     *appaccess.BeginPasskeyRegistration
 	RegisterPasskey              *appaccess.RegisterPasskey

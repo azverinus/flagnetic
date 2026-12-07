@@ -120,8 +120,8 @@ export function useReauthentication(): { confirmed: Confirmed; dialog: ReactNode
 
 /**
  * What the member may confirm with: a passkey when they hold one, the
- * password only when they hold none, and the providers they linked. An
- * email whose domain is enforced to a provider confirms through it alone,
+ * password only when they hold none or passkeys are switched off, and the
+ * providers they linked. An email whose domain is enforced to a provider confirms through it alone,
  * as it signs in.
  */
 function WaysToConfirm({
@@ -214,8 +214,12 @@ function PasskeyConfirmation({ onConfirmed }: { onConfirmed: () => void }) {
     meta: { toast: false },
     onSuccess: onConfirmed,
     onError: (error) => {
-      // Their last passkey was removed elsewhere since: the dialog then asks for the password.
-      if (error instanceof ApiError && error.code === "no_passkey") {
+      // Their last passkey was removed elsewhere since, or passkeys were
+      // switched off: the dialog then asks for the password.
+      if (
+        error instanceof ApiError &&
+        (error.code === "no_passkey" || error.code === "experimental_feature_disabled")
+      ) {
         void queryClient.invalidateQueries({ queryKey: myPasskeysQuery.queryKey });
       }
     },

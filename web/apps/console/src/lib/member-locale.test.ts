@@ -21,6 +21,7 @@ function meWith(locale: string | null): Me {
     client_ip: "127.0.0.1",
     max_token_lifetime_seconds: 31_536_000,
     require_token_expiry: false,
+    experimental_features: [],
   };
 }
 
@@ -58,6 +59,7 @@ describe("the console's language for a signed-in member", () => {
       client_ip: "127.0.0.1",
       max_token_lifetime_seconds: null,
       require_token_expiry: false,
+      experimental_features: [],
     };
     expect(memberLocale(me)).toBe("ru");
     await followMemberLocale(i18n, me);

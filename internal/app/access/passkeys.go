@@ -54,6 +54,22 @@ type PasskeyAvailability interface {
 	Available() error
 }
 
+// passkeysAvailable returns the auth settings in force, refusing every
+// operation on passkeys while the instance has switched them off, with
+// experimental_feature_disabled, and while it can have none, with
+// access.ErrPasskeysUnavailable. The switch comes first: an address is no use
+// to an instance that wants no passkeys.
+func passkeysAvailable(ctx context.Context, settings AuthSettingsReader, passkeys PasskeyAvailability) (access.AuthSettings, error) {
+	s, err := settings.AuthSettings(ctx)
+	if err != nil {
+		return access.AuthSettings{}, err
+	}
+	if err := s.Features.Refusal(access.FeaturePasskeys); err != nil {
+		return access.AuthSettings{}, err
+	}
+	return s, passkeys.Available()
+}
+
 // ErrPasskeyRefused is what a WebAuthn returns, with the reason, for an
 // answer that proves nothing.
 var ErrPasskeyRefused = errors.New("access: the authenticator's answer was refused")
@@ -91,6 +107,7 @@ type CeremonyStore interface {
 type PasskeyStore interface {
 	PasskeyReader
 	CeremonyStore
+	AuthSettingsSharer
 	// MemberByID returns the member with the identifier; ErrNotFound when
 	// none has it.
 	MemberByID(ctx context.Context, member access.MemberID) (access.Member, error)
@@ -106,8 +123,10 @@ type PasskeyStore interface {
 
 // PasskeyDeps are what managing passkeys works with.
 type PasskeyDeps struct {
-	Tx       Transactor
-	Store    PasskeyStore
+	Tx    Transactor
+	Store PasskeyStore
+	// Settings say whether passkeys are switched on.
+	Settings AuthSettingsReader
 	WebAuthn WebAuthn
 	Ways     *WaysIn
 	Mail     *PasskeyMailer
@@ -115,6 +134,26 @@ type PasskeyDeps struct {
 	Clock    clock.Clock
 	IDs      *id.Source
 	Random   io.Reader
+}
+
+// available refuses an operation of a member on their own passkeys while
+// passkeys are switched off or the instance can have none.
+func (d PasskeyDeps) available(ctx context.Context) error {
+	_, err := passkeysAvailable(ctx, d.Settings, d.WebAuthn)
+	return err
+}
+
+// hold returns the auth settings as stored and holds them against a change
+// until the unit of work ctx carries ends, refusing an operation of a member
+// on their own passkeys while those are switched off. A replica that has not
+// heard of the switch yet, or a request it overtook, is refused here. It is
+// taken before the member's lock, the order a sign-in takes.
+func (d PasskeyDeps) hold(ctx context.Context) (access.AuthSettings, error) {
+	settings, err := d.Store.ShareAuthSettings(ctx)
+	if err != nil {
+		return access.AuthSettings{}, err
+	}
+	return settings, settings.Features.Refusal(access.FeaturePasskeys)
 }
 
 // PasskeyCeremony is a ceremony just begun, for the browser.
@@ -161,17 +200,23 @@ type ListPasskeys struct{ d PasskeyDeps }
 func NewListPasskeys(d PasskeyDeps) *ListPasskeys { return &ListPasskeys{d: d} }
 
 // Handle returns the passkeys of member, the caller's own when member is
-// zero, the oldest first. An unknown member is ErrMemberNotFound.
+// zero, the oldest first. An unknown member is ErrMemberNotFound. A member
+// named is listed while passkeys are switched off too: they are kept
+// meanwhile, and an instance admin can clear them up.
 func (h *ListPasskeys) Handle(ctx context.Context, caller access.Caller, member access.MemberID) ([]access.Passkey, error) {
-	if err := h.d.WebAuthn.Available(); err != nil {
-		return nil, err
-	}
 	if member.IsZero() {
 		if caller.Member == nil {
 			return nil, access.ErrSessionRequired
 		}
-		member = caller.Member.ID
-	} else if _, err := h.d.Store.MemberByID(ctx, member); errors.Is(err, ErrNotFound) {
+		if err := h.d.available(ctx); err != nil {
+			return nil, err
+		}
+		return h.d.Store.Passkeys(ctx, caller.Member.ID)
+	}
+	if err := h.d.WebAuthn.Available(); err != nil {
+		return nil, err
+	}
+	if _, err := h.d.Store.MemberByID(ctx, member); errors.Is(err, ErrNotFound) {
 		return nil, ErrMemberNotFound
 	} else if err != nil {
 		return nil, err
@@ -194,7 +239,7 @@ func (h *BeginPasskeyRegistration) Handle(ctx context.Context, caller access.Cal
 	if caller.Member == nil || caller.Session == nil {
 		return PasskeyCeremony{}, access.ErrSessionRequired
 	}
-	if err := h.d.WebAuthn.Available(); err != nil {
+	if err := h.d.available(ctx); err != nil {
 		return PasskeyCeremony{}, err
 	}
 	return h.d.beginCreation(ctx, access.CeremonyRegister, *caller.Member)
@@ -268,7 +313,7 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 	if cmd.Caller.Member == nil || cmd.Caller.Session == nil {
 		return access.Passkey{}, access.ErrSessionRequired
 	}
-	if err := h.d.WebAuthn.Available(); err != nil {
+	if err := h.d.available(ctx); err != nil {
 		return access.Passkey{}, err
 	}
 	name, err := access.NewPasskeyName(cmd.Name, cmd.UserAgent)
@@ -281,6 +326,9 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 		return access.Passkey{}, err
 	}
 	return p, h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		if _, err := h.d.hold(ctx); err != nil {
+			return err
+		}
 		m, _, err := h.d.Store.LockMember(ctx, p.Member)
 		if err != nil {
 			return err
@@ -351,7 +399,7 @@ func (h *RenamePasskey) Handle(ctx context.Context, cmd RenamePasskeyCommand) (a
 	if cmd.Caller.Member == nil || cmd.Caller.Session == nil {
 		return access.Passkey{}, access.ErrSessionRequired
 	}
-	if err := h.d.WebAuthn.Available(); err != nil {
+	if err := h.d.available(ctx); err != nil {
 		return access.Passkey{}, err
 	}
 	name, err := access.PasskeyName(cmd.Name)
@@ -360,6 +408,9 @@ func (h *RenamePasskey) Handle(ctx context.Context, cmd RenamePasskeyCommand) (a
 	}
 	var renamed access.Passkey
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		if _, holdErr := h.d.hold(ctx); holdErr != nil {
+			return holdErr
+		}
 		m, held, lockErr := lockPasskeys(ctx, h.d.Store, cmd.Caller.Member.ID)
 		if lockErr != nil {
 			return lockErr
@@ -429,7 +480,10 @@ type RemovePasskeysCommand struct {
 // after it. The caller's own, whichever route names them, go only from a
 // session that proved recently who its member is, so neither a leaked token
 // nor a session left open strips a member of them, and only while another
-// way in remains: access.ErrLastAuthMethod otherwise.
+// way in remains: access.ErrLastAuthMethod otherwise. They stay while passkeys
+// are switched off, when the password alone proves who the member is: whoever
+// learned it would otherwise take the second factor away for good. An instance
+// admin still removes those of another member then.
 func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) error {
 	now := h.d.Clock.Now()
 	own := cmd.Member.IsZero() || (cmd.Caller.Member != nil && cmd.Caller.Member.ID == cmd.Member)
@@ -437,15 +491,25 @@ func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) 
 		if cmd.Caller.Member == nil || cmd.Caller.Session == nil {
 			return access.ErrSessionRequired
 		}
+		// First, so that nobody is sent to re-authenticate for nothing.
+		if err := h.d.available(ctx); err != nil {
+			return err
+		}
 		if !cmd.Caller.Session.RecentlyAuthenticated(now) {
 			return access.ErrReauthenticationRequired
 		}
 		cmd.Member = cmd.Caller.Member.ID
-	}
-	if err := h.d.WebAuthn.Available(); err != nil {
+	} else if err := h.d.WebAuthn.Available(); err != nil {
 		return err
 	}
 	return h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		var settings access.AuthSettings
+		if own {
+			var err error
+			if settings, err = h.d.hold(ctx); err != nil {
+				return err
+			}
+		}
 		m, held, err := lockPasskeys(ctx, h.d.Store, cmd.Member)
 		if err != nil {
 			return err
@@ -461,7 +525,7 @@ func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) 
 			return nil
 		}
 		if own {
-			if err := h.ensureWayIn(ctx, m, len(held)-len(removed)); err != nil {
+			if err := h.ensureWayIn(ctx, m, settings, len(held)-len(removed)); err != nil {
 				return err
 			}
 		}
@@ -480,9 +544,9 @@ func (h *RemovePasskeys) Handle(ctx context.Context, cmd RemovePasskeysCommand) 
 }
 
 // ensureWayIn refuses leaving m without a way in when remaining passkeys of
-// theirs stay.
-func (h *RemovePasskeys) ensureWayIn(ctx context.Context, m access.Member, remaining int) error {
-	methods, err := h.d.Ways.Methods(ctx, m)
+// theirs stay, judged under settings.
+func (h *RemovePasskeys) ensureWayIn(ctx context.Context, m access.Member, settings access.AuthSettings, remaining int) error {
+	methods, err := h.d.Ways.methodsUnder(ctx, m, settings)
 	if err != nil {
 		return err
 	}

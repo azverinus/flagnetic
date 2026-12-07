@@ -146,9 +146,18 @@ type foundSignIn struct {
 // can be finished. One overtaken by a change of the member's password, status
 // or passkeys is refused here already, so that nobody is asked for a passkey
 // that could not finish it, and no answer to it counts as a wrong one. A
-// password the settings refuse by now is refused as a sign-in with it is.
+// password the settings refuse by now is refused as a sign-in with it is. While
+// passkeys are switched off there is none to finish: giving the password again
+// is enough.
 func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpose, cookie string) (foundSignIn, error) {
-	if err := d.Passkeys.WebAuthn.Available(); err != nil {
+	settings, err := d.Settings.AuthSettings(ctx)
+	if err != nil {
+		return foundSignIn{}, err
+	}
+	if !settings.Features.Has(access.FeaturePasskeys) {
+		return foundSignIn{}, access.ErrSignInExpired
+	}
+	if err = d.Passkeys.WebAuthn.Available(); err != nil {
 		return foundSignIn{}, err
 	}
 	cookieHash, ok := access.ParsePendingCookie(cookie)
@@ -159,10 +168,6 @@ func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpos
 	if errors.Is(err, ErrNotFound) || (err == nil && !pending.Open(d.Passkeys.Clock.Now())) {
 		return foundSignIn{}, access.ErrSignInExpired
 	}
-	if err != nil {
-		return foundSignIn{}, err
-	}
-	settings, err := d.Settings.AuthSettings(ctx)
 	if err != nil {
 		return foundSignIn{}, err
 	}
@@ -188,6 +193,9 @@ func (d SecondFactorDeps) take(ctx context.Context, pending access.PendingSignIn
 	settings, err := d.Store.ShareAuthSettings(ctx)
 	if err != nil {
 		return access.AuthSettings{}, access.Member{}, err
+	}
+	if !settings.Features.Has(access.FeaturePasskeys) {
+		return access.AuthSettings{}, access.Member{}, access.ErrSignInExpired
 	}
 	member, _, err := d.Store.LockMember(ctx, pending.Member)
 	if err != nil {

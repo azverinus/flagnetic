@@ -461,8 +461,9 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// Passkeys are bound to the instance's public address.
 	passkeyProtocol := webauthn.New(o.BaseURL)
 	waysIn := appaccess.NewWaysIn(accessStore, identities, settings, passkeyProtocol)
+	featureUse := appaccess.NewFeatureUse(accessStore, identities, waysIn)
 	passkeys := appaccess.PasskeyDeps{
-		Tx: tx, Store: accessStore, WebAuthn: passkeyProtocol, Ways: waysIn, Mail: appaccess.NewPasskeyMailer(postman, smtpSettings),
+		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Ways: waysIn, Mail: appaccess.NewPasskeyMailer(postman, smtpSettings),
 		Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader,
 	}
 	passkeyReauthentication := appaccess.PasskeyReauthenticationDeps{
@@ -549,6 +550,11 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		GetAuthSettings: appaccess.NewGetAuthSettings(settings),
 		UpdateAuthSettings: appaccess.NewUpdateAuthSettings(appaccess.UpdateAuthSettingsDeps{
 			Tx: tx, Store: accessStore, Cache: settings, Providers: enforcementProviders{store: identityStore}, Ways: waysIn,
+			Audit: audit, Clock: d.Clock, IDs: d.IDs,
+		}),
+		ListExperimentalFeatures: appaccess.NewListExperimentalFeatures(settings, featureUse),
+		SwitchExperimentalFeature: appaccess.NewSwitchExperimentalFeature(appaccess.SwitchExperimentalFeatureDeps{
+			Tx: tx, Store: accessStore, Cache: settings, Ways: waysIn, Passkeys: passkeyProtocol, Use: featureUse,
 			Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		}),
 		GetSMTP: appaccess.NewGetSMTP(smtpSettings),

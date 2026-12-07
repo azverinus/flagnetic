@@ -80,23 +80,39 @@ func (w *WaysIn) methodsUnder(ctx context.Context, m access.Member, settings acc
 	if err != nil {
 		return access.AuthMethods{}, err
 	}
-	methods := access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}
 	held, err := w.store.Passkeys(ctx, m.ID)
 	if err != nil {
 		return access.AuthMethods{}, err
 	}
+	return w.judge(m, setAt, identities, len(held), settings), nil
+}
+
+// judge returns the ways in m holds, judged under settings: a password set at
+// setAt, nil for none, identities and passkeys of them.
+func (w *WaysIn) judge(m access.Member, setAt *time.Time, identities []access.IdentityMethod, passkeys int, settings access.AuthSettings) access.AuthMethods {
+	methods := access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}
 	if w.passkeys.Available() == nil {
-		methods.Passkeys = len(held)
-		return methods.UnderSettings(settings, m.Email), nil
+		methods.Passkeys = passkeys
+		return methods.UnderSettings(settings, m.Email)
 	}
 	// Passkeys stay stored when the instance loses the address they are bound
 	// to, and sign nobody in until it has one again, nor does a password that
 	// a passkey must confirm.
 	methods = methods.UnderSettings(settings, m.Email)
-	if _, owed := settings.OwedAfterPassword(m, len(held)); owed {
+	if _, owed := settings.OwedAfterPassword(m, passkeys); owed {
 		methods.PasswordRefused = true
 	}
-	return methods, nil
+	return methods
+}
+
+// keptUnder reports whether caller could sign in under settings: what whoever
+// closes a way in is asked, so that they do not lock themself out.
+func (w *WaysIn) keptUnder(ctx context.Context, caller access.Caller, settings access.AuthSettings) (bool, error) {
+	if caller.Member == nil {
+		return false, nil
+	}
+	methods, err := w.methodsUnder(ctx, *caller.Member, settings)
+	return err == nil && methods.HoldsUsableWayIn(), err
 }
 
 // EnsureWayIn refuses, with ErrLastAuthMethod, removing the password

@@ -27,7 +27,7 @@ func TestWhatAMemberOwesAfterTheirPassword(t *testing.T) {
 		"of everyone, an admin without":             {access.PasskeyRequiredEveryone, admin, 0, access.PendingEnrol},
 		"of everyone, a member who holds a passkey": {access.PasskeyRequiredEveryone, member, 1, access.PendingSecondFactor},
 	} {
-		s := access.DefaultAuthSettings
+		s := passkeysOn()
 		s.PasskeyRequired = tt.requirement
 		if got, owed := s.OwedAfterPassword(tt.member, tt.passkeys); got != tt.want || owed != (tt.want != "") {
 			t.Errorf("%s: owes %q, %t; want %q", name, got, owed, tt.want)

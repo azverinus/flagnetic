@@ -459,6 +459,33 @@ func (e ExperimentTransitionAction) Valid() bool {
 	}
 }
 
+// Defines values for ExperimentalFeatureName.
+const (
+	ExperimentalFeatureNameGithub   ExperimentalFeatureName = "github"
+	ExperimentalFeatureNameGoogle   ExperimentalFeatureName = "google"
+	ExperimentalFeatureNameOauth2   ExperimentalFeatureName = "oauth2"
+	ExperimentalFeatureNamePasskeys ExperimentalFeatureName = "passkeys"
+	ExperimentalFeatureNameYandex   ExperimentalFeatureName = "yandex"
+)
+
+// Valid indicates whether the value is a known member of the ExperimentalFeatureName enum.
+func (e ExperimentalFeatureName) Valid() bool {
+	switch e {
+	case ExperimentalFeatureNameGithub:
+		return true
+	case ExperimentalFeatureNameGoogle:
+		return true
+	case ExperimentalFeatureNameOauth2:
+		return true
+	case ExperimentalFeatureNamePasskeys:
+		return true
+	case ExperimentalFeatureNameYandex:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FirebaseImportResultMode.
 const (
 	FirebaseImportResultModeCreate  FirebaseImportResultMode = "create"
@@ -1576,7 +1603,7 @@ type AuthMethods struct {
 	// LocalLoginEnabled Whether a member signs in with their email and password.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
 
-	// PasskeySignInAvailable Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
+	// PasskeySignInAvailable Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): the experimental feature `passkeys` is on, passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
 	PasskeySignInAvailable bool `json:"passkey_sign_in_available"`
 
 	// PasswordResetAvailable Whether a member can ask for a password reset by mail (`POST /auth/password-reset`): the instance has an SMTP server, self-service password reset is on, local login is enabled and, given an `email`, its domain is not enforced. The sign-in page offers the forgotten-password link only then.
@@ -1966,10 +1993,10 @@ type AuthSettings struct {
 	// LocalLoginEnabled Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
 
-	// PasskeyRequired Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	// PasskeyRequired Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 	PasskeyRequired *PasskeyRequirement `json:"passkey_required,omitempty"`
 
-	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. Does nothing while the experimental feature `passkeys` is off. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 	PasskeySignInEnabled *bool `json:"passkey_sign_in_enabled,omitempty"`
 
 	// PasswordMinLength The fewest characters a password chosen from now on has, never below 12. 12 on a fresh instance.
@@ -3074,6 +3101,34 @@ type ExperimentWeight struct {
 	Weight int `json:"weight"`
 }
 
+// ExperimentalFeature An experimental feature as an instance admin sees it.
+type ExperimentalFeature struct {
+	// Enabled Whether it is on. False on a fresh instance.
+	Enabled bool `json:"enabled"`
+
+	// Feature A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+	Feature ExperimentalFeatureName `json:"feature"`
+
+	// Members How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
+	Members int `json:"members"`
+
+	// MembersWithoutOtherWayIn How many of them are active and have no usable way in while it is off.
+	MembersWithoutOtherWayIn int `json:"members_without_other_way_in"`
+}
+
+// ExperimentalFeatureList defines model for ExperimentalFeatureList.
+type ExperimentalFeatureList struct {
+	Items []ExperimentalFeature `json:"items"`
+}
+
+// ExperimentalFeatureName A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+type ExperimentalFeatureName string
+
+// ExperimentalFeatureSwitch defines model for ExperimentalFeatureSwitch.
+type ExperimentalFeatureSwitch struct {
+	Enabled bool `json:"enabled"`
+}
+
 // ExposureConflict defines model for ExposureConflict.
 type ExposureConflict struct {
 	// ConflictingAt When that exposure occurred.
@@ -3734,7 +3789,7 @@ type Invitation struct {
 	// InvitedBy The display name of the member who issued the invitation; absent when none did.
 	InvitedBy *string `json:"invited_by,omitempty"`
 
-	// PasskeyAllowed Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
+	// PasskeyAllowed Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while the experimental feature `passkeys` is off or passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
 	PasskeyAllowed bool `json:"passkey_allowed"`
 
 	// PasswordAllowed Whether the invitation can be accepted with a password; false while local login is disabled or when the invited email's domain is enforced to an auth provider.
@@ -3862,6 +3917,9 @@ type Me struct {
 	// ClientIp The address the request came from, as the server sees it behind its trusted proxies.
 	ClientIp   string     `json:"client_ip"`
 	Credential Credential `json:"credential"`
+
+	// ExperimentalFeatures The experimental features that are on, always in the same order; none on a fresh instance. Answered to every caller, so a client offers only what the instance has.
+	ExperimentalFeatures []ExperimentalFeatureName `json:"experimental_features"`
 
 	// MaxTokenLifetimeSeconds The furthest ahead, in seconds, the instance lets an API token expire; null for no bound. Answered to every caller, so a client can offer only the expiries the instance accepts.
 	MaxTokenLifetimeSeconds *int64 `json:"max_token_lifetime_seconds"`
@@ -4057,7 +4115,7 @@ type PasskeyList struct {
 // `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
 type PasskeyRequestOptions = json.RawMessage
 
-// PasskeyRequirement Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+// PasskeyRequirement Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked, nor is anybody while the experimental feature `passkeys` is off, when this cannot be changed. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
 type PasskeyRequirement string
 
 // PasskeySignIn defines model for PasskeySignIn.
@@ -4170,6 +4228,9 @@ type Problem struct {
 
 	// FailureStatus The HTTP status the target answered, for `sink_not_ready`, when it answered.
 	FailureStatus *int `json:"failure_status,omitempty"`
+
+	// Feature The experimental feature that is off, for `experimental_feature_disabled`.
+	Feature *string `json:"feature,omitempty"`
 
 	// Missing The fields an auth provider lacks, for `provider_incomplete`, as its own `missing` names them.
 	Missing *[]string `json:"missing,omitempty"`
@@ -4459,7 +4520,7 @@ type Reauthentication struct {
 	// `PublicKeyCredential.toJSON()` writes it.
 	Credential *PasskeyAnswer `json:"credential,omitempty"`
 
-	// Password The caller's current password, from a caller who holds no passkey.
+	// Password The caller's current password, from a caller who holds no passkey, or from any while the experimental feature `passkeys` is off.
 	Password *string `json:"password,omitempty"`
 }
 
@@ -6014,6 +6075,9 @@ type ExperimentKey = string
 // ExposureEnvironment defines model for ExposureEnvironment.
 type ExposureEnvironment = string
 
+// FeatureName defines model for FeatureName.
+type FeatureName = string
+
 // FlagKey defines model for FlagKey.
 type FlagKey = string
 
@@ -7289,6 +7353,9 @@ type ReplaceAuthProviderGroupMappingsJSONRequestBody = GroupMappings
 
 // UpdateAuthSettingsJSONRequestBody defines body for UpdateAuthSettings for application/json ContentType.
 type UpdateAuthSettingsJSONRequestBody = AuthSettings
+
+// SwitchExperimentalFeatureJSONRequestBody defines body for SwitchExperimentalFeature for application/json ContentType.
+type SwitchExperimentalFeatureJSONRequestBody = ExperimentalFeatureSwitch
 
 // CreateScimTokenJSONRequestBody defines body for CreateScimToken for application/json ContentType.
 type CreateScimTokenJSONRequestBody = ScimTokenCreate
@@ -8690,7 +8757,9 @@ type ClientInterface interface {
 	//
 	// A passkey accepts an invitation where a password would, while passkey
 	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-	// refused, and the invitation stays open: `sso_required`, naming the
+	// refused, and the invitation stays open:
+	// `experimental_feature_disabled` while the experimental feature
+	// `passkeys` is off, `sso_required`, naming the
 	// `provider`, when the invited email's domain is enforced to an auth
 	// provider, `local_login_disabled` while local login is disabled,
 	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -8722,7 +8791,9 @@ type ClientInterface interface {
 	//
 	// A passkey accepts an invitation where a password would, while passkey
 	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-	// refused, and the invitation stays open: `sso_required`, naming the
+	// refused, and the invitation stays open:
+	// `experimental_feature_disabled` while the experimental feature
+	// `passkeys` is off, `sso_required`, naming the
 	// `provider`, when the invited email's domain is enforced to an auth
 	// provider, `local_login_disabled` while local login is disabled,
 	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -8797,10 +8868,11 @@ type ClientInterface interface {
 	// enforced to an auth provider it is refused `sso_required`, naming the
 	// `provider`, before the device asks for anything; that is judged from
 	// the domain alone, whoever holds the email, and the email changes
-	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-	// is disabled, and 409 `passkeys_unavailable` while the instance has no
-	// public address a passkey can be bound to. The body must be sent as
-	// `application/json`, at most 8 KiB.
+	// nothing else. Refused `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+	// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+	// the instance has no public address a passkey can be bound to. The body
+	// must be sent as `application/json`, at most 8 KiB.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8820,10 +8892,11 @@ type ClientInterface interface {
 	// enforced to an auth provider it is refused `sso_required`, naming the
 	// `provider`, before the device asks for anything; that is judged from
 	// the domain alone, whoever holds the email, and the email changes
-	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-	// is disabled, and 409 `passkeys_unavailable` while the instance has no
-	// public address a passkey can be bound to. The body must be sent as
-	// `application/json`, at most 8 KiB.
+	// nothing else. Refused `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+	// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+	// the instance has no public address a passkey can be bound to. The body
+	// must be sent as `application/json`, at most 8 KiB.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8848,8 +8921,10 @@ type ClientInterface interface {
 	// A passkey that proves who its member is and may not sign them in is
 	// refused 403: `sso_required`, naming the `provider`, when the domain of
 	// their email is enforced to an auth provider, `member_deactivated` when
-	// they are deactivated, and `passkey_sign_in_disabled` while passkey
-	// sign-in is disabled, which is judged before anything is read. Refused
+	// they are deactivated. `experimental_feature_disabled`, while the
+	// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+	// while passkey sign-in is disabled, are judged before anything is read.
+	// Refused
 	// 409 `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body must be sent as `application/json`,
 	// at most 8 KiB.
@@ -8877,8 +8952,10 @@ type ClientInterface interface {
 	// A passkey that proves who its member is and may not sign them in is
 	// refused 403: `sso_required`, naming the `provider`, when the domain of
 	// their email is enforced to an auth provider, `member_deactivated` when
-	// they are deactivated, and `passkey_sign_in_disabled` while passkey
-	// sign-in is disabled, which is judged before anything is read. Refused
+	// they are deactivated. `experimental_feature_disabled`, while the
+	// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+	// while passkey sign-in is disabled, are judged before anything is read.
+	// Refused
 	// 409 `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body must be sent as `application/json`,
 	// at most 8 KiB.
@@ -9055,7 +9132,8 @@ type ClientInterface interface {
 	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 	// and `passkey_enrolment_required`, to finish with
 	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-	// passkey alone or through an auth provider never asks for this.
+	// passkey alone or through an auth provider never asks for this, nor
+	// does any while the experimental feature `passkeys` is off.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9096,7 +9174,8 @@ type ClientInterface interface {
 	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 	// and `passkey_enrolment_required`, to finish with
 	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-	// passkey alone or through an auth provider never asks for this.
+	// passkey alone or through an auth provider never asks for this, nor
+	// does any while the experimental feature `passkeys` is off.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9231,7 +9310,8 @@ type ClientInterface interface {
 	// Refused 401 `sign_in_expired` when the browser holds no pending
 	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
 	// ended by five wrong answers or begun in another browser, or the
-	// member's password, status or passkeys changed since. Signing in with
+	// member's password, status or passkeys changed since, or the
+	// experimental feature `passkeys` was switched off. Signing in with
 	// the password begins another. Refused as a password is by now, and 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body is an empty object, sent as
@@ -9252,7 +9332,8 @@ type ClientInterface interface {
 	// Refused 401 `sign_in_expired` when the browser holds no pending
 	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
 	// ended by five wrong answers or begun in another browser, or the
-	// member's password, status or passkeys changed since. Signing in with
+	// member's password, status or passkeys changed since, or the
+	// experimental feature `passkeys` was switched off. Signing in with
 	// the password begins another. Refused as a password is by now, and 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body is an empty object, sent as
@@ -9605,7 +9686,10 @@ type ClientInterface interface {
 	// Changing `passkey_required` to other than `off` is refused
 	// `base_url_required` while the instance has no public address a passkey
 	// can be bound to, and `passkey_required_for_caller` when it would
-	// require a passkey of the caller, who holds none. It asks nothing of
+	// require a passkey of the caller, who holds none. Any change of it is
+	// refused 403 `experimental_feature_disabled` while the experimental
+	// feature `passkeys` is off; both passkey settings keep their stored
+	// values then, and ask and allow nothing. It asks nothing of
 	// sessions already open. `flagnetic admin unlock` sets it to `off`.
 	// Audited
 	// `auth_settings.updated`.
@@ -9641,7 +9725,10 @@ type ClientInterface interface {
 	// Changing `passkey_required` to other than `off` is refused
 	// `base_url_required` while the instance has no public address a passkey
 	// can be bound to, and `passkey_required_for_caller` when it would
-	// require a passkey of the caller, who holds none. It asks nothing of
+	// require a passkey of the caller, who holds none. Any change of it is
+	// refused 403 `experimental_feature_disabled` while the experimental
+	// feature `passkeys` is off; both passkey settings keep their stored
+	// values then, and ask and allow nothing. It asks nothing of
 	// sessions already open. `flagnetic admin unlock` sets it to `off`.
 	// Audited
 	// `auth_settings.updated`.
@@ -9650,6 +9737,70 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /instance/auth-settings (the `UpdateAuthSettings` operationId).
 	UpdateAuthSettings(ctx context.Context, body UpdateAuthSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExperimentalFeatures The instance's experimental features
+	//
+	// Every experimental feature, always in the same order, with who uses
+	// it. Each is off until an instance admin switches it on.
+	//
+	// Corresponds with GET /instance/experimental-features (the `ListExperimentalFeatures` operationId).
+	ListExperimentalFeatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchExperimentalFeatureWithBody Switch an experimental feature on or off
+	//
+	// Every replica applies it within a second. The value it has already
+	// changes and records nothing.
+	//
+	// Switching off deletes nothing: what members registered waits for the
+	// feature to be switched on again. It ends the sessions the feature
+	// opened, at once, the caller's own included, and is refused 422
+	// `identity_required` when the caller would have no usable way in left.
+	// Switching `passkeys` off lets a password sign in alone, so it takes a
+	// session whose member proved who they are in the last 10 minutes (403
+	// `reauthentication_required`).
+	//
+	// Switching `passkeys` on asks again for the passkeys members hold, and
+	// puts the stored `passkey_required` of the auth settings in force: when
+	// any member holds one, or it is not `off`, this is refused 422
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to. The sessions of members who hold a passkey stay open,
+	// and need re-authenticating before an operation that takes a recent
+	// sign-in. A name no feature has is not found. Audited
+	// `experimental_feature.enabled` and `experimental_feature.disabled`.
+	// Only a session may do this.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+	SwitchExperimentalFeatureWithBody(ctx context.Context, feature FeatureName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchExperimentalFeature Switch an experimental feature on or off
+	//
+	// Every replica applies it within a second. The value it has already
+	// changes and records nothing.
+	//
+	// Switching off deletes nothing: what members registered waits for the
+	// feature to be switched on again. It ends the sessions the feature
+	// opened, at once, the caller's own included, and is refused 422
+	// `identity_required` when the caller would have no usable way in left.
+	// Switching `passkeys` off lets a password sign in alone, so it takes a
+	// session whose member proved who they are in the last 10 minutes (403
+	// `reauthentication_required`).
+	//
+	// Switching `passkeys` on asks again for the passkeys members hold, and
+	// puts the stored `passkey_required` of the auth settings in force: when
+	// any member holds one, or it is not `off`, this is refused 422
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to. The sessions of members who hold a passkey stay open,
+	// and need re-authenticating before an operation that takes a recent
+	// sign-in. A name no feature has is not found. Audited
+	// `experimental_feature.enabled` and `experimental_feature.disabled`.
+	// Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+	SwitchExperimentalFeature(ctx context.Context, feature FeatureName, body SwitchExperimentalFeatureJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListScimTokens The instance's SCIM tokens
 	//
@@ -9881,8 +10032,11 @@ type ClientInterface interface {
 
 	// ListMyPasskeys Your passkeys
 	//
-	// The passkeys the caller registered, the oldest first. Like every
-	// operation on passkeys it is refused 409 `passkeys_unavailable` while
+	// The passkeys the caller registered, the oldest first. Passkeys are an
+	// experimental feature: like every operation on the caller's own it is
+	// refused 403 `experimental_feature_disabled` until an instance admin
+	// switches `passkeys` on. Like every operation on passkeys it is refused
+	// 409 `passkeys_unavailable` while
 	// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
 	// IP address, or a single word other than `localhost`): a passkey is
 	// bound to the domain name of the instance's public address.
@@ -10061,7 +10215,9 @@ type ClientInterface interface {
 	// wrong sign-in, so it may lock them (`locked`). The password of a
 	// caller who holds a passkey is refused 401 `second_factor_required`
 	// without being checked: they use the passkey. The caller stays signed
-	// in then too.
+	// in then too. While the experimental feature `passkeys` is off it is the
+	// other way round: their password is checked, and a passkey is refused
+	// 403 `experimental_feature_disabled`.
 	//
 	// A password is refused 403 `local_login_disabled` while local login is
 	// disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -10098,7 +10254,9 @@ type ClientInterface interface {
 	// wrong sign-in, so it may lock them (`locked`). The password of a
 	// caller who holds a passkey is refused 401 `second_factor_required`
 	// without being checked: they use the passkey. The caller stays signed
-	// in then too.
+	// in then too. While the experimental feature `passkeys` is off it is the
+	// other way round: their password is checked, and a passkey is refused
+	// 403 `experimental_feature_disabled`.
 	//
 	// A password is refused 403 `local_login_disabled` while local login is
 	// disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -10118,7 +10276,9 @@ type ClientInterface interface {
 	// Answers the WebAuthn request options the browser asks for one of the
 	// caller's passkeys with, and sets the cookie that binds them to this
 	// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
-	// once. Refused 409 `no_passkey` for a caller who holds none, 409
+	// once. Refused 403 `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+	// who holds none, 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to, and 403 `sso_required`, naming the provider,
 	// for an email in an enforced domain. Only a session may do this.
@@ -10389,6 +10549,8 @@ type ClientInterface interface {
 	// ListMemberPasskeys A member's passkeys
 	//
 	// The passkeys the member registered, as `/me/passkeys` lists them.
+	// Unlike that, listing a member's passkeys, and removing another
+	// member's, works while the experimental feature `passkeys` is off.
 	//
 	// Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
 	ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10402,8 +10564,9 @@ type ClientInterface interface {
 	// admin as its actor. An instance admin removes their own passkeys under
 	// the rules of `/me/passkeys`: from a session (`session_required`) whose
 	// member proved who they are in the last 10 minutes
-	// (`reauthentication_required`), and not the last way in
-	// (`last_auth_method`).
+	// (`reauthentication_required`), not the last way in
+	// (`last_auth_method`), and not while the experimental feature
+	// `passkeys` is off (`experimental_feature_disabled`).
 	//
 	// Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
 	RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13772,7 +13935,9 @@ func (c *Client) AcceptInvitation(ctx context.Context, secret string, body Accep
 //
 // A passkey accepts an invitation where a password would, while passkey
 // sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-// refused, and the invitation stays open: `sso_required`, naming the
+// refused, and the invitation stays open:
+// `experimental_feature_disabled` while the experimental feature
+// `passkeys` is off, `sso_required`, naming the
 // `provider`, when the invited email's domain is enforced to an auth
 // provider, `local_login_disabled` while local login is disabled,
 // `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -13814,7 +13979,9 @@ func (c *Client) AcceptInvitationWithPasskeyWithBody(ctx context.Context, secret
 //
 // A passkey accepts an invitation where a password would, while passkey
 // sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-// refused, and the invitation stays open: `sso_required`, naming the
+// refused, and the invitation stays open:
+// `experimental_feature_disabled` while the experimental feature
+// `passkeys` is off, `sso_required`, naming the
 // `provider`, when the invited email's domain is enforced to an auth
 // provider, `local_login_disabled` while local login is disabled,
 // `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -13929,10 +14096,11 @@ func (c *Client) GetAuthMethods(ctx context.Context, params *GetAuthMethodsParam
 // enforced to an auth provider it is refused `sso_required`, naming the
 // `provider`, before the device asks for anything; that is judged from
 // the domain alone, whoever holds the email, and the email changes
-// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-// is disabled, and 409 `passkeys_unavailable` while the instance has no
-// public address a passkey can be bound to. The body must be sent as
-// `application/json`, at most 8 KiB.
+// nothing else. Refused `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+// the instance has no public address a passkey can be bound to. The body
+// must be sent as `application/json`, at most 8 KiB.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13962,10 +14130,11 @@ func (c *Client) BeginPasskeySignInWithBody(ctx context.Context, contentType str
 // enforced to an auth provider it is refused `sso_required`, naming the
 // `provider`, before the device asks for anything; that is judged from
 // the domain alone, whoever holds the email, and the email changes
-// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-// is disabled, and 409 `passkeys_unavailable` while the instance has no
-// public address a passkey can be bound to. The body must be sent as
-// `application/json`, at most 8 KiB.
+// nothing else. Refused `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+// the instance has no public address a passkey can be bound to. The body
+// must be sent as `application/json`, at most 8 KiB.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14000,8 +14169,10 @@ func (c *Client) BeginPasskeySignIn(ctx context.Context, body BeginPasskeySignIn
 // A passkey that proves who its member is and may not sign them in is
 // refused 403: `sso_required`, naming the `provider`, when the domain of
 // their email is enforced to an auth provider, `member_deactivated` when
-// they are deactivated, and `passkey_sign_in_disabled` while passkey
-// sign-in is disabled, which is judged before anything is read. Refused
+// they are deactivated. `experimental_feature_disabled`, while the
+// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+// while passkey sign-in is disabled, are judged before anything is read.
+// Refused
 // 409 `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body must be sent as `application/json`,
 // at most 8 KiB.
@@ -14039,8 +14210,10 @@ func (c *Client) SignInWithPasskeyWithBody(ctx context.Context, contentType stri
 // A passkey that proves who its member is and may not sign them in is
 // refused 403: `sso_required`, naming the `provider`, when the domain of
 // their email is enforced to an auth provider, `member_deactivated` when
-// they are deactivated, and `passkey_sign_in_disabled` while passkey
-// sign-in is disabled, which is judged before anything is read. Refused
+// they are deactivated. `experimental_feature_disabled`, while the
+// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+// while passkey sign-in is disabled, are judged before anything is read.
+// Refused
 // 409 `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body must be sent as `application/json`,
 // at most 8 KiB.
@@ -14277,7 +14450,8 @@ func (c *Client) CompletePasswordReset(ctx context.Context, secret string, body 
 // `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 // and `passkey_enrolment_required`, to finish with
 // `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-// passkey alone or through an auth provider never asks for this.
+// passkey alone or through an auth provider never asks for this, nor
+// does any while the experimental feature `passkeys` is off.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14328,7 +14502,8 @@ func (c *Client) SignInWithBody(ctx context.Context, contentType string, body io
 // `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 // and `passkey_enrolment_required`, to finish with
 // `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-// passkey alone or through an auth provider never asks for this.
+// passkey alone or through an auth provider never asks for this, nor
+// does any while the experimental feature `passkeys` is off.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14533,7 +14708,8 @@ func (c *Client) ConfirmSecondFactor(ctx context.Context, body ConfirmSecondFact
 // Refused 401 `sign_in_expired` when the browser holds no pending
 // sign-in that a passkey confirms: it is finished, over 5 minutes old,
 // ended by five wrong answers or begun in another browser, or the
-// member's password, status or passkeys changed since. Signing in with
+// member's password, status or passkeys changed since, or the
+// experimental feature `passkeys` was switched off. Signing in with
 // the password begins another. Refused as a password is by now, and 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body is an empty object, sent as
@@ -14564,7 +14740,8 @@ func (c *Client) BeginSecondFactorWithBody(ctx context.Context, contentType stri
 // Refused 401 `sign_in_expired` when the browser holds no pending
 // sign-in that a passkey confirms: it is finished, over 5 minutes old,
 // ended by five wrong answers or begun in another browser, or the
-// member's password, status or passkeys changed since. Signing in with
+// member's password, status or passkeys changed since, or the
+// experimental feature `passkeys` was switched off. Signing in with
 // the password begins another. Refused as a password is by now, and 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body is an empty object, sent as
@@ -15107,7 +15284,10 @@ func (c *Client) GetAuthSettings(ctx context.Context, reqEditors ...RequestEdito
 // Changing `passkey_required` to other than `off` is refused
 // `base_url_required` while the instance has no public address a passkey
 // can be bound to, and `passkey_required_for_caller` when it would
-// require a passkey of the caller, who holds none. It asks nothing of
+// require a passkey of the caller, who holds none. Any change of it is
+// refused 403 `experimental_feature_disabled` while the experimental
+// feature `passkeys` is off; both passkey settings keep their stored
+// values then, and ask and allow nothing. It asks nothing of
 // sessions already open. `flagnetic admin unlock` sets it to `off`.
 // Audited
 // `auth_settings.updated`.
@@ -15153,7 +15333,10 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 // Changing `passkey_required` to other than `off` is refused
 // `base_url_required` while the instance has no public address a passkey
 // can be bound to, and `passkey_required_for_caller` when it would
-// require a passkey of the caller, who holds none. It asks nothing of
+// require a passkey of the caller, who holds none. Any change of it is
+// refused 403 `experimental_feature_disabled` while the experimental
+// feature `passkeys` is off; both passkey settings keep their stored
+// values then, and ask and allow nothing. It asks nothing of
 // sessions already open. `flagnetic admin unlock` sets it to `off`.
 // Audited
 // `auth_settings.updated`.
@@ -15163,6 +15346,100 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 // Corresponds with PUT /instance/auth-settings (the `UpdateAuthSettings` operationId).
 func (c *Client) UpdateAuthSettings(ctx context.Context, body UpdateAuthSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAuthSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExperimentalFeatures The instance's experimental features
+//
+// Every experimental feature, always in the same order, with who uses
+// it. Each is off until an instance admin switches it on.
+//
+// Corresponds with GET /instance/experimental-features (the `ListExperimentalFeatures` operationId).
+func (c *Client) ListExperimentalFeatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExperimentalFeaturesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchExperimentalFeatureWithBody Switch an experimental feature on or off
+//
+// Every replica applies it within a second. The value it has already
+// changes and records nothing.
+//
+// Switching off deletes nothing: what members registered waits for the
+// feature to be switched on again. It ends the sessions the feature
+// opened, at once, the caller's own included, and is refused 422
+// `identity_required` when the caller would have no usable way in left.
+// Switching `passkeys` off lets a password sign in alone, so it takes a
+// session whose member proved who they are in the last 10 minutes (403
+// `reauthentication_required`).
+//
+// Switching `passkeys` on asks again for the passkeys members hold, and
+// puts the stored `passkey_required` of the auth settings in force: when
+// any member holds one, or it is not `off`, this is refused 422
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to. The sessions of members who hold a passkey stay open,
+// and need re-authenticating before an operation that takes a recent
+// sign-in. A name no feature has is not found. Audited
+// `experimental_feature.enabled` and `experimental_feature.disabled`.
+// Only a session may do this.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+func (c *Client) SwitchExperimentalFeatureWithBody(ctx context.Context, feature FeatureName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchExperimentalFeatureRequestWithBody(c.Server, feature, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchExperimentalFeature Switch an experimental feature on or off
+//
+// Every replica applies it within a second. The value it has already
+// changes and records nothing.
+//
+// Switching off deletes nothing: what members registered waits for the
+// feature to be switched on again. It ends the sessions the feature
+// opened, at once, the caller's own included, and is refused 422
+// `identity_required` when the caller would have no usable way in left.
+// Switching `passkeys` off lets a password sign in alone, so it takes a
+// session whose member proved who they are in the last 10 minutes (403
+// `reauthentication_required`).
+//
+// Switching `passkeys` on asks again for the passkeys members hold, and
+// puts the stored `passkey_required` of the auth settings in force: when
+// any member holds one, or it is not `off`, this is refused 422
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to. The sessions of members who hold a passkey stay open,
+// and need re-authenticating before an operation that takes a recent
+// sign-in. A name no feature has is not found. Audited
+// `experimental_feature.enabled` and `experimental_feature.disabled`.
+// Only a session may do this.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+func (c *Client) SwitchExperimentalFeature(ctx context.Context, feature FeatureName, body SwitchExperimentalFeatureJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchExperimentalFeatureRequest(c.Server, feature, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15563,8 +15840,11 @@ func (c *Client) LinkMyIdentity(ctx context.Context, provider AuthProviderSlug, 
 
 // ListMyPasskeys Your passkeys
 //
-// The passkeys the caller registered, the oldest first. Like every
-// operation on passkeys it is refused 409 `passkeys_unavailable` while
+// The passkeys the caller registered, the oldest first. Passkeys are an
+// experimental feature: like every operation on the caller's own it is
+// refused 403 `experimental_feature_disabled` until an instance admin
+// switches `passkeys` on. Like every operation on passkeys it is refused
+// 409 `passkeys_unavailable` while
 // `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
 // IP address, or a single word other than `localhost`): a passkey is
 // bound to the domain name of the instance's public address.
@@ -15843,7 +16123,9 @@ func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSON
 // wrong sign-in, so it may lock them (`locked`). The password of a
 // caller who holds a passkey is refused 401 `second_factor_required`
 // without being checked: they use the passkey. The caller stays signed
-// in then too.
+// in then too. While the experimental feature `passkeys` is off it is the
+// other way round: their password is checked, and a passkey is refused
+// 403 `experimental_feature_disabled`.
 //
 // A password is refused 403 `local_login_disabled` while local login is
 // disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -15890,7 +16172,9 @@ func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string,
 // wrong sign-in, so it may lock them (`locked`). The password of a
 // caller who holds a passkey is refused 401 `second_factor_required`
 // without being checked: they use the passkey. The caller stays signed
-// in then too.
+// in then too. While the experimental feature `passkeys` is off it is the
+// other way round: their password is checked, and a passkey is refused
+// 403 `experimental_feature_disabled`.
 //
 // A password is refused 403 `local_login_disabled` while local login is
 // disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -15920,7 +16204,9 @@ func (c *Client) Reauthenticate(ctx context.Context, body ReauthenticateJSONRequ
 // Answers the WebAuthn request options the browser asks for one of the
 // caller's passkeys with, and sets the cookie that binds them to this
 // browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
-// once. Refused 409 `no_passkey` for a caller who holds none, 409
+// once. Refused 403 `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+// who holds none, 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to, and 403 `sso_required`, naming the provider,
 // for an email in an enforced domain. Only a session may do this.
@@ -16381,6 +16667,8 @@ func (c *Client) RemoveMemberPasskeys(ctx context.Context, member MemberID, reqE
 // ListMemberPasskeys A member's passkeys
 //
 // The passkeys the member registered, as `/me/passkeys` lists them.
+// Unlike that, listing a member's passkeys, and removing another
+// member's, works while the experimental feature `passkeys` is off.
 //
 // Corresponds with GET /members/{member}/passkeys (the `ListMemberPasskeys` operationId).
 func (c *Client) ListMemberPasskeys(ctx context.Context, member MemberID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16404,8 +16692,9 @@ func (c *Client) ListMemberPasskeys(ctx context.Context, member MemberID, reqEdi
 // admin as its actor. An instance admin removes their own passkeys under
 // the rules of `/me/passkeys`: from a session (`session_required`) whose
 // member proved who they are in the last 10 minutes
-// (`reauthentication_required`), and not the last way in
-// (`last_auth_method`).
+// (`reauthentication_required`), not the last way in
+// (`last_auth_method`), and not while the experimental feature
+// `passkeys` is off (`experimental_feature_disabled`).
 //
 // Corresponds with DELETE /members/{member}/passkeys/{passkey} (the `RemoveMemberPasskey` operationId).
 func (c *Client) RemoveMemberPasskey(ctx context.Context, member MemberID, passkey PasskeyID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23301,6 +23590,80 @@ func NewUpdateAuthSettingsRequestWithBody(server string, contentType string, bod
 	}
 
 	operationPath := fmt.Sprintf("/instance/auth-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListExperimentalFeaturesRequest constructs an http.Request for the ListExperimentalFeatures method
+func NewListExperimentalFeaturesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/instance/experimental-features")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSwitchExperimentalFeatureRequest calls the generic SwitchExperimentalFeature builder with application/json body
+func NewSwitchExperimentalFeatureRequest(server string, feature FeatureName, body SwitchExperimentalFeatureJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSwitchExperimentalFeatureRequestWithBody(server, feature, "application/json", bodyReader)
+}
+
+// NewSwitchExperimentalFeatureRequestWithBody constructs an http.Request for the SwitchExperimentalFeature method, with any body, and a specified content type
+func NewSwitchExperimentalFeatureRequestWithBody(server string, feature FeatureName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "feature", feature, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/instance/experimental-features/%s", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -33559,7 +33922,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// A passkey accepts an invitation where a password would, while passkey
 	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-	// refused, and the invitation stays open: `sso_required`, naming the
+	// refused, and the invitation stays open:
+	// `experimental_feature_disabled` while the experimental feature
+	// `passkeys` is off, `sso_required`, naming the
 	// `provider`, when the invited email's domain is enforced to an auth
 	// provider, `local_login_disabled` while local login is disabled,
 	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -33591,7 +33956,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// A passkey accepts an invitation where a password would, while passkey
 	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-	// refused, and the invitation stays open: `sso_required`, naming the
+	// refused, and the invitation stays open:
+	// `experimental_feature_disabled` while the experimental feature
+	// `passkeys` is off, `sso_required`, naming the
 	// `provider`, when the invited email's domain is enforced to an auth
 	// provider, `local_login_disabled` while local login is disabled,
 	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -33668,10 +34035,11 @@ type ClientWithResponsesInterface interface {
 	// enforced to an auth provider it is refused `sso_required`, naming the
 	// `provider`, before the device asks for anything; that is judged from
 	// the domain alone, whoever holds the email, and the email changes
-	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-	// is disabled, and 409 `passkeys_unavailable` while the instance has no
-	// public address a passkey can be bound to. The body must be sent as
-	// `application/json`, at most 8 KiB.
+	// nothing else. Refused `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+	// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+	// the instance has no public address a passkey can be bound to. The body
+	// must be sent as `application/json`, at most 8 KiB.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33691,10 +34059,11 @@ type ClientWithResponsesInterface interface {
 	// enforced to an auth provider it is refused `sso_required`, naming the
 	// `provider`, before the device asks for anything; that is judged from
 	// the domain alone, whoever holds the email, and the email changes
-	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-	// is disabled, and 409 `passkeys_unavailable` while the instance has no
-	// public address a passkey can be bound to. The body must be sent as
-	// `application/json`, at most 8 KiB.
+	// nothing else. Refused `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+	// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+	// the instance has no public address a passkey can be bound to. The body
+	// must be sent as `application/json`, at most 8 KiB.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33719,8 +34088,10 @@ type ClientWithResponsesInterface interface {
 	// A passkey that proves who its member is and may not sign them in is
 	// refused 403: `sso_required`, naming the `provider`, when the domain of
 	// their email is enforced to an auth provider, `member_deactivated` when
-	// they are deactivated, and `passkey_sign_in_disabled` while passkey
-	// sign-in is disabled, which is judged before anything is read. Refused
+	// they are deactivated. `experimental_feature_disabled`, while the
+	// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+	// while passkey sign-in is disabled, are judged before anything is read.
+	// Refused
 	// 409 `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body must be sent as `application/json`,
 	// at most 8 KiB.
@@ -33748,8 +34119,10 @@ type ClientWithResponsesInterface interface {
 	// A passkey that proves who its member is and may not sign them in is
 	// refused 403: `sso_required`, naming the `provider`, when the domain of
 	// their email is enforced to an auth provider, `member_deactivated` when
-	// they are deactivated, and `passkey_sign_in_disabled` while passkey
-	// sign-in is disabled, which is judged before anything is read. Refused
+	// they are deactivated. `experimental_feature_disabled`, while the
+	// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+	// while passkey sign-in is disabled, are judged before anything is read.
+	// Refused
 	// 409 `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body must be sent as `application/json`,
 	// at most 8 KiB.
@@ -33928,7 +34301,8 @@ type ClientWithResponsesInterface interface {
 	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 	// and `passkey_enrolment_required`, to finish with
 	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-	// passkey alone or through an auth provider never asks for this.
+	// passkey alone or through an auth provider never asks for this, nor
+	// does any while the experimental feature `passkeys` is off.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33969,7 +34343,8 @@ type ClientWithResponsesInterface interface {
 	// `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 	// and `passkey_enrolment_required`, to finish with
 	// `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-	// passkey alone or through an auth provider never asks for this.
+	// passkey alone or through an auth provider never asks for this, nor
+	// does any while the experimental feature `passkeys` is off.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34104,7 +34479,8 @@ type ClientWithResponsesInterface interface {
 	// Refused 401 `sign_in_expired` when the browser holds no pending
 	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
 	// ended by five wrong answers or begun in another browser, or the
-	// member's password, status or passkeys changed since. Signing in with
+	// member's password, status or passkeys changed since, or the
+	// experimental feature `passkeys` was switched off. Signing in with
 	// the password begins another. Refused as a password is by now, and 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body is an empty object, sent as
@@ -34125,7 +34501,8 @@ type ClientWithResponsesInterface interface {
 	// Refused 401 `sign_in_expired` when the browser holds no pending
 	// sign-in that a passkey confirms: it is finished, over 5 minutes old,
 	// ended by five wrong answers or begun in another browser, or the
-	// member's password, status or passkeys changed since. Signing in with
+	// member's password, status or passkeys changed since, or the
+	// experimental feature `passkeys` was switched off. Signing in with
 	// the password begins another. Refused as a password is by now, and 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to. The body is an empty object, sent as
@@ -34502,7 +34879,10 @@ type ClientWithResponsesInterface interface {
 	// Changing `passkey_required` to other than `off` is refused
 	// `base_url_required` while the instance has no public address a passkey
 	// can be bound to, and `passkey_required_for_caller` when it would
-	// require a passkey of the caller, who holds none. It asks nothing of
+	// require a passkey of the caller, who holds none. Any change of it is
+	// refused 403 `experimental_feature_disabled` while the experimental
+	// feature `passkeys` is off; both passkey settings keep their stored
+	// values then, and ask and allow nothing. It asks nothing of
 	// sessions already open. `flagnetic admin unlock` sets it to `off`.
 	// Audited
 	// `auth_settings.updated`.
@@ -34538,7 +34918,10 @@ type ClientWithResponsesInterface interface {
 	// Changing `passkey_required` to other than `off` is refused
 	// `base_url_required` while the instance has no public address a passkey
 	// can be bound to, and `passkey_required_for_caller` when it would
-	// require a passkey of the caller, who holds none. It asks nothing of
+	// require a passkey of the caller, who holds none. Any change of it is
+	// refused 403 `experimental_feature_disabled` while the experimental
+	// feature `passkeys` is off; both passkey settings keep their stored
+	// values then, and ask and allow nothing. It asks nothing of
 	// sessions already open. `flagnetic admin unlock` sets it to `off`.
 	// Audited
 	// `auth_settings.updated`.
@@ -34547,6 +34930,72 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /instance/auth-settings (the `UpdateAuthSettings` operationId).
 	UpdateAuthSettingsWithResponse(ctx context.Context, body UpdateAuthSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAuthSettingsResponse, error)
+
+	// ListExperimentalFeaturesWithResponse The instance's experimental features
+	//
+	// Every experimental feature, always in the same order, with who uses
+	// it. Each is off until an instance admin switches it on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /instance/experimental-features (the `ListExperimentalFeatures` operationId).
+	ListExperimentalFeaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListExperimentalFeaturesResponse, error)
+
+	// SwitchExperimentalFeatureWithBodyWithResponse Switch an experimental feature on or off
+	//
+	// Every replica applies it within a second. The value it has already
+	// changes and records nothing.
+	//
+	// Switching off deletes nothing: what members registered waits for the
+	// feature to be switched on again. It ends the sessions the feature
+	// opened, at once, the caller's own included, and is refused 422
+	// `identity_required` when the caller would have no usable way in left.
+	// Switching `passkeys` off lets a password sign in alone, so it takes a
+	// session whose member proved who they are in the last 10 minutes (403
+	// `reauthentication_required`).
+	//
+	// Switching `passkeys` on asks again for the passkeys members hold, and
+	// puts the stored `passkey_required` of the auth settings in force: when
+	// any member holds one, or it is not `off`, this is refused 422
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to. The sessions of members who hold a passkey stay open,
+	// and need re-authenticating before an operation that takes a recent
+	// sign-in. A name no feature has is not found. Audited
+	// `experimental_feature.enabled` and `experimental_feature.disabled`.
+	// Only a session may do this.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+	SwitchExperimentalFeatureWithBodyWithResponse(ctx context.Context, feature FeatureName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SwitchExperimentalFeatureResponse, error)
+
+	// SwitchExperimentalFeatureWithResponse Switch an experimental feature on or off
+	//
+	// Every replica applies it within a second. The value it has already
+	// changes and records nothing.
+	//
+	// Switching off deletes nothing: what members registered waits for the
+	// feature to be switched on again. It ends the sessions the feature
+	// opened, at once, the caller's own included, and is refused 422
+	// `identity_required` when the caller would have no usable way in left.
+	// Switching `passkeys` off lets a password sign in alone, so it takes a
+	// session whose member proved who they are in the last 10 minutes (403
+	// `reauthentication_required`).
+	//
+	// Switching `passkeys` on asks again for the passkeys members hold, and
+	// puts the stored `passkey_required` of the auth settings in force: when
+	// any member holds one, or it is not `off`, this is refused 422
+	// `base_url_required` while the instance has no public address a passkey
+	// can be bound to. The sessions of members who hold a passkey stay open,
+	// and need re-authenticating before an operation that takes a recent
+	// sign-in. A name no feature has is not found. Audited
+	// `experimental_feature.enabled` and `experimental_feature.disabled`.
+	// Only a session may do this.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+	SwitchExperimentalFeatureWithResponse(ctx context.Context, feature FeatureName, body SwitchExperimentalFeatureJSONRequestBody, reqEditors ...RequestEditorFn) (*SwitchExperimentalFeatureResponse, error)
 
 	// ListScimTokensWithResponse The instance's SCIM tokens
 	//
@@ -34794,8 +35243,11 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyPasskeysWithResponse Your passkeys
 	//
-	// The passkeys the caller registered, the oldest first. Like every
-	// operation on passkeys it is refused 409 `passkeys_unavailable` while
+	// The passkeys the caller registered, the oldest first. Passkeys are an
+	// experimental feature: like every operation on the caller's own it is
+	// refused 403 `experimental_feature_disabled` until an instance admin
+	// switches `passkeys` on. Like every operation on passkeys it is refused
+	// 409 `passkeys_unavailable` while
 	// `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
 	// IP address, or a single word other than `localhost`): a passkey is
 	// bound to the domain name of the instance's public address.
@@ -34982,7 +35434,9 @@ type ClientWithResponsesInterface interface {
 	// wrong sign-in, so it may lock them (`locked`). The password of a
 	// caller who holds a passkey is refused 401 `second_factor_required`
 	// without being checked: they use the passkey. The caller stays signed
-	// in then too.
+	// in then too. While the experimental feature `passkeys` is off it is the
+	// other way round: their password is checked, and a passkey is refused
+	// 403 `experimental_feature_disabled`.
 	//
 	// A password is refused 403 `local_login_disabled` while local login is
 	// disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -35019,7 +35473,9 @@ type ClientWithResponsesInterface interface {
 	// wrong sign-in, so it may lock them (`locked`). The password of a
 	// caller who holds a passkey is refused 401 `second_factor_required`
 	// without being checked: they use the passkey. The caller stays signed
-	// in then too.
+	// in then too. While the experimental feature `passkeys` is off it is the
+	// other way round: their password is checked, and a passkey is refused
+	// 403 `experimental_feature_disabled`.
 	//
 	// A password is refused 403 `local_login_disabled` while local login is
 	// disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -35039,7 +35495,9 @@ type ClientWithResponsesInterface interface {
 	// Answers the WebAuthn request options the browser asks for one of the
 	// caller's passkeys with, and sets the cookie that binds them to this
 	// browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
-	// once. Refused 409 `no_passkey` for a caller who holds none, 409
+	// once. Refused 403 `experimental_feature_disabled` while the
+	// experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+	// who holds none, 409
 	// `passkeys_unavailable` while the instance has no public address a
 	// passkey can be bound to, and 403 `sso_required`, naming the provider,
 	// for an email in an enforced domain. Only a session may do this.
@@ -35336,6 +35794,8 @@ type ClientWithResponsesInterface interface {
 	// ListMemberPasskeysWithResponse A member's passkeys
 	//
 	// The passkeys the member registered, as `/me/passkeys` lists them.
+	// Unlike that, listing a member's passkeys, and removing another
+	// member's, works while the experimental feature `passkeys` is off.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -35351,8 +35811,9 @@ type ClientWithResponsesInterface interface {
 	// admin as its actor. An instance admin removes their own passkeys under
 	// the rules of `/me/passkeys`: from a session (`session_required`) whose
 	// member proved who they are in the last 10 minutes
-	// (`reauthentication_required`), and not the last way in
-	// (`last_auth_method`).
+	// (`reauthentication_required`), not the last way in
+	// (`last_auth_method`), and not while the experimental feature
+	// `passkeys` is off (`experimental_feature_disabled`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -41737,6 +42198,144 @@ func (r UpdateAuthSettingsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateAuthSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListExperimentalFeaturesResponse401Headers the declared response headers of an HTTP 401 response for ListExperimentalFeatures
+type ListExperimentalFeaturesResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type ListExperimentalFeaturesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExperimentalFeatureList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListExperimentalFeaturesResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExperimentalFeaturesResponse) GetJSON200() *ExperimentalFeatureList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListExperimentalFeaturesResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListExperimentalFeaturesResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExperimentalFeaturesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExperimentalFeaturesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExperimentalFeaturesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExperimentalFeaturesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// SwitchExperimentalFeatureResponse401Headers the declared response headers of an HTTP 401 response for SwitchExperimentalFeature
+type SwitchExperimentalFeatureResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type SwitchExperimentalFeatureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExperimentalFeature
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *SwitchExperimentalFeatureResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SwitchExperimentalFeatureResponse) GetJSON200() *ExperimentalFeature {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchExperimentalFeatureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchExperimentalFeatureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchExperimentalFeatureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchExperimentalFeatureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57646,7 +58245,9 @@ func (c *ClientWithResponses) AcceptInvitationWithResponse(ctx context.Context, 
 //
 // A passkey accepts an invitation where a password would, while passkey
 // sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-// refused, and the invitation stays open: `sso_required`, naming the
+// refused, and the invitation stays open:
+// `experimental_feature_disabled` while the experimental feature
+// `passkeys` is off, `sso_required`, naming the
 // `provider`, when the invited email's domain is enforced to an auth
 // provider, `local_login_disabled` while local login is disabled,
 // `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -57684,7 +58285,9 @@ func (c *ClientWithResponses) AcceptInvitationWithPasskeyWithBodyWithResponse(ct
 //
 // A passkey accepts an invitation where a password would, while passkey
 // sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
-// refused, and the invitation stays open: `sso_required`, naming the
+// refused, and the invitation stays open:
+// `experimental_feature_disabled` while the experimental feature
+// `passkeys` is off, `sso_required`, naming the
 // `provider`, when the invited email's domain is enforced to an auth
 // provider, `local_login_disabled` while local login is disabled,
 // `passkey_sign_in_disabled` while passkey sign-in is, and 409
@@ -57785,10 +58388,11 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, pa
 // enforced to an auth provider it is refused `sso_required`, naming the
 // `provider`, before the device asks for anything; that is judged from
 // the domain alone, whoever holds the email, and the email changes
-// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-// is disabled, and 409 `passkeys_unavailable` while the instance has no
-// public address a passkey can be bound to. The body must be sent as
-// `application/json`, at most 8 KiB.
+// nothing else. Refused `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+// the instance has no public address a passkey can be bound to. The body
+// must be sent as `application/json`, at most 8 KiB.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57814,10 +58418,11 @@ func (c *ClientWithResponses) BeginPasskeySignInWithBodyWithResponse(ctx context
 // enforced to an auth provider it is refused `sso_required`, naming the
 // `provider`, before the device asks for anything; that is judged from
 // the domain alone, whoever holds the email, and the email changes
-// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
-// is disabled, and 409 `passkeys_unavailable` while the instance has no
-// public address a passkey can be bound to. The body must be sent as
-// `application/json`, at most 8 KiB.
+// nothing else. Refused `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, `passkey_sign_in_disabled`
+// while passkey sign-in is disabled, and 409 `passkeys_unavailable` while
+// the instance has no public address a passkey can be bound to. The body
+// must be sent as `application/json`, at most 8 KiB.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57848,8 +58453,10 @@ func (c *ClientWithResponses) BeginPasskeySignInWithResponse(ctx context.Context
 // A passkey that proves who its member is and may not sign them in is
 // refused 403: `sso_required`, naming the `provider`, when the domain of
 // their email is enforced to an auth provider, `member_deactivated` when
-// they are deactivated, and `passkey_sign_in_disabled` while passkey
-// sign-in is disabled, which is judged before anything is read. Refused
+// they are deactivated. `experimental_feature_disabled`, while the
+// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+// while passkey sign-in is disabled, are judged before anything is read.
+// Refused
 // 409 `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body must be sent as `application/json`,
 // at most 8 KiB.
@@ -57883,8 +58490,10 @@ func (c *ClientWithResponses) SignInWithPasskeyWithBodyWithResponse(ctx context.
 // A passkey that proves who its member is and may not sign them in is
 // refused 403: `sso_required`, naming the `provider`, when the domain of
 // their email is enforced to an auth provider, `member_deactivated` when
-// they are deactivated, and `passkey_sign_in_disabled` while passkey
-// sign-in is disabled, which is judged before anything is read. Refused
+// they are deactivated. `experimental_feature_disabled`, while the
+// experimental feature `passkeys` is off, and `passkey_sign_in_disabled`,
+// while passkey sign-in is disabled, are judged before anything is read.
+// Refused
 // 409 `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body must be sent as `application/json`,
 // at most 8 KiB.
@@ -58099,7 +58708,8 @@ func (c *ClientWithResponses) CompletePasswordResetWithResponse(ctx context.Cont
 // `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 // and `passkey_enrolment_required`, to finish with
 // `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-// passkey alone or through an auth provider never asks for this.
+// passkey alone or through an auth provider never asks for this, nor
+// does any while the experimental feature `passkeys` is off.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58146,7 +58756,8 @@ func (c *ClientWithResponses) SignInWithBodyWithResponse(ctx context.Context, co
 // `POST /auth/sign-in/second-factor`, when the member holds a passkey,
 // and `passkey_enrolment_required`, to finish with
 // `POST /auth/sign-in/enrol`, when they hold none yet. A sign-in with a
-// passkey alone or through an auth provider never asks for this.
+// passkey alone or through an auth provider never asks for this, nor
+// does any while the experimental feature `passkeys` is off.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58323,7 +58934,8 @@ func (c *ClientWithResponses) ConfirmSecondFactorWithResponse(ctx context.Contex
 // Refused 401 `sign_in_expired` when the browser holds no pending
 // sign-in that a passkey confirms: it is finished, over 5 minutes old,
 // ended by five wrong answers or begun in another browser, or the
-// member's password, status or passkeys changed since. Signing in with
+// member's password, status or passkeys changed since, or the
+// experimental feature `passkeys` was switched off. Signing in with
 // the password begins another. Refused as a password is by now, and 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body is an empty object, sent as
@@ -58350,7 +58962,8 @@ func (c *ClientWithResponses) BeginSecondFactorWithBodyWithResponse(ctx context.
 // Refused 401 `sign_in_expired` when the browser holds no pending
 // sign-in that a passkey confirms: it is finished, over 5 minutes old,
 // ended by five wrong answers or begun in another browser, or the
-// member's password, status or passkeys changed since. Signing in with
+// member's password, status or passkeys changed since, or the
+// experimental feature `passkeys` was switched off. Signing in with
 // the password begins another. Refused as a password is by now, and 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to. The body is an empty object, sent as
@@ -58841,7 +59454,10 @@ func (c *ClientWithResponses) GetAuthSettingsWithResponse(ctx context.Context, r
 // Changing `passkey_required` to other than `off` is refused
 // `base_url_required` while the instance has no public address a passkey
 // can be bound to, and `passkey_required_for_caller` when it would
-// require a passkey of the caller, who holds none. It asks nothing of
+// require a passkey of the caller, who holds none. Any change of it is
+// refused 403 `experimental_feature_disabled` while the experimental
+// feature `passkeys` is off; both passkey settings keep their stored
+// values then, and ask and allow nothing. It asks nothing of
 // sessions already open. `flagnetic admin unlock` sets it to `off`.
 // Audited
 // `auth_settings.updated`.
@@ -58883,7 +59499,10 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithBodyWithResponse(ctx context
 // Changing `passkey_required` to other than `off` is refused
 // `base_url_required` while the instance has no public address a passkey
 // can be bound to, and `passkey_required_for_caller` when it would
-// require a passkey of the caller, who holds none. It asks nothing of
+// require a passkey of the caller, who holds none. Any change of it is
+// refused 403 `experimental_feature_disabled` while the experimental
+// feature `passkeys` is off; both passkey settings keep their stored
+// values then, and ask and allow nothing. It asks nothing of
 // sessions already open. `flagnetic admin unlock` sets it to `off`.
 // Audited
 // `auth_settings.updated`.
@@ -58897,6 +59516,90 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseUpdateAuthSettingsResponse(rsp)
+}
+
+// ListExperimentalFeaturesWithResponse The instance's experimental features
+//
+// Every experimental feature, always in the same order, with who uses
+// it. Each is off until an instance admin switches it on.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /instance/experimental-features (the `ListExperimentalFeatures` operationId).
+func (c *ClientWithResponses) ListExperimentalFeaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListExperimentalFeaturesResponse, error) {
+	rsp, err := c.ListExperimentalFeatures(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExperimentalFeaturesResponse(rsp)
+}
+
+// SwitchExperimentalFeatureWithBodyWithResponse Switch an experimental feature on or off
+//
+// Every replica applies it within a second. The value it has already
+// changes and records nothing.
+//
+// Switching off deletes nothing: what members registered waits for the
+// feature to be switched on again. It ends the sessions the feature
+// opened, at once, the caller's own included, and is refused 422
+// `identity_required` when the caller would have no usable way in left.
+// Switching `passkeys` off lets a password sign in alone, so it takes a
+// session whose member proved who they are in the last 10 minutes (403
+// `reauthentication_required`).
+//
+// Switching `passkeys` on asks again for the passkeys members hold, and
+// puts the stored `passkey_required` of the auth settings in force: when
+// any member holds one, or it is not `off`, this is refused 422
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to. The sessions of members who hold a passkey stay open,
+// and need re-authenticating before an operation that takes a recent
+// sign-in. A name no feature has is not found. Audited
+// `experimental_feature.enabled` and `experimental_feature.disabled`.
+// Only a session may do this.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+func (c *ClientWithResponses) SwitchExperimentalFeatureWithBodyWithResponse(ctx context.Context, feature FeatureName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SwitchExperimentalFeatureResponse, error) {
+	rsp, err := c.SwitchExperimentalFeatureWithBody(ctx, feature, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchExperimentalFeatureResponse(rsp)
+}
+
+// SwitchExperimentalFeatureWithResponse Switch an experimental feature on or off
+//
+// Every replica applies it within a second. The value it has already
+// changes and records nothing.
+//
+// Switching off deletes nothing: what members registered waits for the
+// feature to be switched on again. It ends the sessions the feature
+// opened, at once, the caller's own included, and is refused 422
+// `identity_required` when the caller would have no usable way in left.
+// Switching `passkeys` off lets a password sign in alone, so it takes a
+// session whose member proved who they are in the last 10 minutes (403
+// `reauthentication_required`).
+//
+// Switching `passkeys` on asks again for the passkeys members hold, and
+// puts the stored `passkey_required` of the auth settings in force: when
+// any member holds one, or it is not `off`, this is refused 422
+// `base_url_required` while the instance has no public address a passkey
+// can be bound to. The sessions of members who hold a passkey stay open,
+// and need re-authenticating before an operation that takes a recent
+// sign-in. A name no feature has is not found. Audited
+// `experimental_feature.enabled` and `experimental_feature.disabled`.
+// Only a session may do this.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /instance/experimental-features/{feature} (the `SwitchExperimentalFeature` operationId).
+func (c *ClientWithResponses) SwitchExperimentalFeatureWithResponse(ctx context.Context, feature FeatureName, body SwitchExperimentalFeatureJSONRequestBody, reqEditors ...RequestEditorFn) (*SwitchExperimentalFeatureResponse, error) {
+	rsp, err := c.SwitchExperimentalFeature(ctx, feature, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchExperimentalFeatureResponse(rsp)
 }
 
 // ListScimTokensWithResponse The instance's SCIM tokens
@@ -59241,8 +59944,11 @@ func (c *ClientWithResponses) LinkMyIdentityWithResponse(ctx context.Context, pr
 
 // ListMyPasskeysWithResponse Your passkeys
 //
-// The passkeys the caller registered, the oldest first. Like every
-// operation on passkeys it is refused 409 `passkeys_unavailable` while
+// The passkeys the caller registered, the oldest first. Passkeys are an
+// experimental feature: like every operation on the caller's own it is
+// refused 403 `experimental_feature_disabled` until an instance admin
+// switches `passkeys` on. Like every operation on passkeys it is refused
+// 409 `passkeys_unavailable` while
 // `FLAGNETIC_BASE_URL` is not set, or its host is not a domain name (an
 // IP address, or a single word other than `localhost`): a passkey is
 // bound to the domain name of the instance's public address.
@@ -59489,7 +60195,9 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 // wrong sign-in, so it may lock them (`locked`). The password of a
 // caller who holds a passkey is refused 401 `second_factor_required`
 // without being checked: they use the passkey. The caller stays signed
-// in then too.
+// in then too. While the experimental feature `passkeys` is off it is the
+// other way round: their password is checked, and a passkey is refused
+// 403 `experimental_feature_disabled`.
 //
 // A password is refused 403 `local_login_disabled` while local login is
 // disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -59532,7 +60240,9 @@ func (c *ClientWithResponses) ReauthenticateWithBodyWithResponse(ctx context.Con
 // wrong sign-in, so it may lock them (`locked`). The password of a
 // caller who holds a passkey is refused 401 `second_factor_required`
 // without being checked: they use the passkey. The caller stays signed
-// in then too.
+// in then too. While the experimental feature `passkeys` is off it is the
+// other way round: their password is checked, and a passkey is refused
+// 403 `experimental_feature_disabled`.
 //
 // A password is refused 403 `local_login_disabled` while local login is
 // disabled, and a password or a passkey 403 `sso_required`, naming the
@@ -59558,7 +60268,9 @@ func (c *ClientWithResponses) ReauthenticateWithResponse(ctx context.Context, bo
 // Answers the WebAuthn request options the browser asks for one of the
 // caller's passkeys with, and sets the cookie that binds them to this
 // browser; `POST /me/reauthenticate` takes the answer within 5 minutes,
-// once. Refused 409 `no_passkey` for a caller who holds none, 409
+// once. Refused 403 `experimental_feature_disabled` while the
+// experimental feature `passkeys` is off, 409 `no_passkey` for a caller
+// who holds none, 409
 // `passkeys_unavailable` while the instance has no public address a
 // passkey can be bound to, and 403 `sso_required`, naming the provider,
 // for an email in an enforced domain. Only a session may do this.
@@ -59969,6 +60681,8 @@ func (c *ClientWithResponses) RemoveMemberPasskeysWithResponse(ctx context.Conte
 // ListMemberPasskeysWithResponse A member's passkeys
 //
 // The passkeys the member registered, as `/me/passkeys` lists them.
+// Unlike that, listing a member's passkeys, and removing another
+// member's, works while the experimental feature `passkeys` is off.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -59990,8 +60704,9 @@ func (c *ClientWithResponses) ListMemberPasskeysWithResponse(ctx context.Context
 // admin as its actor. An instance admin removes their own passkeys under
 // the rules of `/me/passkeys`: from a session (`session_required`) whose
 // member proved who they are in the last 10 minutes
-// (`reauthentication_required`), and not the last way in
-// (`last_auth_method`).
+// (`reauthentication_required`), not the last way in
+// (`last_auth_method`), and not while the experimental feature
+// `passkeys` is off (`experimental_feature_disabled`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -67439,6 +68154,126 @@ func ParseUpdateAuthSettingsResponse(rsp *http.Response) (*UpdateAuthSettingsRes
 	switch {
 	case rsp.StatusCode == 401:
 		var headers UpdateAuthSettingsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListExperimentalFeaturesResponse parses an HTTP response from a ListExperimentalFeaturesWithResponse call
+func ParseListExperimentalFeaturesResponse(rsp *http.Response) (*ListExperimentalFeaturesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExperimentalFeaturesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExperimentalFeatureList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListExperimentalFeaturesResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseSwitchExperimentalFeatureResponse parses an HTTP response from a SwitchExperimentalFeatureWithResponse call
+func ParseSwitchExperimentalFeatureResponse(rsp *http.Response) (*SwitchExperimentalFeatureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchExperimentalFeatureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExperimentalFeature
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers SwitchExperimentalFeatureResponse401Headers
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -81920,6 +82755,12 @@ type ServerInterface interface {
 	// UpdateAuthSettings Change the instance's auth settings
 	// (PUT /instance/auth-settings)
 	UpdateAuthSettings(w http.ResponseWriter, r *http.Request)
+	// ListExperimentalFeatures The instance's experimental features
+	// (GET /instance/experimental-features)
+	ListExperimentalFeatures(w http.ResponseWriter, r *http.Request)
+	// SwitchExperimentalFeature Switch an experimental feature on or off
+	// (PUT /instance/experimental-features/{feature})
+	SwitchExperimentalFeature(w http.ResponseWriter, r *http.Request, feature FeatureName)
 	// ListScimTokens The instance's SCIM tokens
 	// (GET /instance/scim-tokens)
 	ListScimTokens(w http.ResponseWriter, r *http.Request)
@@ -83623,6 +84464,46 @@ func (siw *ServerInterfaceWrapper) UpdateAuthSettings(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAuthSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExperimentalFeatures operation middleware
+func (siw *ServerInterfaceWrapper) ListExperimentalFeatures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExperimentalFeatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SwitchExperimentalFeature operation middleware
+func (siw *ServerInterfaceWrapper) SwitchExperimentalFeature(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "feature" -------------
+	var feature FeatureName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "feature", r.PathValue("feature"), &feature, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "feature", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchExperimentalFeature(w, r, feature)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -91952,6 +92833,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{member}/tokens/{token}", wrapper.RevokeMemberToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/auth-settings", wrapper.GetAuthSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/instance/auth-settings", wrapper.UpdateAuthSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/experimental-features", wrapper.ListExperimentalFeatures)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/instance/experimental-features/{feature}", wrapper.SwitchExperimentalFeature)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/auth-providers", wrapper.ListAuthProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instance/auth-providers", wrapper.CreateAuthProvider)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/instance/auth-providers/{provider}", wrapper.DeleteAuthProvider)
@@ -95931,6 +96814,152 @@ type UpdateAuthSettings422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateAuthSettings422ApplicationProblemPlusJSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentalFeaturesRequestObject struct {
+}
+
+type ListExperimentalFeaturesResponseObject interface {
+	VisitListExperimentalFeaturesResponse(w http.ResponseWriter) error
+}
+
+type ListExperimentalFeatures200JSONResponse ExperimentalFeatureList
+
+func (response ListExperimentalFeatures200JSONResponse) VisitListExperimentalFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentalFeatures401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListExperimentalFeatures401ApplicationProblemPlusJSONResponse) VisitListExperimentalFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperimentalFeatures403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListExperimentalFeatures403ApplicationProblemPlusJSONResponse) VisitListExperimentalFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeatureRequestObject struct {
+	Feature FeatureName `json:"feature"`
+	Body    *SwitchExperimentalFeatureJSONRequestBody
+}
+
+type SwitchExperimentalFeatureResponseObject interface {
+	VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error
+}
+
+type SwitchExperimentalFeature200JSONResponse ExperimentalFeature
+
+func (response SwitchExperimentalFeature200JSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeature401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SwitchExperimentalFeature401ApplicationProblemPlusJSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeature403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SwitchExperimentalFeature403ApplicationProblemPlusJSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeature404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SwitchExperimentalFeature404ApplicationProblemPlusJSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeature422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response SwitchExperimentalFeature422ApplicationProblemPlusJSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -115710,6 +116739,12 @@ type StrictServerInterface interface {
 	// UpdateAuthSettings Change the instance's auth settings
 	// (PUT /instance/auth-settings)
 	UpdateAuthSettings(ctx context.Context, request UpdateAuthSettingsRequestObject) (UpdateAuthSettingsResponseObject, error)
+	// ListExperimentalFeatures The instance's experimental features
+	// (GET /instance/experimental-features)
+	ListExperimentalFeatures(ctx context.Context, request ListExperimentalFeaturesRequestObject) (ListExperimentalFeaturesResponseObject, error)
+	// SwitchExperimentalFeature Switch an experimental feature on or off
+	// (PUT /instance/experimental-features/{feature})
+	SwitchExperimentalFeature(ctx context.Context, request SwitchExperimentalFeatureRequestObject) (SwitchExperimentalFeatureResponseObject, error)
 	// ListScimTokens The instance's SCIM tokens
 	// (GET /instance/scim-tokens)
 	ListScimTokens(ctx context.Context, request ListScimTokensRequestObject) (ListScimTokensResponseObject, error)
@@ -117269,6 +118304,63 @@ func (sh *strictHandler) UpdateAuthSettings(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAuthSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateAuthSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExperimentalFeatures operation middleware
+func (sh *strictHandler) ListExperimentalFeatures(w http.ResponseWriter, r *http.Request) {
+	var request ListExperimentalFeaturesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListExperimentalFeatures(ctx, request.(ListExperimentalFeaturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExperimentalFeatures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExperimentalFeaturesResponseObject); ok {
+		if err := validResponse.VisitListExperimentalFeaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SwitchExperimentalFeature operation middleware
+func (sh *strictHandler) SwitchExperimentalFeature(w http.ResponseWriter, r *http.Request, feature FeatureName) {
+	var request SwitchExperimentalFeatureRequestObject
+
+	request.Feature = feature
+
+	var body SwitchExperimentalFeatureJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SwitchExperimentalFeature(ctx, request.(SwitchExperimentalFeatureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchExperimentalFeature")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchExperimentalFeatureResponseObject); ok {
+		if err := validResponse.VisitSwitchExperimentalFeatureResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -19,7 +19,7 @@ type AuthSettingsReader interface {
 }
 
 // AuthSettingsSharer reads the auth settings as stored, for a unit of work
-// that opens a session.
+// that opens a session or changes what the settings decide about.
 type AuthSettingsSharer interface {
 	// ShareAuthSettings returns the settings and holds them against a change
 	// until the unit of work ends. A change locks them first and ends the
@@ -126,7 +126,8 @@ type UpdateAuthSettingsCommand struct {
 // otherwise). Disabling local login is refused identity_required unless the
 // caller holds an identity or a passkey that the new settings still let sign
 // them in, so the instance admin who closes the door keeps a way through it.
-// Changing of whom a passkey is required is refused base_url_required while
+// Changing of whom a passkey is required is refused
+// experimental_feature_disabled while passkeys are switched off, base_url_required while
 // the instance can have none, and access.ErrPasskeyRequiredForCaller when it
 // would be required of the caller, who holds none; sessions already open stay.
 // Closing local login or passkey sign-in, or enforcing a domain, ends the
@@ -148,6 +149,8 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		if err != nil {
 			return err
 		}
+		// The features are switched on their own.
+		s.Features = before.Features
 		if cmd.KeepPasskeySignIn {
 			s.PasskeySignInEnabled = before.PasskeySignInEnabled
 		}
@@ -173,7 +176,7 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		// Judged only when it changes, as the ways in are: an instance admin
 		// who signs in through a provider can still edit the timeouts.
 		if s.PasskeyRequired != before.PasskeyRequired {
-			if err = h.checkPasskeyRequired(ctx, cmd.Caller, s.PasskeyRequired); err != nil {
+			if err = h.checkPasskeyRequired(ctx, cmd.Caller, s); err != nil {
 				return err
 			}
 		}
@@ -246,17 +249,11 @@ func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []acces
 // caller's email domain, at the provider it is enforced to. An identity at
 // another provider would be refused them the moment s is in force.
 func (h *UpdateAuthSettings) requireWayIn(ctx context.Context, caller access.Caller, s access.AuthSettings) error {
-	if caller.Member == nil {
+	kept, err := h.d.Ways.keptUnder(ctx, caller, s)
+	if err == nil && !kept {
 		return access.ErrIdentityRequired
 	}
-	methods, err := h.d.Ways.methodsUnder(ctx, *caller.Member, s)
-	if err != nil {
-		return err
-	}
-	if !methods.HoldsUsableWayIn() {
-		return access.ErrIdentityRequired
-	}
-	return nil
+	return err
 }
 
 // errBaseURLRequiredForPasskeys refuses requiring passkeys of an instance that
@@ -264,9 +261,14 @@ func (h *UpdateAuthSettings) requireWayIn(ctx context.Context, caller access.Cal
 var errBaseURLRequiredForPasskeys = apperrors.Invalid("base_url_required",
 	"FLAGNETIC_BASE_URL must be set to an address with a domain name before a passkey is required: passkeys are bound to it")
 
-// checkPasskeyRequired refuses a requirement nobody could meet, and one that
-// covers caller while they hold no passkey.
-func (h *UpdateAuthSettings) checkPasskeyRequired(ctx context.Context, caller access.Caller, r access.PasskeyRequirement) error {
+// checkPasskeyRequired refuses the requirement of s while passkeys are switched
+// off, when it asks nobody and who it would lock out cannot be told, one nobody
+// could meet, and one that covers caller while they hold no passkey.
+func (h *UpdateAuthSettings) checkPasskeyRequired(ctx context.Context, caller access.Caller, s access.AuthSettings) error {
+	if err := s.Features.Refusal(access.FeaturePasskeys); err != nil {
+		return err
+	}
+	r := s.PasskeyRequired
 	if r == access.PasskeyRequiredOff {
 		return nil
 	}

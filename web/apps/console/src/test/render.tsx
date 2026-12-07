@@ -38,9 +38,10 @@ export function testQueryClient(): QueryClient {
 /**
  * A query client for a test of a screen that knows who is signed in: the
  * caller is the member with the given id, as the console's own guard has
- * already answered before it renders anything.
+ * already answered before it renders anything. The instance has passkeys
+ * switched on, unless `about` says otherwise.
  */
-export function signedInClient(member = "ada"): QueryClient {
+export function signedInClient(member = "ada", about: Partial<Me> = {}): QueryClient {
   const client = testQueryClient();
   client.setQueryData(meQuery.queryKey, {
     client_ip: "127.0.0.1",
@@ -55,6 +56,8 @@ export function signedInClient(member = "ada"): QueryClient {
     },
     max_token_lifetime_seconds: null,
     require_token_expiry: false,
+    experimental_features: ["passkeys"],
+    ...about,
   } satisfies Me);
   return client;
 }

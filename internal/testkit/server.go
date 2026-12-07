@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	appaccess "github.com/azverinus/flagnetic/internal/app/access"
+	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/infra/compose"
 	"github.com/azverinus/flagnetic/internal/infra/config"
@@ -25,6 +26,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/infra/in/worker"
 	"github.com/azverinus/flagnetic/internal/infra/metrics"
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	pgdelivery "github.com/azverinus/flagnetic/internal/infra/out/postgres/delivery"
 	pgevents "github.com/azverinus/flagnetic/internal/infra/out/postgres/events"
 	pgsinks "github.com/azverinus/flagnetic/internal/infra/out/postgres/sinks"
@@ -190,6 +192,8 @@ type serverOptions struct {
 	// defaultLocale is the language of a mail whose recipient chose none,
 	// the configuration's default when "".
 	defaultLocale string
+	// features are the experimental features switched on.
+	features []access.ExperimentalFeature
 }
 
 type route struct {
@@ -372,6 +376,31 @@ func WithBaseURL(baseURL string) ServerOption {
 	}
 }
 
+// WithExperimentalFeatures serves with features switched on, as an instance
+// admin would have done. They are on for every server on the same database,
+// and stay so: a test that needs one off takes a database of its own.
+func WithExperimentalFeatures(features ...access.ExperimentalFeature) ServerOption {
+	return func(o *serverOptions) { o.features = append(o.features, features...) }
+}
+
+// SwitchOn switches features on in pool's database.
+func SwitchOn(t testing.TB, pool *pgxpool.Pool, features ...access.ExperimentalFeature) {
+	t.Helper()
+	store := pgaccess.NewStore(pool)
+	settings, err := store.AuthSettings(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range features {
+		if settings.Features.Has(f) {
+			continue
+		}
+		if err = store.SwitchExperimentalFeature(t.Context(), f, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // WithInsecureCookies serves as FLAGNETIC_INSECURE_COOKIES does.
 func WithInsecureCookies() ServerOption {
 	return func(o *serverOptions) { o.web.InsecureCookies = true }
@@ -404,6 +433,9 @@ func StartServer(t testing.TB, opts ...ServerOption) *Server {
 	}
 	if o.pool == nil {
 		o.pool = Pool(t)
+	}
+	if len(o.features) > 0 {
+		SwitchOn(t, o.pool, o.features...)
 	}
 	logs := NewLogSink()
 	cfg := defaults(t)

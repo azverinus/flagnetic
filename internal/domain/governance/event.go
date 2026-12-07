@@ -419,6 +419,8 @@ var entryOnlyActions = []string{
 	"experiment.deleted",
 	"experiment.salts_regenerated",
 	"experiment.updated",
+	"experimental_feature.disabled",
+	"experimental_feature.enabled",
 	"group_mappings.updated",
 	"identity.linked",
 	"identity.unlinked",

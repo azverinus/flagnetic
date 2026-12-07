@@ -73,6 +73,18 @@ export function PasskeysUnavailable() {
   );
 }
 
+/** What a member's own passkeys card says while passkeys are switched off. */
+export function PasskeysSwitchedOff() {
+  return (
+    <PasskeyNotice>
+      <Trans>
+        Passkeys are an experimental feature, and they are off on this instance. An instance admin
+        can switch them on.
+      </Trans>
+    </PasskeyNotice>
+  );
+}
+
 /** A passkeys card with no rows to show, and why. */
 export function PasskeyNotice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (

@@ -4471,6 +4471,19 @@ msgstr "Эксперимент остановлен"
 msgid "Experiment updated"
 msgstr "Эксперимент изменён"
 
+#. A kind of entity in the audit log.
+#: src/lib/audit.ts
+msgid "Experimental feature"
+msgstr "Экспериментальная функция"
+
+#: src/lib/audit.ts
+msgid "Experimental feature switched off"
+msgstr "Экспериментальная функция выключена"
+
+#: src/lib/audit.ts
+msgid "Experimental feature switched on"
+msgstr "Экспериментальная функция включена"
+
 #: src/components/area-screens.ts
 #: src/components/import-project.tsx
 #: src/components/project-overview.tsx
@@ -7348,6 +7361,10 @@ msgstr "Passkey переименован"
 #: src/components/my-passkeys.tsx
 msgid "Passkeys"
 msgstr "Passkeys"
+
+#: src/components/passkey-list.tsx
+msgid "Passkeys are an experimental feature, and they are off on this instance. An instance admin can switch them on."
+msgstr "Passkeys — экспериментальная функция, и в этом инстансе они выключены. Включить их может администратор инстанса."
 
 #: src/components/passkey-list.tsx
 msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
@@ -11112,6 +11129,10 @@ msgstr "Это приглашение больше не действует"
 #: src/lib/problem-messages.ts
 msgid "This is already in the list."
 msgstr "Это уже есть в списке."
+
+#: src/lib/problem-messages.ts
+msgid "This is an experimental feature, and it is off on this instance. An instance admin can switch it on."
+msgstr "Это экспериментальная функция, и в этом инстансе она выключена. Включить её может администратор инстанса."
 
 #: src/lib/problem-messages.ts
 msgid "This is further ahead than this instance allows."

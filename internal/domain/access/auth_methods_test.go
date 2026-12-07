@@ -93,11 +93,11 @@ func TestEnforcementAndLocalLoginDecideWhichWaysInAreUsable(t *testing.T) {
 	set := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	corp := access.IdentityMethod{ID: "corp", Provider: "corp", ProviderEnabled: true}
 	other := access.IdentityMethod{ID: "other", Provider: "other", ProviderEnabled: true}
-	enforced := access.DefaultAuthSettings
+	enforced := passkeysOn()
 	enforced.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}}
-	closed := access.DefaultAuthSettings
+	closed := passkeysOn()
 	closed.LocalLoginEnabled = false
-	noPasskeys := access.DefaultAuthSettings
+	noPasskeys := passkeysOn()
 	noPasskeys.PasskeySignInEnabled = false
 	tests := []struct {
 		name     string
@@ -119,6 +119,7 @@ func TestEnforcementAndLocalLoginDecideWhichWaysInAreUsable(t *testing.T) {
 			access.AuthMethods{Identities: []access.IdentityMethod{other}}, true},
 		{"a passkey, local login off", closed, "ann@corp.example", access.AuthMethods{Passkeys: 1}, true},
 		{"a passkey, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
+		{"a passkey, passkeys switched off", access.DefaultAuthSettings, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
 		{"a passkey in an enforced domain", enforced, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
 		{"a password, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{PasswordSetAt: &set, Passkeys: 1}, true},
 	}
@@ -153,7 +154,7 @@ func TestRemovingAWayInLeavesAUsableOneUnderEnforcement(t *testing.T) {
 
 	// A refused password is still what unlock gives back, so it stays while
 	// nothing usable would remain.
-	off := access.DefaultAuthSettings
+	off := passkeysOn()
 	off.LocalLoginEnabled = false
 	passwordOnly := access.AuthMethods{Status: access.MemberActive, PasswordSetAt: &set}.UnderSettings(off, "ann@example.com")
 	if passwordOnly.KeepsWayIn(true, "") {

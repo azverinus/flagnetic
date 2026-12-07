@@ -56,10 +56,20 @@ func (s *Store) CreateIdentity(ctx context.Context, i identity.Identity) error {
 // MemberIdentities returns the identities member holds, oldest first, each
 // with the provider it is at.
 func (s *Store) MemberIdentities(ctx context.Context, member identity.MemberID) ([]appidentity.LinkedIdentity, error) {
+	return s.IdentitiesOf(ctx, []identity.MemberID{member})
+}
+
+// IdentitiesOf returns the identities members hold, oldest first, each with
+// the provider it is at, in one query.
+func (s *Store) IdentitiesOf(ctx context.Context, members []identity.MemberID) ([]appidentity.LinkedIdentity, error) {
+	asked := make([][16]byte, len(members))
+	for i, m := range members {
+		asked[i] = m.Bytes()
+	}
 	rows, err := s.db(ctx).Query(ctx, `
 		SELECT i.id, i.provider_id, i.subject, i.member_id, i.linked_at, i.last_sign_in_at, p.slug, p.display_name, p.kind, p.enabled
 		FROM identities i JOIN auth_providers p ON p.id = i.provider_id
-		WHERE i.member_id = $1 ORDER BY i.linked_at, i.id`, member.Bytes())
+		WHERE i.member_id = ANY($1::uuid[]) ORDER BY i.linked_at, i.id`, asked)
 	if err != nil {
 		return nil, fmt.Errorf("listing a member's identities: %w", err)
 	}
