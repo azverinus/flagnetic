@@ -35,6 +35,8 @@ function SessionMethod({ session }: { session: Session }) {
         <Trans>Password</Trans>
       ) : session.method === "oidc" ? (
         <Trans>OpenID Connect</Trans>
+      ) : session.method === "oauth2" ? (
+        <Trans>OAuth 2.0</Trans>
       ) : (
         <Trans>SAML</Trans>
       )}

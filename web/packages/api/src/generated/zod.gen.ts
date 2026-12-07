@@ -15,9 +15,9 @@ export const zSignInRequest = z.object({
 });
 
 /**
- * The protocol the provider speaks.
+ * The protocol the provider speaks; `oauth2` is OAuth2 without OpenID Connect.
  */
-export const zAuthProviderKind = z.enum(["oidc", "saml"]);
+export const zAuthProviderKind = z.enum(["oidc", "saml", "oauth2"]);
 
 /**
  * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
@@ -30,8 +30,8 @@ export const zAuthProviderKind = z.enum(["oidc", "saml"]);
 export const zAuthProviderPreset = z.enum(["google"]);
 
 /**
- * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
- * `shield` for a SAML one.
+ * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC or OAuth2 provider
+ * and `shield` for a SAML one.
  *
  */
 export const zAuthProviderIcon = z.enum([
@@ -49,13 +49,15 @@ export const zAuthProviderIcon = z.enum([
 ]);
 
 /**
- * The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
- * the instance reads of a person. A SAML provider reads the email from the NameID when its format is
+ * The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
+ * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
  * `emailAddress`, else from the attribute named here.
  *
  */
 export const zAuthProviderClaims = z.object({
+  subject: z.string().optional(),
   email: z.string(),
+  email_verified: z.string().optional(),
   name: z.string(),
   groups: z.string(),
 });
@@ -64,7 +66,9 @@ export const zAuthProviderClaims = z.object({
  * The claims to rename; each absent one is left as it is.
  */
 export const zAuthProviderClaimsPatch = z.object({
+  subject: z.string().optional(),
   email: z.string().optional(),
+  email_verified: z.string().optional(),
   name: z.string().optional(),
   groups: z.string().optional(),
 });
@@ -107,6 +111,9 @@ export const zAuthProvider = z.object({
   auto_provision: z.boolean(),
   required_groups: z.array(z.string()),
   issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
   client_id: z.string().optional(),
   client_secret_set: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),
@@ -171,8 +178,9 @@ export const zAuthProviderList = z.object({
 /**
  * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
  * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
- * field of the other kind is refused 422.
+ * fields; one of kind `oauth2` by `domains`, `authorization_url`, `token_url`, `userinfo_url`, `client_id`,
+ * `client_secret` and its optional fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml`
+ * and its optional SAML fields. A field of another kind is refused 422.
  *
  */
 export const zAuthProviderCreate = z.object({
@@ -187,6 +195,9 @@ export const zAuthProviderCreate = z.object({
   auto_provision: z.boolean().optional(),
   required_groups: z.array(z.string()).optional(),
   issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
   client_id: z.string().optional(),
   scopes: z.array(z.string()).optional(),
   claims: zAuthProviderClaimsPatch.optional(),
@@ -207,6 +218,9 @@ export const zAuthProviderPatch = z.object({
   auto_provision: z.boolean().optional(),
   required_groups: z.array(z.string()).optional(),
   issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
   client_id: z.string().optional(),
   scopes: z.array(z.string()).optional(),
   claims: zAuthProviderClaimsPatch.optional(),
@@ -217,11 +231,23 @@ export const zAuthProviderPatch = z.object({
 });
 
 /**
+ * Whether an address of an OAuth2 provider answered.
+ */
+export const zAuthProviderEndpointTest = z.object({
+  reachable: z.boolean(),
+  status: z.int().optional(),
+  failure: z.string().optional(),
+});
+
+/**
  * What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
- * provider.
+ * provider, whether each address of an OAuth2 provider answered.
  *
  */
 export const zAuthProviderTest = z.object({
+  authorization_url: zAuthProviderEndpointTest.optional(),
+  token_url: zAuthProviderEndpointTest.optional(),
+  userinfo_url: zAuthProviderEndpointTest.optional(),
   idp_entity_id: z.string().optional(),
   idp_sso_url: z.string().optional(),
   idp_certificates: z.array(zIdPCertificate).optional(),
@@ -621,9 +647,9 @@ export const zRoleList = z.object({
 });
 
 /**
- * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider and `saml` through a SAML one, named by `provider`.
+ * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
  */
-export const zSessionMethod = z.enum(["local", "oidc", "saml"]);
+export const zSessionMethod = z.enum(["local", "oidc", "saml", "oauth2"]);
 
 /**
  * One device a member is signed in on.
@@ -3176,8 +3202,9 @@ export const zProjectDocument = z.object({
 /**
  * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
  * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
- * field of the other kind is refused 422.
+ * fields; one of kind `oauth2` by `domains`, `authorization_url`, `token_url`, `userinfo_url`, `client_id`,
+ * `client_secret` and its optional fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml`
+ * and its optional SAML fields. A field of another kind is refused 422.
  *
  */
 export const zAuthProviderCreateWritable = z.object({
@@ -3192,6 +3219,9 @@ export const zAuthProviderCreateWritable = z.object({
   auto_provision: z.boolean().optional(),
   required_groups: z.array(z.string()).optional(),
   issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
   client_id: z.string().optional(),
   client_secret: z.string().optional(),
   scopes: z.array(z.string()).optional(),
@@ -3214,6 +3244,9 @@ export const zAuthProviderPatchWritable = z.object({
   auto_provision: z.boolean().optional(),
   required_groups: z.array(z.string()).optional(),
   issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
   client_id: z.string().optional(),
   client_secret: z.string().optional(),
   scopes: z.array(z.string()).optional(),
@@ -5383,7 +5416,7 @@ export const zTestAuthProviderPath = z.object({
 });
 
 /**
- * What the discovery document says.
+ * What the provider answered.
  */
 export const zTestAuthProviderResponse = zAuthProviderTest;
 

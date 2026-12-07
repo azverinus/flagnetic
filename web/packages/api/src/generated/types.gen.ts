@@ -84,9 +84,9 @@ export type SignInRequest = {
 };
 
 /**
- * The protocol the provider speaks.
+ * The protocol the provider speaks; `oauth2` is OAuth2 without OpenID Connect.
  */
-export type AuthProviderKind = "oidc" | "saml";
+export type AuthProviderKind = "oidc" | "saml" | "oauth2";
 
 /**
  * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
@@ -99,8 +99,8 @@ export type AuthProviderKind = "oidc" | "saml";
 export type AuthProviderPreset = "google";
 
 /**
- * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
- * `shield` for a SAML one.
+ * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC or OAuth2 provider
+ * and `shield` for a SAML one.
  *
  */
 export type AuthProviderIcon =
@@ -117,16 +117,28 @@ export type AuthProviderIcon =
   | "building";
 
 /**
- * The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
- * the instance reads of a person. A SAML provider reads the email from the NameID when its format is
+ * The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
+ * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
  * `emailAddress`, else from the attribute named here.
  *
  */
 export type AuthProviderClaims = {
   /**
+   * OAuth2 only: what identifies the person at the provider and never changes, a string or a whole number.
+   * Default `id`.
+   *
+   */
+  subject?: string;
+  /**
    * Default `email`.
    */
   email: string;
+  /**
+   * OAuth2 only: what says that the provider verified the address in `email`. Anything but the boolean
+   * `true` is unverified. Default `email_verified`.
+   *
+   */
+  email_verified?: string;
   /**
    * Default `name`.
    */
@@ -141,7 +153,15 @@ export type AuthProviderClaims = {
  * The claims to rename; each absent one is left as it is.
  */
 export type AuthProviderClaimsPatch = {
+  /**
+   * OAuth2 only.
+   */
+  subject?: string;
   email?: string;
+  /**
+   * OAuth2 only.
+   */
+  email_verified?: string;
   name?: string;
   groups?: string;
 };
@@ -203,7 +223,7 @@ export type AuthProvider = {
   complete: boolean;
   /**
    * What the provider needs before it can be enabled: `issuer`, `client_id` and `client_secret` (OIDC),
-   * `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
+   * `authorization_url`, `token_url`, `userinfo_url`, `client_id` and `client_secret` (OAuth2), `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
    * complete.
    *
    */
@@ -234,7 +254,19 @@ export type AuthProvider = {
    */
   issuer?: string;
   /**
-   * OIDC only; absent on a draft that has none yet.
+   * OAuth2 only: where a browser is sent to sign in; absent on a draft that has none yet.
+   */
+  authorization_url?: string;
+  /**
+   * OAuth2 only: where the code is exchanged for an access token; absent on a draft that has none yet.
+   */
+  token_url?: string;
+  /**
+   * OAuth2 only: where the person the access token belongs to is read; absent on a draft that has none yet.
+   */
+  userinfo_url?: string;
+  /**
+   * OIDC and OAuth2 only; absent on a draft that has none yet.
    */
   client_id?: string;
   /**
@@ -244,11 +276,13 @@ export type AuthProvider = {
   scopes?: Array<string>;
   claims?: AuthProviderClaims;
   /**
-   * Whether a sign-in whose token does not say the email is verified is refused.
+   * OIDC and OAuth2 only: whether only an email the provider says it verified links, activates or creates a
+   * member. A linked identity signs in either way.
+   *
    */
   require_verified_email?: boolean;
   /**
-   * OIDC only: the redirect URI to register at the identity provider, built from
+   * OIDC and OAuth2 only: the redirect URI to register at the identity provider, built from
    * `FLAGNETIC_BASE_URL`; absent while the instance has none.
    *
    */
@@ -374,8 +408,9 @@ export type AuthProviderList = {
 /**
  * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
  * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
- * field of the other kind is refused 422.
+ * fields; one of kind `oauth2` by `domains`, `authorization_url`, `token_url`, `userinfo_url`, `client_id`,
+ * `client_secret` and its optional fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml`
+ * and its optional SAML fields. A field of another kind is refused 422.
  *
  */
 export type AuthProviderCreate = {
@@ -408,9 +443,21 @@ export type AuthProviderCreate = {
    * OIDC: `https`, or `http` on a loopback address.
    */
   issuer?: string;
+  /**
+   * OAuth2: `https`, or `http` on a loopback address. It may carry a query.
+   */
+  authorization_url?: string;
+  /**
+   * OAuth2: as `authorization_url`.
+   */
+  token_url?: string;
+  /**
+   * OAuth2: as `authorization_url`.
+   */
+  userinfo_url?: string;
   client_id?: string;
   /**
-   * Default `openid`, `email` and `profile`.
+   * Default `openid`, `email` and `profile` (OIDC), none (OAuth2).
    */
   scopes?: Array<string>;
   claims?: AuthProviderClaimsPatch;
@@ -446,6 +493,9 @@ export type AuthProviderPatch = {
    */
   required_groups?: Array<string>;
   issuer?: string;
+  authorization_url?: string;
+  token_url?: string;
+  userinfo_url?: string;
   client_id?: string;
   scopes?: Array<string>;
   claims?: AuthProviderClaimsPatch;
@@ -459,11 +509,29 @@ export type AuthProviderPatch = {
 };
 
 /**
+ * Whether an address of an OAuth2 provider answered.
+ */
+export type AuthProviderEndpointTest = {
+  reachable: boolean;
+  /**
+   * The HTTP status it answered with; absent when it did not answer.
+   */
+  status?: number;
+  /**
+   * Why it did not answer; absent when it did.
+   */
+  failure?: string;
+};
+
+/**
  * What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
- * provider.
+ * provider, whether each address of an OAuth2 provider answered.
  *
  */
 export type AuthProviderTest = {
+  authorization_url?: AuthProviderEndpointTest;
+  token_url?: AuthProviderEndpointTest;
+  userinfo_url?: AuthProviderEndpointTest;
   /**
    * SAML only.
    */
@@ -1103,9 +1171,9 @@ export type RoleList = {
 };
 
 /**
- * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider and `saml` through a SAML one, named by `provider`.
+ * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
  */
-export type SessionMethod = "local" | "oidc" | "saml";
+export type SessionMethod = "local" | "oidc" | "saml" | "oauth2";
 
 /**
  * One device a member is signed in on.
@@ -4725,8 +4793,9 @@ export type DocumentDecision = {
 /**
  * `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
  * later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
- * fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
- * field of the other kind is refused 422.
+ * fields; one of kind `oauth2` by `domains`, `authorization_url`, `token_url`, `userinfo_url`, `client_id`,
+ * `client_secret` and its optional fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml`
+ * and its optional SAML fields. A field of another kind is refused 422.
  *
  */
 export type AuthProviderCreateWritable = {
@@ -4759,10 +4828,22 @@ export type AuthProviderCreateWritable = {
    * OIDC: `https`, or `http` on a loopback address.
    */
   issuer?: string;
+  /**
+   * OAuth2: `https`, or `http` on a loopback address. It may carry a query.
+   */
+  authorization_url?: string;
+  /**
+   * OAuth2: as `authorization_url`.
+   */
+  token_url?: string;
+  /**
+   * OAuth2: as `authorization_url`.
+   */
+  userinfo_url?: string;
   client_id?: string;
   client_secret?: string;
   /**
-   * Default `openid`, `email` and `profile`.
+   * Default `openid`, `email` and `profile` (OIDC), none (OAuth2).
    */
   scopes?: Array<string>;
   claims?: AuthProviderClaimsPatch;
@@ -4802,6 +4883,9 @@ export type AuthProviderPatchWritable = {
    */
   required_groups?: Array<string>;
   issuer?: string;
+  authorization_url?: string;
+  token_url?: string;
+  userinfo_url?: string;
   client_id?: string;
   client_secret?: string;
   scopes?: Array<string>;
@@ -16153,7 +16237,7 @@ export type TestAuthProviderError = TestAuthProviderErrors[keyof TestAuthProvide
 
 export type TestAuthProviderResponses = {
   /**
-   * What the discovery document says.
+   * What the provider answered.
    */
   200: AuthProviderTest;
 };

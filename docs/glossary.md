@@ -98,7 +98,7 @@ A signed-in member proving again who they are, because an action needs it and th
 _Avoid_: step-up, sudo mode, elevation
 
 **Auth provider**:
-One configured identity provider a member can sign in through, an OIDC or SAML integration, vouching for the email domains it names. Its slug names it in its own redirect, ACS and metadata addresses, and its name and icon mark its "sign in with" button. It may start as a draft, disabled and lacking part of its configuration, and is enabled only once nothing is missing. It owns its identities, its group mappings, its SCIM tokens and the members and grants they make.
+One configured identity provider a member can sign in through, an OIDC, OAuth2 or SAML integration, vouching for the email domains it names. Its slug names it in its own redirect, ACS and metadata addresses, and its name and icon mark its "sign in with" button. It may start as a draft, disabled and lacking part of its configuration, and is enabled only once nothing is missing. It owns its identities, its group mappings, its SCIM tokens and the members and grants they make.
 _Avoid_: SSO connection, identity source
 
 **Provider preset**:
