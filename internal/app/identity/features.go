@@ -15,8 +15,8 @@ type Features interface {
 	FeaturesOn(ctx context.Context) (identity.FeaturesOn, error)
 }
 
-// IdentityHolders tells who holds identities.
-type IdentityHolders interface {
+// Holders tells who holds identities.
+type Holders interface {
 	// MembersWithIdentityAt returns the members who hold an identity at one of
 	// providers, each once.
 	MembersWithIdentityAt(ctx context.Context, providers []identity.ProviderID) ([]identity.MemberID, error)
@@ -30,11 +30,11 @@ type IdentityHolders interface {
 // are done.
 type FeatureProviders struct {
 	store   ProviderStore
-	holders IdentityHolders
+	holders Holders
 }
 
 // NewFeatureProviders returns the service.
-func NewFeatureProviders(store ProviderStore, holders IdentityHolders) *FeatureProviders {
+func NewFeatureProviders(store ProviderStore, holders Holders) *FeatureProviders {
 	return &FeatureProviders{store: store, holders: holders}
 }
 

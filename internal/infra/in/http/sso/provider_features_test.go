@@ -290,8 +290,9 @@ func TestAProviderWhoseFeatureIsOffIsReadDisabledAndDeletedOnly(t *testing.T) {
 		if p := e.provider(t, slug); p.ExperimentalFeature == nil || *p.ExperimentalFeature != e.feature || !p.Enabled {
 			t.Errorf("the provider reads %+v, want it enabled, of %s", p, e.feature)
 		}
-		if res, err := e.admin.DisableAuthProviderWithResponse(t.Context(), slug); err != nil || res.JSON200 == nil || res.JSON200.Enabled {
-			t.Fatalf("disabling: %v, %d: %s", err, res.StatusCode(), res.Body)
+		disabled, err := e.admin.DisableAuthProviderWithResponse(t.Context(), slug)
+		if err != nil || disabled.JSON200 == nil || disabled.JSON200.Enabled {
+			t.Fatalf("disabling: %v, %d: %s", err, disabled.StatusCode(), disabled.Body)
 		}
 		enabled, err := admin.EnableAuthProviderWithResponse(t.Context(), slug)
 		if err != nil {
