@@ -131,7 +131,16 @@ func readIDPMetadata(ctx context.Context, r SAMLMetadataReader, metadataURL, met
 	return meta, nil
 }
 
-// providerSecretBinding is what the secrets of an auth provider (its OIDC
+// clientSecretPurpose is what the client secret of a provider of kind is
+// sealed for.
+func clientSecretPurpose(kind identity.Kind) secret.Purpose {
+	if kind == identity.KindOAuth2 {
+		return secret.PurposeOAuth2ClientSecret
+	}
+	return secret.PurposeOIDCClientSecret
+}
+
+// providerSecretBinding is what the secrets of an auth provider (its
 // client secret, its SAML private keys) are sealed to, so one copied into
 // another provider's row does not open there.
 func providerSecretBinding(p identity.ProviderID) secret.Binding {
@@ -161,6 +170,8 @@ func rebindProvider(s Sealer, p identity.Provider) (identity.Provider, error) {
 		}
 		p.SAML = &c
 	}
+	// The secrets of an OAuth2 provider were always bound: the kind is younger
+	// than the binding.
 	return p, nil
 }
 

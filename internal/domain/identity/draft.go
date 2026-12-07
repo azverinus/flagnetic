@@ -8,18 +8,23 @@ import (
 // SAML provider's metadata comes from either of two fields, so it is named
 // for what it is.
 const (
-	fieldIssuer       = "issuer"
-	fieldClientID     = "client_id"
-	fieldClientSecret = "client_secret"
-	fieldIDPMetadata  = "idp_metadata"
-	fieldDomains      = "domains"
+	fieldIssuer           = "issuer"
+	fieldAuthorizationURL = "authorization_url"
+	fieldTokenURL         = "token_url"
+	fieldUserInfoURL      = "userinfo_url"
+	fieldClientID         = "client_id"
+	fieldClientSecret     = "client_secret"
+	fieldIDPMetadata      = "idp_metadata"
+	fieldDomains          = "domains"
 )
 
 // held says which of the fields a provider needs it has.
 type held struct {
-	issuer, clientID, clientSecret bool
-	idpMetadata                    bool
-	domains                        bool
+	issuer                                  bool
+	authorizationURL, tokenURL, userInfoURL bool
+	clientID, clientSecret                  bool
+	idpMetadata                             bool
+	domains                                 bool
 }
 
 // missing names what a provider of kind still needs, the connection first; it
@@ -31,10 +36,17 @@ func (h held) missing(kind Kind) []string {
 			out = append(out, field)
 		}
 	}
-	if kind == KindSAML {
+	switch kind {
+	case KindSAML:
 		need(h.idpMetadata, fieldIDPMetadata)
-	} else {
+	case KindOAuth2:
+		need(h.authorizationURL, fieldAuthorizationURL)
+		need(h.tokenURL, fieldTokenURL)
+		need(h.userInfoURL, fieldUserInfoURL)
+	default:
 		need(h.issuer, fieldIssuer)
+	}
+	if kind != KindSAML {
 		need(h.clientID, fieldClientID)
 		need(h.clientSecret, fieldClientSecret)
 	}
@@ -52,6 +64,10 @@ func (p Provider) Missing() []string {
 	if s := p.SAML; s != nil {
 		h.idpMetadata = s.IDP.EntityID != ""
 	}
+	if o := p.OAuth2; o != nil {
+		h.authorizationURL, h.tokenURL, h.userInfoURL = o.AuthorizationURL != "", o.TokenURL != "", o.UserInfoURL != ""
+		h.clientID, h.clientSecret = o.ClientID != "", o.SealedClientSecret != ""
+	}
 	return h.missing(p.Kind)
 }
 
@@ -59,10 +75,15 @@ func (p Provider) Missing() []string {
 func (p Provider) Complete() bool { return len(p.Missing()) == 0 }
 
 func (in ProviderInput) missing() []string {
-	return held{
+	h := held{
 		issuer: in.OIDC.Issuer != nil, clientID: in.OIDC.ClientID != nil, clientSecret: in.OIDC.ClientSecret != nil,
 		idpMetadata: in.SAML.HasMetadata(), domains: len(in.Domains) > 0,
-	}.missing(in.Kind)
+	}
+	if o := in.OAuth2; in.Kind == KindOAuth2 {
+		h.authorizationURL, h.tokenURL, h.userInfoURL = o.AuthorizationURL != nil, o.TokenURL != nil, o.UserInfoURL != nil
+		h.clientID, h.clientSecret = o.ClientID != nil, o.ClientSecret != nil
+	}
+	return h.missing(in.Kind)
 }
 
 const codeIncomplete = "provider_incomplete"
@@ -75,8 +96,12 @@ func errIncomplete(detail string, missing []string) error {
 
 // CheckTestable refuses provider_incomplete a provider that does not know its
 // identity provider yet, so there is no address to test. What else it lacks
-// does not matter: the test reads only what the identity provider publishes.
+// does not matter: the test reads only what the identity provider publishes,
+// or asks each address of an OAuth2 provider, which must know them all.
 func (p Provider) CheckTestable() error {
+	if o := p.OAuth2; o != nil && o.AuthorizationURL != "" && o.TokenURL != "" && o.UserInfoURL != "" {
+		return nil
+	}
 	if (p.OIDC != nil && p.OIDC.Issuer != "") || (p.SAML != nil && p.SAML.IDP.EntityID != "") {
 		return nil
 	}

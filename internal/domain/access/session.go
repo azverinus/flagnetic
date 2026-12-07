@@ -32,6 +32,8 @@ const (
 	SignInOIDC SignInMethod = "oidc"
 	// SignInSAML is signing in through a SAML auth provider.
 	SignInSAML SignInMethod = "saml"
+	// SignInOAuth2 is signing in through an OAuth2 auth provider.
+	SignInOAuth2 SignInMethod = "oauth2"
 	// SignInPasskey is proving who one is with a passkey, which a session is
 	// re-authenticated with.
 	SignInPasskey SignInMethod = "passkey"

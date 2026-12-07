@@ -163,18 +163,20 @@ const (
 )
 
 var errIdentitiesLinked = apperrors.Conflict("provider_identities_linked",
-	"members have identities linked at this provider, whose subjects the new issuer or entity ID could repeat for other people: unlink them first, or create a new provider")
+	"members have identities linked at this provider, whose subjects the new issuer, entity ID, user-info URL or subject claim could repeat for other people: unlink them first, or create a new provider")
 
 // movesSubjects reports whether the edit from before to after, reading meta
 // as the identity provider's metadata, changes who the subjects of the
 // provider's identities are: the issuer of an OIDC provider, the entity ID of
-// a SAML one.
+// a SAML one, where an OAuth2 one reads the subject.
 func movesSubjects(before, after identity.Provider, meta *identity.IDPMetadata) bool {
 	switch {
 	case before.OIDC != nil && after.OIDC != nil:
 		return before.OIDC.Issuer != after.OIDC.Issuer
 	case before.SAML != nil && meta != nil:
 		return before.SAML.IDP.EntityID != meta.EntityID
+	case before.OAuth2 != nil && after.OAuth2 != nil:
+		return before.OAuth2.MovesSubjects(*after.OAuth2)
 	}
 	return false
 }
@@ -284,6 +286,23 @@ func providerValues(p identity.Provider) map[string]any {
 		}
 		v["scopes"], v["require_verified_email"] = o.Scopes, o.RequireVerifiedEmail
 		v["claims"] = map[string]any{"email": o.Claims.Email, "name": o.Claims.Name, "groups": o.Claims.Groups}
+	}
+	if o := p.OAuth2; o != nil {
+		for field, value := range map[string]string{
+			"authorization_url": o.AuthorizationURL, "token_url": o.TokenURL, "userinfo_url": o.UserInfoURL, "client_id": o.ClientID,
+		} {
+			if value != "" {
+				v[field] = value
+			}
+		}
+		if o.SealedClientSecret != "" {
+			v["client_secret"] = redacted
+		}
+		v["scopes"], v["require_verified_email"] = o.Scopes, o.RequireVerifiedEmail
+		v["claims"] = map[string]any{
+			"subject": o.Claims.Subject, "email": o.Claims.Email, "email_verified": o.Claims.EmailVerified, "name": o.Claims.Name,
+			"groups": o.Claims.Groups,
+		}
 	}
 	if c := p.SAML; c != nil {
 		v["sign_requests"], v["name_id_format"] = c.SignRequests, c.NameIDFormat
@@ -418,7 +437,7 @@ func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) 
 	if in.Kind == identity.KindSAML {
 		p, err = h.newSAML(ctx, pid, in, now)
 	} else {
-		p, err = h.newOIDC(pid, in, now)
+		p, err = h.newClient(pid, in, now)
 	}
 	if err != nil {
 		return ProviderView{}, err
@@ -431,13 +450,16 @@ func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) 
 	})
 }
 
-// newOIDC returns the OIDC provider in names, its client secret sealed when it
-// gives one.
-func (h *CreateProvider) newOIDC(pid identity.ProviderID, in identity.ProviderInput, now time.Time) (identity.Provider, error) {
-	sealed := ""
-	if in.OIDC.ClientSecret != nil {
+// newClient returns the provider in names, of a kind the instance is a client
+// of with a secret, sealed when in gives one.
+func (h *CreateProvider) newClient(pid identity.ProviderID, in identity.ProviderInput, now time.Time) (identity.Provider, error) {
+	sealed, given := "", in.OIDC.ClientSecret
+	if in.Kind == identity.KindOAuth2 {
+		given = in.OAuth2.ClientSecret
+	}
+	if given != nil {
 		var err error
-		if sealed, err = h.d.Sealer.Seal(secret.PurposeOIDCClientSecret, []byte(in.OIDC.ClientSecret.Reveal()), providerSecretBinding(pid)); err != nil {
+		if sealed, err = h.d.Sealer.Seal(clientSecretPurpose(in.Kind), []byte(given.Reveal()), providerSecretBinding(pid)); err != nil {
 			return identity.Provider{}, err
 		}
 	}
@@ -532,7 +554,7 @@ func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) 
 		// Sealed once the provider is locked: the secret is bound to its row.
 		var sealed string
 		if cmd.Change.ClientSecret != nil {
-			if sealed, err = h.d.Sealer.Seal(secret.PurposeOIDCClientSecret, []byte(cmd.Change.ClientSecret.Reveal()),
+			if sealed, err = h.d.Sealer.Seal(clientSecretPurpose(before.Kind), []byte(cmd.Change.ClientSecret.Reveal()),
 				providerSecretBinding(before.ID)); err != nil {
 				return before, err
 			}
@@ -566,7 +588,7 @@ func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) 
 			return before, nil
 		}
 		if sealed != "" {
-			after.OIDC.SealedClientSecret = sealed
+			after = after.WithSealedClientSecret(sealed)
 		}
 		if after, err = rebindProvider(h.d.Sealer, after); err != nil {
 			return before, err

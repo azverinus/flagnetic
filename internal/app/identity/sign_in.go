@@ -316,6 +316,7 @@ type SignInDeps struct {
 	Logger   *slog.Logger
 	OIDC     OIDCClient
 	SAML     SAMLClient
+	OAuth2   OAuth2Client
 	Replays  ReplayStore
 	Opener   Opener
 	Audit    AuditLog
@@ -433,10 +434,6 @@ func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *b
 	if p.Kind == identity.KindSAML {
 		return h.startSAML(ctx, p, returnTo, bound)
 	}
-	cfg, err := h.d.oidcConfig(p)
-	if err != nil {
-		return Started{}, fail(CodeSSOFailed, err)
-	}
 	now := h.d.now()
 	secrets := identity.NewSecrets(h.d.Random)
 	attemptID := id.New[identity.Attempt](h.d.IDs)
@@ -444,10 +441,7 @@ func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *b
 	if bound != nil {
 		attempt = bound.attempt(attemptID, p.ID, returnTo, "", secrets, now)
 	}
-	if bound.reauthenticates() {
-		cfg.Prompt = identity.FreshSignInPrompt(cfg.Issuer)
-	}
-	redirect, err := h.d.OIDC.AuthorizationURL(ctx, cfg, secrets.State, attempt.Nonce, attempt.CodeVerifier)
+	redirect, err := h.d.authorizationURL(ctx, p, attempt, secrets.State)
 	if err != nil {
 		return Started{}, fail(CodeSSOFailed, err)
 	}
@@ -458,7 +452,50 @@ func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *b
 	return Started{RedirectURL: redirect, Cookie: secret.New(secrets.Cookie), Lifetime: identity.AttemptLifetime}, nil
 }
 
-// CompleteCallback takes the answer of an identity provider.
+// authorizationURL returns where p, an OIDC or OAuth2 provider, is asked to
+// authenticate the person of attempt, anew for a re-authentication.
+func (d SignInDeps) authorizationURL(ctx context.Context, p identity.Provider, attempt identity.Attempt, state string) (string, error) {
+	fresh := attempt.Intent == identity.IntentReauthenticate
+	if p.OAuth2 != nil {
+		cfg, err := d.oauth2Config(p)
+		if err != nil {
+			return "", err
+		}
+		if fresh {
+			cfg.Prompt = identity.FreshSignInPrompt("")
+		}
+		return d.OAuth2.AuthorizationURL(cfg, state, attempt.CodeVerifier), nil
+	}
+	cfg, err := d.oidcConfig(p)
+	if err != nil {
+		return "", err
+	}
+	if fresh {
+		cfg.Prompt = identity.FreshSignInPrompt(cfg.Issuer)
+	}
+	return d.OIDC.AuthorizationURL(ctx, cfg, state, attempt.Nonce, attempt.CodeVerifier)
+}
+
+// exchange trades the code p answered attempt with for who signed in.
+func (d SignInDeps) exchange(ctx context.Context, p identity.Provider, attempt identity.Attempt, code string) (identity.VerifiedClaims, error) {
+	if code == "" {
+		return identity.VerifiedClaims{}, errors.New("the callback carries no code")
+	}
+	if p.OAuth2 != nil {
+		cfg, err := d.oauth2Config(p)
+		if err != nil {
+			return identity.VerifiedClaims{}, err
+		}
+		return d.OAuth2.Exchange(ctx, cfg, code, attempt.CodeVerifier)
+	}
+	cfg, err := d.oidcConfig(p)
+	if err != nil {
+		return identity.VerifiedClaims{}, err
+	}
+	return d.OIDC.Exchange(ctx, cfg, code, attempt.CodeVerifier, attempt.Nonce)
+}
+
+// CompleteCallback takes the answer of an OIDC or OAuth2 identity provider.
 type CompleteCallback struct{ d SignInDeps }
 
 // NewCompleteCallback returns the handler.
@@ -480,7 +517,7 @@ type CallbackCommand struct {
 // seen again, unknown or expired is SignInFailure sso_failed, and an answer
 // that does not verify ends the attempt.
 func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (token string, err error) {
-	p, err := h.d.enabledProvider(ctx, cmd.Slug, identity.KindOIDC)
+	p, err := h.d.enabledProvider(ctx, cmd.Slug, identity.KindOIDC, identity.KindOAuth2)
 	if err != nil {
 		return "", err
 	}
@@ -498,14 +535,7 @@ func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (tok
 	if cmd.IDPError != "" {
 		return "", h.end(ctx, attempt, fail(CodeIDPError, errors.New("the identity provider answered "+clip(cmd.IDPError, 100))))
 	}
-	cfg, err := h.d.oidcConfig(p)
-	if err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
-	}
-	if cmd.Code == "" {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the callback carries no code")))
-	}
-	claims, err := h.d.OIDC.Exchange(ctx, cfg, cmd.Code, attempt.CodeVerifier, attempt.Nonce)
+	claims, err := h.d.exchange(ctx, p, attempt, cmd.Code)
 	if err != nil {
 		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}

@@ -36,7 +36,10 @@ const providerColumns = `id, slug, kind, display_name, enabled, domains, link_by
 	oidc_require_verified_email, saml_metadata_url, saml_metadata_xml, saml_idp_entity_id, saml_idp_sso_url,
 	saml_idp_certificates, saml_metadata_refreshed_at, saml_sign_requests, saml_name_id_format, saml_email_attribute,
 	saml_name_attribute, saml_groups_attribute, saml_sp_certificate, saml_sp_key_sealed, saml_sp_next_certificate,
-	saml_sp_next_key_sealed, preset, icon, enabled_at, required_groups, created_at, updated_at, version`
+	saml_sp_next_key_sealed, oauth2_authorization_url, oauth2_token_url, oauth2_userinfo_url, oauth2_client_id,
+	oauth2_client_secret_sealed, oauth2_scopes, oauth2_subject_claim, oauth2_email_claim, oauth2_email_verified_claim,
+	oauth2_name_claim, oauth2_groups_claim, oauth2_require_verified_email, preset, icon, enabled_at, required_groups,
+	created_at, updated_at, version`
 
 func scanProvider(row pgx.Row) (identity.Provider, error) {
 	var (
@@ -58,6 +61,16 @@ func scanProvider(row pgx.Row) (identity.Provider, error) {
 		samlGroups                *string
 		samlSPCert, samlSPKey     *string
 		samlNextCert, samlNextKey *string
+		authURL, tokenURL         *string
+		userInfoURL               *string
+		oauth2Client              *string
+		oauth2Sealed              *string
+		oauth2Scopes              []string
+		oauth2Subject             *string
+		oauth2Email               *string
+		oauth2EmailVerified       *string
+		oauth2Name, oauth2Groups  *string
+		oauth2RequireVerified     *bool
 		preset, icon              *string
 		enabledAt                 *time.Time
 		createdAt, updatedAt      time.Time
@@ -65,7 +78,8 @@ func scanProvider(row pgx.Row) (identity.Provider, error) {
 	if err := row.Scan(&pid, &p.Slug, &kind, &p.DisplayName, &p.Enabled, &p.Domains, &p.LinkByEmail, &p.AutoProvision,
 		&issuer, &clientID, &sealed, &scopes, &emailClaim, &nameClaim, &groupsClaim, &requireVerified, &samlURL, &samlXML,
 		&samlEntity, &samlSSO, &samlCerts, &samlRefreshed, &samlSign, &samlFormat, &samlEmail, &samlName, &samlGroups,
-		&samlSPCert, &samlSPKey, &samlNextCert, &samlNextKey, &preset, &icon, &enabledAt, &p.RequiredGroups,
+		&samlSPCert, &samlSPKey, &samlNextCert, &samlNextKey, &authURL, &tokenURL, &userInfoURL, &oauth2Client, &oauth2Sealed,
+		&oauth2Scopes, &oauth2Subject, &oauth2Email, &oauth2EmailVerified, &oauth2Name, &oauth2Groups, &oauth2RequireVerified, &preset, &icon, &enabledAt, &p.RequiredGroups,
 		&createdAt, &updatedAt, &p.Version); err != nil {
 		return p, err
 	}
@@ -99,6 +113,16 @@ func scanProvider(row pgx.Row) (identity.Provider, error) {
 			Claims:        identity.Claims{Email: *samlEmail, Name: *samlName, Groups: *samlGroups},
 			SPCertificate: *samlSPCert, SealedSPKey: *samlSPKey,
 			NextSPCertificate: deref(samlNextCert), NextSealedSPKey: deref(samlNextKey),
+		}
+	}
+	if p.Kind == identity.KindOAuth2 {
+		p.OAuth2 = &identity.OAuth2{
+			AuthorizationURL: *authURL, TokenURL: *tokenURL, UserInfoURL: *userInfoURL, ClientID: *oauth2Client,
+			SealedClientSecret: *oauth2Sealed, Scopes: oauth2Scopes,
+			Claims: identity.Claims{
+				Subject: *oauth2Subject, Email: *oauth2Email, EmailVerified: *oauth2EmailVerified, Name: *oauth2Name, Groups: *oauth2Groups,
+			},
+			RequireVerifiedEmail: *oauth2RequireVerified,
 		}
 	}
 	return p, nil
@@ -217,16 +241,30 @@ func samlArgs(p identity.Provider) []any {
 		nonEmpty(c.NextSPCertificate), nonEmpty(c.NextSealedSPKey)}
 }
 
+// oauth2Args are a provider's OAuth2 columns as query arguments, nulls for a
+// provider of another kind. What a draft lacks is stored empty, as oidcArgs
+// does.
+func oauth2Args(p identity.Provider) []any {
+	o := p.OAuth2
+	if o == nil {
+		return make([]any, 12)
+	}
+	return []any{o.AuthorizationURL, o.TokenURL, o.UserInfoURL, o.ClientID, o.SealedClientSecret, o.Scopes, o.Claims.Subject,
+		o.Claims.Email, o.Claims.EmailVerified, o.Claims.Name, o.Claims.Groups, o.RequireVerifiedEmail}
+}
+
 // CreateProvider stores p, answering a taken slug as a conflict.
 func (s *Store) CreateProvider(ctx context.Context, p identity.Provider) error {
 	args := append([]any{p.ID.Bytes(), p.Slug, string(p.Kind), p.DisplayName, p.Enabled, p.Domains, p.LinkByEmail,
 		p.AutoProvision}, oidcArgs(p)...)
 	args = append(args, samlArgs(p)...)
+	args = append(args, oauth2Args(p)...)
 	args = append(args, nonEmpty(string(p.Preset)), string(p.Icon), p.EnabledAt, p.RequiredGroups, p.CreatedAt, p.UpdatedAt, p.Version)
 	_, err := s.db(ctx).Exec(ctx, `
 		INSERT INTO auth_providers (`+providerColumns+`)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-		        $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)`, args...)
+		        $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44,
+		        $45, $46, $47, $48, $49, $50)`, args...)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "auth_providers_slug_key" {
 		return errSlugTaken.WithCause(err)
@@ -244,6 +282,7 @@ func (s *Store) CreateProvider(ctx context.Context, p identity.Provider) error {
 func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 	args := append([]any{p.ID.Bytes(), p.DisplayName, p.Domains, p.LinkByEmail, p.AutoProvision}, oidcArgs(p)...)
 	args = append(args, samlArgs(p)...)
+	args = append(args, oauth2Args(p)...)
 	args = append(args, string(p.Icon), p.EnabledAt, p.RequiredGroups, p.UpdatedAt, p.Version)
 	_, err := s.db(ctx).Exec(ctx, `
 		UPDATE auth_providers
@@ -254,8 +293,11 @@ func (s *Store) UpdateProvider(ctx context.Context, p identity.Provider) error {
 		    saml_idp_certificates = $18, saml_metadata_refreshed_at = $19, saml_sign_requests = $20,
 		    saml_name_id_format = $21, saml_email_attribute = $22, saml_name_attribute = $23,
 		    saml_groups_attribute = $24, saml_sp_certificate = $25, saml_sp_key_sealed = $26, saml_sp_next_certificate = $27,
-		    saml_sp_next_key_sealed = $28, icon = $29, enabled_at = $30, required_groups = $31, updated_at = $32,
-		    version = $33
+		    saml_sp_next_key_sealed = $28, oauth2_authorization_url = $29, oauth2_token_url = $30, oauth2_userinfo_url = $31,
+		    oauth2_client_id = $32, oauth2_client_secret_sealed = $33, oauth2_scopes = $34, oauth2_subject_claim = $35,
+		    oauth2_email_claim = $36, oauth2_email_verified_claim = $37, oauth2_name_claim = $38, oauth2_groups_claim = $39,
+		    oauth2_require_verified_email = $40, icon = $41, enabled_at = $42, required_groups = $43, updated_at = $44,
+		    version = $45
 		WHERE id = $1`, args...)
 	if err != nil {
 		return fmt.Errorf("updating an auth provider: %w", err)

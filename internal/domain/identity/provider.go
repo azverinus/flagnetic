@@ -32,14 +32,24 @@ const (
 	KindOIDC Kind = "oidc"
 	// KindSAML is a SAML 2.0 provider, configured from its metadata.
 	KindSAML Kind = "saml"
+	// KindOAuth2 is a plain OAuth2 provider, which says who signed in through
+	// a user-info address of its own shape.
+	KindOAuth2 Kind = "oauth2"
 )
 
-// Claims name the claims of an OIDC provider's tokens that carry what the
-// instance reads of a person.
+var kinds = []Kind{KindOIDC, KindSAML, KindOAuth2}
+
+// Claims name the claims of an OIDC provider's tokens, the attributes of a
+// SAML provider's assertions or the fields of an OAuth2 provider's user info
+// that carry what the instance reads of a person.
 type Claims struct {
-	Email  string
-	Name   string
-	Groups string
+	// Subject and EmailVerified are an OAuth2 provider's alone, empty for the
+	// others, whose protocols say where the two are.
+	Subject       string
+	Email         string
+	EmailVerified string
+	Name          string
+	Groups        string
 }
 
 // The claim names a provider reads when it names none.
@@ -89,9 +99,10 @@ type Provider struct {
 	// to sign in, named as the directory does; empty admits everybody the
 	// other rules do. They decide who gets in, group mappings what they may do.
 	RequiredGroups []string
-	// OIDC is set for a provider of kind OIDC, SAML for one of kind SAML.
+	// One of them is set, for the provider's kind.
 	OIDC      *OIDC
 	SAML      *SAML
+	OAuth2    *OAuth2
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Version   int64
@@ -116,10 +127,11 @@ type ProviderInput struct {
 	AutoProvision bool
 	// RequiredGroups left nil requires none.
 	RequiredGroups []string
-	// OIDC is what a provider of kind OIDC is configured with, SAML what one
-	// of kind SAML is.
-	OIDC OIDCInput
-	SAML SAMLInput
+	// What a provider of each kind is configured with; only the one of Kind is
+	// read.
+	OIDC   OIDCInput
+	SAML   SAMLInput
+	OAuth2 OAuth2Input
 }
 
 // OIDCInput is the OIDC part of a provider's creation.
@@ -136,9 +148,11 @@ type OIDCInput struct {
 
 // ClaimsChange names the claims an edit renames; a nil one is left as it is.
 type ClaimsChange struct {
-	Email  *string
-	Name   *string
-	Groups *string
+	Subject       *string
+	Email         *string
+	EmailVerified *string
+	Name          *string
+	Groups        *string
 }
 
 // ProviderChange is an edit of a provider; a nil field is left as it is. The
@@ -153,8 +167,12 @@ type ProviderChange struct {
 	// RequiredGroups replaces the list; an empty one requires none.
 	RequiredGroups *[]string
 
-	Issuer   *string
-	ClientID *string
+	Issuer *string
+	// The addresses of an OAuth2 provider.
+	AuthorizationURL *string
+	TokenURL         *string
+	UserInfoURL      *string
+	ClientID         *string
 	// ClientSecret replaces the stored secret; nil keeps it.
 	ClientSecret         *secret.String
 	Scopes               *[]string
@@ -195,8 +213,8 @@ func insecureURL(pointer, detail string) error {
 
 // errUnsupportedKind refuses a kind of provider the instance does not offer.
 var errUnsupportedKind = apperrors.Violation{
-	Pointer: "/kind", Code: "unsupported_kind", Detail: "the kind must be oidc or saml",
-	Params: map[string]any{"allowed": []string{string(KindOIDC), string(KindSAML)}},
+	Pointer: "/kind", Code: "unsupported_kind", Detail: "the kind must be oidc, saml or oauth2",
+	Params: map[string]any{"allowed": kinds},
 }
 
 type violations []apperrors.Violation
@@ -215,8 +233,8 @@ func (v violations) err() error {
 // CheckProviderInput returns in normalized, its preset's fields, its defaults
 // and whether it is enabled filled in, or the refusal of the first rule it
 // breaks, in this order: a field its preset fixes (preset_fixed), a malformed
-// field (invalid_auth_provider, naming every one), an issuer or metadata URL
-// that is not https and not on a loopback address (insecure_url), a provider
+// field (invalid_auth_provider, naming every one), an address of the identity
+// provider that is not https and not on a loopback address (insecure_url), a provider
 // asked to be enabled that lacks something (provider_incomplete, naming what
 // in missing).
 func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
@@ -232,7 +250,7 @@ func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
 		v.add("/slug", "reserved_slug", "the slug "+reservedSlug+" is reserved; the address that completes a sign-in is /sso/"+reservedSlug+"/…", nil)
 	}
 	checkPreset(&v, in.Preset)
-	if in.Kind != KindOIDC && in.Kind != KindSAML && (in.Kind != "" || in.Preset == "") {
+	if !slices.Contains(kinds, in.Kind) && (in.Kind != "" || in.Preset == "") {
 		v = append(v, errUnsupportedKind)
 	}
 	in.DisplayName = checkDisplayName(&v, in.DisplayName)
@@ -250,6 +268,8 @@ func CheckProviderInput(in ProviderInput) (ProviderInput, error) {
 		in.OIDC, schemeErr = checkOIDCInput(&v, in.OIDC)
 	case KindSAML:
 		in.SAML, schemeErr = checkSAMLInput(&v, in.SAML)
+	case KindOAuth2:
+		in.OAuth2, schemeErr = checkOAuth2Input(&v, in.OAuth2)
 	}
 	if err = v.err(); err != nil {
 		return in, err
@@ -283,7 +303,7 @@ func checkOIDCInput(v *violations, in OIDCInput) (OIDCInput, error) {
 	if in.ClientSecret != nil {
 		checkClientSecret(v, *in.ClientSecret)
 	}
-	in.Scopes = checkScopes(v, in.Scopes)
+	in.Scopes = checkScopes(v, in.Scopes, defaultScopes)
 	in.Claims = new(checkClaims(v, withDefaultClaims(valueOf(in.Claims))))
 	return in, schemeErr
 }
@@ -327,6 +347,9 @@ func (p Provider) CheckChange(change ProviderChange) (Provider, error) {
 	if q.SAML != nil {
 		schemeErr = q.SAML.change(&v, change)
 	}
+	if q.OAuth2 != nil {
+		schemeErr = q.OAuth2.change(&v, change)
+	}
 	if err := v.err(); err != nil {
 		return p, err
 	}
@@ -357,7 +380,7 @@ func (o *OIDC) change(v *violations, change ProviderChange) error {
 		v.add("/client_secret", "required", "a change of issuer or client id needs the client secret again", nil)
 	}
 	if change.Scopes != nil {
-		o.Scopes = checkScopes(v, *change.Scopes)
+		o.Scopes = checkScopes(v, *change.Scopes, defaultScopes)
 	}
 	o.Claims = checkClaims(v, change.Claims.applied(o.Claims))
 	if change.RequireVerifiedEmail != nil {
@@ -371,8 +394,14 @@ func (c *ClaimsChange) applied(claims Claims) Claims {
 	if c == nil {
 		return claims
 	}
+	if c.Subject != nil {
+		claims.Subject = *c.Subject
+	}
 	if c.Email != nil {
 		claims.Email = *c.Email
+	}
+	if c.EmailVerified != nil {
+		claims.EmailVerified = *c.EmailVerified
 	}
 	if c.Name != nil {
 		claims.Name = *c.Name
@@ -383,11 +412,14 @@ func (c *ClaimsChange) applied(claims Claims) Claims {
 	return claims
 }
 
-// given names the fields the change sets that belong to one kind of provider
-// only, as the API calls them, in alphabetical order.
+// given names the fields the change sets that not every kind of provider has,
+// as ForeignFields takes them, in alphabetical order.
 func (c ProviderChange) given() []string {
+	claims := valueOf(c.Claims)
 	var out []string
 	for name, set := range map[string]bool{
+		fieldAuthorizationURL: c.AuthorizationURL != nil, fieldTokenURL: c.TokenURL != nil, fieldUserInfoURL: c.UserInfoURL != nil,
+		"claims/subject": claims.Subject != nil, "claims/email_verified": claims.EmailVerified != nil,
 		"issuer": c.Issuer != nil, "client_id": c.ClientID != nil, "client_secret": c.ClientSecret != nil,
 		"scopes": c.Scopes != nil, "require_verified_email": c.RequireVerifiedEmail != nil,
 		"idp_metadata_url": c.IDPMetadataURL != nil, "idp_metadata_xml": c.IDPMetadataXML != nil,
@@ -411,8 +443,11 @@ func (c ProviderChange) MetadataChanged() bool {
 // sealed client secret, which a change replaces or leaves.
 func (p Provider) Same(q Provider) bool {
 	if p.DisplayName != q.DisplayName || p.Icon != q.Icon || p.LinkByEmail != q.LinkByEmail || p.AutoProvision != q.AutoProvision ||
-		!slices.Equal(p.Domains, q.Domains) || !slices.Equal(p.RequiredGroups, q.RequiredGroups) || (p.OIDC == nil) != (q.OIDC == nil) {
+		!slices.Equal(p.Domains, q.Domains) || !slices.Equal(p.RequiredGroups, q.RequiredGroups) || p.Kind != q.Kind {
 		return false
+	}
+	if p.OAuth2 != nil {
+		return p.OAuth2.same(*q.OAuth2)
 	}
 	if p.SAML != nil {
 		a, b := p.SAML, q.SAML
@@ -436,6 +471,23 @@ func (p Provider) clone() Provider {
 		s.IDP.Certificates = slices.Clone(s.IDP.Certificates)
 		p.SAML = &s
 	}
+	if p.OAuth2 != nil {
+		o := *p.OAuth2
+		o.Scopes = slices.Clone(o.Scopes)
+		p.OAuth2 = &o
+	}
+	return p
+}
+
+// WithSealedClientSecret returns p with the client secret sealed as sealed; p
+// is of a kind that has one.
+func (p Provider) WithSealedClientSecret(sealed string) Provider {
+	p = p.clone()
+	if p.OAuth2 != nil {
+		p.OAuth2.SealedClientSecret = sealed
+	} else {
+		p.OIDC.SealedClientSecret = sealed
+	}
 	return p
 }
 
@@ -457,6 +509,13 @@ func New(providerID ProviderID, in ProviderInput, sealed string, now time.Time) 
 		p.OIDC = &OIDC{
 			Issuer: valueOf(in.OIDC.Issuer), ClientID: valueOf(in.OIDC.ClientID), SealedClientSecret: sealed, Scopes: in.OIDC.Scopes,
 			Claims: valueOf(in.OIDC.Claims), RequireVerifiedEmail: in.OIDC.RequireVerifiedEmail,
+		}
+	}
+	if o := in.OAuth2; in.Kind == KindOAuth2 {
+		p.OAuth2 = &OAuth2{
+			AuthorizationURL: valueOf(o.AuthorizationURL), TokenURL: valueOf(o.TokenURL), UserInfoURL: valueOf(o.UserInfoURL),
+			ClientID: valueOf(o.ClientID), SealedClientSecret: sealed, Scopes: o.Scopes, Claims: valueOf(o.Claims),
+			RequireVerifiedEmail: o.RequireVerifiedEmail,
 		}
 	}
 	return p
@@ -559,11 +618,11 @@ func checkClientSecret(v *violations, s secret.String) {
 	}
 }
 
-// checkScopes returns scopes without repeats, the defaults when none are
-// named.
-func checkScopes(v *violations, scopes []string) []string {
+// checkScopes returns scopes without repeats, defaults when none are named;
+// never nil.
+func checkScopes(v *violations, scopes, defaults []string) []string {
 	if len(scopes) == 0 {
-		return slices.Clone(defaultScopes)
+		return append([]string{}, defaults...)
 	}
 	if len(scopes) > maxScopes {
 		v.add("/scopes", "too_many_scopes", "a provider asks for at most 50 scopes", map[string]any{"max": maxScopes})
@@ -596,16 +655,16 @@ func withDefaultClaims(c Claims) Claims {
 }
 
 func checkClaims(v *violations, c Claims) Claims {
-	for _, name := range []struct {
-		pointer string
-		value   *string
-	}{
-		{"/claims/email", &c.Email}, {"/claims/name", &c.Name}, {"/claims/groups", &c.Groups},
-	} {
-		*name.value = strings.TrimSpace(*name.value)
-		if *name.value == "" || len(*name.value) > maxClaimNameLength {
-			v.add(name.pointer, "invalid_claim", "a claim name has 1 to 256 bytes and is not blank", map[string]any{"min": 1, "max": maxClaimNameLength})
-		}
-	}
+	c.Email = checkClaimName(v, "/claims/email", c.Email)
+	c.Name = checkClaimName(v, "/claims/name", c.Name)
+	c.Groups = checkClaimName(v, "/claims/groups", c.Groups)
 	return c
+}
+
+func checkClaimName(v *violations, pointer, name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > maxClaimNameLength {
+		v.add(pointer, "invalid_claim", "a claim name has 1 to 256 bytes and is not blank", map[string]any{"min": 1, "max": maxClaimNameLength})
+	}
+	return name
 }

@@ -6790,6 +6790,11 @@ msgstr "Now {current} %; it only grows: every unit included so far stays include
 msgid "Number"
 msgstr "Number"
 
+#: src/components/auth-provider-badges.tsx
+#: src/components/session-list.tsx
+msgid "OAuth 2.0"
+msgstr "OAuth 2.0"
+
 #. A JSON type an SDK sent.
 #: src/lib/attribute-types.ts
 msgid "Object"

@@ -5683,7 +5683,7 @@ export const listAuthProviders = <ThrowOnError extends boolean = false>(
  * subdomain of `example.com` and not `example.com` itself. The star is the
  * whole leftmost label of a name with at least two more.
  * The client secret is sealed and never read back. The answer carries the
- * `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
+ * `redirect_uri` (OIDC and OAuth2) or the `acs_url`, `entity_id` and `metadata_url`
  * (SAML) to register at the identity provider. A SAML provider's metadata,
  * when given, is fetched or read now, and a key pair for the instance to present to it
  * is generated and sealed; metadata that cannot be used is 422
@@ -5691,7 +5691,7 @@ export const listAuthProviders = <ThrowOnError extends boolean = false>(
  * identity provider offers no HTTP-Redirect sign-on service), and one that
  * cannot be fetched 502 `provider_unreachable`. Refused 422
  * `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
- * `insecure_url` for an `http` issuer or metadata URL other than on a
+ * `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
  * loopback address; private networks are allowed. A slug already in use is
  * 409 `already_exists`. Audited `auth_provider.created`.
  *
@@ -5780,17 +5780,18 @@ export const getAuthProvider = <ThrowOnError extends boolean = false>(
  * edits as it takes and a complete provider stays complete. Naming a field
  * the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
  * member names only the claims to rename. The stored client secret stays
- * only for the `issuer` and `client_id` it was given for: an edit that
+ * only for the `issuer` (OIDC) or `token_url` (OAuth2) and the `client_id` it was given for: an edit that
  * changes either without sending `client_secret` is refused
  * `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
  * is changed with `enable` and `disable`. Refused as a creation is, and
  * 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
  * domains no longer cover one enforced to the provider: lift the
  * enforcement first.
- * Changing the `issuer` of an OIDC provider, or the identity provider
+ * Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
+ * `subject` claim of an OAuth2 one, or the identity provider
  * whose entity ID differs in new SAML metadata, while members have
  * identities linked at it is 409 `provider_identities_linked`: a subject
- * of the new issuer equal to a linked one would sign in as the member who
+ * read from the new one equal to a linked one would sign in as the member who
  * linked it, so the identities are unlinked first or a new provider is
  * created. Audited `auth_provider.updated`; an edit that changes nothing
  * is not.
@@ -6074,12 +6075,18 @@ export const listAuthProviderScimGroups = <ThrowOnError extends boolean = false>
  * Test that an auth provider can be reached
  *
  * Fetches the provider's discovery document now (OIDC), or fetches its
- * metadata again and reads it, or reads the metadata pasted (SAML),
+ * metadata again and reads it, or reads the metadata pasted (SAML), or
+ * asks each of its three addresses for an answer (OAuth2),
  * enabled or not, and answers what it found. Refused 502
  * `provider_unreachable` with the `failure` when the provider does not
  * answer, answers anything but a document, names another issuer, or its
  * metadata cannot be used, and 409 `provider_incomplete`, with the
- * fields in `missing`, for a draft that has no issuer or metadata yet.
+ * fields in `missing`, for a draft that has no issuer, metadata or
+ * address to ask yet. Any HTTP answer of an OAuth2 address counts,
+ * whatever its status: none of them is asked what a sign-in asks. When
+ * one of them does not answer, the refusal says which in `failure` and
+ * carries `authorization_url`, `token_url` and `userinfo_url` as the
+ * answer does.
  * Nothing is stored.
  *
  */

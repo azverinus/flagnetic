@@ -209,23 +209,35 @@ func ACSURL(baseURL *url.URL, slug string) string {
 	return strings.TrimSuffix(baseURL.String(), "/") + "/sso/" + slug + "/acs"
 }
 
-// The names of the fields that belong to one kind of provider, as the API
-// calls them.
-var (
-	oidcFields = []string{"issuer", "client_id", "client_secret", "scopes", "require_verified_email"}
-	samlFields = []string{"idp_metadata_url", "idp_metadata_xml", "sign_requests", "name_id_format"}
-)
+// kindFields are the kinds of provider that have each field not every kind
+// has, as the API calls it, a member of claims after a slash.
+var kindFields = map[string][]Kind{
+	"issuer":                 {KindOIDC},
+	fieldAuthorizationURL:    {KindOAuth2},
+	fieldTokenURL:            {KindOAuth2},
+	fieldUserInfoURL:         {KindOAuth2},
+	"claims/subject":         {KindOAuth2},
+	"claims/email_verified":  {KindOAuth2},
+	"client_id":              {KindOIDC, KindOAuth2},
+	"client_secret":          {KindOIDC, KindOAuth2},
+	"scopes":                 {KindOIDC, KindOAuth2},
+	"require_verified_email": {KindOIDC, KindOAuth2},
+	"idp_metadata_url":       {KindSAML},
+	"idp_metadata_xml":       {KindSAML},
+	"sign_requests":          {KindSAML},
+	"name_id_format":         {KindSAML},
+}
 
 // ForeignFields refuses the fields of given that do not belong to a provider
-// of kind: a field of another kind is not ignored, it is an error.
+// of kind: a field of another kind is not ignored, it is an error. A kind the
+// instance does not offer is left for the check of the kind to refuse.
 func ForeignFields(kind Kind, given []string) error {
-	foreign := samlFields
-	if kind == KindSAML {
-		foreign = oidcFields
+	if !slices.Contains(kinds, kind) {
+		return nil
 	}
 	var v violations
 	for _, f := range given {
-		if slices.Contains(foreign, f) {
+		if owners, ok := kindFields[f]; ok && !slices.Contains(owners, kind) {
 			v.add("/"+f, "not_for_kind", "this field belongs to a provider of another kind than "+string(kind), nil)
 		}
 	}
