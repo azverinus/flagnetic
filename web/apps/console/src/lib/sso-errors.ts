@@ -2,8 +2,9 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
 /**
- * The sentence for the error a failed single sign-on sends the member back
- * to the sign-in page with (`/sign-in?error=`). Each is a stable code; the
+ * The sentence for the error a failed single sign-on, or a password no longer
+ * taken while its passkey was awaited, sends the member back to the sign-in
+ * page with (`/sign-in?error=`). Each is a stable code; the
  * page says what happened and whom to ask, and never what the identity
  * provider answered, since a page anyone can open must not echo it. An
  * enforced email sent to the wrong door names the provider it must use.

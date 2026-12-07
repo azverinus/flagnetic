@@ -2812,6 +2812,11 @@ msgstr "Подтвердить с помощью passkey"
 msgid "Confirm with your passkey"
 msgstr "Подтвердите вход с помощью passkey"
 
+#: src/components/pending-sign-in-step.tsx
+msgctxt "verb on a button"
+msgid "Confirm with your passkey"
+msgstr "Подтвердить с помощью passkey"
+
 #: src/lib/sso-errors.ts
 msgid "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
 msgstr "Не удалось подтвердить, что это вы ({code}), поэтому ничего не изменилось. Попробуйте ещё раз или обратитесь к администратору инстанса."

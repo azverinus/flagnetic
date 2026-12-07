@@ -14,7 +14,7 @@ export type SignInSearch = {
   returnTo?: string;
   /** Set when the member was sent here because their session ended. */
   ended?: boolean;
-  /** The code a failed single sign-on sent the member back with. */
+  /** The code a failed single sign-on, or a sign-in that could not be finished, sent the member back with. */
   error?: string;
   /** The slug of the provider the error names, as `sso_required` does. */
   provider?: string;

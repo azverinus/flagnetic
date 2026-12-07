@@ -2812,6 +2812,11 @@ msgstr ""
 msgid "Confirm with your passkey"
 msgstr ""
 
+#: src/components/pending-sign-in-step.tsx
+msgctxt "verb on a button"
+msgid "Confirm with your passkey"
+msgstr ""
+
 #: src/lib/sso-errors.ts
 msgid "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
 msgstr ""

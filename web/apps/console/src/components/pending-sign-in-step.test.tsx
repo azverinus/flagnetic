@@ -149,6 +149,34 @@ describe("confirming a password with a passkey", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("leaves alone a member who left before the server answered", async () => {
+    let answer: ((refusal: FakeAnswer) => void) | undefined;
+    fakeServer({
+      "POST /auth/sign-in/second-factor/options": () =>
+        new Promise<FakeAnswer>((resolve) => (answer = resolve)),
+    });
+    const { unmount, onStartOver, queryClient } = open();
+    await press("Confirm with your passkey");
+    await waitFor(() => expect(answer).toBeDefined());
+    unmount();
+
+    answer?.(problem(401, "sign_in_expired"));
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(onStartOver).not.toHaveBeenCalled();
+  });
+
+  it("reads in Russian", async () => {
+    await activateForTests("ru");
+    fakeServer({});
+    open();
+
+    expect(
+      screen.getByRole("heading", { name: "Подтвердите вход с помощью passkey" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Подтвердить с помощью passkey" })).toBeVisible();
+  });
+
   it.each([
     ["reset", /Your new password is set\. .* to sign in/],
     ["invitation", /Your password is set\. .* to finish joining/],

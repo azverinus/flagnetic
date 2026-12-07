@@ -339,11 +339,11 @@ export function SignInForm({
 
 /**
  * Why a single sign-on sent the person back, or why a password they gave
- * right did not get them in: the passkey it owed did not follow. The two refusals of somebody
- * the provider knows say what to do about it: which account was used, since
- * a browser often picks a personal one by itself, or whom to ask for the
- * group. Neither the provider's domains nor its groups are named, because
- * anybody can open this page.
+ * right did not get them in: the passkey it owed did not follow. The two
+ * refusals of somebody the provider knows say what to do about it: which
+ * account was used, since a browser often picks a personal one by itself, or
+ * whom to ask for the group. Neither the provider's domains nor its groups
+ * are named, because anybody can open this page.
  */
 function SsoRefusal({
   code,

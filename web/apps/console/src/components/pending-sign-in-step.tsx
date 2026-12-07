@@ -80,6 +80,9 @@ export function PendingSignInStep({
     meta: { toast: false, readsAuditAgain: false },
     onSuccess: (me) => onSignedIn(me),
     onError: (error) => {
+      // Whoever left meanwhile is signing in another way: an answer that comes
+      // late does not send them back to the start.
+      if (prompt.current?.signal.aborted) return undefined;
       const why = startOverReason(error);
       return why ? onStartOver(why) : undefined;
     },
@@ -134,7 +137,7 @@ export function PendingSignInStep({
         ) : enrolling ? (
           <Trans>Add a passkey</Trans>
         ) : (
-          <Trans>Confirm with your passkey</Trans>
+          <Trans context="verb on a button">Confirm with your passkey</Trans>
         )}
       </Button>
       <Button
