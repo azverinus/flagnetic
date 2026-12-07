@@ -79,7 +79,11 @@ type VerifiedClaims struct {
 	Email   string
 	// EmailVerified is whether the provider says it verified the email.
 	EmailVerified bool
-	Name          string
+	// HostedDomain is the domain of the Google Workspace organization the
+	// account belongs to, as the ID token's hd claim says; empty for a personal
+	// Google account and at any other provider that sends none.
+	HostedDomain string
+	Name         string
 	// Groups are the directory groups the provider claimed for the person.
 	// HasGroups is false when the claim was absent or not a list of strings
 	// (Groups is then nil), so the person's earlier groups stand.

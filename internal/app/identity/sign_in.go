@@ -45,7 +45,8 @@ const (
 	// provider, which the failure names.
 	CodeSSORequired FailureCode = "sso_required"
 	// CodeEmailNotAllowed: the person's address, which the failure names, is
-	// outside the provider's domains, and they are linked to no member.
+	// outside the provider's domains, or their Google account is of no Workspace
+	// of those domains, and they are linked to no member.
 	CodeEmailNotAllowed FailureCode = "email_not_allowed"
 	// CodeGroupNotAllowed: the provider, which the failure names, requires
 	// groups and the person claims none of them.
@@ -590,8 +591,8 @@ func (u *unresolved) Unwrap() error { return u.err }
 // resolves the verified person to a member, provisions or links as the
 // provider allows, and opens the session. A person who matches no member who
 // may sign in is SignInFailure member_not_found or member_deactivated, or
-// email_not_allowed, naming their address, when it is outside the provider's
-// domains; one
+// email_not_allowed, naming their address, when it or their Google account is
+// outside the provider's domains; one
 // whose email's domain is enforced to another provider is sso_required,
 // naming it; one in none of the groups the provider requires is
 // group_not_allowed, whoever they are, linked already or not.
@@ -757,7 +758,7 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	if err = refuseEnforced(ctx, h.d.Members, p, email); err != nil {
 		return secret.String{}, err
 	}
-	known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && p.Vouches(claims))
+	known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && in.Vouched())
 	// The groups are judged by the provider as it is held, so a sign-in that
 	// waited for an edit requiring a group is held to it.
 	if err = refuseOutsideGroups(held, claims); err != nil {

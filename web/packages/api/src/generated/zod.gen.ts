@@ -22,7 +22,9 @@ export const zAuthProviderKind = z.enum(["oidc", "saml"]);
 /**
  * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
  * absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
- * scopes and claims.
+ * scopes and claims; it links an active member by email, and provisions, only for an account whose Google
+ * Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
+ * the email.
  *
  */
 export const zAuthProviderPreset = z.enum(["google"]);

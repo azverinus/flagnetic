@@ -46,11 +46,15 @@ type presetRules struct {
 	issuer string
 	scopes []string
 	claims Claims
+	// workspaceOnly links an active member by email, and provisions, only for an
+	// account whose hosted domain is one of the provider's domains.
+	workspaceOnly bool
 }
 
 var presets = map[Preset]presetRules{
 	PresetGoogle: {
-		kind: KindOIDC, icon: IconGoogle, issuer: "https://accounts.google.com", scopes: defaultScopes, claims: defaultClaims,
+		kind: KindOIDC, icon: IconGoogle, issuer: googleIssuer, scopes: defaultScopes, claims: defaultClaims,
+		workspaceOnly: true,
 	},
 }
 

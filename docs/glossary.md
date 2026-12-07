@@ -102,7 +102,7 @@ One configured identity provider a member can sign in through, an OIDC or SAML i
 _Avoid_: SSO connection, identity source
 
 **Provider preset**:
-A known identity provider (Google) whose issuer, scopes and claims the release fixes, so that an auth provider made from it needs only the client's credentials and who may sign in. It is chosen when the provider is created and never changes.
+A known identity provider (Google) whose issuer, scopes, claims and way of proving an email the release fixes, so that an auth provider made from it needs only the client's credentials and who may sign in. It is chosen when the provider is created and never changes.
 _Avoid_: template, social login, built-in provider
 
 **Provider domain**:

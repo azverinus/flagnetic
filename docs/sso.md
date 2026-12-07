@@ -25,10 +25,11 @@ A provider vouches only for the email domains it names. A domain is the part of 
 - A person whose identity is already linked signs in whatever their email says: the link is the proof. A member it links who is invited (reactivated while their only way in was at a disabled provider, say) is activated, as accepting their invitation would.
 - So does a person whose subject is the `externalId` of a member the provider [provisioned through SCIM](scim.md#signing-in): the directory named them itself, so the sign-in is linked to that member, at this provider only, with `link_by_email` and `auto_provision` off.
 - Otherwise the email must be in one of the provider's domains, and verified (the provider's `email_verified` claim is exactly `true`) unless `require_verified_email` is switched off. The `email_verified` claim speaks of the standard `email` claim alone: when `claims.email` names another claim (`upn`, a custom one), whose value a person may be able to set themselves, nothing is verified and the address counts only with `require_verified_email` switched off, so switch it off only where the directory controls that claim.
+- At a provider of the [Google preset](#example-google), linking an active member and creating a new one also need the person's account to belong to a Google Workspace of the provider's domains.
 - An **invited** member holding the email [accepts their invitation](#accepting-an-invitation-through-a-provider) by signing in, whether `link_by_email` is on or not.
 - With `link_by_email` on, an **active** member holding the email is then linked to the person and signed in. With it off, they are not found.
 - With `auto_provision` on, an email no member holds creates a new **active** member, named after the `name` claim or else the email, with no password.
-- A person no link or `externalId` names, whose email is outside the provider's domains, is `email_not_allowed`, which names the address they used, whether or not a member holds it.
+- A person no link or `externalId` names, whose email is outside the provider's domains, or whose Google account is of no Workspace of theirs, is `email_not_allowed`, which names the address they used, whether or not a member holds it.
 - Anything else is `member_not_found`. A member who was deactivated is `member_deactivated`, whichever rule would have matched them.
 
 ### Required groups
@@ -46,7 +47,7 @@ An invited person never needs a password when a provider vouches for their email
 
 - Their invitations are used up, and the open one makes the grant in a project it carries, by hand and in the name of the member who invited, as [accepting it with a password](access.md#inviting-to-a-project) does; an inviter who can no longer hand it out grants nothing (`invitation.grant_revoked`).
 - An invitation that expired still activates the person, since the provider proves what the link would have, but grants nothing.
-- An email the provider does not vouch for is refused, and the invitation stays open: `email_not_allowed` outside its domains, `member_not_found` when it is unverified where verification is required.
+- An email the provider does not vouch for is refused, and the invitation stays open: `email_not_allowed` outside its domains, `member_not_found` when it is unverified where verification is required (at a provider of the [Google preset](#example-google), `email_not_allowed` when the account is of no Workspace of its domains either).
 - So is a person in none of the provider's [required groups](#required-groups) (`group_not_allowed`).
 - For an email in an [enforced domain](#sso-enforcement-and-local-login), only the enforced provider accepts it; another one is `sso_required`.
 - The acceptance is recorded as `member.invitation_accepted` with its `method` (`oidc` or `saml`) and `provider`, beside `identity.linked`, `grant.created` in the project and `auth.signed_in`.
@@ -90,10 +91,31 @@ For group mappings, add a *Group Membership* mapper to the client's dedicated sc
 
 ### Example: Google
 
-1. In the Google Cloud console, under *APIs & Services*, configure the OAuth consent screen (for a Google Workspace organization, choose *Internal* so only its accounts can sign in) and create an *OAuth client ID* of type *Web application* with the authorized redirect URI `https://flags.example.com/sso/google/callback`.
-2. The issuer is `https://accounts.google.com`; the client ID and secret are those of the OAuth client. Google sends `email_verified` and `email`, and the default `scopes` (`openid email profile`) are enough.
-3. Set `domains` to your Workspace domain only. A personal `@gmail.com` address is a verified address too, so a provider that lists `gmail.com` lets anyone with a Google account in, with `link_by_email` or `auto_provision` on.
-4. Google sends no groups, so group mappings have nothing to read at a Google provider: grant roles by hand, or sign in through a provider that sends groups.
+The preset `google` knows Google's issuer, scopes and claims, so a provider made from it needs only the OAuth client and your domains. It links and provisions by email the accounts of your Google Workspace, not personal Google accounts.
+
+1. In the Google Cloud console, configure the OAuth consent screen (for a Google Workspace organization, choose *Internal*, so only its accounts can sign in) and create an *OAuth client ID* of type *Web application* with the authorized redirect URI `https://flags.example.com/sso/google/callback`, where `google` is the slug you give the provider.
+2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin. Leave out `issuer`, `scopes` and `claims`: the preset fixes them, and naming one is `422 preset_fixed`.
+
+   ```json
+   {
+     "slug": "google",
+     "preset": "google",
+     "display_name": "Google",
+     "client_id": "<client ID>",
+     "client_secret": "<client secret>",
+     "domains": ["example.com"],
+     "auto_provision": true
+   }
+   ```
+
+3. Set `domains` to the domains of your Workspace. Linking by email and provisioning need two things in them, masks included: the person's email, and the organization of their account, which Google names in the ID token's `hd` claim. If your Workspace has several domains, list every one its addresses use and the one Google sends as `hd`.
+4. Google sends no groups. Group mappings have nothing to read at a Google provider, so grant roles by hand, and leave `required_groups` empty: with a group required, nobody signs in.
+
+**Why a personal account is refused.** Anyone can open a personal Google account on an address such as `ada@example.com` while they receive its mail. Google then calls the address verified, and the account stays theirs after they leave. Such an account carries no `hd`, so it is refused `email_not_allowed` though its address is in the domains, and so is an account of another organization's Workspace. `gmail.com` among the domains links and provisions nobody by email, for the same reason.
+
+**What the rule leaves alone.** An identity already linked signs in whatever its `hd` says, and a member signed in may [link](#linking-and-unlinking-identities) a personal Google account to themselves. An **invited** address in the domains [accepts its invitation](#accepting-an-invitation-through-a-provider) with a personal account too, since somebody who may invite chose it; that account then signs in until it is unlinked or the member is deactivated.
+
+**A Google provider configured by hand**, of kind `oidc` with the issuer `https://accounts.google.com` and no preset, does not check `hd`. A preset is chosen when a provider is created, so to have the rule, add a provider from the preset.
 
 ## Setting up a SAML provider
 
@@ -295,9 +317,9 @@ Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link]
 |---|---|---|
 | `sso_failed` | The sign-in could not be verified: the state was unknown, used or expired, the token's signature, issuer, audience, expiry or nonce was wrong, the code exchange was refused (check the client secret), a SAML response failed one of the [checks above](#what-the-instance-checks-of-a-response) (not signed by the provider's certificate, another audience or destination, not an answer to the request, expired, replayed, wrapped), the provider could not be reached, or the attempt was gone when it was completed. | Try again. If it repeats, `POST …/test` the provider and read the server's log: a record `single sign-on failed` carries the cause. |
 | `idp_error` | The identity provider refused the sign-in itself, for example the person denied access. | Ask the identity provider's administrator. |
-| `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. The domains are not named, since anyone can open the page. | Sign in with a work account, or ask an instance admin, who may add the domain or let the person in another way. |
+| `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. At a provider of the [Google preset](#example-google), also an address inside them whose Google account is personal or of another organization. The domains are not named, since anyone can open the page. | Sign in with a work account, or ask an instance admin, who may add the domain or let the person in another way. |
 | `group_not_allowed` | The provider, whose slug is in `provider`, [requires a group](#required-groups), and the person's groups claim names none of them, is missing or is not a list of strings. For a known member the failed sign-in is audited as `auth.sign_in_failed`. | Join one of the groups at the identity provider. If everybody is refused, check that it sends the groups claim. |
-| `member_not_found` | No member matches the person: their email is in the provider's domains but (OIDC) unverified, linking by email is off, or provisioning is off; or the provider sent no email. | Verify the email at the provider, switch `link_by_email` or `auto_provision` on, or invite the person. |
+| `member_not_found` | No member matches the person: their email is in the provider's domains but (OIDC) unverified (at a provider of the Google preset, only for an account of a Workspace of its domains), linking by email is off, or provisioning is off; or the provider sent no email. | Verify the email at the provider, switch `link_by_email` or `auto_provision` on, or invite the person. |
 | `member_deactivated` | The member was deactivated. The failure is audited as `auth.sign_in_failed`. | An instance admin may reactivate them. |
 | `sso_required` | The person's email domain is enforced to another auth provider, whose slug is in `provider`. | Sign in through that provider. |
 | `attempt_mismatch` | The browser completing the sign-in is not the one that started it. For a [re-authentication](#re-authenticating-through-a-provider), also: nobody is signed in, or the person at the provider is not the member signed in. | Start again in the same browser, with your own account at the provider. |
