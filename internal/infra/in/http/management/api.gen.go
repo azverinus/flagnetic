@@ -1621,8 +1621,9 @@ type AuthProvider struct {
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
-	// token's `hd` claim, is one of the provider's `domains`.
+	// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
+	// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
+	// the email.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RedirectUri OIDC only: the redirect URI to register at the identity provider, built from
@@ -1719,8 +1720,9 @@ type AuthProviderCreate struct {
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
-	// token's `hd` claim, is one of the provider's `domains`.
+	// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
+	// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
+	// the email.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RequireVerifiedEmail Default true.
@@ -1786,8 +1788,9 @@ type AuthProviderPatch struct {
 
 // AuthProviderPreset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 // absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
-// token's `hd` claim, is one of the provider's `domains`.
+// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
+// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
+// the email.
 type AuthProviderPreset string
 
 // AuthProviderTest What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
