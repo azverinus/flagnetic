@@ -26,6 +26,8 @@ type Member = Credentials & { id: string; name: string };
 const password = "harness-juniper-compass-4417";
 const newPassword = "harness-saffron-glacier-9920";
 
+const inRussian = { email: "Почта", password: "Пароль", submit: "Войти", next: "Продолжить" };
+
 const confirming = (page: Page) =>
   page.getByRole("heading", { name: "Confirm with your passkey", exact: true });
 const enrolling = (page: Page) =>
@@ -182,21 +184,43 @@ test.describe("a password of a member who holds a passkey", () => {
     await expectSignedInWithBoth(page, rosa);
   });
 
+  test("starts over on the sign-in page when the passkey comes too late after a reset", async ({
+    page,
+  }) => {
+    const rhea = await seedMember("rhea", "Rhea Reset", password);
+    const device = await givePasskey(page, rhea);
+    await page.context().clearCookies();
+    const issued = must(
+      "issuing a password reset",
+      await issuePasswordReset({ client: managementClient(), path: { member: rhea.id } }),
+    );
+    await page.goto(pathOf(issued.url));
+    await page.getByLabel("New password", { exact: true }).fill(newPassword);
+    await page.getByLabel("Confirm the new password").fill(newPassword);
+    await button(page, "Set password").click();
+    await expect(confirming(page)).toBeVisible();
+
+    advanceClock("6m");
+    await button(page, "Confirm with your passkey").click();
+    await expect(cancelled(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in\?error=sign_in_expired$/);
+    // The link is used up, and the password it set is the one asked for now.
+    await submitSignIn(page, { ...rhea, password: newPassword });
+    await expect(confirming(page)).toBeVisible();
+    await device.remove();
+  });
+
   test("reads in Russian for a Russian browser", async ({ page, browser }) => {
     const rita = await seedMember("rita", "Рита Вторая", password);
     await givePasskey(page, rita);
     const context = await browser.newContext({ locale: "ru-RU" });
     const russian = await context.newPage();
     try {
-      await submitSignIn(russian, rita, {
-        email: "Почта",
-        password: "Пароль",
-        submit: "Войти",
-        next: "Продолжить",
-      });
+      await submitSignIn(russian, rita, inRussian);
       await expect(
         russian.getByRole("heading", { name: "Подтвердите вход с помощью passkey" }),
       ).toBeVisible();
+      await expect(button(russian, "Подтвердить с помощью passkey")).toBeFocused();
       await expectSound(russian, "confirming a password with a passkey in Russian");
     } finally {
       await context.close();
@@ -214,6 +238,7 @@ test.describe("an instance that requires a passkey with the password", () => {
   let adminPage: Page;
   let boss: Member;
   let enid: Member;
+  let zoya: Member;
   let invited: Awaited<ReturnType<typeof seedInvitation>>;
 
   async function requirePasskeys(required: AuthSettings["passkey_required"]): Promise<void> {
@@ -229,6 +254,7 @@ test.describe("an instance that requires a passkey with the password", () => {
   test.beforeAll(async ({ browser }) => {
     boss = await seedMember("boss", "Bo Boss", password);
     enid = await seedMember("enid", "Enid Enrols", password);
+    zoya = await seedMember("zoya", "Зоя Первая", password);
     invited = await seedInvitation("ivo", "Ivo Invited");
     must(
       "making the instance admin",
@@ -275,6 +301,20 @@ test.describe("an instance that requires a passkey with the password", () => {
     await page.context().clearCookies();
     await submitSignIn(page, enid);
     await expect(confirming(page)).toBeVisible();
+  });
+
+  test("asks for the first one in Russian in a Russian browser", async ({ browser }) => {
+    const context = await browser.newContext({ locale: "ru-RU" });
+    const russian = await context.newPage();
+    try {
+      await submitSignIn(russian, zoya, inRussian);
+      await expect(
+        russian.getByRole("heading", { name: "Чтобы продолжить, добавьте passkey" }),
+      ).toBeVisible();
+      await expectSound(russian, "adding the passkey a sign-in requires in Russian");
+    } finally {
+      await context.close();
+    }
   });
 
   test("has an invited person add one to finish joining with a password", async ({ page }) => {

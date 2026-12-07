@@ -33,8 +33,7 @@ async function signInAsKai(browser: Browser): Promise<void> {
 
     await expect(page).toHaveURL(/\/settings\/sessions$/);
     const row = page.getByRole("row", { name: /This device/ });
-    await expect(row).toContainText("SAML");
-    await expect(row).toContainText(keycloakSlug);
+    await expect(row.getByRole("cell", { name: "Keycloak", exact: true })).toBeVisible();
   } finally {
     await context.close();
   }
