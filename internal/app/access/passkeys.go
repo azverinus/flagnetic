@@ -321,9 +321,9 @@ func (h *RenamePasskey) Handle(ctx context.Context, cmd RenamePasskeyCommand) (a
 	}
 	var renamed access.Passkey
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		m, held, err := lockPasskeys(ctx, h.d.Store, cmd.Caller.Member.ID)
-		if err != nil {
-			return err
+		m, held, lockErr := lockPasskeys(ctx, h.d.Store, cmd.Caller.Member.ID)
+		if lockErr != nil {
+			return lockErr
 		}
 		i := slices.IndexFunc(held, func(p access.Passkey) bool { return p.ID == cmd.Passkey })
 		if i < 0 {
@@ -335,8 +335,8 @@ func (h *RenamePasskey) Handle(ctx context.Context, cmd RenamePasskeyCommand) (a
 		}
 		before := renamed.Name
 		renamed.Name = name
-		if err := h.d.Store.RenamePasskey(ctx, renamed.ID, name); err != nil {
-			return err
+		if renameErr := h.d.Store.RenamePasskey(ctx, renamed.ID, name); renameErr != nil {
+			return renameErr
 		}
 		return recordAll(ctx, h.d.Audit, h.d.IDs, h.d.Clock.Now(), cmd.Request, governance.Record{
 			Action: "passkey.renamed", Entity: passkeyEntity(renamed),

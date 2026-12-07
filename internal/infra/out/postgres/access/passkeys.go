@@ -27,10 +27,10 @@ func (s *Store) Passkeys(ctx context.Context, member access.MemberID) ([]access.
 			p                 access.Passkey
 			passkeyID, holder [16]byte
 		)
-		err := row.Scan(&passkeyID, &holder, &p.CredentialID, &p.PublicKey, &p.SignCount, &p.Transports, &p.AAGUID,
+		scanErr := row.Scan(&passkeyID, &holder, &p.CredentialID, &p.PublicKey, &p.SignCount, &p.Transports, &p.AAGUID,
 			&p.BackupEligible, &p.BackedUp, &p.Name, &p.CreatedAt, &p.LastUsedAt)
 		p.ID, p.Member = id.FromBytes[access.Passkey](passkeyID), id.FromBytes[access.Member](holder)
-		return p, err
+		return p, scanErr
 	})
 	if err != nil {
 		return nil, fmt.Errorf("reading a member's passkeys: %w", err)

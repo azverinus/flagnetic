@@ -91,7 +91,7 @@ func (h *BeginPasskeyReauthentication) Handle(ctx context.Context, caller access
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
-	if err := passkeyRefusal(settings, caller.Member.Email); err != nil {
+	if err = passkeyRefusal(settings, caller.Member.Email); err != nil {
 		return PasskeyCeremony{}, err
 	}
 	held, err := h.d.Store.Passkeys(ctx, caller.Member.ID)

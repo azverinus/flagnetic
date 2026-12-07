@@ -109,11 +109,11 @@ func TestAUseOfAPasskeyMovesItsCountAndRefusesACopy(t *testing.T) {
 }
 
 func TestACeremonyBelongsToTheBrowserItsCookieIsIn(t *testing.T) {
-	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	begun := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	member := id.FromBytes[access.Member]([16]byte{1})
 	random := bytes.NewReader(append(bytes.Repeat([]byte{7}, 32), bytes.Repeat([]byte{9}, 32)...))
-	c, cookie := access.NewCeremony(id.FromBytes[access.Ceremony]([16]byte{2}), access.CeremonyRegister, member, now, random)
-	if c.Purpose != access.CeremonyRegister || c.Member != member || !c.ExpiresAt.Equal(now.Add(5*time.Minute)) {
+	c, cookie := access.NewCeremony(id.FromBytes[access.Ceremony]([16]byte{2}), access.CeremonyRegister, member, begun, random)
+	if c.Purpose != access.CeremonyRegister || c.Member != member || !c.ExpiresAt.Equal(begun.Add(5*time.Minute)) {
 		t.Errorf("the ceremony = %+v, want one of the member to register for five minutes", c)
 	}
 	if !bytes.Equal(c.Challenge, bytes.Repeat([]byte{7}, 32)) {

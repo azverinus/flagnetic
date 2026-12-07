@@ -106,8 +106,8 @@ func (a *Authenticator) Create(t testing.TB, options []byte) json.RawMessage {
 	cose := encodeCBOR(t, map[int]any{1: 2, 3: -7, -1: 1, -2: point[1:33], -3: point[33:]})
 	const attestedCredential = 0x40
 	authData := a.authenticatorData(o.RP.ID, attestedCredential)
-	authData = append(authData, make([]byte, 16)...) // no AAGUID
-	authData = binary.BigEndian.AppendUint16(authData, uint16(len(p.id)))
+	authData = append(authData, make([]byte, 16)...)                      // no AAGUID
+	authData = binary.BigEndian.AppendUint16(authData, uint16(len(p.id))) //nolint:gosec // rand.Text is 26 bytes
 	authData = append(append(authData, p.id...), cose...)
 	transports := a.Transports
 	if transports == nil {
