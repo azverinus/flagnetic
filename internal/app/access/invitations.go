@@ -560,13 +560,13 @@ func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation
 	if err != nil {
 		return SignInResult{}, err
 	}
-	if _, err := d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
+	if _, err = d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := grantInvitation(ctx, d.Store, d.Audit, d.IDs, inv, joined, device.RequestID, now); err != nil {
+	if err = grantInvitation(ctx, d.Store, d.Audit, d.IDs, inv, joined, device.RequestID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := d.Store.ReleaseAttempt(ctx, reserved); err != nil {
+	if err = d.Store.ReleaseAttempt(ctx, reserved); err != nil {
 		return SignInResult{}, err
 	}
 	// Accepting signs the member in, so where they accepted from is a

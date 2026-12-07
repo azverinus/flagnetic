@@ -325,7 +325,7 @@ func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFact
 		return SignInResult{}, err
 	}
 	var res SignInResult
-	err = p.Tx.Within(ctx, func(ctx context.Context) error {
+	if err := p.Tx.Within(ctx, func(ctx context.Context) error {
 		now := p.Clock.Now()
 		settings, holder, err := h.d.take(ctx, found.pending, now)
 		if err != nil {
@@ -348,8 +348,10 @@ func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFact
 			return err
 		}
 		return recordAll(ctx, p.Audit, p.IDs, now, governance.Request{Actor: memberActor(holder), ID: cmd.RequestID}, signedIn)
-	})
-	return res, err
+	}); err != nil {
+		return SignInResult{}, err
+	}
+	return res, nil
 }
 
 // fail counts the wrong answer against the pending sign-in found and records
@@ -437,7 +439,7 @@ func (h *EnrolPasskey) Handle(ctx context.Context, cmd EnrolPasskeyCommand) (Sig
 		return SignInResult{}, err
 	}
 	var res SignInResult
-	err = p.Tx.Within(ctx, func(ctx context.Context) error {
+	if err := p.Tx.Within(ctx, func(ctx context.Context) error {
 		settings, holder, err := h.d.take(ctx, found.pending, now)
 		if err != nil {
 			return err
@@ -453,6 +455,8 @@ func (h *EnrolPasskey) Handle(ctx context.Context, cmd EnrolPasskeyCommand) (Sig
 			return err
 		}
 		return recordAll(ctx, p.Audit, p.IDs, now, governance.Request{Actor: memberActor(holder), ID: cmd.RequestID}, registered, signedIn)
-	})
-	return res, err
+	}); err != nil {
+		return SignInResult{}, err
+	}
+	return res, nil
 }
