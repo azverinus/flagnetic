@@ -348,10 +348,10 @@ func TestAnOAuth2ProvidersAnswerIsTakenOnceAndOnlyForItsOwnAttempt(t *testing.T)
 	wantError(t, v, b, "idp_error")
 
 	callback := func(slug string) (*testkit.Browser, testkit.Visit) {
-		b := testkit.NewBrowser(t, e.srv.URL)
+		browser := testkit.NewBrowser(t, e.srv.URL)
 		o := e.opts()
 		o.Stop = func(u *url.URL) bool { return u.Path == "/sso/"+slug+"/callback" }
-		return b, e.signIn(t, b, slug, "", o)
+		return browser, e.signIn(t, browser, slug, "", o)
 	}
 	b, v = callback(first)
 	moved := strings.Replace(v.URL.String(), "/sso/"+first+"/", "/sso/"+second+"/", 1)

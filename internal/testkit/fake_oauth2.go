@@ -53,7 +53,7 @@ type oauth2Code struct {
 func StartFakeOAuth2(t testing.TB) *FakeOAuth2 {
 	t.Helper()
 	f := &FakeOAuth2{
-		ClientID: "oauth2-client", ClientSecret: "oauth2-client-secret",
+		ClientID: "oauth2-client", ClientSecret: "client-secret-" + rand.Text(),
 		codes: map[string]oauth2Code{}, tokens: map[string]map[string]any{},
 	}
 	RecordSecret(f.ClientSecret)
