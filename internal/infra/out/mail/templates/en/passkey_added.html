@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en">
+<body>
+<p>Hello {{.Recipient.Name}},</p>
+<p>The passkey {{range .Data.Names}}<strong>{{.}}</strong>{{end}} was added to Flagnetic for {{.Recipient.Email}} on {{.Data.At.UTC.Format "2006-01-02 15:04"}} UTC, from the address {{.Data.Address}}. Whoever holds it can prove that they are you.</p>
+<p>If this was not you, contact an instance admin at once: they can remove the passkey and sign you out everywhere.</p>
+</body>
+</html>

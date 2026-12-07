@@ -1,6 +1,7 @@
 package access_test
 
 import (
+	"crypto/rand"
 	"testing"
 	"time"
 
@@ -46,6 +47,17 @@ func holdAReauthentication(t *testing.T, m testkit.Member, interleave func(sessi
 	return <-result
 }
 
+// deactivate deactivates m from the command line.
+func deactivate(t *testing.T, m testkit.Member) {
+	t.Helper()
+	c := clock.System{}
+	pool := testkit.Pool(t)
+	if _, err := appaccess.NewDeactivateMember(postgres.NewTransactor(pool), pgaccess.NewStore(pool), testkit.Record(pool), c, id.NewSource(c)).
+		Handle(t.Context(), m.ID, governance.Request{Actor: cli}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAReauthenticationHeldWhileWhatItProvesChangesIsRefused(t *testing.T) {
 	const reset = "harbor-maple-signal-4411"
 	testkit.RecordSecret(reset)
@@ -61,13 +73,18 @@ func TestAReauthenticationHeldWhileWhatItProvesChangesIsRefused(t *testing.T) {
 		},
 		"the member is deactivated": {func(t *testing.T, m testkit.Member, _ access.Session) {
 			t.Helper()
+			deactivate(t, m)
+		}, "invalid_credentials"},
+		"a passkey is registered": {func(t *testing.T, m testkit.Member, _ access.Session) {
+			t.Helper()
 			c := clock.System{}
-			pool := testkit.Pool(t)
-			if _, err := appaccess.NewDeactivateMember(postgres.NewTransactor(pool), pgaccess.NewStore(pool), testkit.Record(pool), c, id.NewSource(c)).
-				Handle(t.Context(), m.ID, governance.Request{Actor: cli}); err != nil {
+			if err := pgaccess.NewStore(testkit.Pool(t)).CreatePasskey(t.Context(), access.Passkey{
+				PasskeyCredential: access.PasskeyCredential{CredentialID: []byte(rand.Text()), PublicKey: []byte{1}},
+				ID:                id.New[access.Passkey](id.NewSource(c)), Member: m.ID, Name: "Laptop", CreatedAt: c.Now(),
+			}); err != nil {
 				t.Fatal(err)
 			}
-		}, "invalid_credentials"},
+		}, "second_factor_required"},
 		"the session is revoked": {func(t *testing.T, _ testkit.Member, s access.Session) {
 			t.Helper()
 			if _, err := pgaccess.NewStore(testkit.Pool(t)).RevokeSessions(t.Context(), []access.SessionID{s.ID}, time.Now()); err != nil {

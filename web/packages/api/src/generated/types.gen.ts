@@ -601,13 +601,81 @@ export type PasswordChange = {
 };
 
 /**
- * The proof a signed-in member gives again of who they are.
+ * The proof a signed-in member gives again of who they are; exactly one of `credential` and `password`.
  */
 export type Reauthentication = {
+  credential?: PasskeyAnswer;
   /**
-   * The caller's current password.
+   * The caller's current password, from a caller who holds no passkey.
    */
-  password: string;
+  password?: string;
+};
+
+/**
+ * The credential the browser answered the options with, as
+ * `PublicKeyCredential.toJSON()` writes it.
+ *
+ */
+export type PasskeyAnswer = {
+  [key: string]: unknown;
+};
+
+/**
+ * WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, which
+ * `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
+ *
+ */
+export type PasskeyCreationOptions = {
+  [key: string]: unknown;
+};
+
+/**
+ * WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, which
+ * `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
+ *
+ */
+export type PasskeyRequestOptions = {
+  [key: string]: unknown;
+};
+
+/**
+ * A passkey a member registered. The instance holds its public key alone.
+ */
+export type Passkey = {
+  id: string;
+  name: string;
+  created_at: string;
+  /**
+   * When the passkey last proved who the member is; null when it never did since it was registered.
+   */
+  last_used_at: string | null;
+  /**
+   * Whether the passkey was synced to the member's other devices when it was last used.
+   */
+  backed_up: boolean;
+  /**
+   * Whether the passkey never leaves the device or security key it was created on.
+   */
+  device_bound: boolean;
+};
+
+export type PasskeyList = {
+  items: Array<Passkey>;
+};
+
+export type PasskeyCreate = {
+  credential: PasskeyAnswer;
+  /**
+   * One line of at most 64 characters, not blank; `Passkey` and the platform the browser names when left out, such as `Passkey (macOS)`.
+   */
+  name?: string;
+};
+
+export type PasskeyUpdate = {
+  /**
+   * One line of at most 64 characters, not blank.
+   */
+  name: string;
 };
 
 export type MemberInvite = {
@@ -4975,6 +5043,11 @@ export type SessionId = string;
 export type IdentityId = string;
 
 /**
+ * The passkey's identifier.
+ */
+export type PasskeyId = string;
+
+/**
  * The member's identifier.
  */
 export type MemberId = string;
@@ -5677,6 +5750,10 @@ export type ReauthenticateErrors = {
    */
   403: Problem;
   /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
    * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
    */
   413: Problem;
@@ -5713,6 +5790,329 @@ export type ReauthenticateResponses = {
 };
 
 export type ReauthenticateResponse = ReauthenticateResponses[keyof ReauthenticateResponses];
+
+export type BeginReauthenticationData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/me/reauthenticate/options";
+};
+
+export type BeginReauthenticationErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type BeginReauthenticationError =
+  BeginReauthenticationErrors[keyof BeginReauthenticationErrors];
+
+export type BeginReauthenticationResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyRequestOptions;
+};
+
+export type BeginReauthenticationResponse =
+  BeginReauthenticationResponses[keyof BeginReauthenticationResponses];
+
+export type ListMyPasskeysData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/me/passkeys";
+};
+
+export type ListMyPasskeysErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type ListMyPasskeysError = ListMyPasskeysErrors[keyof ListMyPasskeysErrors];
+
+export type ListMyPasskeysResponses = {
+  /**
+   * The caller's passkeys.
+   */
+  200: PasskeyList;
+};
+
+export type ListMyPasskeysResponse = ListMyPasskeysResponses[keyof ListMyPasskeysResponses];
+
+export type RegisterMyPasskeyData = {
+  body: PasskeyCreate;
+  path?: never;
+  query?: never;
+  url: "/me/passkeys";
+};
+
+export type RegisterMyPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type RegisterMyPasskeyError = RegisterMyPasskeyErrors[keyof RegisterMyPasskeyErrors];
+
+export type RegisterMyPasskeyResponses = {
+  /**
+   * The passkey registered.
+   */
+  201: Passkey;
+};
+
+export type RegisterMyPasskeyResponse =
+  RegisterMyPasskeyResponses[keyof RegisterMyPasskeyResponses];
+
+export type BeginMyPasskeyRegistrationData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/me/passkeys/options";
+};
+
+export type BeginMyPasskeyRegistrationErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type BeginMyPasskeyRegistrationError =
+  BeginMyPasskeyRegistrationErrors[keyof BeginMyPasskeyRegistrationErrors];
+
+export type BeginMyPasskeyRegistrationResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyCreationOptions;
+};
+
+export type BeginMyPasskeyRegistrationResponse =
+  BeginMyPasskeyRegistrationResponses[keyof BeginMyPasskeyRegistrationResponses];
+
+export type RemoveMyPasskeyData = {
+  body?: never;
+  path: {
+    /**
+     * The passkey's identifier.
+     */
+    passkey: string;
+  };
+  query?: never;
+  url: "/me/passkeys/{passkey}";
+};
+
+export type RemoveMyPasskeyErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type RemoveMyPasskeyError = RemoveMyPasskeyErrors[keyof RemoveMyPasskeyErrors];
+
+export type RemoveMyPasskeyResponses = {
+  /**
+   * Removed.
+   */
+  204: void;
+};
+
+export type RemoveMyPasskeyResponse = RemoveMyPasskeyResponses[keyof RemoveMyPasskeyResponses];
+
+export type RenameMyPasskeyData = {
+  body: PasskeyUpdate;
+  path: {
+    /**
+     * The passkey's identifier.
+     */
+    passkey: string;
+  };
+  query?: never;
+  url: "/me/passkeys/{passkey}";
+};
+
+export type RenameMyPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type RenameMyPasskeyError = RenameMyPasskeyErrors[keyof RenameMyPasskeyErrors];
+
+export type RenameMyPasskeyResponses = {
+  /**
+   * The passkey renamed.
+   */
+  200: Passkey;
+};
+
+export type RenameMyPasskeyResponse = RenameMyPasskeyResponses[keyof RenameMyPasskeyResponses];
 
 export type ListMyIdentitiesData = {
   body?: never;
@@ -14448,6 +14848,179 @@ export type UnlinkMemberIdentityResponses = {
 
 export type UnlinkMemberIdentityResponse =
   UnlinkMemberIdentityResponses[keyof UnlinkMemberIdentityResponses];
+
+export type RemoveMemberPasskeysData = {
+  body?: never;
+  path: {
+    /**
+     * The member's identifier.
+     */
+    member: string;
+  };
+  query?: never;
+  url: "/members/{member}/passkeys";
+};
+
+export type RemoveMemberPasskeysErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type RemoveMemberPasskeysError =
+  RemoveMemberPasskeysErrors[keyof RemoveMemberPasskeysErrors];
+
+export type RemoveMemberPasskeysResponses = {
+  /**
+   * Removed, or the member held none.
+   */
+  204: void;
+};
+
+export type RemoveMemberPasskeysResponse =
+  RemoveMemberPasskeysResponses[keyof RemoveMemberPasskeysResponses];
+
+export type ListMemberPasskeysData = {
+  body?: never;
+  path: {
+    /**
+     * The member's identifier.
+     */
+    member: string;
+  };
+  query?: never;
+  url: "/members/{member}/passkeys";
+};
+
+export type ListMemberPasskeysErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type ListMemberPasskeysError = ListMemberPasskeysErrors[keyof ListMemberPasskeysErrors];
+
+export type ListMemberPasskeysResponses = {
+  /**
+   * The member's passkeys.
+   */
+  200: PasskeyList;
+};
+
+export type ListMemberPasskeysResponse =
+  ListMemberPasskeysResponses[keyof ListMemberPasskeysResponses];
+
+export type RemoveMemberPasskeyData = {
+  body?: never;
+  path: {
+    /**
+     * The member's identifier.
+     */
+    member: string;
+    /**
+     * The passkey's identifier.
+     */
+    passkey: string;
+  };
+  query?: never;
+  url: "/members/{member}/passkeys/{passkey}";
+};
+
+export type RemoveMemberPasskeyErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+};
+
+export type RemoveMemberPasskeyError = RemoveMemberPasskeyErrors[keyof RemoveMemberPasskeyErrors];
+
+export type RemoveMemberPasskeyResponses = {
+  /**
+   * Removed.
+   */
+  204: void;
+};
+
+export type RemoveMemberPasskeyResponse =
+  RemoveMemberPasskeyResponses[keyof RemoveMemberPasskeyResponses];
 
 export type RevokeMemberSessionsData = {
   body?: never;

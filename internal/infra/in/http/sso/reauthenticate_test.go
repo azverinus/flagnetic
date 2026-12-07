@@ -275,7 +275,7 @@ func TestAMemberReauthenticatesThroughASAMLProvider(t *testing.T) {
 	c.Advance(20 * time.Minute)
 
 	// The provider created this member, who never set a password.
-	res, err := b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: "no-password-was-ever-set"})
+	res, err := b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: new("no-password-was-ever-set")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +336,7 @@ func TestAnEnforcedMemberReauthenticatesThroughTheirProviderOnly(t *testing.T) {
 	// Refused before the password is looked at, so a wrong one is told, and
 	// counted, no differently.
 	for what, password := range map[string]string{"the right password": m.Password, "a wrong password": "not-" + m.Password} {
-		res, err := at.b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: password})
+		res, err := at.b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: &password})
 		if err != nil {
 			t.Fatal(err)
 		}

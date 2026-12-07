@@ -42,24 +42,33 @@ const BaseURL = "/api/v1"
 
 // Handlers are the use cases the management API serves.
 type Handlers struct {
-	AuthenticateToken      *appaccess.AuthenticateToken
-	AuthenticateSession    *appaccess.AuthenticateSession
-	SignIn                 *appaccess.SignIn
-	SignOut                *appaccess.SignOut
-	ListSessions           *appaccess.ListSessions
-	RevokeSessions         *appaccess.RevokeSessions
-	GetAuthSettings        *appaccess.GetAuthSettings
-	UpdateAuthSettings     *appaccess.UpdateAuthSettings
-	GetSMTP                *appaccess.GetSMTP
-	ConfigureSMTP          *appaccess.ConfigureSMTP
-	RemoveSMTP             *appaccess.RemoveSMTP
-	SendTestMail           *appaccess.SendTestMail
-	ListMembers            *appaccess.ListMembers
-	GetMember              *appaccess.GetMember
-	UpdateMember           *appaccess.UpdateMember
-	UpdateMe               *appaccess.UpdateMe
-	ChangeMyPassword       *appaccess.ChangeMyPassword
-	Reauthenticate         *appaccess.Reauthenticate
+	AuthenticateToken   *appaccess.AuthenticateToken
+	AuthenticateSession *appaccess.AuthenticateSession
+	SignIn              *appaccess.SignIn
+	SignOut             *appaccess.SignOut
+	ListSessions        *appaccess.ListSessions
+	RevokeSessions      *appaccess.RevokeSessions
+	GetAuthSettings     *appaccess.GetAuthSettings
+	UpdateAuthSettings  *appaccess.UpdateAuthSettings
+	GetSMTP             *appaccess.GetSMTP
+	ConfigureSMTP       *appaccess.ConfigureSMTP
+	RemoveSMTP          *appaccess.RemoveSMTP
+	SendTestMail        *appaccess.SendTestMail
+	ListMembers         *appaccess.ListMembers
+	GetMember           *appaccess.GetMember
+	UpdateMember        *appaccess.UpdateMember
+	UpdateMe            *appaccess.UpdateMe
+	ChangeMyPassword    *appaccess.ChangeMyPassword
+	Reauthenticate      *appaccess.Reauthenticate
+
+	ReauthenticateWithPasskey    *appaccess.ReauthenticateWithPasskey
+	BeginPasskeyReauthentication *appaccess.BeginPasskeyReauthentication
+	ListPasskeys                 *appaccess.ListPasskeys
+	BeginPasskeyRegistration     *appaccess.BeginPasskeyRegistration
+	RegisterPasskey              *appaccess.RegisterPasskey
+	RenamePasskey                *appaccess.RenamePasskey
+	RemovePasskeys               *appaccess.RemovePasskeys
+
 	RemoveMyPassword       *appaccess.RemoveMyPassword
 	DeactivateMember       *appaccess.DeactivateMember
 	ReactivateMember       *appaccess.ReactivateMember
@@ -439,13 +448,15 @@ func requestOf(ctx context.Context) governance.Request {
 func (a *api) seam(op operations.Entry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scheme := flaghttp.ClientOf(r.Context()).Scheme
+		secure := a.opts.secureCookies(scheme, r.Host)
 		ctx := context.WithValue(r.Context(), browserKey{}, browser{
-			secureCookies: a.opts.secureCookies(scheme, r.Host),
+			secureCookies: secure,
 			userAgent:     r.UserAgent(),
 			console:       a.opts.console(scheme, r.Host),
+			ceremony:      ceremonyCookieOf(r, secure),
 		})
 		r = r.WithContext(ctx)
-		cred := credentialOf(r, browserOf(ctx).secureCookies)
+		cred := credentialOf(r, secure)
 		caller, err := a.authenticate(ctx, cred, op.Operation)
 		var in *addressed
 		switch {

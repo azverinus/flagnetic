@@ -11,6 +11,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/workspace"
 	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
+	apperrors "github.com/azverinus/flagnetic/internal/shared/errors"
 	"github.com/azverinus/flagnetic/internal/shared/secret"
 )
 
@@ -131,15 +132,49 @@ func (a *api) ChangeMyPassword(ctx context.Context, req ChangeMyPasswordRequestO
 	return ChangeMyPassword204Response{}, nil
 }
 
-// Reauthenticate records that the caller proved again who they are, with
-// their password, in the session they call from.
-func (a *api) Reauthenticate(ctx context.Context, req ReauthenticateRequestObject) (ReauthenticateResponseObject, error) {
-	err := a.h.Reauthenticate.Handle(ctx, appaccess.ReauthenticateCommand{
-		Caller:   callerOf(ctx),
-		Password: secret.New(req.Body.Password),
-		ClientIP: flaghttp.ClientOf(ctx).IP,
-		Request:  requestOf(ctx),
+// BeginReauthentication answers the options to use one of the caller's
+// passkeys with, and binds them to their browser.
+func (a *api) BeginReauthentication(ctx context.Context, _ BeginReauthenticationRequestObject) (BeginReauthenticationResponseObject, error) {
+	c, err := a.h.BeginPasskeyReauthentication.Handle(ctx, callerOf(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return BeginReauthentication200JSONResponse{
+		Body: c.Options, Headers: BeginReauthentication200ResponseHeaders{SetCookie: ceremonyCookie(ctx, c)},
+	}, nil
+}
+
+// errNoProof and errTwoProofs refuse a re-authentication that does not give
+// exactly one proof.
+var (
+	errNoProof = apperrors.Invalid(bodyInvalid, "the request body lacks what the operation requires", apperrors.Violation{
+		Pointer: "/password", Code: "required", Detail: "a passkey's credential or a password is required",
 	})
+	errTwoProofs = apperrors.Invalid(bodyInvalid, "the request body holds more than the operation takes", apperrors.Violation{
+		Pointer: "/password", Code: "not_allowed", Detail: "a password is not given beside a passkey's credential",
+	})
+)
+
+// Reauthenticate records that the caller proved again who they are, with a
+// passkey or their password, in the session they call from.
+func (a *api) Reauthenticate(ctx context.Context, req ReauthenticateRequestObject) (ReauthenticateResponseObject, error) {
+	var err error
+	switch credential, password := req.Body.Credential, req.Body.Password; {
+	case credential == nil && password == nil:
+		err = errNoProof
+	case credential != nil && password != nil:
+		err = errTwoProofs
+	case credential != nil:
+		err = a.h.ReauthenticateWithPasskey.Handle(ctx, appaccess.ReauthenticateWithPasskeyCommand{
+			Caller: callerOf(ctx), Cookie: browserOf(ctx).ceremony, Credential: *credential,
+			ClientIP: flaghttp.ClientOf(ctx).IP, Request: requestOf(ctx),
+		})
+	default:
+		err = a.h.Reauthenticate.Handle(ctx, appaccess.ReauthenticateCommand{
+			Caller: callerOf(ctx), Password: secret.New(*password),
+			ClientIP: flaghttp.ClientOf(ctx).IP, Request: requestOf(ctx),
+		})
+	}
 	if err != nil {
 		return nil, err
 	}

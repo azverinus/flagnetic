@@ -287,10 +287,57 @@ export const zPasswordChange = z.object({
 });
 
 /**
- * The proof a signed-in member gives again of who they are.
+ * The credential the browser answered the options with, as
+ * `PublicKeyCredential.toJSON()` writes it.
+ *
+ */
+export const zPasskeyAnswer = z.record(z.string(), z.unknown());
+
+/**
+ * The proof a signed-in member gives again of who they are; exactly one of `credential` and `password`.
  */
 export const zReauthentication = z.object({
-  password: z.string(),
+  credential: zPasskeyAnswer.optional(),
+  password: z.string().optional(),
+});
+
+/**
+ * WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, which
+ * `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
+ *
+ */
+export const zPasskeyCreationOptions = z.record(z.string(), z.unknown());
+
+/**
+ * WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, which
+ * `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
+ *
+ */
+export const zPasskeyRequestOptions = z.record(z.string(), z.unknown());
+
+/**
+ * A passkey a member registered. The instance holds its public key alone.
+ */
+export const zPasskey = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  created_at: z.iso.datetime(),
+  last_used_at: z.iso.datetime().nullable(),
+  backed_up: z.boolean(),
+  device_bound: z.boolean(),
+});
+
+export const zPasskeyList = z.object({
+  items: z.array(zPasskey),
+});
+
+export const zPasskeyCreate = z.object({
+  credential: zPasskeyAnswer,
+  name: z.string().optional(),
+});
+
+export const zPasskeyUpdate = z.object({
+  name: z.string(),
 });
 
 /**
@@ -3387,6 +3434,11 @@ export const zSessionId = z.string();
 export const zIdentityId = z.string();
 
 /**
+ * The passkey's identifier.
+ */
+export const zPasskeyId = z.string();
+
+/**
  * The member's identifier.
  */
 export const zMemberId = z.string();
@@ -3504,6 +3556,48 @@ export const zReauthenticateBody = zReauthentication;
  * Re-authenticated; the session stays the same.
  */
 export const zReauthenticateResponse = z.void();
+
+/**
+ * The options.
+ */
+export const zBeginReauthenticationResponse = zPasskeyRequestOptions;
+
+/**
+ * The caller's passkeys.
+ */
+export const zListMyPasskeysResponse = zPasskeyList;
+
+export const zRegisterMyPasskeyBody = zPasskeyCreate;
+
+/**
+ * The passkey registered.
+ */
+export const zRegisterMyPasskeyResponse = zPasskey;
+
+/**
+ * The options.
+ */
+export const zBeginMyPasskeyRegistrationResponse = zPasskeyCreationOptions;
+
+export const zRemoveMyPasskeyPath = z.object({
+  passkey: z.string(),
+});
+
+/**
+ * Removed.
+ */
+export const zRemoveMyPasskeyResponse = z.void();
+
+export const zRenameMyPasskeyBody = zPasskeyUpdate;
+
+export const zRenameMyPasskeyPath = z.object({
+  passkey: z.string(),
+});
+
+/**
+ * The passkey renamed.
+ */
+export const zRenameMyPasskeyResponse = zPasskey;
 
 /**
  * The caller's password status and identities.
@@ -5080,6 +5174,34 @@ export const zUnlinkMemberIdentityPath = z.object({
  * Unlinked.
  */
 export const zUnlinkMemberIdentityResponse = z.void();
+
+export const zRemoveMemberPasskeysPath = z.object({
+  member: z.string(),
+});
+
+/**
+ * Removed, or the member held none.
+ */
+export const zRemoveMemberPasskeysResponse = z.void();
+
+export const zListMemberPasskeysPath = z.object({
+  member: z.string(),
+});
+
+/**
+ * The member's passkeys.
+ */
+export const zListMemberPasskeysResponse = zPasskeyList;
+
+export const zRemoveMemberPasskeyPath = z.object({
+  member: z.string(),
+  passkey: z.string(),
+});
+
+/**
+ * Removed.
+ */
+export const zRemoveMemberPasskeyResponse = z.void();
 
 export const zRevokeMemberSessionsPath = z.object({
   member: z.string(),

@@ -80,6 +80,13 @@ func (m AuthMethods) KeepsWayIn(withoutPassword bool, withoutIdentity string) bo
 	return m.usable(withoutPassword, withoutIdentity)
 }
 
+// KeepsWayInWithPasskeys reports whether the member keeps a way in when one
+// of their passkeys is removed and others passkeys remain: another usable way
+// in, or a passkey. A deactivated member signs in nowhere, so they need none.
+func (m AuthMethods) KeepsWayInWithPasskeys(others int) bool {
+	return others > 0 || m.KeepsWayIn(false, "")
+}
+
 // HoldsUsableWayIn reports whether the member holds a usable way in,
 // whatever their status: what reactivating them asks, since a deactivated
 // member signs in nowhere until then.

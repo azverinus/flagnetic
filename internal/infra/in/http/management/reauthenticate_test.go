@@ -60,7 +60,7 @@ func wantSensitive(t *testing.T, b *testkit.Browser, when string, status int, co
 
 func reauthenticate(t *testing.T, b *testkit.Browser, password string) *management.ReauthenticateResponse {
 	t.Helper()
-	res, err := b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: password})
+	res, err := b.ReauthenticateWithResponse(t.Context(), management.Reauthentication{Password: &password})
 	if err != nil {
 		t.Fatal(err)
 	}

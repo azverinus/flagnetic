@@ -1,0 +1,1 @@
+{{if eq (len .Data.Names) 1}}A passkey of yours was{{else}}Passkeys of yours were{{end}} removed from Flagnetic

@@ -32,6 +32,9 @@ const (
 	SignInOIDC SignInMethod = "oidc"
 	// SignInSAML is signing in through a SAML auth provider.
 	SignInSAML SignInMethod = "saml"
+	// SignInPasskey is proving who one is with a passkey, which a session is
+	// re-authenticated with.
+	SignInPasskey SignInMethod = "passkey"
 )
 
 // SessionTimeouts end a session: after Idle without a request, and after

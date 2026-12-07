@@ -63,6 +63,37 @@ describe("a refusal in the member's language", () => {
     );
   });
 
+  it("explains the refusals of passkeys", () => {
+    expect(problemMessage(i18n, refusal(401, { code: "second_factor_required" }))).toBe(
+      "You hold a passkey, so your password alone is not enough. Use the passkey.",
+    );
+    expect(problemMessage(i18n, refusal(409, { code: "no_passkey" }))).toBe(
+      "You hold no passkey. Use your password, or go through your auth provider instead.",
+    );
+    expect(problemMessage(i18n, refusal(409, { code: "passkey_limit", limit: 10 }))).toBe(
+      "You hold as many passkeys as a member may. Remove one first.",
+    );
+    expect(problemMessage(i18n, refusal(409, { code: "passkeys_unavailable" }))).toBe(
+      "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name.",
+    );
+  });
+
+  it("says that a passkey proved nothing, and leaves its name to the field", () => {
+    const unverified = "The passkey could not be verified. Start again.";
+    const credential = { pointer: "/credential", code: "invalid_passkey", detail: "" };
+    const name = { pointer: "/name", code: "invalid_name", detail: "" };
+    expect(
+      problemMessage(i18n, refusal(422, { code: "invalid_passkey", errors: [credential] })),
+    ).toBe(unverified);
+    expect(problemMessage(i18n, refusal(422, { code: "invalid_passkey", errors: [name] }))).toBe(
+      "Some fields need correcting.",
+    );
+    expect(violationMessage(i18n, { ...credential, code: "invalid_credentials" })).toBe(unverified);
+    expect(
+      violationMessage(i18n, { pointer: "/password", code: "invalid_credentials", detail: "" }),
+    ).toBe("That is not your current password.");
+  });
+
   it("explains the refusals of deleting or changing an environment or a declaration", () => {
     expect(problemMessage(i18n, refusal(409, { code: "last_environment" }))).toBe(
       "This is the project's last environment. A project always keeps one to serve from.",
