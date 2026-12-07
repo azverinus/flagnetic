@@ -129,9 +129,17 @@ msgstr "{count, plural, one {hour} other {hours}}"
 msgid "{count, plural, one {minute} other {minutes}}"
 msgstr "{count, plural, one {minute} other {minutes}}"
 
+#: src/components/member-passkeys.tsx
+msgid "{count, plural, one {Remove # passkey} other {Remove # passkeys}}"
+msgstr "{count, plural, one {Remove # passkey} other {Remove # passkeys}}"
+
 #: src/components/duration-input.tsx
 msgid "{count, plural, one {second} other {seconds}}"
 msgstr "{count, plural, one {second} other {seconds}}"
+
+#: src/components/member-passkeys.tsx
+msgid "{count, plural, one {Their # passkey stops working at once.} other {Their # passkeys stop working at once.}} They are told by mail when the instance sends mail. Sessions already open stay open."
+msgstr "{count, plural, one {Their # passkey stops working at once.} other {Their # passkeys stop working at once.}} They are told by mail when the instance sends mail. Sessions already open stay open."
 
 #: src/components/import-project.tsx
 msgid "{count, plural, one {This import deletes # entity from the project. Deletions cannot be undone.} other {This import deletes # entities from the project. Deletions cannot be undone.}}"
@@ -403,6 +411,10 @@ msgstr "{name} has linked no identity."
 msgid "{name} has no API token."
 msgstr "{name} has no API token."
 
+#: src/components/member-passkeys.tsx
+msgid "{name} has no way to sign in now"
+msgstr "{name} has no way to sign in now"
+
 #: src/components/member-identities.tsx
 msgid "{name} holds a password, set on <0>{setAt}</0>."
 msgstr "{name} holds a password, set on <0>{setAt}</0>."
@@ -410,6 +422,10 @@ msgstr "{name} holds a password, set on <0>{setAt}</0>."
 #: src/components/member-identities.tsx
 msgid "{name} holds a password."
 msgstr "{name} holds a password."
+
+#: src/components/member-passkeys.tsx
+msgid "{name} holds no passkey."
+msgstr "{name} holds no passkey."
 
 #: src/components/member-identities.tsx
 msgid "{name} holds no password."
@@ -1325,6 +1341,10 @@ msgstr "Add a mapping"
 msgid "Add a mapping to give the members of a directory group a role in a project, or make them instance admins."
 msgstr "Add a mapping to give the members of a directory group a role in a project, or make them instance admins."
 
+#: src/components/my-passkeys.tsx
+msgid "Add a passkey"
+msgstr "Add a passkey"
+
 #: src/components/sink-editor.tsx
 msgid "Add a setting"
 msgstr "Add a setting"
@@ -1398,6 +1418,10 @@ msgstr "Added — {where}: {value}"
 #: src/components/import-project.tsx
 msgid "Added {path}: {value}"
 msgstr "Added {path}: {value}"
+
+#: src/components/passkey-list.tsx
+msgid "Added <0/>"
+msgstr "Added <0/>"
 
 #: src/components/overrides-card.tsx
 msgid "Added by"
@@ -1778,6 +1802,10 @@ msgstr "At"
 msgid "At least 12 characters, or as many as this instance asks for"
 msgstr "At least 12 characters, or as many as this instance asks for"
 
+#: src/components/my-passkeys.tsx
+msgid "At most {limit} characters."
+msgstr "At most {limit} characters."
+
 #: src/lib/experiments.ts
 #: src/lib/problem-messages.ts
 msgid "At most {max} characters."
@@ -2066,6 +2094,7 @@ msgstr "Can decide"
 #: src/components/download-ruleset.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
+#: src/components/reauthentication.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/ui/confirm-dialog.tsx
 #: src/components/ui/form-page.tsx
@@ -2749,6 +2778,14 @@ msgstr "Configuration reverted"
 msgid "Configuration updated"
 msgstr "Configuration updated"
 
+#: src/components/reauthentication.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
+#: src/components/reauthentication.tsx
+msgid "Confirm it is you"
+msgstr "Confirm it is you"
+
 #: src/components/password-form.tsx
 #: src/components/password-reset-completion.tsx
 msgid "Confirm the new password"
@@ -2757,6 +2794,14 @@ msgstr "Confirm the new password"
 #: src/components/invitation-acceptance.tsx
 msgid "Confirm the password"
 msgstr "Confirm the password"
+
+#: src/components/reauthentication.tsx
+msgid "Confirm with a passkey"
+msgstr "Confirm with a passkey"
+
+#: src/lib/sso-errors.ts
+msgid "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
+msgstr "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
 
 #: src/components/experiment-exposures.tsx
 msgid "Conflicting units, the latest first"
@@ -2788,9 +2833,14 @@ msgid "Contexts are served by the overrides, rules and fallthrough below."
 msgstr "Contexts are served by the overrides, rules and fallthrough below."
 
 #: src/components/firebase-wizard.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/sign-in-form.tsx
 msgid "Continue"
 msgstr "Continue"
+
+#: src/components/reauthentication.tsx
+msgid "Continue with {name}"
+msgstr "Continue with {name}"
 
 #: src/components/import-project.tsx
 msgid "Copied {from} to {path}"
@@ -3724,6 +3774,7 @@ msgstr "Enter a host name or address of at most 253 characters, without spaces."
 msgid "Enter a name of 1 to 200 characters."
 msgstr "Enter a name of 1 to 200 characters."
 
+#: src/components/my-passkeys.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/forms.ts
 #: src/lib/problem-messages.ts
@@ -3944,6 +3995,7 @@ msgstr "Enter your email, or choose your identity provider."
 msgid "Enter your email."
 msgstr "Enter your email."
 
+#: src/components/reauthentication.tsx
 #: src/components/sign-in-form.tsx
 msgid "Enter your password."
 msgstr "Enter your password."
@@ -5301,6 +5353,7 @@ msgid "Issue a new invitation link for {name}"
 msgstr "Issue a new invitation link for {name}"
 
 #: src/components/member-actions.tsx
+#: src/components/member-passkeys.tsx
 msgid "Issue a password reset link"
 msgstr "Issue a password reset link"
 
@@ -5384,6 +5437,10 @@ msgstr "It is still in use."
 #: src/components/new-project-dialog.tsx
 msgid "It starts with the environments development, staging and production, the unit types user and anonymous, and the standard attributes."
 msgstr "It starts with the environments development, staging and production, the unit types user and anonymous, and the standard attributes."
+
+#: src/components/member-passkeys.tsx
+msgid "It stops working for {name} at once. They are told by mail when the instance sends mail. Sessions already open stay open."
+msgstr "It stops working for {name} at once. They are told by mail when the instance sends mail. Sessions already open stay open."
 
 #: src/components/schedule-failure-notice.tsx
 msgid "It was superseded afterwards, so it is not applied. Copy it to propose it again."
@@ -5606,6 +5663,10 @@ msgstr "Last success <0/>"
 msgid "Last used"
 msgstr "Last used"
 
+#: src/components/passkey-list.tsx
+msgid "Last used <0/>"
+msgstr "Last used <0/>"
+
 #: src/components/kill-switch-dialog.tsx
 msgid "Last used by {who} on {when}, with no reason."
 msgstr "Last used by {who} on {when}, with no reason."
@@ -5717,6 +5778,7 @@ msgstr "Linked account"
 msgid "linked identities"
 msgstr "linked identities"
 
+#: src/components/member-identities.tsx
 #: src/components/sign-in-methods.tsx
 msgid "Linked identities"
 msgstr "Linked identities"
@@ -6117,6 +6179,7 @@ msgstr "Moved {from} to {path}"
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
@@ -6157,6 +6220,10 @@ msgstr "Name claim"
 #: src/components/saml-provider-form.tsx
 msgid "Name identifier format"
 msgstr "Name identifier format"
+
+#: src/components/my-passkeys.tsx
+msgid "Name it after where it lives, so you recognise it later. Your browser then asks where to keep it."
+msgstr "Name it after where it lives, so you recognise it later. Your browser then asks where to keep it."
 
 #: src/components/search-field.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
@@ -6213,6 +6280,10 @@ msgstr "Never"
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Never signed in"
 msgstr "Never signed in"
+
+#: src/components/passkey-list.tsx
+msgid "Never used"
+msgstr "Never used"
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Never used on this flag in {name}."
@@ -6493,6 +6564,22 @@ msgstr "No overrides in this environment."
 msgid "No parameter uses it."
 msgstr "No parameter uses it."
 
+#: src/lib/passkeys.ts
+msgid "No passkey was added. The browser's window may have been closed, or waited too long. Try again."
+msgstr "No passkey was added. The browser's window may have been closed, or waited too long. Try again."
+
+#: src/components/member-passkeys.tsx
+msgid "No password or linked provider lets them in, so issue a password reset link afterwards."
+msgstr "No password or linked provider lets them in, so issue a password reset link afterwards."
+
+#: src/components/my-passkeys.tsx
+msgid "No password or linked provider would let you in without it. Add another passkey or link a provider first."
+msgstr "No password or linked provider would let you in without it. Add another passkey or link a provider first."
+
+#: src/components/member-passkeys.tsx
+msgid "No password or linked provider would let you in without them. Keep a passkey, or link a provider first."
+msgstr "No password or linked provider would let you in without them. Keep a passkey, or link a provider first."
+
 #: src/components/enforced-domains-field.tsx
 msgid "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 msgstr "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
@@ -6697,6 +6784,14 @@ msgstr "Not proposed yet: {changes} to the targeting of {key} in {name}."
 msgid "Not recorded"
 msgstr "Not recorded"
 
+#: src/components/my-passkeys.tsx
+msgid "Not removed: it is your last way in"
+msgstr "Not removed: it is your last way in"
+
+#: src/components/member-passkeys.tsx
+msgid "Not removed: your passkeys are your last way in"
+msgstr "Not removed: your passkeys are your last way in"
+
 #: src/components/overrides-card.tsx
 msgid "Not saved yet"
 msgstr "Not saved yet"
@@ -6708,6 +6803,10 @@ msgstr "Not saved yet: {changes} to the targeting of {key} in {name}."
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Not scheduled"
 msgstr "Not scheduled"
+
+#: src/components/passkey-list.tsx
+msgid "Not synced yet"
+msgstr "Not synced yet"
 
 #: src/components/experiment-transitions.tsx
 #: src/components/overrides-card.tsx
@@ -6779,6 +6878,10 @@ msgstr "Nothing that a member edits changed."
 #: src/lib/declaration-usage.ts
 msgid "Nothing yet"
 msgstr "Nothing yet"
+
+#: src/components/reauthentication.tsx
+msgid "Nothing you hold can confirm it from here. Sign out and sign in again, then repeat this within 10 minutes."
+msgstr "Nothing you hold can confirm it from here. Sign out and sign in again, then repeat this within 10 minutes."
 
 #: src/components/experiment-transitions.tsx
 msgid "Now {current} %; it only grows: every unit included so far stays included"
@@ -6855,6 +6958,10 @@ msgstr "On"
 #: src/components/configuration-editor.tsx
 msgid "On in {name}"
 msgstr "On in {name}"
+
+#: src/components/passkey-list.tsx
+msgid "On one device only"
+msgstr "On one device only"
 
 #: src/components/compare-environments.tsx
 msgid "On or off"
@@ -7042,8 +7149,7 @@ msgstr "Optional; the author and the audit log see it"
 msgid "Optional; they hold the role you choose in this project at once"
 msgstr "Optional; they hold the role you choose in this project at once"
 
-#: src/components/invitation-acceptance.tsx
-#: src/components/sign-in-form.tsx
+#: src/components/or-divider.tsx
 msgid "or"
 msgstr "or"
 
@@ -7197,8 +7303,13 @@ msgstr "Part"
 
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
+#: src/lib/passkeys.ts
 msgid "Passkey"
 msgstr "Passkey"
+
+#: src/lib/passkeys.ts
+msgid "Passkey on {os}"
+msgstr "Passkey on {os}"
 
 #: src/lib/audit.ts
 msgid "Passkey registered"
@@ -7212,6 +7323,15 @@ msgstr "Passkey removed"
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "Passkeys"
+msgstr "Passkeys"
+
+#: src/components/passkey-list.tsx
+msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
+msgstr "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
+
 #: src/lib/problem-messages.ts
 msgid "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
 msgstr "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
@@ -7219,6 +7339,8 @@ msgstr "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL 
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx
+#: src/components/member-identities.tsx
+#: src/components/reauthentication.tsx
 #: src/components/session-list.tsx
 #: src/components/sign-in-form.tsx
 #: src/components/sign-in-methods.tsx
@@ -7792,16 +7914,42 @@ msgid "Remote evaluations"
 msgstr "Remote evaluations"
 
 #: src/components/mail-settings.tsx
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
 msgid "Remove"
 msgstr "Remove"
+
+#: src/components/my-passkeys.tsx
+msgid "Remove “{name}”"
+msgstr "Remove “{name}”"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove “{removedName}”"
+msgstr "Remove “{removedName}”"
 
 #: src/components/condition-row.tsx
 msgid "Remove {entry}"
 msgstr "Remove {entry}"
 
+#: src/components/my-passkeys.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove {passkeyName}"
+msgstr "Remove {passkeyName}"
+
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Remove {role} from {holder}"
 msgstr "Remove {role} from {holder}"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove all"
+msgstr "Remove all"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove all your passkeys"
+msgstr "Remove all your passkeys"
 
 #: src/components/tester-sheet.tsx
 msgid "Remove attribute {n}"
@@ -7815,6 +7963,10 @@ msgstr "Remove condition {position}"
 msgid "Remove enforced domain {number}"
 msgstr "Remove enforced domain {number}"
 
+#: src/components/member-passkeys.tsx
+msgid "Remove every passkey of {name}"
+msgstr "Remove every passkey of {name}"
+
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Remove grant"
 msgstr "Remove grant"
@@ -7822,6 +7974,11 @@ msgstr "Remove grant"
 #: src/components/group-mappings.tsx
 msgid "Remove mapping {number}"
 msgstr "Remove mapping {number}"
+
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "Remove passkey"
+msgstr "Remove passkey"
 
 #: src/components/sign-in-methods.tsx
 msgid "Remove password"
@@ -7896,6 +8053,7 @@ msgstr "Removed, not saved yet"
 msgid "Removed: its rules were deleted."
 msgstr "Removed: its rules were deleted."
 
+#: src/components/my-passkeys.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Rename"
 msgstr "Rename"
@@ -7903,6 +8061,14 @@ msgstr "Rename"
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Rename {key}"
 msgstr "Rename {key}"
+
+#: src/components/my-passkeys.tsx
+msgid "Rename {name}"
+msgstr "Rename {name}"
+
+#: src/components/my-passkeys.tsx
+msgid "Rename passkey"
+msgstr "Rename passkey"
 
 #: src/components/import-project.tsx
 msgid "Replace"
@@ -8353,6 +8519,7 @@ msgstr "Sample-ratio mismatch"
 #: src/components/environment-settings.tsx
 #: src/components/mail-settings.tsx
 #: src/components/member-actions.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/profile-form.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/sdk-keys.tsx
@@ -8864,6 +9031,10 @@ msgstr "Sign in at the provider once to link the account you choose there, whate
 #: src/components/sign-in-form.tsx
 msgid "Sign in with {name}"
 msgstr "Sign in with {name}"
+
+#: src/components/my-passkeys.tsx
+msgid "Sign in with a fingerprint, a face or a PIN instead of a password. While you hold one, signing in with your password asks for it too."
+msgstr "Sign in with a fingerprint, a face or a PIN instead of a password. While you hold one, signing in with your password asks for it too."
 
 #: src/components/sign-in-form.tsx
 msgid "Sign in with a provider"
@@ -9383,6 +9554,10 @@ msgstr "Switching it off leaves auth providers as the only way in, so it is refu
 msgid "Switching off…"
 msgstr "Switching off…"
 
+#: src/components/passkey-list.tsx
+msgid "Synced between devices"
+msgstr "Synced between devices"
+
 #. A kind of actor in the audit log.
 #: src/lib/audit.ts
 msgid "System"
@@ -9555,6 +9730,10 @@ msgstr "The attribute {key} is no longer declared, and its key can be declared a
 #: src/components/auth-settings-form.tsx
 msgid "The auth settings are saved."
 msgstr "The auth settings are saved."
+
+#: src/lib/passkeys.ts
+msgid "The browser could not finish this with a passkey. Try again, or use another browser or device."
+msgstr "The browser could not finish this with a passkey. Try again, or use another browser or device."
 
 #: src/components/firebase-wizard.tsx
 msgid "The browser could not read the file."
@@ -9995,6 +10174,10 @@ msgstr "The identity provider could not be reached or did not answer as expected
 msgid "The identity provider could not be reached or did not answer as expected."
 msgstr "The identity provider could not be reached or did not answer as expected."
 
+#: src/lib/sso-errors.ts
+msgid "The identity provider did not confirm it is you, so nothing was changed. Try again; if it keeps failing, ask your instance admin to check the provider."
+msgstr "The identity provider did not confirm it is you, so nothing was changed. Try again; if it keeps failing, ask your instance admin to check the provider."
+
 #: src/components/scim-groups.tsx
 msgid "The identity provider has pushed no group."
 msgstr "The identity provider has pushed no group."
@@ -10002,6 +10185,10 @@ msgstr "The identity provider has pushed no group."
 #: src/components/scim-tokens.tsx
 msgid "The identity provider is refused from now on, and stops provisioning until it is given another token. Members and groups it already provisioned are kept. This cannot be undone."
 msgstr "The identity provider is refused from now on, and stops provisioning until it is given another token. Members and groups it already provisioned are kept. This cannot be undone."
+
+#: src/lib/sso-errors.ts
+msgid "The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin."
+msgstr "The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin."
 
 #: src/lib/problem-messages.ts
 msgid "The identity provider offers no single sign-on service with the HTTP-Redirect binding, which the instance signs in through."
@@ -10014,6 +10201,10 @@ msgstr "The identity provider refused the request, so nothing was linked. Ask wh
 #: src/lib/sso-errors.ts
 msgid "The identity provider refused the sign-in. Ask whoever runs it, or your instance admin."
 msgstr "The identity provider refused the sign-in. Ask whoever runs it, or your instance admin."
+
+#: src/lib/sso-errors.ts
+msgid "The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin."
+msgstr "The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin."
 
 #: src/components/auth-provider-form.tsx
 msgid "The identity provider's issuer URL, from which its discovery document is read"
@@ -10183,6 +10374,31 @@ msgstr "The parameters of the template"
 #: src/lib/problem-messages.ts
 msgid "The passkey could not be verified. Start again."
 msgstr "The passkey could not be verified. Start again."
+
+#: src/components/my-passkeys.tsx
+msgid "The passkey is added."
+msgstr "The passkey is added."
+
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "The passkey is removed."
+msgstr "The passkey is removed."
+
+#: src/components/my-passkeys.tsx
+msgid "The passkey is renamed."
+msgstr "The passkey is renamed."
+
+#: src/lib/passkeys.ts
+msgid "The passkey was not confirmed. The browser's window may have been closed, or this device holds none of your passkeys."
+msgstr "The passkey was not confirmed. The browser's window may have been closed, or this device holds none of your passkeys."
+
+#: src/components/member-passkeys.tsx
+msgid "The passkeys are removed."
+msgstr "The passkeys are removed."
+
+#: src/components/member-passkeys.tsx
+msgid "The passkeys of {name}"
+msgstr "The passkeys of {name}"
 
 #: src/lib/problem-messages.ts
 msgid "The password is too short or too long."
@@ -10725,6 +10941,10 @@ msgstr "They can sign in at once. You pass the password on to them yourself."
 msgid "They hold no access until a project grants them a role."
 msgstr "They hold no access until a project grants them a role."
 
+#: src/components/member-passkeys.tsx
+msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it and can add a new passkey."
+msgstr "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it and can add a new passkey."
+
 #: src/components/invite-form.tsx
 msgid "They set their own password through a link, mailed to them when the instance can send mail and shown to you once otherwise."
 msgstr "They set their own password through a link, mailed to them when the instance can send mail and shown to you once otherwise."
@@ -10737,6 +10957,10 @@ msgstr "This appears twice."
 msgid "This attribute is in the context already."
 msgstr "This attribute is in the context already."
 
+#: src/lib/passkeys.ts
+msgid "This browser cannot use passkeys here. Use a current browser, and open the console over HTTPS."
+msgstr "This browser cannot use passkeys here. Use a current browser, and open the console over HTTPS."
+
 #: src/lib/flag-detail.ts
 msgid "This cannot be changed here."
 msgstr "This cannot be changed here."
@@ -10748,6 +10972,10 @@ msgstr "This compression does not fit the format. Parquet files are always zstd.
 #: src/components/session-list.tsx
 msgid "This device"
 msgstr "This device"
+
+#: src/lib/passkeys.ts
+msgid "This device holds a passkey of yours already. Keep the new one on another device or security key."
+msgstr "This device holds a passkey of yours already. Keep the new one on another device or security key."
 
 #: src/lib/problem-messages.ts
 msgid "This domain is already enforced."
@@ -10823,6 +11051,10 @@ msgstr "This instance signs nobody in with a password. Send an invitation instea
 msgid "This instance signs nobody in with a password. Sign in through your identity provider instead."
 msgstr "This instance signs nobody in with a password. Sign in through your identity provider instead."
 
+#: src/lib/passkeys.ts
+msgid "This instance's passkeys work only at {host}. Open the console there."
+msgstr "This instance's passkeys work only at {host}. Open the console there."
+
 #: src/lib/problem-messages.ts
 msgid "This invitation link no longer works: it was used, replaced by a newer one, or it expired."
 msgstr "This invitation link no longer works: it was used, replaced by a newer one, or it expired."
@@ -10859,13 +11091,13 @@ msgstr "This is the only time it is shown. Only a hash of it is kept, so if it i
 msgid "This is the project's last environment. A project always keeps one to serve from."
 msgstr "This is the project's last environment. A project always keeps one to serve from."
 
+#: src/components/member-passkeys.tsx
+msgid "This is their only way in"
+msgstr "This is their only way in"
+
 #: src/lib/problem-messages.ts
 msgid "This key is reserved."
 msgstr "This key is reserved."
-
-#: src/lib/problem-messages.ts
-msgid "This needs a recent sign-in. Sign out and sign in again, then repeat it."
-msgstr "This needs a recent sign-in. Sign out and sign in again, then repeat it."
 
 #: src/lib/conditions.ts
 #: src/lib/flag-detail.ts
@@ -11702,6 +11934,10 @@ msgstr "What you entered here will be lost."
 msgid "Whatever uses the token is refused from now on. This cannot be undone."
 msgstr "Whatever uses the token is refused from now on. This cannot be undone."
 
+#: src/components/member-passkeys.tsx
+msgid "When {name} loses a device, remove its passkey here."
+msgstr "When {name} loses a device, remove its passkey here."
+
 #: src/components/sink-editor.tsx
 msgid "Where ClickHouse's HTTP interface answers, such as https://clickhouse.example.com:8443"
 msgstr "Where ClickHouse's HTTP interface answers, such as https://clickhouse.example.com:8443"
@@ -11854,6 +12090,18 @@ msgstr "You are signed in on this device only."
 msgid "You can grant further roles to the members of this project; an instance admin grants a first role to anyone else"
 msgstr "You can grant further roles to the members of this project; an instance admin grants a first role to anyone else"
 
+#: src/components/member-passkeys.tsx
+msgid "You can no longer sign in with any of them. Open sessions stay open."
+msgstr "You can no longer sign in with any of them. Open sessions stay open."
+
+#: src/components/my-passkeys.tsx
+msgid "You can no longer sign in with it. Also delete it in your phone's or browser's password settings, or it is still offered there."
+msgstr "You can no longer sign in with it. Also delete it in your phone's or browser's password settings, or it is still offered there."
+
+#: src/components/member-passkeys.tsx
+msgid "You can no longer sign in with it. Sessions already open stay open."
+msgstr "You can no longer sign in with it. Sessions already open stay open."
+
 #: src/components/change-request-actions.tsx
 #: src/lib/problem-messages.ts
 msgid "You cannot approve or reject your own change request."
@@ -11887,9 +12135,13 @@ msgstr "You have linked no identity."
 msgid "You have no API token yet."
 msgstr "You have no API token yet."
 
+#: src/components/my-passkeys.tsx
+msgid "You have no passkey yet. Adding one takes a few seconds on the device you are using now."
+msgstr "You have no passkey yet. Adding one takes a few seconds on the device you are using now."
+
 #: src/components/sign-in-methods.tsx
-msgid "You have no password, so you sign in through a provider below. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
-msgstr "You have no password, so you sign in through a provider below. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
+msgid "You have no password, so you sign in with a passkey or through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
+msgstr "You have no password, so you sign in with a passkey or through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "You have proposed no change request here."
@@ -11898,6 +12150,10 @@ msgstr "You have proposed no change request here."
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "You have unsaved changes."
 msgstr "You have unsaved changes."
+
+#: src/components/reauthentication.tsx
+msgid "You hold a passkey, so your password alone is not enough here."
+msgstr "You hold a passkey, so your password alone is not enough here."
 
 #: src/lib/problem-messages.ts
 msgid "You hold a passkey, so your password alone is not enough. Use the passkey."
@@ -11931,13 +12187,25 @@ msgstr "You may not do this."
 msgid "You need the permission to {name}."
 msgstr "You need the permission to {name}."
 
+#: src/lib/problem-messages.ts
+msgid "You proved who you are too long ago for this. Start it again, and confirm it is you."
+msgstr "You proved who you are too long ago for this. Start it again, and confirm it is you."
+
+#: src/lib/sso-errors.ts
+msgid "You signed in at the provider as somebody else, or came back in another browser or session, so nothing was changed. Start again, and use your own account there."
+msgstr "You signed in at the provider as somebody else, or came back in another browser or session, so nothing was changed. Start again, and use your own account there."
+
+#: src/components/reauthentication.tsx
+msgid "You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get into your account, so confirm first."
+msgstr "You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get into your account, so confirm first."
+
 #: src/components/sign-in-methods.tsx
 msgid "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."
 msgstr "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."
 
 #: src/components/sign-in-methods.tsx
-msgid "You will sign in only through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while no linked provider is left that lets you in."
-msgstr "You will sign in only through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while no linked provider is left that lets you in."
+msgid "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
+msgstr "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
 
 #: src/components/token-list.tsx
 msgid "Your API tokens"
@@ -11946,6 +12214,10 @@ msgstr "Your API tokens"
 #: src/components/ui/leave-guard.tsx
 msgid "Your changes on this page will be lost."
 msgstr "Your changes on this page will be lost."
+
+#: src/lib/sso-errors.ts
+msgid "Your email address signs in only through the auth provider its domain is enforced to, so nothing was changed. Confirm through that one."
+msgstr "Your email address signs in only through the auth provider its domain is enforced to, so nothing was changed. Confirm through that one."
 
 #: src/lib/sso-errors.ts
 msgid "Your email address signs in only through the auth provider its domain is enforced to, so nothing was linked."
@@ -11974,6 +12246,10 @@ msgstr "Your new password is set. Every other session of yours is signed out."
 #: src/components/scim-tokens.tsx
 msgid "Your new SCIM token"
 msgstr "Your new SCIM token"
+
+#: src/components/my-passkeys.tsx
+msgid "Your passkeys"
+msgstr "Your passkeys"
 
 #: src/components/password-form.tsx
 msgid "Your password is changed. Every other device is signed out."

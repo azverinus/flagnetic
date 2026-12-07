@@ -386,3 +386,12 @@ export function signInStartPath(slug: string, returnTo?: string): string {
   const start = `/sso/${encodeURIComponent(slug)}/start`;
   return returnTo ? `${start}?return_to=${encodeURIComponent(returnTo)}` : start;
 }
+
+/**
+ * The address that has the signed-in member prove through a provider who
+ * they are, and then returns to the page they were on.
+ */
+export function reauthenticateStartPath(slug: string, returnTo: string): string {
+  const query = new URLSearchParams({ intent: "reauthenticate", return_to: returnTo });
+  return `/sso/${encodeURIComponent(slug)}/start?${query}`;
+}

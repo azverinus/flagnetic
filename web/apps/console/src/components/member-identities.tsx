@@ -1,11 +1,12 @@
 import { type LinkedIdentity, type Member, unlinkMemberIdentity } from "@flagnetic/api";
-import { Card } from "@/components/ui/card";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { IdentityList, UnlinkIdentityDialog } from "@/components/identity-list";
 import { QueryError } from "@/components/query-error";
+import { SettingsSection } from "@/components/ui/settings-section";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/i18n/format";
 import { unwrap } from "@/lib/errors";
 import { memberName } from "@/lib/members";
@@ -27,28 +28,41 @@ export function MemberIdentities({ member }: { member: Member }) {
     return <QueryError error={methods.error} onRetry={() => void methods.refetch()} />;
   }
   const password = methods.data?.password;
+  const identities = methods.data?.identities;
   const setAt = password?.set_at ? formatDateTime(i18n, password.set_at) : "";
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        {password === undefined ? null : password.set && password.set_at ? (
-          <Trans>
-            {name} holds a password, set on <time dateTime={password.set_at}>{setAt}</time>.
-          </Trans>
-        ) : password.set ? (
-          <Trans>{name} holds a password.</Trans>
+    <>
+      <SettingsSection title={<Trans>Password</Trans>}>
+        {password === undefined ? (
+          <Skeleton className="h-5 w-64" aria-busy />
         ) : (
-          <Trans>{name} holds no password.</Trans>
+          <p className="text-sm text-muted-foreground">
+            {password.set && password.set_at ? (
+              <Trans>
+                {name} holds a password, set on <time dateTime={password.set_at}>{setAt}</time>.
+              </Trans>
+            ) : password.set ? (
+              <Trans>{name} holds a password.</Trans>
+            ) : (
+              <Trans>{name} holds no password.</Trans>
+            )}
+          </p>
         )}
-      </p>
-      <Card>
-        <IdentityList
-          identities={methods.data?.identities}
-          caption={t`The identities ${name} linked`}
-          empty={<Trans>{name} has linked no identity.</Trans>}
-          onUnlink={setUnlinking}
-        />
-      </Card>
+      </SettingsSection>
+      <SettingsSection title={<Trans>Linked identities</Trans>}>
+        {identities?.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            <Trans>{name} has linked no identity.</Trans>
+          </p>
+        ) : (
+          <IdentityList
+            identities={identities}
+            caption={t`The identities ${name} linked`}
+            empty={null}
+            onUnlink={setUnlinking}
+          />
+        )}
+      </SettingsSection>
       <UnlinkIdentityDialog
         identity={unlinking}
         onClose={() => setUnlinking(undefined)}
@@ -69,6 +83,6 @@ export function MemberIdentities({ member }: { member: Member }) {
           );
         }}
       </UnlinkIdentityDialog>
-    </div>
+    </>
   );
 }

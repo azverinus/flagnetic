@@ -40,6 +40,8 @@ export type MemberActions = {
   items: ReactNode;
   /** The dialogs the items open, rendered beside the header. */
   dialogs: ReactNode;
+  /** Opens the confirmation of one of the changes, for a control outside the menu. */
+  ask: (action: Confirmed) => void;
 };
 
 /**
@@ -271,5 +273,5 @@ export function useMemberActions({ member, self }: MemberActionsProps): MemberAc
       />
     </>
   );
-  return { items, dialogs };
+  return { items, dialogs, ask: setConfirming };
 }

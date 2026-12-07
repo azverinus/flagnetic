@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { rememberReauthenticating, wasReauthenticating } from "@/lib/reauthentication";
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithProviders } from "@/test/render";
 
@@ -29,6 +30,8 @@ const authMethods = {
   body: { local_login_enabled: true, password_reset_available: false, providers: [acme, globex] },
 };
 
+const noPasskeys = { status: 200, body: { items: [] } };
+
 function rows() {
   return within(screen.getByRole("table", { name: "The identities you linked", hidden: true }))
     .getAllByRole("row", { hidden: true })
@@ -51,6 +54,7 @@ describe("the sign-in methods", () => {
           ],
         },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
     });
     renderWithProviders(<SignInMethods />);
@@ -74,6 +78,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: false }, identities: [identity("acme", "Acme SSO")] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
     });
     renderWithProviders(<SignInMethods />);
@@ -94,6 +99,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password, identities: [identity("acme", "Acme SSO")] },
       }),
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "DELETE /me/password": () => {
         password = { set: false };
@@ -105,7 +111,9 @@ describe("the sign-in methods", () => {
 
     await user.click(await screen.findByRole("button", { name: "Remove password" }));
     const dialog = await screen.findByRole("dialog", { name: "Remove your password" });
-    expect(dialog).toHaveTextContent("You will sign in only through the providers you linked");
+    expect(dialog).toHaveTextContent(
+      "You will sign in with your passkeys and through the providers you linked",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Remove password" }));
 
     expect(await screen.findByText(/You have no password/)).toBeInTheDocument();
@@ -119,6 +127,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true, set_at: setAt }, identities: [] },
       }),
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "POST /me/password": () => {
         setAt = "2027-03-15T09:00:00Z";
@@ -145,6 +154,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true, set_at: "2026-10-01T09:00:00Z" }, identities: [] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "DELETE /me/password": problem(409, "last_auth_method"),
     });
@@ -168,6 +178,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true, set_at: "2026-10-01T09:00:00Z" }, identities },
       }),
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "DELETE /me/identities/id-acme": () => {
         identities = identities.filter((i) => i.provider !== "acme");
@@ -197,6 +208,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: false }, identities: [identity("acme", "Acme SSO")] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "DELETE /me/identities/id-acme": problem(409, code),
     });
@@ -218,6 +230,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true }, identities: [identity("acme", "Acme SSO")] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "POST /me/identities/globex/link": {
         status: 200,
@@ -232,9 +245,12 @@ describe("the sign-in methods", () => {
     // The button carries the icon of the provider's kind, its name its text alone.
     const globexButton = within(list).getByRole("button", { name: "Link Globex" });
     expect(globexButton.querySelector('svg[data-kind="saml"]')).not.toBeNull();
+    // A re-authentication given up by going back to the page must not word a failed linking.
+    rememberReauthenticating();
     await user.click(globexButton);
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sso/globex/start?attempt=1"));
+    expect(wasReauthenticating()).toBe(false);
     const post = server.requests.find((request) => request.method === "POST");
     expect(await post!.json()).toEqual({ return_to: "/settings/sign-in-methods" });
   });
@@ -245,6 +261,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true }, identities: [] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
       "POST /me/identities/acme/link": problem(502, "provider_unreachable"),
     });
@@ -264,6 +281,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true }, identities: [] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": {
         status: 200,
         body: { local_login_enabled: true, password_reset_available: false, providers: [] },
@@ -281,6 +299,7 @@ describe("the sign-in methods", () => {
           identities: [identity("acme", "Acme SSO"), identity("globex", "Globex")],
         },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
     });
     renderWithProviders(<SignInMethods />);
@@ -293,11 +312,35 @@ describe("the sign-in methods", () => {
   ])("explains the error %s a failed linking returned with", async (code, sentence) => {
     fakeServer({
       "GET /me/identities": { status: 200, body: { password: { set: true }, identities: [] } },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
     });
     renderWithProviders(<SignInMethods error={code} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+  });
+
+  it("words the error of a failed re-authentication as one, also after a reload, until the page opens without it", async () => {
+    const routes = {
+      "GET /me/identities": { status: 200, body: { password: { set: true }, identities: [] } },
+      "GET /me/passkeys": noPasskeys,
+      "GET /auth/methods": authMethods,
+    };
+    fakeServer(routes);
+    rememberReauthenticating();
+    const back = renderWithProviders(<SignInMethods error="idp_error" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The identity provider refused to confirm it is you, so nothing was changed",
+    );
+    back.unmount();
+
+    const reloaded = renderWithProviders(<SignInMethods error="idp_error" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("nothing was changed");
+    reloaded.unmount();
+
+    renderWithProviders(<SignInMethods />);
+    expect(await screen.findByText(/You have no passkey yet/)).toBeInTheDocument();
+    expect(wasReauthenticating()).toBe(false);
   });
 
   it("puts removing the password beside changing it, the change last", async () => {
@@ -306,6 +349,7 @@ describe("the sign-in methods", () => {
         status: 200,
         body: { password: { set: true, set_at: "2026-10-01T09:00:00Z" }, identities: [] },
       },
+      "GET /me/passkeys": noPasskeys,
       "GET /auth/methods": authMethods,
     });
     renderWithProviders(<SignInMethods />);

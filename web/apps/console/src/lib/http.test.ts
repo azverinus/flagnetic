@@ -36,6 +36,34 @@ describe("the fetch the generated client runs on", () => {
     expect(onUnauthenticated).not.toHaveBeenCalled();
   });
 
+  it("does not take a password refused for want of the passkey for an ended session", async () => {
+    const onUnauthenticated = vi.fn();
+    const send = managementFetch({
+      fetch: async () => answer(401, { code: "second_factor_required" }),
+      onUnauthenticated,
+    });
+
+    const response = await send("http://console.test/api/v1/me/reauthenticate", {
+      method: "POST",
+    });
+
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+    // The dialog still reads why.
+    expect(await response.json()).toMatchObject({ code: "second_factor_required" });
+  });
+
+  it("reports a session that ended before its member re-authenticated", async () => {
+    const onUnauthenticated = vi.fn();
+    const send = managementFetch({
+      fetch: async () => answer(401, { code: "session_expired" }),
+      onUnauthenticated,
+    });
+
+    await send("http://console.test/api/v1/me/reauthenticate", { method: "POST" });
+
+    expect(onUnauthenticated).toHaveBeenCalledOnce();
+  });
+
   it("sends a refused request once, adding no header of its own", async () => {
     // A request from another origin is refused outright; there is no token
     // to refresh and nothing a retry would change.
