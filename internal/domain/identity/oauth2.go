@@ -124,6 +124,14 @@ func (o OAuth2) same(q OAuth2) bool {
 		o.ClientID == q.ClientID && slices.Equal(o.Scopes, q.Scopes) && o.Claims == q.Claims && o.RequireVerifiedEmail == q.RequireVerifiedEmail
 }
 
+// VerifiesEmail reports whether the field an OAuth2 provider's c names as the
+// verification speaks of the email field it names. The default one speaks of
+// the default email field alone: another field may be one people set
+// themselves, so it needs a verification named for it.
+func (c Claims) VerifiesEmail() bool {
+	return c.Email == defaultClaims.Email || c.EmailVerified != defaultEmailVerifiedField
+}
+
 // checkEndpointURL returns address trimmed, noting under field when it is not
 // the URL of an endpoint. A query is part of the address some providers
 // document, such as the fields a user-info request asks for. An empty fragment

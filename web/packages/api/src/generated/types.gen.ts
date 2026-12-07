@@ -118,8 +118,8 @@ export type AuthProviderIcon =
 
 /**
  * The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
- * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
- * `emailAddress`, else from the attribute named here.
+ * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider
+ * reads the email from the NameID when its format is `emailAddress`, else from the attribute named here.
  *
  */
 export type AuthProviderClaims = {
@@ -135,7 +135,8 @@ export type AuthProviderClaims = {
   email: string;
   /**
    * OAuth2 only: what says that the provider verified the address in `email`. Anything but the boolean
-   * `true` is unverified. Default `email_verified`.
+   * `true` is unverified. Default `email_verified`, which speaks of the default `email` alone: while `email`
+   * names another field and this one does not, the address is unverified.
    *
    */
   email_verified?: string;

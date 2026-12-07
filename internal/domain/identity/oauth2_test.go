@@ -236,3 +236,19 @@ func TestWhatMovesTheSubjectsOfAnOAuth2Provider(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDefaultVerificationSpeaksOfTheDefaultEmailFieldAlone(t *testing.T) {
+	for _, tc := range []struct {
+		email, verified string
+		want            bool
+	}{
+		{"email", "email_verified", true},
+		{"email", "confirmed", true},
+		{"mail", "mail_confirmed", true},
+		{"mail", "email_verified", false},
+	} {
+		if got := (identity.Claims{Email: tc.email, EmailVerified: tc.verified}).VerifiesEmail(); got != tc.want {
+			t.Errorf("%s vouches for %s = %v, want %v", tc.verified, tc.email, got, tc.want)
+		}
+	}
+}

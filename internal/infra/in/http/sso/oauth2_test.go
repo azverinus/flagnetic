@@ -187,6 +187,33 @@ func TestThePersonIsReadFromTheFieldsTheProviderNames(t *testing.T) {
 	wantError(t, v, b, "member_not_found")
 }
 
+// The default field speaks of the default email field: a person may be able to
+// set another one themselves, and would otherwise sign in under any address.
+func TestTheDefaultVerificationDoesNotVouchForARenamedOAuth2EmailField(t *testing.T) {
+	idp := testkit.StartFakeOAuth2(t)
+	e := start(t)
+	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) {
+		b.LinkByEmail = ptr(true)
+		b.Claims = &management.AuthProviderClaimsPatch{Email: ptr("contact")}
+	})
+	held := testkit.NewMember(t, e.pool, testkit.WithEmail(uniqueEmail()))
+	stranger := uniqueEmail()
+	for _, contact := range []string{held.Email, stranger} {
+		b, v := e.oauth2SignIn(t, idp, slug, map[string]any{"id": "c-" + contact, "contact": contact, "email_verified": true})
+		wantError(t, v, b, "member_not_found")
+	}
+	if n := e.memberCount(t, stranger); n != 0 {
+		t.Errorf("%d members provisioned", n)
+	}
+
+	trusting := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) {
+		b.RequireVerifiedEmail = ptr(false)
+		b.Claims = &management.AuthProviderClaimsPatch{Email: ptr("contact")}
+	})
+	b, v := e.oauth2SignIn(t, idp, trusting, map[string]any{"contact": stranger})
+	wantSignedInAs(t, b, v, stranger)
+}
+
 func TestOAuth2GroupsAdmitAndGrantAsAnyProvidersDo(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
 	e := start(t)

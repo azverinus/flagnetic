@@ -121,7 +121,8 @@ var wholeNumber = regexp.MustCompile(`^-?[0-9]+$`)
 
 // readClaims reads what c names of info, an error when it holds no subject. A
 // verification counts only as the JSON boolean true: a string, a number or a
-// missing field does not vouch for the address. The groups count only as a
+// missing field does not vouch for the address, nor does a field that speaks
+// of another one. The groups count only as a
 // list of strings; anything else leaves HasGroups false.
 func readClaims(info map[string]any, c identity.Claims) (identity.VerifiedClaims, error) {
 	var out identity.VerifiedClaims
@@ -138,7 +139,7 @@ func readClaims(info map[string]any, c identity.Claims) (identity.VerifiedClaims
 	}
 	out.Email, _ = info[c.Email].(string)
 	verified, _ := info[c.EmailVerified].(bool)
-	out.EmailVerified = verified && out.Email != ""
+	out.EmailVerified = verified && out.Email != "" && c.VerifiesEmail()
 	out.Name, _ = info[c.Name].(string)
 	out.Groups, out.HasGroups = identity.ParseGroupsClaim(info[c.Groups])
 	return out, nil

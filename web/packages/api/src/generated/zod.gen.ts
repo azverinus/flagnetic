@@ -50,8 +50,8 @@ export const zAuthProviderIcon = z.enum([
 
 /**
  * The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
- * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
- * `emailAddress`, else from the attribute named here.
+ * fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider
+ * reads the email from the NameID when its format is `emailAddress`, else from the attribute named here.
  *
  */
 export const zAuthProviderClaims = z.object({

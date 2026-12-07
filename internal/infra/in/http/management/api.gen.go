@@ -1551,8 +1551,8 @@ type AuthProvider struct {
 	AutoProvision bool `json:"auto_provision"`
 
 	// Claims The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
-	// fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
-	// `emailAddress`, else from the attribute named here.
+	// fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider
+	// reads the email from the NameID when its format is `emailAddress`, else from the attribute named here.
 	Claims *AuthProviderClaims `json:"claims,omitempty"`
 
 	// ClientId OIDC and OAuth2 only; absent on a draft that has none yet.
@@ -1672,14 +1672,15 @@ type AuthProvider struct {
 }
 
 // AuthProviderClaims The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
-// fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
-// `emailAddress`, else from the attribute named here.
+// fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider
+// reads the email from the NameID when its format is `emailAddress`, else from the attribute named here.
 type AuthProviderClaims struct {
 	// Email Default `email`.
 	Email string `json:"email"`
 
 	// EmailVerified OAuth2 only: what says that the provider verified the address in `email`. Anything but the boolean
-	// `true` is unverified. Default `email_verified`.
+	// `true` is unverified. Default `email_verified`, which speaks of the default `email` alone: while `email`
+	// names another field and this one does not, the address is unverified.
 	EmailVerified *string `json:"email_verified,omitempty"`
 
 	// Groups Default `groups`.
