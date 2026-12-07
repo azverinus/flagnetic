@@ -391,6 +391,40 @@ func TestPasskeysRequiredBeforeAreSwitchedOnOnlyWhereTheyCanBeBoundToAnAddress(t
 	switchPasskeys(t, in.session(t), true)
 }
 
+func TestPasskeysHeldFromBeforeAreSwitchedOnOnlyWhereTheyCanBeBoundToAnAddress(t *testing.T) {
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
+	switchPasskeys(t, in.session(t), false)
+	bare := testkit.StartServer(t, testkit.WithPool(in.pool), testkit.WithClock(testkit.Clock()))
+	switchPasskeys(t, signedIn(t, bare, in.member).ClientWithResponses, true) // nobody holds one
+
+	registerPasskey(t, signedIn(t, in.srv, testkit.NewMember(t, in.pool)), testkit.NewSyncedAuthenticator(smtpBaseURL), "Laptop")
+	switchPasskeys(t, in.session(t), false)
+	res := putFeature(t, signedIn(t, bare, in.member).ClientWithResponses, "passkeys", true)
+	refusedWith(t, "with a passkey held", res.StatusCode(), res.Body, res.ApplicationproblemJSON422, "base_url_required", "", "")
+	switchPasskeys(t, in.session(t), true)
+}
+
+func TestAPasswordGivenWhilePasskeysWereOffRemovesNoPasskeyOnceTheyAreOn(t *testing.T) {
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
+	m, device := testkit.NewMember(t, in.pool), testkit.NewSyncedAuthenticator(smtpBaseURL)
+	held := registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
+	switchPasskeys(t, in.session(t), false)
+	byPassword, without := signedIn(t, in.srv, m), signedIn(t, in.srv, testkit.NewMember(t, in.pool))
+	switchPasskeys(t, in.session(t), true)
+
+	remove := do(byPassword.RemoveMyPasskeyWithResponse(t.Context(), held.Id.String()))
+	refusedWith(t, "removing the passkey", remove.StatusCode(), remove.Body, remove.ApplicationproblemJSON403, "reauthentication_required", "", "")
+	wantSignedIn(t, byPassword, "the session the password opened")
+	proved := reauthenticate(t, byPassword, m.Password)
+	refusedWith(t, "the password again", proved.StatusCode(), proved.Body, proved.ApplicationproblemJSON401, "second_factor_required", "", "")
+	reauthenticateWithPasskey(t, byPassword, device)
+	if remove = do(byPassword.RemoveMyPasskeyWithResponse(t.Context(), held.Id.String())); remove.StatusCode() != http.StatusNoContent {
+		t.Errorf("removing it once the passkey proved who is there = %d %s, want 204", remove.StatusCode(), remove.Body)
+	}
+	// Whoever holds none is asked for nothing new.
+	registerPasskey(t, without, testkit.NewSyncedAuthenticator(smtpBaseURL), "Laptop")
+}
+
 func TestWhatRequiresAPasskeyIsNotChangedWhilePasskeysAreOff(t *testing.T) {
 	in := startSMTPInstance(t, nil)
 	admin := in.session(t)

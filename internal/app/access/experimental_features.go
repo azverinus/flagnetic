@@ -135,6 +135,10 @@ type ExperimentalFeatureStore interface {
 	// settings s no longer let sign its member in, and returns how many it
 	// ended.
 	RevokeRefusedSessions(ctx context.Context, s access.AuthSettings, at time.Time) (int, error)
+	// ForgetProofsOfPasskeyHolders makes every session of a member who holds
+	// a passkey one whose member last proved who they are before before, and
+	// leaves it open.
+	ForgetProofsOfPasskeyHolders(ctx context.Context, before time.Time) error
 }
 
 // SwitchExperimentalFeature switches an experimental feature on or off.
@@ -181,9 +185,12 @@ type SwitchExperimentalFeatureCommand struct {
 // session that proved recently who its member is:
 // access.ErrReauthenticationRequired otherwise.
 //
-// Switching on brings back what was kept. A requirement of a passkey stored
-// from before is in force again, so passkeys are refused base_url_required
-// while the instance can have none: nobody covered could sign in.
+// Switching on brings back what was kept. Passkeys held or required from
+// before are asked for again, so switching them on is refused
+// base_url_required while the instance can have none: whoever owes one could
+// not sign in. Until then a password alone proved who a passkey holder is, so
+// none of their sessions counts as recently authenticated any more: whoever
+// learned the password could remove the passkey from one.
 func (h *SwitchExperimentalFeature) Handle(ctx context.Context, cmd SwitchExperimentalFeatureCommand) (FeatureStatus, error) {
 	feature, ok := access.ParseExperimentalFeature(cmd.Feature)
 	if !ok {
@@ -233,6 +240,11 @@ func (h *SwitchExperimentalFeature) change(ctx context.Context, cmd SwitchExperi
 	if err := h.d.Store.SwitchExperimentalFeature(ctx, feature, cmd.Enabled); err != nil {
 		return err
 	}
+	if cmd.Enabled && feature == access.FeaturePasskeys {
+		if err := h.d.Store.ForgetProofsOfPasskeyHolders(ctx, now.Add(-access.RecentAuthentication)); err != nil {
+			return err
+		}
+	}
 	action, recorded := "experimental_feature.enabled", map[string]any{"enabled": cmd.Enabled}
 	if !cmd.Enabled {
 		action = "experimental_feature.disabled"
@@ -258,12 +270,10 @@ func (h *SwitchExperimentalFeature) check(ctx context.Context, cmd SwitchExperim
 	after access.AuthSettings, now time.Time,
 ) error {
 	if cmd.Enabled {
-		if feature == access.FeaturePasskeys && after.PasskeyRequired != access.PasskeyRequiredOff {
-			if err := h.d.Passkeys.Available(); err != nil {
-				return errBaseURLRequiredForPasskeys.WithCause(err)
-			}
+		if feature != access.FeaturePasskeys {
+			return nil
 		}
-		return nil
+		return h.checkAddress(ctx, after)
 	}
 	if feature == access.FeaturePasskeys && !cmd.Caller.Session.RecentlyAuthenticated(now) {
 		return access.ErrReauthenticationRequired
@@ -273,4 +283,20 @@ func (h *SwitchExperimentalFeature) check(ctx context.Context, cmd SwitchExperim
 		return access.ErrNoWayInWithoutFeature
 	}
 	return err
+}
+
+// checkAddress refuses switching passkeys on under after while the instance
+// can have none and somebody would be asked for one.
+func (h *SwitchExperimentalFeature) checkAddress(ctx context.Context, after access.AuthSettings) error {
+	unavailable := h.d.Passkeys.Available()
+	if unavailable == nil {
+		return nil
+	}
+	if after.PasskeyRequired == access.PasskeyRequiredOff {
+		holders, err := h.d.Use.users.PasskeyHolders(ctx)
+		if err != nil || len(holders) == 0 {
+			return err
+		}
+	}
+	return errBaseURLRequiredForPasskeys.WithCause(unavailable)
 }

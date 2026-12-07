@@ -6055,10 +6055,13 @@ export const listExperimentalFeatures = <ThrowOnError extends boolean = false>(
  * session whose member proved who they are in the last 10 minutes (403
  * `reauthentication_required`).
  *
- * Switching `passkeys` on puts the stored `passkey_required` of the auth
- * settings in force again: unless it is `off`, this is refused 422
+ * Switching `passkeys` on asks again for the passkeys members hold, and
+ * puts the stored `passkey_required` of the auth settings in force: when
+ * any member holds one, or it is not `off`, this is refused 422
  * `base_url_required` while the instance has no public address a passkey
- * can be bound to. A name no feature has is not found. Audited
+ * can be bound to. The sessions of members who hold a passkey stay open,
+ * and need re-authenticating before an operation that takes a recent
+ * sign-in. A name no feature has is not found. Audited
  * `experimental_feature.enabled` and `experimental_feature.disabled`.
  * Only a session may do this.
  *

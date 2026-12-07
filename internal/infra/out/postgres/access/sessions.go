@@ -163,6 +163,20 @@ func (s *Store) ReauthenticateSession(ctx context.Context, session access.Sessio
 	return err
 }
 
+// ForgetProofsOfPasskeyHolders makes every session of a member who holds a
+// passkey one whose member last proved who they are before before, unless it
+// is so already. PostgreSQL keeps microseconds, so it is one earlier.
+func (s *Store) ForgetProofsOfPasskeyHolders(ctx context.Context, before time.Time) error {
+	_, err := s.db(ctx).Exec(ctx, `
+		UPDATE sessions SET authenticated_at = $1::timestamptz - interval '1 microsecond'
+		WHERE revoked_at IS NULL AND COALESCE(authenticated_at, created_at) >= $1
+			AND member_id IN (SELECT member_id FROM passkeys)`, before)
+	if err != nil {
+		return fmt.Errorf("forgetting when passkey holders last proved who they are: %w", err)
+	}
+	return nil
+}
+
 // RevokeSession ends session at, unless it has ended already.
 func (s *Store) RevokeSession(ctx context.Context, session access.SessionID, at time.Time) error {
 	_, err := s.db(ctx).Exec(ctx, `UPDATE sessions SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, session.Bytes(), at)
