@@ -255,9 +255,7 @@ final class Ingest {
     final handover = _handover = Handover({
       for (final event in batch) event['event_id'],
     });
-    final taken = _transport.beacon(url, body, handover);
-    if (!taken) handover.given = false;
-    return taken;
+    return _transport.beacon(url, body, handover);
   }
 
   /// Appends one event and sends the queue once a batch has filled.
@@ -484,54 +482,61 @@ final class Ingest {
     // A window still queued when this one closed merges into it and reports
     // under a new event ID: retrying the old one forever would stall the
     // reporter and post intervals hours stale.
-    final held = _takeQueuedSummaries();
+    final held = _queuedSummaries();
     for (final event in held) {
       rows = mergeRows(rows, rowsOf(event));
       final earlier = _intervalStart(event);
       if (earlier != null && earlier.isBefore(start)) start = earlier;
     }
-    final at = DateTime.now().toUtc();
-    for (final event in summaryEvents(
-      at,
+    final merged = summaryEvents(
+      DateTime.now().toUtc(),
       SummaryWindow(start: start, end: window.end, rows: rows),
       _rulesetVersion() ?? 0,
       appVersion: _settings.appVersion(),
-    )) {
-      _append(event);
-    }
+    );
+    final replaced = {for (final event in held) event['event_id']};
+    // A closing page's hide may be stopped anywhere in here, so the held
+    // windows leave the queue in the same step that puts the merged one in.
+    _events = [
+      for (final event in _queue)
+        if (!replaced.contains(event['event_id'])) event,
+      ...merged,
+    ];
+    _trim();
+    _persist();
   }
 
-  /// The queued summaries of earlier windows, removed from the queue. One
-  /// the platform may still be accepting is left where it is: merging it
-  /// forward would report its rows twice.
-  List<QueuedEvent> _takeQueuedSummaries() {
-    final held = [
-      for (final event in _queue)
-        if (event['type'] == EventTypes.evaluationSummary &&
-            !_inFlight.contains(event['event_id']))
-          event,
-    ];
-    if (held.isNotEmpty) {
-      final taken = {for (final event in held) event['event_id']};
-      _queue.removeWhere((e) => taken.contains(e['event_id']));
-    }
-    return held;
-  }
+  /// The queued summaries of earlier windows. One the platform may still be
+  /// accepting is not among them: merging it forward would report its rows
+  /// twice.
+  List<QueuedEvent> _queuedSummaries() => [
+    for (final event in _queue)
+      if (event['type'] == EventTypes.evaluationSummary &&
+          !_inFlight.contains(event['event_id']))
+        event,
+  ];
 
   /// Drops a queued summary whose window began over [maxWindowAge] ago: a
   /// long outage loses counts rather than eventually delivering a report
   /// nobody can place.
   void _dropStaleWindows() {
     final oldest = DateTime.now().toUtc().subtract(maxWindowAge);
-    var dropped = 0;
-    _queue.removeWhere((event) {
+    bool stale(QueuedEvent event) {
       if (event['type'] != EventTypes.evaluationSummary) return false;
       final start = _intervalStart(event);
-      if (start == null || !start.isBefore(oldest)) return false;
-      dropped++;
-      return true;
-    });
+      return start != null && start.isBefore(oldest);
+    }
+
+    final queue = _queue;
+    final kept = [
+      for (final event in queue)
+        if (!stale(event)) event,
+    ];
+    final dropped = queue.length - kept.length;
     if (dropped == 0) return;
+    // Replaced whole: a closing page's hide stopped while the list shifts in
+    // place would lose events that are not stale.
+    _events = kept;
     _persist();
     _log(LogLevel.warn, LogEvents.queueDropped, {
       'cause': 'window_too_old',

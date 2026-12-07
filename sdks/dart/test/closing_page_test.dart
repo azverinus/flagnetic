@@ -49,8 +49,8 @@ final class _Browser implements Transport {
   bool beacon(Uri url, String body, Handover handover) {
     final does = script.isEmpty ? _Beacon.takes : script.removeAt(0);
     if (does == _Beacon.stopsBefore) throw _Stopped();
-    handover.given = true;
     if (does == _Beacon.refuses) return false;
+    handover.given = true;
     _take(body);
     if (does == _Beacon.stopsAfter) throw _Stopped();
     return true;
@@ -86,7 +86,11 @@ typedef _Page = ({
   InMemoryStore store,
 });
 
-_Page _page(List<_Beacon> script, {int eventBatchSize = 100}) {
+_Page _page(
+  List<_Beacon> script, {
+  int eventBatchSize = 100,
+  int? Function()? rulesetVersion,
+}) {
   final browser = _Browser([...script]);
   final summary = SummaryCounter();
   final store = InMemoryStore();
@@ -110,7 +114,7 @@ _Page _page(List<_Beacon> script, {int eventBatchSize = 100}) {
     ),
     transport: browser,
     summary: summary,
-    rulesetVersion: () => 1,
+    rulesetVersion: rulesetVersion ?? () => 1,
     keyRefused: (status, {code}) {},
     log: log,
     store: store,
@@ -201,6 +205,27 @@ void main() {
       [for (final event in page.browser.sent) rowsOf(event).single.count],
       [1, 1],
     );
+  });
+
+  test('a hide stopped while it merges a queued summary keeps it', () {
+    var stop = false;
+    final page = _page(
+      [_Beacon.refuses],
+      // Read while the merged summary is being built.
+      rulesetVersion: () => stop ? throw _Stopped() : 1,
+    );
+    page.summary.count('checkout', 'on', 'targeting_match');
+    _hide(page);
+    expect(page.browser.sent, isEmpty);
+    page.summary.count('search', 'on', 'targeting_match');
+    stop = true;
+    _stoppedHide(page);
+    stop = false;
+    _hide(page);
+    expect([
+      for (final event in page.browser.sent)
+        for (final row in rowsOf(event)) row.flag,
+    ], contains('checkout'));
   });
 
   test(

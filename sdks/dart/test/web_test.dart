@@ -169,6 +169,23 @@ void main() {
     },
   );
 
+  test('a beacon the browser refuses goes by a request', () async {
+    final (client, server) = await started();
+    await fresh(client, server);
+    client.alias(
+      fromUnitType: 'anonymous',
+      fromUnitId: 'd-8f1c',
+      toUnitType: 'user',
+      toUnitId: 'u-1001',
+    );
+    refuseNextBeacon();
+    firePageHide();
+    final batch = await server.next(path: '/sdk/v1/events');
+    expect(batch.headers['authorization'], 'Bearer $clientKey');
+    expect([for (final e in eventsOf(batch)) e['type']], ['alias']);
+    await acceptBatch(batch);
+  });
+
   test('a page closing after it was hidden beacons what came since', () async {
     final (client, server) = await started();
     await fresh(client, server);

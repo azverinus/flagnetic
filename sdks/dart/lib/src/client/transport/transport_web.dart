@@ -289,14 +289,17 @@ final class _WebTransport implements Transport {
     // would lose the batch, so no function of the SDK runs there.
     final target = url.toString().toJS;
     final data = body.toJS;
+    var taken = false;
     try {
       // A string is sent as `text/plain;charset=UTF-8`: no preflight, which
       // a page that is going away would not wait for.
       handover.given = true;
-      return navigator.sendBeacon(target, data);
+      taken = navigator.sendBeacon(target, data);
     } on Object {
-      return false;
+      // Refused.
     }
+    if (!taken) handover.given = false;
+    return taken;
   }
 
   @override

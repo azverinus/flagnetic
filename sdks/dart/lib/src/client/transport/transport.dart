@@ -96,8 +96,10 @@ abstract interface class Transport {
   /// when the browser took it; false when it refused it (over its quota)
   /// or where there is no such browser facility.
   ///
-  /// [handover] is marked as given right before the browser gets the body,
-  /// and stays so when the browser refuses: withdrawing it is the caller's.
+  /// [handover] is marked as given right before the browser gets the body.
+  /// When the browser refuses, the mark is withdrawn before this returns: a
+  /// script stopped on the return would otherwise leave a refused batch
+  /// marked, and the batch would be lost.
   bool beacon(Uri url, String body, Handover handover);
 
   /// Aborts what is in flight and releases connections.

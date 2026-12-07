@@ -45,13 +45,20 @@ external bool _deleteProperty(JSObject target, String name);
 /// Runs [during] once, inside the page's next `sendBeacon`, when the browser
 /// has the body and the caller has not been told yet. That is the state a
 /// browser leaves behind when it stops a closing page's script there.
-void duringNextBeacon(void Function() during) {
+void duringNextBeacon(void Function() during) => _onNextBeacon((url, data) {
+  final taken = _navigator.sendBeacon(url, data);
+  during();
+  return taken;
+});
+
+/// Refuses the page's next `sendBeacon`, as a browser whose quota is spent.
+void refuseNextBeacon() => _onNextBeacon((url, data) => false);
+
+void _onNextBeacon(bool Function(String url, String data) answer) {
   bool send(String url, String data) {
     // The browser's own function again, on the prototype.
     _deleteProperty(_navigator, 'sendBeacon');
-    final taken = _navigator.sendBeacon(url, data);
-    during();
-    return taken;
+    return answer(url, data);
   }
 
   _defineProperty(
