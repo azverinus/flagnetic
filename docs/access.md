@@ -149,7 +149,7 @@ A member who cannot sign in gets a new password through a password reset: a one-
 - Only an active member is given one. A member still invited is refused `409 member_not_active`: issue their invitation again instead (`POST /members/{member}/invitation`). A deactivated member is refused `409 member_deactivated`, and an unknown one `404`.
 - Issuing a second link leaves the first open. They are alternatives: completing any of them ends all the others.
 - `GET /auth/password-reset/{secret}` needs no credential and shows whose password the link sets: the email masked, as an invitation shows it (`g***@example.com`), the display name and when the link expires. A link that was never issued, has been used or ended, has expired, or whose member has been deactivated since is `410 reset_gone`, alike, so a link tells nobody whether it ever existed.
-- `POST /auth/password-reset/{secret}` takes the new `password`, as `application/json` of at most 8 KiB, and needs no credential either. The [password policy](operations.md#signing-in-to-the-console) applies (`422 weak_password`; the link stays usable). On success the password is set, the lockout on the member's email is cleared, every session of the member is revoked, every other open password reset and every open invitation of theirs ends, and a new session is opened with its cookie, as signing in opens one. The answer is the caller, as `GET /me` gives it.
+- `POST /auth/password-reset/{secret}` takes the new `password`, as `application/json` of at most 8 KiB, and needs no credential either. The [password policy](operations.md#signing-in-to-the-console) applies (`422 weak_password`; the link stays usable). On success the password is set, the lockout on the member's email is cleared, every session of the member is revoked, every other open password reset and every open invitation of theirs ends, and a new session is opened with its cookie, as signing in opens one. The answer is the caller, as `GET /me` gives it. A member who holds a [passkey](#confirming-a-password-with-a-passkey), or of whom one is required, is answered `401 second_factor_required` or `401 passkey_enrolment_required` instead of a session: the password is set and the link used up, and the passkey is still owed.
 - Completing counts against the address throttle like a failed sign-in until the secret proves to open a password reset, so an address hammering it is throttled together with its sign-ins (`429 rate_limited`).
 - A password change (`POST /me/password`) and a deactivation end the member's open password resets too, so an old link never works after either, and reactivating the member does not bring it back.
 - The secret is stored only as its SHA-256, and is never written to a log line (requests carrying it are logged with the route's pattern) nor to the audit log. The instance audit log records `password.reset_issued` in the name of the instance admin, and, when the link is completed, `password.reset` (with the number of sessions it revoked) and `auth.signed_in` in the name of the member. Used and expired password resets are deleted 30 days after they ended.
@@ -228,7 +228,7 @@ The console's personal settings do all of this: the **Sign-in methods** page lis
 
 ### Passkeys
 
-A passkey is a credential the member's device, security key or password manager holds and unlocks with a fingerprint, a face or a PIN. The instance stores its public key alone. A member registers passkeys to [sign in](#signing-in-with-a-passkey) and to [re-authenticate](#re-authenticating) with them; once they hold one, their password alone no longer re-authenticates them.
+A passkey is a credential the member's device, security key or password manager holds and unlocks with a fingerprint, a face or a PIN. The instance stores its public key alone. A member registers passkeys to [sign in](#signing-in-with-a-passkey) and to [re-authenticate](#re-authenticating) with them; once they hold one, their password alone neither [signs them in](#confirming-a-password-with-a-passkey) nor re-authenticates them.
 
 Passkeys are bound to the host of `FLAGNETIC_BASE_URL`, and a browser uses them only on that address, over HTTPS or on `localhost`. Every operation on them is refused `409 passkeys_unavailable` while it is not set, or when its host is not a domain name: an IP address, or a single word other than `localhost`, such as `https://flags`. **Moving the instance to another host ends every passkey**: members register new ones there, after an instance admin removes the old.
 
@@ -240,7 +240,7 @@ Passkeys are bound to the host of `FLAGNETIC_BASE_URL`, and a browser uses them 
 | `PATCH /me/passkeys/{passkey}` | the member's session | Renames it. |
 | `DELETE /me/passkeys/{passkey}` | the member's session, recently authenticated | Removes it, unless no [usable way in](sso.md#linking-and-unlinking-identities) remains, such as another passkey: `409 last_auth_method`. |
 | `GET /members/{member}/passkeys` | an instance admin | Lists a member's. |
-| `DELETE /members/{member}/passkeys/{passkey}`, `DELETE /members/{member}/passkeys` | an instance admin | Removes one, or all, of a member who lost them, even their last way in; then [reset their password](#resetting-a-members-password). An instance admin's own are removed under the rules of `/me/passkeys`. |
+| `DELETE /members/{member}/passkeys/{passkey}`, `DELETE /members/{member}/passkeys` | an instance admin | Removes one, or all, of a member who lost them, even their last way in; their password then signs them in again, and one who has none is given a [password reset](#resetting-a-members-password). When no instance admin can sign in, an operator does it with [`flagnetic admin reset-passkeys`](operations.md#a-lost-passkey-flagnetic-admin-reset-passkeys). An instance admin's own are removed under the rules of `/me/passkeys`. |
 
 A member holds at most 10 passkeys (`409 passkey_limit`). Any authenticator will do, as long as it keeps the passkey itself and verifies who uses it. Options are answered within 5 minutes, once, and in the browser that asked for them, which a cookie (`__Host-flagnetic_webauthn`) tells; any other answer is refused `422 invalid_passkey`, with a violation at `/credential`, and the member starts again.
 
@@ -268,6 +268,29 @@ Both take `application/json` of at most 8 KiB and need no credential.
 `GET /auth/methods` answers `passkey_sign_in_available`: whether the switch is on and the instance has such an address. A sign-in is recorded as `auth.signed_in` with the method `passkey` and the `passkey_id`. A failure with a passkey the instance knows is recorded for its member as `auth.sign_in_failed`, with the `reason`: `wrong_passkey`, `passkey_copied`, or the member's status.
 
 An invited person may create a passkey instead of choosing a password, and then needs none. `passkey_allowed` in `GET /auth/invitations/{secret}` says whether they may: wherever a password would be accepted, while passkey sign-in is available. `POST /auth/invitations/{secret}/passkey/options` (the body is `{}`) answers the creation options, which name the email masked, as the invitation shows it, so the device labels the passkey `g***@example.com`; and `POST /auth/invitations/{secret}/passkey` takes `{credential, name}` as registering a passkey does, makes the member active, makes the grant the invitation carries and signs them in. Whatever is refused leaves the invitation open. It is recorded as `member.invitation_accepted` with the method `passkey`, beside `passkey.registered` and `auth.signed_in`.
+
+### Confirming a password with a passkey
+
+A password can be phished; a passkey cannot. So the right password opens no session for a member who holds a passkey, or of whom the instance requires one (`passkey_required` in the [auth settings](operations.md#signing-in-to-the-console)). It begins a pending sign-in, which the passkey finishes. That holds wherever a password is given: at `POST /auth/sign-in`, when a [password reset](#resetting-a-members-password) is completed and when an invitation is accepted with a password. The reset or the invitation is used up at that point. A sign-in with a passkey alone or through an auth provider is never asked for more.
+
+| Answer to the right password | The member | Finished with |
+|---|---|---|
+| `401 second_factor_required` | holds a passkey | `POST /auth/sign-in/second-factor/options`, then `POST /auth/sign-in/second-factor` with `{credential}` |
+| `401 passkey_enrolment_required` | holds none, and one is required of them | `POST /auth/sign-in/enrol/options`, then `POST /auth/sign-in/enrol` with `{credential, name}`, which registers their first passkey |
+
+Each takes `application/json` of at most 8 KiB, `{}` for the options, and needs no credential but the cookie the password was answered with (`__Host-flagnetic_pending`). Finishing opens a session whose `method` is `local` and whose `second_factor` is `passkey`, and answers the caller, as `GET /me` does.
+
+| Refusal | When |
+|---|---|
+| `401 sign_in_expired` | The browser holds no pending sign-in this can finish: it is finished, older than 5 minutes, ended by five wrong passkeys or begun in another browser, or the member's password, status or passkeys changed since. Giving the password again begins another. |
+| `401 invalid_credentials` | The answer proves none of the member's passkeys. It counts against the [address's throttle](operations.md#signing-in-to-the-console) and never locks the email; the fifth ends the pending sign-in. |
+| `422 invalid_passkey` | The answer to the enrolment proves no passkey. The pending sign-in stays open. |
+| `403 sso_required`, `403 local_login_disabled` | The password would be refused by now. |
+| `409 passkeys_unavailable` | The instance has no address a passkey can be bound to (above). The passkey is owed all the same. |
+
+`auth.signed_in` is recorded when the sign-in is finished, with `second_factor` and the `passkey_id`. A wrong passkey is recorded as `auth.sign_in_failed` with `second_factor` and the `reason` `wrong_passkey` or `passkey_copied`.
+
+Enrolment trusts the password alone, once: whoever knows the password of a member who has no passkey yet can register the first. Ask members to add a passkey before you require one; the [mail](mail.md#what-is-mailed) sent for every passkey added tells a member of one that is not theirs.
 
 ### Re-authenticating
 
