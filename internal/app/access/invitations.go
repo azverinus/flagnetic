@@ -426,7 +426,8 @@ type AcceptInvitationCommand struct {
 // their invitations and opens a session, recording
 // member.invitation_accepted and auth.signed_in. A member of whom a passkey is
 // required, or who holds one from before they were invited again, still owes
-// it: a pending sign-in begins instead of the session. An invitation that still
+// it: a pending sign-in begins, recorded as auth.sign_in_pending, instead of
+// the session. An invitation that still
 // grants a role in a project makes the grant, by hand and by the member who
 // invited, and records grant.created in the project's log for that member. The attempt counts as a
 // failure of its source before the secret is looked up, so a source

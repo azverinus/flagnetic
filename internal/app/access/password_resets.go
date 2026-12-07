@@ -224,8 +224,9 @@ type CompletePasswordResetCommand struct {
 // revokes every session of theirs, ends every open password reset and
 // invitation of theirs, this one included, and opens a session, in one unit
 // of work, recording password.reset and auth.signed_in. A member who holds a
-// passkey, or of whom one is required, still owes it: a pending sign-in begins
-// instead of the session, so a mailbox alone opens none. The attempt counts
+// passkey, or of whom one is required, still owes it: a pending sign-in begins,
+// recorded as auth.sign_in_pending, instead of the session, so a mailbox alone
+// opens none. The attempt counts
 // as a failure of its source before the secret is looked up, so a source
 // hammering completion is throttled with its sign-ins; a throttled source is
 // refused rate_limited before anything else. A secret that opens no password

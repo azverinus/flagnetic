@@ -249,9 +249,22 @@ func invitedAgain(t *testing.T, in smtpInstance, admin *testkit.Browser, device 
 }
 
 func TestAPasswordIsNeverEnoughWhereAPasskeyIsHeldOrRequired(t *testing.T) {
+	recordedSources := map[string]string{"sign-in": "sign_in", "password reset": "reset", "invitation": "invitation"}
 	for source, prepare := range givenPasswords {
 		t.Run(source, func(t *testing.T) {
 			in := startSMTPInstance(t, nil)
+			// wantRecorded fails unless n pending sign-ins are recorded, the
+			// latest for purpose.
+			wantRecorded := func(n int, purpose string) {
+				t.Helper()
+				entries := smtpAudit(t, in.admin, "auth.sign_in_pending")
+				if len(entries) != n {
+					t.Fatalf("%d auth.sign_in_pending entries, want %d", len(entries), n)
+				}
+				if after := entries[0].After.(map[string]any); after["method"] != "local" || after["purpose"] != purpose || after["source"] != recordedSources[source] {
+					t.Errorf("auth.sign_in_pending after = %v, want the purpose %s and the source %s", after, purpose, recordedSources[source])
+				}
+			}
 			admin := signedIn(t, in.srv, in.member)
 			device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 			held, neither := prepare(t, in, admin, device), prepare(t, in, admin, nil)
@@ -266,6 +279,7 @@ func TestAPasswordIsNeverEnoughWhereAPasskeyIsHeldOrRequired(t *testing.T) {
 			b = testkit.NewBrowser(t, in.srv.URL)
 			status, body, p := held(b)
 			wantOwed(t, b, status, body, p, owesSecondFactor)
+			wantRecorded(1, "second_factor")
 			confirmWith(t, b, device)
 			wantSignedIn(t, b, "confirmed")
 
@@ -279,6 +293,7 @@ func TestAPasswordIsNeverEnoughWhereAPasskeyIsHeldOrRequired(t *testing.T) {
 			b = testkit.NewBrowser(t, in.srv.URL)
 			status, body, p = required(b)
 			wantOwed(t, b, status, body, p, owesEnrolment)
+			wantRecorded(2, "enrol")
 			enrolWith(t, b, testkit.NewSyncedAuthenticator(smtpBaseURL))
 			if got := currentOf(t, mySessions(t, b)); got.Method != management.SessionMethodLocal || got.SecondFactor == nil {
 				t.Errorf("the session = %+v, want one by password, confirmed by passkey", got)

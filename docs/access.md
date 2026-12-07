@@ -288,7 +288,7 @@ Each takes `application/json` of at most 8 KiB, `{}` for the options, and needs 
 | `403 sso_required`, `403 local_login_disabled` | The password would be refused by now. |
 | `409 passkeys_unavailable` | The instance has no address a passkey can be bound to (above). The passkey is owed all the same. |
 
-`auth.signed_in` is recorded when the sign-in is finished, with `second_factor` and the `passkey_id`. A wrong passkey is recorded as `auth.sign_in_failed` with `second_factor` and the `reason` `wrong_passkey` or `passkey_copied`.
+The right password is recorded as `auth.sign_in_pending`, with the `purpose` (`second_factor` or `enrol`) and the `source` it was given through (`sign_in`, `reset` or `invitation`): one that no `auth.signed_in` follows may be a password somebody else knows. `auth.signed_in` is recorded when the sign-in is finished, with `second_factor` and the `passkey_id`. A wrong passkey is recorded as `auth.sign_in_failed` with `second_factor` and the `reason` `wrong_passkey` or `passkey_copied`.
 
 Enrolment trusts the password alone, once: whoever knows the password of a member who has no passkey yet can register the first. Ask members to add a passkey before you require one; the [mail](mail.md#what-is-mailed) sent for every passkey added tells a member of one that is not theirs.
 

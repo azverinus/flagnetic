@@ -77,8 +77,9 @@ type givenPassword struct {
 // open opens the session of the member who gave the password, or begins a
 // pending sign-in when they still owe a passkey, in the unit of work ctx
 // carries, which holds settings shared and the member locked. It returns what
-// to record: auth.signed_in for a session, nothing while the sign-in is
-// pending, since nobody signed in yet.
+// to record: auth.signed_in for a session, auth.sign_in_pending for a pending
+// sign-in, so that the log tells of a password someone knows even when the
+// passkey never follows.
 func (a afterPassword) open(ctx context.Context, settings access.AuthSettings, in givenPassword) (SignInResult, []governance.Record, error) {
 	held, err := a.store.Passkeys(ctx, in.member.ID)
 	if err != nil {
@@ -89,7 +90,9 @@ func (a afterPassword) open(ctx context.Context, settings access.AuthSettings, i
 			Member: in.member.ID, Purpose: purpose, Source: in.source, PasswordHash: in.hash, Now: in.at,
 		}, a.random)
 		begun := PendingSignInBegun{Purpose: purpose, Cookie: cookie, Lifetime: access.PendingSignInLifetime}
-		return SignInResult{Pending: &begun}, nil, a.store.CreatePendingSignIn(ctx, pending)
+		return SignInResult{Pending: &begun}, []governance.Record{
+			authRecord("auth.sign_in_pending", in.member, map[string]any{"purpose": purpose, "source": in.source}),
+		}, a.store.CreatePendingSignIn(ctx, pending)
 	}
 	session, cookie := access.NewSession(id.New[access.Session](a.ids), access.NewSessionInput{
 		Member: in.member.ID, Method: access.SignInLocal, ClientIP: in.device.ClientIP, UserAgent: in.device.UserAgent,

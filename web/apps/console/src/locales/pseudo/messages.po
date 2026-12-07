@@ -7346,6 +7346,10 @@ msgid "Password"
 msgstr ""
 
 #: src/lib/audit.ts
+msgid "Password accepted, passkey still owed"
+msgstr ""
+
+#: src/lib/audit.ts
 msgid "Password changed"
 msgstr ""
 
