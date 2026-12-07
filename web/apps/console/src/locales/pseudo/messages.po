@@ -4293,6 +4293,10 @@ msgstr ""
 msgid "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "Every member the provider knows"
+msgstr ""
+
 #: src/components/auth-settings-form.tsx
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr ""

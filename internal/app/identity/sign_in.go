@@ -864,9 +864,11 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 // claimed groups for before (claimedBefore), because several providers leave
 // the claim out when a person is in none of the groups they send, so keeping
 // the stored one would keep a removed member's access for good. For a member
-// it never claimed for the sign-in changes nothing, so a misconfigured
-// identity provider cannot strip everyone of access they hold another way; the
-// audit log records it either way when the provider has mappings.
+// it never claimed for no claim is stored, and the sign-in changes only what
+// mappings of every member give, so a misconfigured identity provider cannot
+// strip everyone of access they hold another way. The audit log records the
+// missing claim either way when a mapping names a group: without one nobody's
+// access waits for groups, and a provider that sends none is as it should be.
 func (h *CompleteSignIn) applyGroups(ctx context.Context, now time.Time, p identity.Provider, member MemberRecord,
 	claims identity.VerifiedClaims, claimedBefore bool, requestID string,
 ) error {
@@ -874,43 +876,47 @@ func (h *CompleteSignIn) applyGroups(ctx context.Context, now time.Time, p ident
 	if err != nil {
 		return err
 	}
-	if !claims.HasGroups {
-		if len(mappings) > 0 {
-			if err = h.recordMissingClaim(ctx, now, p, member, claimedBefore, requestID); err != nil {
-				return err
-			}
+	mapsGroups := slices.ContainsFunc(mappings, func(m identity.GroupMapping) bool { return !m.AllMembers })
+	mapsEverybody := slices.ContainsFunc(mappings, func(m identity.GroupMapping) bool { return m.AllMembers })
+	if !claims.HasGroups && mapsGroups {
+		if err = h.recordMissingClaim(ctx, now, p, member, claimedBefore, requestID); err != nil {
+			return err
 		}
 		if !claimedBefore {
-			if len(mappings) > 0 {
-				h.d.Logger.WarnContext(ctx, "the groups claim is missing or is not a list of strings, so the member keeps the access the provider granted",
-					"provider", p.Slug, "member", member.ID.String())
-			}
-			return nil
+			h.d.Logger.WarnContext(ctx, "the groups claim is missing or is not a list of strings, so the member keeps the access the provider granted",
+				"provider", p.Slug, "member", member.ID.String())
 		}
-		claims.Groups = []string{}
 	}
-	if err = h.d.Mappings.StoreGroupClaim(ctx, p.ID, member.ID, claims.Groups, now); err != nil {
+	switch {
+	case claims.HasGroups:
+		err = h.d.Mappings.StoreGroupClaim(ctx, p.ID, member.ID, claims.Groups, now)
+	case claimedBefore:
+		err = h.d.Mappings.StoreGroupClaim(ctx, p.ID, member.ID, nil, now)
+	case !mapsEverybody:
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	if len(mappings) == 0 {
 		// Nothing is mapped, so nothing was granted: editing the mappings
-		// runs them for everyone who claimed groups.
+		// runs them for everyone the provider knows.
 		return nil
 	}
 	// The member's SCIM groups at the provider count beside the claim, so a
 	// sign-in keeps what a SCIM group grants and a SCIM change what a claim
 	// grants.
-	groups, err := h.d.Mappings.GroupsOf(ctx, p.ID, member.ID)
+	membership, err := h.d.Mappings.MembershipOf(ctx, p.ID, member.ID)
 	if err != nil {
 		return err
 	}
 	deps := GroupMappingDeps{Access: h.d.Access, Logger: h.d.Logger}
-	_, err = deps.replaceAccess(ctx, p, member.ID, mappings, groups, governance.Actor{}, requestID)
+	_, err = deps.replaceAccess(ctx, p, member.ID, mappings, membership, governance.Actor{}, requestID)
 	return err
 }
 
 // recordMissingClaim records auth.groups_claim_missing: the member, as the
-// person who signed in, came back from a provider with mappings and no usable
+// person who signed in, came back from a provider that maps groups and no usable
 // groups claim; treated_as_empty says whether that took their provider-granted
 // access away or left it as it was.
 func (h *CompleteSignIn) recordMissingClaim(ctx context.Context, now time.Time, p identity.Provider, m MemberRecord, treatedAsEmpty bool, requestID string) error {

@@ -84,6 +84,23 @@ describe("a provider's group mappings", () => {
     expect(second.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
   });
 
+  it("shows a mapping of every member, whose match and target are not edited", async () => {
+    routes({
+      "GET /instance/auth-providers/acme/group-mappings": {
+        status: 200,
+        body: { items: [{ all_members: true, project: "checkout", role: "viewer" }] },
+        headers: { ETag: '"1"' },
+      },
+    });
+    await render();
+
+    expect(group(1)).toHaveValue("Every member the provider knows");
+    expect(group(1)).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Maps to" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Role" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save mappings" })).toBeDisabled();
+  });
+
   it("offers nothing to save until something changes", async () => {
     routes();
     await render();

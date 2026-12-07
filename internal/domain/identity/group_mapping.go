@@ -11,18 +11,23 @@ import (
 
 // GroupMappingInput is a group mapping as a client states it: a directory
 // group, and either a role in the project with the key Project or instance
-// admin, never both.
+// admin, never both; or, in place of the group, every member the provider
+// knows, who may be given a role in a project only.
 type GroupMappingInput struct {
 	Group         string
+	AllMembers    bool
 	Project       string
 	Role          string
 	InstanceAdmin bool
 }
 
-// GroupMapping is a stored group mapping: members of the directory group Group
-// hold Role in Project, or are instance admins.
+// GroupMapping is a stored group mapping: members of the directory group
+// Group, or every member the provider knows, hold Role in Project, or are
+// instance admins.
 type GroupMapping struct {
-	Group string
+	// Group is empty for a mapping of every member.
+	Group      string
+	AllMembers bool
 	// Project and Role are zero for a mapping that makes instance admins.
 	Project workspace.ProjectID
 	// ProjectKey is the key of Project, for the clients that read mappings.
@@ -33,7 +38,8 @@ type GroupMapping struct {
 
 // CheckGroupMappings returns in as it is when every mapping is well formed,
 // and otherwise invalid_group_mappings naming each field to fix: a group that
-// is blank; a mapping that is neither a role in a project nor instance admin,
+// is blank, or named beside all members; all members made instance admin; a
+// mapping that is neither a role in a project nor instance admin,
 // or both, or a project without a role or a role without a project; a role
 // knownRole does not accept. That the projects exist is for the caller to
 // judge.
@@ -41,10 +47,17 @@ func CheckGroupMappings(in []GroupMappingInput, knownRole func(role string) bool
 	var v violations
 	for i, m := range in {
 		at := "/items/" + strconv.Itoa(i)
-		if strings.TrimSpace(m.Group) == "" {
+		switch {
+		case m.AllMembers && m.Group != "":
+			v.add(at+"/all_members", "exclusive", "a mapping is for every member or for a group, not both", nil)
+		case !m.AllMembers && strings.TrimSpace(m.Group) == "":
 			v.add(at+"/group", "blank", "the group must not be blank", nil)
 		}
 		switch {
+		case m.AllMembers && m.InstanceAdmin:
+			// Anybody the identity provider lets in would administer the
+			// instance, a newcomer at their first sign-in included.
+			v.add(at+"/instance_admin", "exclusive", "a mapping of every member grants a role in a project, never instance admin", nil)
 		case m.InstanceAdmin && (m.Project != "" || m.Role != ""):
 			v.add(at+"/instance_admin", "exclusive", "instance admin stands alone: a mapping grants it or a role in a project, not both", nil)
 		case m.InstanceAdmin:
@@ -78,13 +91,24 @@ type Entitlement struct {
 	InstanceAdmin bool
 }
 
-// Entitle evaluates mappings for a person in groups: the union of what every
-// mapping whose group the person is in grants. Groups match exactly, case
-// included, as a directory names them.
-func Entitle(mappings []GroupMapping, groups []string) Entitlement {
+// Membership is what an auth provider knows of a member.
+type Membership struct {
+	// Known is whether the provider knows the member at all: it claimed
+	// groups for them, even none, has them in a SCIM group, or they hold an
+	// identity at it.
+	Known bool
+	// Groups are the directory groups they are in.
+	Groups []string
+}
+
+// Entitle evaluates mappings for a person: the union of what every mapping
+// that matches them grants. A mapping of a group matches a person in it,
+// exactly, case included, as a directory names it; a mapping of every member
+// matches whoever the provider knows.
+func Entitle(mappings []GroupMapping, person Membership) Entitlement {
 	var out Entitlement
 	for _, m := range mappings {
-		if !slices.Contains(groups, m.Group) {
+		if !m.matches(person) {
 			continue
 		}
 		if m.InstanceAdmin {
@@ -97,6 +121,13 @@ func Entitle(mappings []GroupMapping, groups []string) Entitlement {
 		}
 	}
 	return out
+}
+
+func (m GroupMapping) matches(person Membership) bool {
+	if m.AllMembers {
+		return person.Known
+	}
+	return slices.Contains(person.Groups, m.Group)
 }
 
 // ParseGroupsClaim reads a groups claim as the identity provider sent it: a

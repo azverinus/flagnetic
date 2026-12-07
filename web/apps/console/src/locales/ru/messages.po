@@ -4293,6 +4293,10 @@ msgstr "Все флаги из всех выполненных вычислен�
 msgid "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 msgstr "Вместе с ним удаляются конфигурации всех флагов в нём и SDK-ключи окружения. Это нельзя отменить."
 
+#: src/components/group-mappings.tsx
+msgid "Every member the provider knows"
+msgstr "Все участники, которых знает провайдер"
+
 #: src/components/auth-settings-form.tsx
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "У каждого нового API-токена должен быть срок действия: бессрочных токенов не будет"

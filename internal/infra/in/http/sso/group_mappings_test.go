@@ -2,6 +2,7 @@ package sso_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -37,6 +38,10 @@ func projectMapping(group, project, role string) management.GroupMapping {
 
 func adminMapping(group string) management.GroupMapping {
 	return management.GroupMapping{Group: group, InstanceAdmin: ptr(true)}
+}
+
+func allMembersMapping(project, role string) management.GroupMapping {
+	return management.GroupMapping{AllMembers: ptr(true), Project: &project, Role: &role}
 }
 
 // mapGroups replaces the mappings of the provider slug as the instance admin
@@ -638,6 +643,10 @@ func TestGroupMappingsAreListedInOrderAndValidated(t *testing.T) {
 		"admin and a project":          {Group: "eng", Project: &alpha, Role: ptr("viewer"), InstanceAdmin: ptr(true)},
 		"neither":                      {Group: "eng"},
 		"a blank group":                projectMapping("  ", alpha, "viewer"),
+		"all members made admin":       {AllMembers: ptr(true), InstanceAdmin: ptr(true)},
+		"all members beside a group":   {AllMembers: ptr(true), Group: "eng", Project: &alpha, Role: ptr("viewer")},
+		"all members without a role":   {AllMembers: ptr(true), Project: &alpha},
+		"no group and not all members": {AllMembers: ptr(false), Project: &alpha, Role: ptr("viewer")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := e.session(t).ReplaceAuthProviderGroupMappingsWithResponse(t.Context(), slug,
@@ -763,4 +772,122 @@ func TestPeopleSigningInForTheFirstTimeAtOnceAreAllGrantedWhatTheirGroupsMapTo(t
 		}
 		e.wantGrants(t, alpha, idOf(t, browsers[i]), management.GrantSourceSso, slug, "developer")
 	}
+}
+
+func TestAMemberIsGrantedWhatEveryMemberIsAtTheirFirstSignInWithoutAGroupsClaim(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	alpha := e.project(t)
+	if run := e.mapGroups(t, slug, allMembersMapping(alpha, "viewer")); run != (management.GroupMappingsRun{}) {
+		t.Errorf("mapping every member of a provider nobody used = %+v, want nothing done", run)
+	}
+	got, err := e.admin.GetAuthProviderGroupMappingsWithResponse(t.Context(), slug)
+	if err != nil || got.JSON200 == nil || len(got.JSON200.Items) != 1 {
+		t.Fatalf("listing the mappings: %v, %d: %s", err, got.StatusCode(), got.Body)
+	}
+	if want := `{"items":[{"all_members":true,"project":"` + alpha + `","role":"viewer"}]}`; strings.TrimSpace(string(got.Body)) != want {
+		t.Errorf("the mappings read %s, want %s", got.Body, want)
+	}
+	email := uniqueEmail()
+	logged := len(e.srv.Logs.Find(missingClaimLog))
+
+	member := idOf(t, e.forgedPerson(t, idp, slug, email, nil))
+
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, slug, "viewer")
+	e.forgedPerson(t, idp, slug, email, nil)
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, slug, "viewer")
+	// No mapping reads the groups, so their absence is nothing to report.
+	if n := len(e.audited(t, "auth.groups_claim_missing", "member_email", email)); n != 0 || len(e.srv.Logs.Find(missingClaimLog)) != logged {
+		t.Errorf("a provider that maps no group recorded %d missing-claim entries, or logged one", n)
+	}
+
+	claiming := idOf(t, e.forgedPerson(t, idp, slug, uniqueEmail(), map[string]any{"groups": []any{"sales"}}))
+	e.wantGrants(t, alpha, claiming, management.GrantSourceSso, slug, "viewer")
+}
+
+func TestEveryMemberKeepsWhatTheyAreGrantedWhenTheirGroupsGo(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	alpha := e.project(t)
+	e.mapGroups(t, slug, projectMapping("eng", alpha, "developer"), allMembersMapping(alpha, "viewer"))
+	email := uniqueEmail()
+	member := idOf(t, e.forgedPerson(t, idp, slug, email, map[string]any{"groups": []any{"eng"}}))
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, slug, "developer", "viewer")
+
+	e.forgedPerson(t, idp, slug, email, nil)
+
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, slug, "viewer")
+	if n := len(e.audited(t, "auth.groups_claim_missing", "member_email", email)); n != 1 {
+		t.Errorf("a missing claim beside a mapped group recorded %d entries, want 1", n)
+	}
+}
+
+func TestEditingAnAllMembersMappingRunsItForEverybodyTheProviderKnows(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	alpha, beta := e.project(t), e.project(t)
+	// One member the provider knows by their identity alone, one by a claim
+	// too.
+	silent := idOf(t, e.forgedPerson(t, idp, slug, uniqueEmail(), nil))
+	claiming := idOf(t, e.forgedPerson(t, idp, slug, uniqueEmail(), map[string]any{"groups": []any{"eng"}}))
+	if res, err := e.session(t).CreateGrantWithResponse(t.Context(), alpha, management.GrantCreate{Member: silent, Role: "viewer"}); err != nil || res.JSON201 == nil {
+		t.Fatalf("granting by hand: %v, %d: %s", err, res.StatusCode(), res.Body)
+	}
+
+	if run := e.mapGroups(t, slug, allMembersMapping(alpha, "viewer")); run != (management.GroupMappingsRun{Granted: 2}) {
+		t.Errorf("adding the mapping = %+v, want 2 granted", run)
+	}
+	e.wantGrants(t, alpha, silent, management.GrantSourceSso, slug, "viewer")
+	e.wantGrants(t, alpha, claiming, management.GrantSourceSso, slug, "viewer")
+	updated := e.entries(t, "group_mappings.updated", management.ActorKindMember)
+	if len(updated) == 0 {
+		t.Fatal("the edit is not audited")
+	}
+	items, _ := fieldsOf(t, updated[0].After)["items"].([]any)
+	if len(items) != 1 || !maps.Equal(items[0].(map[string]any), map[string]any{"all_members": true, "project": alpha, "role": "viewer"}) {
+		t.Errorf("the audited mappings = %v", items)
+	}
+
+	if run := e.mapGroups(t, slug, allMembersMapping(beta, "viewer")); run != (management.GroupMappingsRun{Granted: 2, Revoked: 2}) {
+		t.Errorf("moving the mapping to another project = %+v, want 2 granted and 2 revoked", run)
+	}
+	// The same project and role for a group instead is another mapping.
+	if run := e.mapGroups(t, slug, projectMapping("eng", beta, "viewer")); run != (management.GroupMappingsRun{Revoked: 1}) {
+		t.Errorf("narrowing the mapping to a group = %+v, want 1 revoked", run)
+	}
+	if run := e.mapGroups(t, slug, allMembersMapping(beta, "viewer")); run != (management.GroupMappingsRun{Granted: 1}) {
+		t.Errorf("widening the mapping = %+v, want 1 granted", run)
+	}
+	if run := e.mapGroups(t, slug); run != (management.GroupMappingsRun{Revoked: 2}) {
+		t.Errorf("removing the mapping = %+v, want 2 revoked", run)
+	}
+	e.wantGrants(t, beta, silent, management.GrantSourceSso, slug)
+	e.wantGrants(t, beta, claiming, management.GrantSourceSso, slug)
+	e.wantGrants(t, alpha, silent, management.GrantSourceManual, "", "viewer")
+}
+
+func TestUnlinkingTheLastIdentityAtAProviderTakesBackWhatEveryMemberIsGranted(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	okta := e.forged(t, idp, nil)
+	azure := e.forged(t, idp, func(p *provider) { p.linkByEmail = true })
+	alpha := e.project(t)
+	e.mapGroups(t, azure, allMembersMapping(alpha, "viewer"))
+	email := uniqueEmail()
+	b := e.forgedPerson(t, idp, okta, email, nil)
+	member := idOf(t, b)
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, azure)
+	e.forgedPerson(t, idp, azure, email, map[string]any{"sub": "azure-" + email})
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, azure, "viewer")
+
+	linked := identityAt(t, methodsOf(t, b), azure)
+	if res, err := e.admin.UnlinkMemberIdentityWithResponse(t.Context(), member.String(), linked.Id.String()); err != nil ||
+		res.StatusCode() != http.StatusNoContent {
+		t.Fatalf("unlinking the identity = %v, %v: %s", res.StatusCode(), err, res.Body)
+	}
+
+	e.wantGrants(t, alpha, member, management.GrantSourceSso, azure)
 }

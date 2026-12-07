@@ -4293,6 +4293,10 @@ msgstr "Every flag of every remote evaluation the server answered, whether the a
 msgid "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 msgstr "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 
+#: src/components/group-mappings.tsx
+msgid "Every member the provider knows"
+msgstr "Every member the provider knows"
+
 #: src/components/auth-settings-form.tsx
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "Every new API token must have an expiry; none may live forever"

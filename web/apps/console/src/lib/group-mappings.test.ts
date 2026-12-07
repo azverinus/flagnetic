@@ -47,6 +47,17 @@ describe("the rows of a provider's group mappings", () => {
     expect(sameMappings(mappingRows(items).reverse(), items)).toBe(false);
   });
 
+  it("keeps a mapping of every member as it was sent", () => {
+    const everybody: GroupMapping[] = [{ all_members: true, project: "checkout", role: "viewer" }];
+    const rows = mappingRows(everybody);
+    expect(bodyOf(rows)).toEqual({ items: everybody });
+    expect(sameMappings(rows, everybody)).toBe(true);
+    expect(
+      sameMappings(rows, [{ group: "engineering", project: "checkout", role: "viewer" }]),
+    ).toBe(false);
+    expect(checkRows(i18n, rows)).toEqual([undefined]);
+  });
+
   it("moves a row up or down and stops at the ends", () => {
     const rows = mappingRows(items);
     expect(moveRow(rows, 1, -1).map((row) => row.group)).toEqual(["admins", "engineering"]);

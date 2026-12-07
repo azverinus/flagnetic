@@ -16,6 +16,9 @@ func (a *api) GetAuthProviderGroupMappings(ctx context.Context, req GetAuthProvi
 	out := GroupMappings{Items: make([]GroupMapping, len(list.Items))}
 	for i, m := range list.Items {
 		out.Items[i] = GroupMapping{Group: m.Group}
+		if m.AllMembers {
+			out.Items[i].AllMembers = new(true)
+		}
 		if m.InstanceAdmin {
 			out.Items[i].InstanceAdmin = new(true)
 			continue
@@ -51,7 +54,8 @@ func (a *api) ReplaceAuthProviderGroupMappings(ctx context.Context, req ReplaceA
 	items := make([]identity.GroupMappingInput, len(req.Body.Items))
 	for i, m := range req.Body.Items {
 		items[i] = identity.GroupMappingInput{
-			Group: m.Group, Project: valueOf(m.Project), Role: valueOf(m.Role), InstanceAdmin: m.InstanceAdmin != nil && *m.InstanceAdmin,
+			Group: m.Group, AllMembers: m.AllMembers != nil && *m.AllMembers, Project: valueOf(m.Project), Role: valueOf(m.Role),
+			InstanceAdmin: m.InstanceAdmin != nil && *m.InstanceAdmin,
 		}
 	}
 	run, err := a.h.ReplaceGroupMappings.Handle(ctx, appidentity.ReplaceGroupMappingsCommand{

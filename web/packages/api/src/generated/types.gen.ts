@@ -368,14 +368,21 @@ export type AuthProvider = {
 
 /**
  * What members of a directory group are granted: a role in a project, or
- * instance admin.
+ * instance admin. Or what every member the provider knows is granted: a
+ * role in a project.
  *
  */
 export type GroupMapping = {
   /**
-   * The directory group, matched exactly as the provider claims it. Not blank.
+   * The directory group, matched exactly as the provider claims it. Not blank; absent with `all_members`, and required without.
    */
-  group: string;
+  group?: string;
+  /**
+   * Matches every member the provider knows, in place of a `group`: who claimed groups at it on a sign-in, even none,
+   * is in one of its SCIM groups or holds an identity at it. Sent with `project` and `role`, and only as `true`.
+   *
+   */
+  all_members?: boolean;
   /**
    * The key of the project the role is granted in. Sent with `role`, never with `instance_admin`.
    */

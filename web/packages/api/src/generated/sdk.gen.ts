@@ -6140,7 +6140,8 @@ export const completeAuthProviderCertificateRotation = <ThrowOnError extends boo
  * An auth provider's group mappings
  *
  * What the provider's directory groups grant, in order: a role in a
- * project, or instance admin. The `ETag` is the version of the list, which
+ * project, or instance admin; and what every member it knows is granted, a
+ * role in a project. The `ETag` is the version of the list, which
  * a replacement names in `If-Match`.
  *
  */
@@ -6172,15 +6173,17 @@ export const getAuthProviderGroupMappings = <ThrowOnError extends boolean = fals
  * Replace an auth provider's group mappings
  *
  * Replaces the whole list, then runs it at once for every member the
- * provider knows, those who claimed groups at it on a sign-in: each is
- * granted what their groups now map to and loses what the provider
- * granted and no longer maps. A grant of a mapping is `source` `sso` and
+ * provider knows, those who claimed groups at it on a sign-in, are in one
+ * of its SCIM groups or hold an identity at it: each is granted what their
+ * groups, and the mappings of every member, now map to and loses what the
+ * provider granted and no longer maps. A grant of a mapping is `source` `sso` and
  * names the provider; grants of other sources, and an instance admin made
  * by hand or by another provider, are left alone. The last active
  * instance admin is never demoted by a mapping, and is counted in
  * `kept_instance_admin` instead. A mapping has a non-blank `group` and
  * either a `project` (key) with a built-in `role`, or `instance_admin`
- * alone; a mapping that breaks that, or names a project that does not
+ * alone; a mapping with `all_members` has no `group`, and a `project` with
+ * a `role`, never `instance_admin`; a mapping that breaks that, or names a project that does not
  * exist, is 422 `invalid_group_mappings` naming each field and nothing
  * changes. Audited `group_mappings.updated`, and each grant and promotion
  * under the provider as the `sso` actor; a replacement that changes

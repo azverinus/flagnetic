@@ -366,11 +366,11 @@ func rerunMappings(ctx context.Context, store MappingStore, run GroupMappingDeps
 		return err
 	}
 	for _, m := range sortedMembers(members) {
-		groups, groupsErr := store.GroupsOf(ctx, p.ID, m)
-		if groupsErr != nil {
-			return groupsErr
+		membership, membershipErr := store.MembershipOf(ctx, p.ID, m)
+		if membershipErr != nil {
+			return membershipErr
 		}
-		if _, err = run.replaceAccess(ctx, p, m, mappings, groups, req.governance().Actor, req.RequestID); err != nil {
+		if _, err = run.replaceAccess(ctx, p, m, mappings, membership, req.governance().Actor, req.RequestID); err != nil {
 			return err
 		}
 	}
