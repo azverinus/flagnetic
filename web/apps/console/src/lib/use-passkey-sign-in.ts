@@ -30,9 +30,12 @@ export type PasskeySignIn = {
  */
 export function usePasskeySignIn({
   autofill,
+  onStart,
   onSignedIn,
 }: {
   autofill: boolean;
+  /** Called as an attempt begins, by the button or by a suggestion chosen. */
+  onStart: () => void;
   onSignedIn: (me: Me) => void;
 }): PasskeySignIn {
   const queryClient = useQueryClient();
@@ -52,6 +55,7 @@ export function usePasskeySignIn({
       return unwrap(signInWithPasskey({ body: { credential } }));
     },
     meta: { toast: false, readsAuditAgain: false },
+    onMutate: onStart,
     onSuccess: onSignedIn,
     onError: (error) => {
       if (error instanceof ApiError && noLongerOffered.includes(error.code)) {

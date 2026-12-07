@@ -579,6 +579,25 @@ describe("signing in with a passkey", () => {
       expect(begun(server)).toHaveLength(1);
     });
 
+    it("says why the one chosen was refused, not how the password before it ended", async () => {
+      const device = stubAuthenticator({ autofill: true });
+      fakeServer({
+        "GET /auth/methods": offered({ providers: [] }),
+        "POST /auth/sign-in": problem(401, "invalid_credentials"),
+        "POST /auth/passkey/options": { status: 200, body: requestOptions },
+        "POST /auth/passkey/sign-in": problem(403, "member_deactivated"),
+      });
+      renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+      await signIn("ada@example.com", "a password");
+      expect(await screen.findByText("The email or the password is not right.")).toBeVisible();
+
+      await waitFor(() => expect(device.suggests()).toBe(true));
+      device.choose();
+
+      expect(await screen.findByText(/You are deactivated here/)).toBeVisible();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+
     it("gives way to the button, and comes back when its window is closed", async () => {
       const device = stubAuthenticator({ autofill: true });
       const server = fakeServer({

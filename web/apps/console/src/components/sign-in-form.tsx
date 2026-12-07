@@ -136,6 +136,10 @@ export function SignInForm({
   const passkey = usePasskeySignIn({
     // Once the email is settled its field suggests nothing.
     autofill: byPasskey && localLogin && !leaving && (asksEmail || !emailFirst),
+    onStart: () => {
+      submit.reset();
+      lookup.reset();
+    },
     onSignedIn,
   });
   // Coming back from the provider with the browser's back button can show
@@ -294,11 +298,7 @@ export function SignInForm({
                 variant="outline"
                 className="w-full"
                 disabled={busy}
-                onClick={() => {
-                  submit.reset();
-                  lookup.reset();
-                  passkey.start(form.getValues("email").trim());
-                }}
+                onClick={() => passkey.start(form.getValues("email").trim())}
               >
                 <UserRoundKeyIcon aria-hidden />
                 <Trans>Sign in with a passkey</Trans>

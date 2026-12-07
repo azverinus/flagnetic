@@ -242,7 +242,7 @@ describe("the sign-in methods", () => {
 
     const list = await screen.findByRole("list", { name: "Providers you can link" });
     expect(within(list).queryByRole("button", { name: "Link Acme SSO" })).toBeNull();
-    // The button carries the icon of the provider's kind, its name its text alone.
+    // The button carries the icon chosen for the provider, its name its text alone.
     const globexButton = within(list).getByRole("button", { name: "Link Globex" });
     expect(globexButton.querySelector('svg[data-icon="building"]')).not.toBeNull();
     // A re-authentication given up by going back to the page must not word a failed linking.
