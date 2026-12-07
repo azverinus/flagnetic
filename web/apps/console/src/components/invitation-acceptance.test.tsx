@@ -31,7 +31,9 @@ async function accept(password: string, confirm = password) {
 describe("accepting an invitation", () => {
   it("names whose invitation it is, masked as the server sends it", async () => {
     fakeServer({ "GET /auth/invitations/s3cret": invitation });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByRole("heading", { name: "Accept your invitation" })).toBeVisible();
     expect(screen.getByText(/as Grace Hopper \(g\*\*\*@flagnetic\.test\)/)).toBeInTheDocument();
@@ -49,7 +51,9 @@ describe("accepting an invitation", () => {
         },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(
       await screen.findByText(
@@ -65,7 +69,9 @@ describe("accepting an invitation", () => {
         body: { ...invitation.body, invited_by: "Ada Lovelace" },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(
       await screen.findByText("Ada Lovelace invites you to this instance."),
@@ -85,7 +91,9 @@ describe("accepting an invitation", () => {
         },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByText(/Checkout/)).toHaveTextContent("Наблюдатель");
     activateForTests("en");
@@ -98,7 +106,9 @@ describe("accepting an invitation", () => {
       "POST /auth/invitations/s3cret": { status: 200, body: me },
     });
     const onAccepted = vi.fn();
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} onStartOver={() => {}} />
+    ));
 
     await accept("violet-harbour-lantern-4471");
 
@@ -108,9 +118,36 @@ describe("accepting an invitation", () => {
     expect(await post!.json()).toEqual({ password: "violet-harbour-lantern-4471" });
   });
 
+  it("has a member join with the passkey their password owes, though the link is used up", async () => {
+    const me = { member: { id: "m1" } } as Me;
+    fakeServer({
+      "GET /auth/invitations/s3cret": invitation,
+      "POST /auth/invitations/s3cret": problem(401, "passkey_enrolment_required"),
+      "GET /auth/methods": { status: 200, body: { local_login_enabled: true, providers: [] } },
+      "POST /auth/sign-in/enrol/options": { status: 200, body: creationOptions },
+      "POST /auth/sign-in/enrol": { status: 200, body: me },
+    });
+    stubAuthenticator();
+    const onAccepted = vi.fn();
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} onStartOver={() => {}} />
+    ));
+
+    await accept("violet-harbour-lantern-4471");
+    const add = await screen.findByRole("button", { name: "Add a passkey" });
+    expect(screen.getByText(/add one to finish joining/)).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Accept your invitation" })).toBeNull();
+    expect(onAccepted).not.toHaveBeenCalled();
+
+    await userEvent.click(add);
+    await waitFor(() => expect(onAccepted).toHaveBeenCalledWith(me));
+  });
+
   it("asks for the password twice the same, sending nothing", async () => {
     const server = fakeServer({ "GET /auth/invitations/s3cret": invitation });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     await accept("violet-harbour-lantern-4471", "violet-harbour-lantern-4472");
 
@@ -132,7 +169,7 @@ describe("accepting an invitation", () => {
         }),
       });
       const view = await renderWithRouter(() => (
-        <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />
+        <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
       ));
 
       await accept("whatever-it-was-typed");
@@ -157,7 +194,9 @@ describe("accepting an invitation", () => {
         },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByLabelText("Password")).toBeVisible();
     const list = screen.getByRole("list", { name: "Accept with a provider" });
@@ -186,7 +225,9 @@ describe("accepting an invitation", () => {
         },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByRole("link", { name: "Sign in with Acme SSO" })).toBeVisible();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
@@ -201,7 +242,9 @@ describe("accepting an invitation", () => {
         body: { ...invitation.body, password_allowed: false },
       },
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByText(/no way to join it is available now/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
@@ -210,7 +253,9 @@ describe("accepting an invitation", () => {
 
   it("explains a link that opens nothing, with the way to sign in", async () => {
     fakeServer({ "GET /auth/invitations/used": problem(410, "invitation_gone") });
-    await renderWithRouter(() => <InvitationAcceptance secret="used" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="used" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(
       await screen.findByRole("heading", { name: "This invitation no longer works" }),
@@ -226,7 +271,9 @@ describe("accepting an invitation", () => {
       "GET /auth/invitations/s3cret": invitation,
       "POST /auth/invitations/s3cret": problem(410, "invitation_gone"),
     });
-    await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+    await renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+    ));
 
     await accept("violet-harbour-lantern-4471");
 
@@ -251,7 +298,9 @@ describe("accepting an invitation", () => {
           ],
         }),
       });
-      await renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={() => {}} />);
+      await renderWithRouter(() => (
+        <InvitationAcceptance secret="s3cret" onAccepted={() => {}} onStartOver={() => {}} />
+      ));
       const user = userEvent.setup();
       await user.type(await screen.findByLabelText("Пароль"), "short-one");
       await user.type(screen.getByLabelText("Повторите пароль"), "short-one");
@@ -272,7 +321,9 @@ describe("accepting an invitation by creating a passkey", () => {
   });
   const create = () => screen.findByRole("button", { name: "Create a passkey" });
   const open = (onAccepted = vi.fn()) =>
-    renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} />);
+    renderWithRouter(() => (
+      <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} onStartOver={() => {}} />
+    ));
 
   afterEach(() => vi.unstubAllGlobals());
 

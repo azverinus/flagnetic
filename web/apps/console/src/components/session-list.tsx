@@ -2,10 +2,11 @@ import { revokeMySession, revokeMySessions, type Session } from "@flagnetic/api"
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { LogOutIcon } from "lucide-react";
+import { LockIcon, LogOutIcon, UserRoundKeyIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { ProviderIcon } from "@/components/provider-icon";
 import { QueryError } from "@/components/query-error";
 import { RowAction, withRowActions } from "@/components/row-dialogs";
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { deviceName } from "@/lib/device";
 import { unwrap } from "@/lib/errors";
 import { useListMutation } from "@/lib/mutations";
-import { mySessionsQuery } from "@/lib/queries";
+import { authMethodsQuery, mySessionsQuery } from "@/lib/queries";
 
 /** The sessions with the one this page is signed in to first, the rest newest first. */
 export function currentFirst(sessions: readonly Session[]): Session[] {
@@ -25,24 +26,38 @@ export function currentFirst(sessions: readonly Session[]): Session[] {
 }
 
 /**
- * How a session was opened: with the member's password, with a passkey, or
- * through an auth provider, named by its slug.
+ * How a session was opened: with the password, alone or confirmed with a
+ * passkey, with a passkey alone, or through an auth provider, by the name
+ * and the mark its sign-in button has. Disabling a provider ends its
+ * sessions, so the enabled ones name them all; one the list does not have
+ * yet goes by its slug.
  */
 function SessionMethod({ session }: { session: Session }) {
+  const methods = useQuery(authMethodsQuery);
+  const { provider: slug } = session;
+  const provider = methods.data?.providers.find((offered) => offered.slug === slug);
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      {session.method === "local" ? (
-        <Trans>Password</Trans>
+    <span className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
+      {slug !== undefined ? (
+        <>
+          <ProviderIcon icon={provider?.icon ?? "key"} />
+          {provider?.display_name ?? slug}
+        </>
       ) : session.method === "passkey" ? (
-        <Trans>Passkey</Trans>
-      ) : session.method === "oidc" ? (
-        <Trans>OpenID Connect</Trans>
-      ) : session.method === "oauth2" ? (
-        <Trans>OAuth 2.0</Trans>
+        <>
+          <UserRoundKeyIcon aria-hidden className="text-muted-foreground" />
+          <Trans>Passkey</Trans>
+        </>
       ) : (
-        <Trans>SAML</Trans>
+        <>
+          <LockIcon aria-hidden className="text-muted-foreground" />
+          {session.second_factor === "passkey" ? (
+            <Trans>Password and passkey</Trans>
+          ) : (
+            <Trans>Password</Trans>
+          )}
+        </>
       )}
-      {session.provider ? <code className="font-mono text-xs">{session.provider}</code> : null}
     </span>
   );
 }

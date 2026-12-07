@@ -1358,7 +1358,12 @@ msgid "Add a mapping to give the members of a directory group a role in a projec
 msgstr ""
 
 #: src/components/my-passkeys.tsx
+#: src/components/pending-sign-in-step.tsx
 msgid "Add a passkey"
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Add a passkey to continue"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -2821,6 +2826,15 @@ msgstr ""
 
 #: src/components/reauthentication.tsx
 msgid "Confirm with a passkey"
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Confirm with your passkey"
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgctxt "verb on a button"
+msgid "Confirm with your passkey"
 msgstr ""
 
 #: src/lib/sso-errors.ts
@@ -4896,6 +4910,14 @@ msgstr ""
 msgid "From a time: also the events received since then, still within retention."
 msgstr ""
 
+#: src/components/pending-sign-in-step.tsx
+msgid "From now on you confirm your password with it, or sign in with it alone."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "From now on you confirm your password with it."
+msgstr ""
+
 #: src/components/sink-actions.tsx
 msgid "From now: only events received from now on."
 msgstr ""
@@ -5489,6 +5511,10 @@ msgstr ""
 msgid "It is already last."
 msgstr ""
 
+#: src/components/pending-sign-in-step.tsx
+msgid "It is kept by your computer, phone or security key, and opened with a fingerprint, a face or a PIN."
+msgstr ""
+
 #: src/components/propose-dialog.tsx
 msgid "It is opened for review at once. Once a member who may approve change requests approves it, it is applied by hand or at the time given."
 msgstr ""
@@ -5890,6 +5916,10 @@ msgstr ""
 
 #: src/components/experiment-assignment.tsx
 msgid "Look up"
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Lost your passkey? Ask an instance admin to remove it. You then sign in with your password."
 msgstr ""
 
 #: src/components/attribute-form.tsx
@@ -6990,7 +7020,6 @@ msgstr ""
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/experimental-features.tsx
-#: src/components/session-list.tsx
 msgid "OAuth 2.0"
 msgstr ""
 
@@ -7224,7 +7253,6 @@ msgstr ""
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/new-auth-provider.tsx
-#: src/components/session-list.tsx
 msgid "OpenID Connect"
 msgstr ""
 
@@ -7464,6 +7492,10 @@ msgstr ""
 
 #: src/lib/audit.ts
 msgid "Password accepted, passkey still owed"
+msgstr ""
+
+#: src/components/session-list.tsx
+msgid "Password and passkey"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -8618,7 +8650,6 @@ msgstr ""
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/new-auth-provider.tsx
-#: src/components/session-list.tsx
 msgid "SAML"
 msgstr ""
 
@@ -9858,8 +9889,12 @@ msgstr ""
 msgid "That linking was started in another browser, window or session, so nothing was linked. Start it again from here."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "That passkey was not accepted. It may have been removed from your account, or this page waited too long. Try again, or sign in another way."
+msgstr ""
+
+#: src/components/sign-in-form.tsx
+msgid "That sign-in was cancelled: it was not finished within 5 minutes, or something changed meanwhile. Sign in again."
 msgstr ""
 
 #: src/lib/sso-errors.ts
@@ -11230,8 +11265,8 @@ msgstr ""
 msgid "This instance sends no mail, so pass this link to {name} yourself. It works once, until {until}."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
 #: src/lib/problem-messages.ts
+#: src/lib/sign-in-refusals.ts
 msgid "This instance signs nobody in with a passkey alone. Sign in another way instead."
 msgstr ""
 
@@ -11240,6 +11275,7 @@ msgid "This instance signs nobody in with a password. Send an invitation instead
 msgstr ""
 
 #: src/lib/problem-messages.ts
+#: src/lib/sso-errors.ts
 msgid "This instance signs nobody in with a password. Sign in through your identity provider instead."
 msgstr ""
 
@@ -11491,11 +11527,11 @@ msgstr ""
 msgid "Too many scopes."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "Too many sign-in attempts from your network. Try again in {retry}."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "Too many sign-in attempts from your network. Try again later."
 msgstr ""
 
@@ -11532,6 +11568,7 @@ msgid "Transient: new at every sign-in, so nothing stays linked"
 msgstr ""
 
 #: src/components/navigation.tsx
+#: src/components/pending-sign-in-step.tsx
 #: src/components/query-error.tsx
 msgid "Try again"
 msgstr ""
@@ -11799,6 +11836,10 @@ msgstr ""
 
 #: src/components/sign-in-form.tsx
 msgid "Use another email"
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Use another way to sign in"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -12487,6 +12528,14 @@ msgstr ""
 msgid "Your new password is set. Every other session of yours is signed out."
 msgstr ""
 
+#: src/components/pending-sign-in-step.tsx
+msgid "Your new password is set. This instance also requires a passkey, so add one to sign in."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your new password is set. You hold a passkey, so confirm with it to sign in."
+msgstr ""
+
 #: src/components/scim-tokens.tsx
 msgid "Your new SCIM token"
 msgstr ""
@@ -12501,6 +12550,22 @@ msgstr ""
 
 #: src/components/sign-in-methods.tsx
 msgid "Your password is removed."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is right. This instance also requires a passkey, and you have none yet."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is right. You hold a passkey, so one more step: confirm with it in your browser's window."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is set. This instance also requires a passkey, so add one to finish joining."
+msgstr ""
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is set. You hold a passkey, so confirm with it to finish joining."
 msgstr ""
 
 #: src/components/sign-in-methods.tsx

@@ -171,11 +171,11 @@ test.describe("auth providers", () => {
     await expect(page).toHaveURL(/\/projects\/checkout\?tab=environments$/);
     await expect(personalMenu(page, dexUsers.vera.name)).toBeVisible();
 
-    // The session says how it was opened.
+    // The session says how it was opened, as the sign-in page names the way.
     await page.goto("/settings/sessions");
     const row = page.getByRole("row", { name: /This device/ });
-    await expect(row).toContainText("OpenID Connect");
-    await expect(row).toContainText(dexSlug);
+    await expect(row.getByRole("cell", { name: "Dex", exact: true })).toBeVisible();
+    await expect(row.locator("svg[data-icon]")).toHaveCount(1);
   });
 
   test("explains a sign-in that no member matches", async ({ page }) => {

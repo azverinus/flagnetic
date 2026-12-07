@@ -64,7 +64,7 @@ const screens: {
   {
     name: "the invitation acceptance",
     routes: { "GET /auth/invitations/s3cret": { status: 404 } },
-    ui: () => <InvitationAcceptance secret="s3cret" onAccepted={vi.fn()} />,
+    ui: () => <InvitationAcceptance secret="s3cret" onAccepted={vi.fn()} onStartOver={vi.fn()} />,
   },
   { name: "the password form", ui: () => <PasswordForm /> },
   {
