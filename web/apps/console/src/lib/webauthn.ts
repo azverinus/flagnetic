@@ -40,18 +40,23 @@ const reasons: Record<string, PasskeyPromptReason> = {
 /**
  * Has the person create a passkey with the options of the management API,
  * and returns the browser's answer as the API takes it. Throws a
- * {@link PasskeyPromptError} when none was created.
+ * {@link PasskeyPromptError} when none was created. `signal` closes the
+ * browser's window when it aborts.
  *
  * The bytes are converted here rather than by the browser's own
  * `parseCreationOptionsFromJSON()` and `toJSON()`, which browsers that
  * have had passkeys for years lack, and which password managers that step
  * in for the browser do not always provide.
  */
-export async function createPasskey(options: Json): Promise<Json> {
+export async function createPasskey(
+  options: Json,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<Json> {
   const { challenge, user, excludeCredentials, ...rest } = options;
   const owner = user as Json;
   const credential = await prompt(hostOf(options.rp as Json | undefined), () =>
     navigator.credentials.create({
+      ...(signal ? { signal } : {}),
       publicKey: {
         ...rest,
         challenge: toBytes(challenge),
@@ -71,7 +76,8 @@ export async function createPasskey(options: Json): Promise<Json> {
 /**
  * Asks the person for a passkey with the options of the management API,
  * and returns the browser's answer as the API takes it. Throws a
- * {@link PasskeyPromptError} when none was given.
+ * {@link PasskeyPromptError} when none was given. `signal` closes the
+ * browser's window when it aborts.
  *
  * With `autofill` the browser opens no window: it offers the passkeys among
  * the suggestions of the field whose `autocomplete` ends in `webauthn`, and

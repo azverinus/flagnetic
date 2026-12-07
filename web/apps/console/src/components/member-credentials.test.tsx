@@ -33,9 +33,15 @@ const session: Session = {
   current: true,
 };
 
+/** An instance without auth providers. */
+const methods = { status: 200, body: { local_login_enabled: true, providers: [] } };
+
 describe("a member's sessions", () => {
   it("says revoking another member's sessions leaves their API tokens alone", async () => {
-    fakeServer({ "GET /members/m1/sessions": { status: 200, body: { items: [session] } } });
+    fakeServer({
+      "GET /auth/methods": methods,
+      "GET /members/m1/sessions": { status: 200, body: { items: [session] } },
+    });
     renderWithProviders(<MemberSessions member={grace} self={false} />);
     const user = userEvent.setup();
 
@@ -48,7 +54,10 @@ describe("a member's sessions", () => {
   });
 
   it("warns an instance admin revoking their own sessions that this device is signed out too", async () => {
-    fakeServer({ "GET /members/m1/sessions": { status: 200, body: { items: [session] } } });
+    fakeServer({
+      "GET /auth/methods": methods,
+      "GET /members/m1/sessions": { status: 200, body: { items: [session] } },
+    });
     renderWithProviders(<MemberSessions member={grace} self />);
     const user = userEvent.setup();
 
@@ -65,6 +74,7 @@ describe("a member's sessions", () => {
     const elsewhere: Session = { ...session, id: "s2", current: false };
     let items = [elsewhere, { ...elsewhere, id: "s3" }];
     const server = fakeServer({
+      "GET /auth/methods": methods,
       "GET /members/m1/sessions": () => ({ status: 200, body: { items } }),
       "DELETE /members/m1/sessions/s2": () => {
         items = items.slice(1);
@@ -101,6 +111,7 @@ describe("a member's sessions", () => {
 
   it("offers no row revoke for the device an instance admin is using on their own page", async () => {
     fakeServer({
+      "GET /auth/methods": methods,
       "GET /members/m1/sessions": {
         status: 200,
         body: { items: [session, { ...session, id: "s2", current: false }] },

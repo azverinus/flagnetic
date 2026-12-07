@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { PendingSignInStep, type PendingSignInStepProps } from "@/components/pending-sign-in-step";
 import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -16,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/i18n/format";
 import { ApiError, unwrap } from "@/lib/errors";
 import { forgetsSecret } from "@/lib/mutations";
+import { owedPasskey } from "@/lib/pending-sign-in";
 import { formRefusal } from "@/lib/problem-messages";
 import { passwordResetQuery } from "@/lib/queries";
 import { PageTitle } from "@/components/ui/page-header";
@@ -25,6 +27,8 @@ export type PasswordResetCompletionProps = {
   secret: string;
   /** Called with the member once their new password is set and they are signed in. */
   onReset: (me: Me) => void;
+  /** Called to sign in from the start, when the passkey their new password owes is not given. */
+  onStartOver: PendingSignInStepProps["onStartOver"];
 };
 
 function isGone(error: unknown): boolean {
@@ -34,10 +38,15 @@ function isGone(error: unknown): boolean {
 /**
  * What a password reset's link opens, mailed or passed on by an instance
  * admin: whose password it resets, and the new password, which signs the
- * member in and every other session of theirs out. A link that opens
- * nothing any more says why, whether it was used, ended or expired, alike.
+ * member in and every other session of theirs out; where a passkey is owed
+ * with a password, that comes in between. A link that opens nothing any more
+ * says why, whether it was used, ended or expired, alike.
  */
-export function PasswordResetCompletion({ secret, onReset }: PasswordResetCompletionProps) {
+export function PasswordResetCompletion({
+  secret,
+  onReset,
+  onStartOver,
+}: PasswordResetCompletionProps) {
   const reset = useQuery(passwordResetQuery(secret));
   if (reset.data === undefined) {
     if (isGone(reset.error)) return <ResetGone />;
@@ -51,7 +60,9 @@ export function PasswordResetCompletion({ secret, onReset }: PasswordResetComple
       </div>
     );
   }
-  return <ResetForm secret={secret} reset={reset.data} onReset={onReset} />;
+  return (
+    <ResetForm secret={secret} reset={reset.data} onReset={onReset} onStartOver={onStartOver} />
+  );
 }
 
 /** The fields whose refusals are shown under them. */
@@ -61,7 +72,8 @@ function ResetForm({
   secret,
   reset,
   onReset,
-}: { secret: string; reset: PasswordReset } & Pick<PasswordResetCompletionProps, "onReset">) {
+  onStartOver,
+}: { reset: PasswordReset } & PasswordResetCompletionProps) {
   const { i18n } = useLingui();
   const schema = z
     .object({
@@ -86,6 +98,17 @@ function ResetForm({
     onSuccess: (me) => onReset(me),
   });
   if (isGone(complete.error)) return <ResetGone />;
+  const owed = owedPasskey(complete.error);
+  if (owed) {
+    return (
+      <PendingSignInStep
+        owed={owed}
+        source="reset"
+        onSignedIn={onReset}
+        onStartOver={onStartOver}
+      />
+    );
+  }
 
   const { errors } = form.formState;
   const { display_name: name, email } = reset;

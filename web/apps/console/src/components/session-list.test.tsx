@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { fakeServer } from "@/test/fake-server";
+import { type FakeAnswer, fakeServer } from "@/test/fake-server";
 import { renderWithProviders } from "@/test/render";
 
 import { SessionList } from "./session-list";
@@ -27,6 +27,18 @@ function session(id: string, userAgent: string, current: boolean): Session {
   };
 }
 
+/** The auth providers the instance offers; the list names the sessions opened through them. */
+const methods: FakeAnswer = {
+  status: 200,
+  body: {
+    local_login_enabled: true,
+    providers: [
+      { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" },
+      { slug: "forge", display_name: "GitHub", kind: "oauth2", icon: "github" },
+    ],
+  },
+};
+
 function rows() {
   return within(screen.getByRole("table", { name: "The devices you are signed in on" }))
     .getAllByRole("row")
@@ -36,6 +48,7 @@ function rows() {
 describe("the session list", () => {
   it("lists this device first and marks it, with no way to revoke it here", async () => {
     fakeServer({
+      "GET /auth/methods": methods,
       "GET /me/sessions": {
         status: 200,
         body: { items: [session("s2", firefox, false), session("s1", chrome, true)] },
@@ -54,6 +67,7 @@ describe("the session list", () => {
 
   it("gives each of a session's times as a time that stays on one line", async () => {
     fakeServer({
+      "GET /auth/methods": methods,
       "GET /me/sessions": { status: 200, body: { items: [session("s1", chrome, true)] } },
     });
     const { container } = renderWithProviders(<SessionList />);
@@ -68,38 +82,44 @@ describe("the session list", () => {
     for (const time of times) expect(time).toHaveClass("whitespace-nowrap");
   });
 
-  it("says how each device signed in, and through which provider", async () => {
+  it("says how each device signed in, a provider by its name and mark", async () => {
     fakeServer({
+      "GET /auth/methods": methods,
       "GET /me/sessions": {
         status: 200,
         body: {
           items: [
             { ...session("s1", chrome, true), method: "oidc", provider: "acme" },
             session("s2", firefox, false),
-            { ...session("s3", firefox, false), method: "saml", provider: "globex" },
-            { ...session("s4", firefox, false), method: "oauth2", provider: "forge" },
-            { ...session("s5", firefox, false), method: "passkey" },
+            { ...session("s3", firefox, false), second_factor: "passkey" },
+            { ...session("s4", firefox, false), method: "passkey" },
+            { ...session("s5", firefox, false), method: "oauth2", provider: "forge" },
+            // Enabled since the providers were read.
+            { ...session("s6", firefox, false), method: "saml", provider: "globex" },
           ],
         },
       },
     });
     renderWithProviders(<SessionList />);
 
-    await screen.findByText("acme");
-    const [oidc, local, saml, oauth2, passkey] = rows();
-    expect(oidc).toHaveTextContent("OpenID Connect");
-    expect(oidc).toHaveTextContent("acme");
-    expect(local).toHaveTextContent("Password");
-    expect(saml).toHaveTextContent("SAML");
-    expect(saml).toHaveTextContent("globex");
-    expect(oauth2).toHaveTextContent("OAuth 2.0");
-    expect(oauth2).toHaveTextContent("forge");
-    expect(passkey).toHaveTextContent("Passkey");
+    await screen.findByText("Acme SSO");
+    const how = rows().map((row) => within(row).getAllByRole("cell")[1]!);
+    expect(how.map((cell) => cell.textContent)).toEqual([
+      "Acme SSO",
+      "Password",
+      "Password and passkey",
+      "Passkey",
+      "GitHub",
+      "globex",
+    ]);
+    const marks = how.map((cell) => cell.querySelector("svg")?.getAttribute("data-icon"));
+    expect(marks).toEqual(["okta", null, null, null, "github", "key"]);
   });
 
   it("revokes another device after saying what happens to it", async () => {
     let items = [session("s1", chrome, true), session("s2", firefox, false)];
     const server = fakeServer({
+      "GET /auth/methods": methods,
       "GET /me/sessions": () => ({ status: 200, body: { items } }),
       "DELETE /me/sessions/s2": () => {
         items = items.slice(0, 1);
@@ -130,6 +150,7 @@ describe("the session list", () => {
       session("s3", firefox, false),
     ];
     const server = fakeServer({
+      "GET /auth/methods": methods,
       "GET /me/sessions": () => ({ status: 200, body: { items } }),
       "DELETE /me/sessions": () => {
         items = items.slice(0, 1);

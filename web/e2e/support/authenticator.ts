@@ -8,6 +8,11 @@ export type Authenticator = {
    * the browser make in the email field, as soon as that page opens.
    */
   answer: (byItself: boolean) => Promise<void>;
+  /**
+   * Whether the device recognises whoever holds it, by their finger, face or
+   * PIN; it does until this says otherwise. One that does not gives no passkey.
+   */
+  recognise: (holder: boolean) => Promise<void>;
   /** Takes the device away, with the passkeys on it. */
   remove: () => Promise<void>;
 };
@@ -55,6 +60,9 @@ export async function plugAuthenticator(
         authenticatorId,
         enabled: byItself,
       });
+    },
+    recognise: async (holder) => {
+      await session.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: holder });
     },
     remove: async () => {
       await session.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });

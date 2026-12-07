@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
+import { requestOptions, stubAuthenticator } from "@/test/passkeys";
 import { activateForTests, renderWithRouter } from "@/test/render";
 
 import { PasswordResetCompletion } from "./password-reset-completion";
@@ -27,7 +28,9 @@ async function choose(password: string, confirm = password) {
 describe("completing a password reset", () => {
   it("names whose password it resets, masked as the server sends it", async () => {
     fakeServer({ "GET /auth/password-reset/s3cret": reset });
-    await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={() => {}} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(await screen.findByRole("heading", { name: "Choose a new password" })).toBeVisible();
     expect(screen.getByText(/for Grace Hopper \(g\*\*\*@flagnetic\.test\)/)).toBeInTheDocument();
@@ -41,7 +44,9 @@ describe("completing a password reset", () => {
       "POST /auth/password-reset/s3cret": { status: 200, body: me },
     });
     const onReset = vi.fn();
-    await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={onReset} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={onReset} onStartOver={() => {}} />
+    ));
 
     await choose("violet-harbour-lantern-4471");
 
@@ -51,9 +56,35 @@ describe("completing a password reset", () => {
     expect(await post!.json()).toEqual({ password: "violet-harbour-lantern-4471" });
   });
 
+  it("asks for the passkey the new password owes before handing on the member", async () => {
+    const me = { member: { id: "m1" } } as Me;
+    fakeServer({
+      "GET /auth/password-reset/s3cret": reset,
+      "POST /auth/password-reset/s3cret": problem(401, "second_factor_required"),
+      "POST /auth/sign-in/second-factor/options": { status: 200, body: requestOptions },
+      "POST /auth/sign-in/second-factor": { status: 200, body: me },
+    });
+    stubAuthenticator();
+    const onReset = vi.fn();
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={onReset} onStartOver={() => {}} />
+    ));
+
+    await choose("violet-harbour-lantern-4471");
+    const confirm = await screen.findByRole("button", { name: "Confirm with your passkey" });
+    expect(screen.getByText(/Your new password is set/)).toBeVisible();
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    expect(onReset).not.toHaveBeenCalled();
+
+    await userEvent.click(confirm);
+    await waitFor(() => expect(onReset).toHaveBeenCalledWith(me));
+  });
+
   it("asks for the password twice the same, sending nothing", async () => {
     const server = fakeServer({ "GET /auth/password-reset/s3cret": reset });
-    await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={() => {}} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
+    ));
 
     await choose("violet-harbour-lantern-4471", "violet-harbour-lantern-4472");
 
@@ -75,7 +106,7 @@ describe("completing a password reset", () => {
         }),
       });
       const view = await renderWithRouter(() => (
-        <PasswordResetCompletion secret="s3cret" onReset={() => {}} />
+        <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
       ));
 
       await choose("whatever-it-was-typed");
@@ -89,7 +120,9 @@ describe("completing a password reset", () => {
 
   it("explains a link that opens nothing, with the ways on", async () => {
     fakeServer({ "GET /auth/password-reset/used": problem(410, "reset_gone") });
-    await renderWithRouter(() => <PasswordResetCompletion secret="used" onReset={() => {}} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="used" onReset={() => {}} onStartOver={() => {}} />
+    ));
 
     expect(
       await screen.findByRole("heading", { name: "This password reset link no longer works" }),
@@ -112,7 +145,9 @@ describe("completing a password reset", () => {
       "GET /auth/password-reset/s3cret": reset,
       "POST /auth/password-reset/s3cret": problem(410, "reset_gone"),
     });
-    await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={() => {}} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
+    ));
 
     await choose("violet-harbour-lantern-4471");
 
@@ -138,7 +173,7 @@ describe("completing a password reset", () => {
         "POST /auth/password-reset/s3cret": refusal,
       });
       const view = await renderWithRouter(() => (
-        <PasswordResetCompletion secret="s3cret" onReset={() => {}} />
+        <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
       ));
 
       await choose("violet-harbour-lantern-4471");
@@ -153,7 +188,9 @@ describe("completing a password reset", () => {
       "GET /auth/password-reset/s3cret": reset,
       "POST /auth/password-reset/s3cret": problem(429, "rate_limited", { retry_after: 60 }),
     });
-    await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={() => {}} />);
+    await renderWithRouter(() => (
+      <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
+    ));
 
     await choose("violet-harbour-lantern-4471");
 
@@ -164,7 +201,9 @@ describe("completing a password reset", () => {
     activateForTests("ru");
     try {
       fakeServer({ "GET /auth/password-reset/s3cret": reset });
-      await renderWithRouter(() => <PasswordResetCompletion secret="s3cret" onReset={() => {}} />);
+      await renderWithRouter(() => (
+        <PasswordResetCompletion secret="s3cret" onReset={() => {}} onStartOver={() => {}} />
+      ));
 
       expect(await screen.findByRole("heading", { name: "Придумайте новый пароль" })).toBeVisible();
       expect(screen.getByLabelText("Новый пароль")).toBeInTheDocument();
