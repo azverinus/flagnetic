@@ -28,7 +28,7 @@ func draft(t *testing.T, in identity.ProviderInput) identity.Provider {
 		return identity.NewSAML(identity.ProviderID{}, in, idp, identity.SPKey{CertificatePEM: "cert", SealedKey: "sealed"}, draftedAt)
 	}
 	sealed := ""
-	if in.OIDC.ClientSecret != nil {
+	if in.OIDC.ClientSecret != nil || in.OAuth2.ClientSecret != nil {
 		sealed = "sealed"
 	}
 	return identity.New(identity.ProviderID{}, in, sealed, draftedAt)
