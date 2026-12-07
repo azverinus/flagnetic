@@ -86,7 +86,12 @@ export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
   };
   const onlyWayIn =
     passkeysOnly && !self && !remove.error ? (
-      <Banner tone="warning" title={<Trans>This is their only way in</Trans>}>
+      <Banner
+        tone="warning"
+        title={<Trans>This is their only way in</Trans>}
+        // Apart from the dialog's paragraph, and not as quiet as it.
+        className="mt-2 text-foreground"
+      >
         <Trans>
           No password or linked provider lets them in, so issue a password reset link afterwards.
         </Trans>

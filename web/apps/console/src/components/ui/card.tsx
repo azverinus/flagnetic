@@ -49,11 +49,17 @@ export function CardHeader({ title, titleId, description, actions, className }: 
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-5 pb-0 max-sm:p-4 max-sm:pb-0",
+        "flex flex-wrap items-start justify-between gap-x-4 gap-y-3 p-5 pb-0 max-sm:p-4 max-sm:pb-0",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col gap-1",
+          // On a phone a sentence beside a button is a column of three words a line.
+          description && "max-sm:basis-full",
+        )}
+      >
         <h2 id={titleId} className="text-base/6 font-medium">
           {title}
         </h2>

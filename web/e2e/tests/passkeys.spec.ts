@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { plugAuthenticator } from "../support/authenticator";
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
-import { pathOf, seedMember, signIn } from "../support/console";
+import { seedMember, signIn } from "../support/console";
 import { disableDexProvider, dexUsers, enableDexProvider, signInAtDex } from "../support/dex";
 import { advanceClock } from "../support/instance";
 import { overlappingControls, sidewaysOverflow } from "../support/layout";
@@ -35,12 +35,20 @@ async function choose(page: Page, passkey: string, action: "Rename" | "Remove"):
 /** The dialog or page in front is clean for axe, and nothing on it overlaps or scrolls sideways. */
 async function expectSound(page: Page, name: string, dialog?: Locator): Promise<void> {
   if (dialog) await expect(dialog).toHaveCSS("pointer-events", "auto");
+  // A toast of the step before lies under a dialog's overlay until it leaves,
+  // paler as it fades.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
   await expectNoSeriousViolations(page, name);
   const size = page.viewportSize();
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 1024 });
-    expect.soft(await sidewaysOverflow(page), `${name} at ${width} px`).toBeLessThanOrEqual(0);
-    expect.soft(await overlappingControls(page), `${name} at ${width} px`).toEqual([]);
+    // Until the sidebar has folded away, the page is narrower than it will be.
+    await expect
+      .poll(() => sidewaysOverflow(page), { message: `${name} at ${width} px` })
+      .toBeLessThanOrEqual(0);
+    await expect
+      .poll(() => overlappingControls(page), { message: `${name} at ${width} px` })
+      .toEqual([]);
   }
   if (size) await page.setViewportSize(size);
 }
@@ -48,8 +56,9 @@ async function expectSound(page: Page, name: string, dialog?: Locator): Promise<
 test.describe("passkeys", () => {
   // The tests of one member follow each other, and the last hook leaves the
   // shared provider and the shared clock as it found them.
-  test.describe.configure({ mode: "serial" });
+  test.describe.configure({ mode: "serial", timeout: 60_000 });
 
+  let petra: Awaited<ReturnType<typeof seedMember>>;
   test.beforeAll(enableDexProvider);
   test.afterEach(() => advanceClock("0s"));
   test.afterAll(disableDexProvider);
@@ -115,7 +124,7 @@ test.describe("passkeys", () => {
   test("goes on with what a provider's confirmation interrupted, and explains a failed one", async ({
     page,
   }) => {
-    const petra = await seedMember("petra", dexUsers.petra.name, "harness-walnut-beacon-7751");
+    petra = await seedMember("petra", dexUsers.petra.name, "harness-walnut-beacon-7751");
     await signIn(page, petra);
     await page.goto(signInMethods);
     await page.getByRole("button", { name: "Link Dex", exact: true }).click();
@@ -150,10 +159,7 @@ test.describe("passkeys", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("lets an instance admin remove every passkey of a member, then let them back in", async ({
-    page,
-    browser,
-  }) => {
+  test("lets an instance admin remove every passkey of a member", async ({ page, browser }) => {
     const paul = await seedMember("paul", "Paul Passkey", "harness-copper-lattice-9043");
     const theirs = await browser.newContext();
     const paulPage = await theirs.newPage();
@@ -194,13 +200,13 @@ test.describe("passkeys", () => {
     page,
     browser,
   }) => {
-    // Petra signs in through Dex or with her passkey once her password is
-    // gone; with the provider disabled, the passkey is all she has.
+    // Petra drops her password while Dex is a way in; once the provider is
+    // disabled, the passkey is all she has. She signed in with the password,
+    // since disabling a provider ends the sessions opened through it.
     const theirs = await browser.newContext();
     const petraPage = await theirs.newPage();
-    await petraPage.goto("/sign-in?returnTo=%2Fsettings%2Fsign-in-methods");
-    await petraPage.getByRole("link", { name: "Sign in with Dex" }).click();
-    await signInAtDex(petraPage, dexUsers.petra);
+    await signIn(petraPage, petra);
+    await petraPage.goto(signInMethods);
     await petraPage.getByRole("button", { name: "Remove password" }).click();
     await dialogNamed(petraPage, "Remove your password")
       .getByRole("button", { name: "Remove password" })
@@ -217,9 +223,7 @@ test.describe("passkeys", () => {
     await theirs.close();
 
     await signIn(page);
-    await page.goto("/admin/members");
-    await page.getByRole("link", { name: dexUsers.petra.name }).click();
-    await page.getByRole("link", { name: "Sign-in methods" }).click();
+    await page.goto(`/admin/members/${petra.id}/sign-in-methods`);
     await page.getByRole("button", { name: "Remove Phone" }).click();
     const removal = dialogNamed(page, "Remove “Phone”");
     await expect(removal.getByText("This is their only way in")).toBeVisible();
@@ -231,8 +235,9 @@ test.describe("passkeys", () => {
 
     await advice.getByRole("button", { name: "Issue a password reset link" }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Issue/ }).click();
-    const link = await page.getByRole("dialog").getByRole("textbox").first().inputValue();
-    expect(pathOf(link)).toMatch(/^\/password-reset\//);
+    await expect(
+      dialogNamed(page, `A password reset link for ${petra.name}`).getByText(/\/password-reset\//),
+    ).toBeVisible();
   });
 
   for (const theme of ["light", "dark"] as const) {
