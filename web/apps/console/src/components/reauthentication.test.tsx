@@ -168,6 +168,26 @@ describe("an action that needs a recent sign-in", () => {
     expect(within(dialog).queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
+  it("turns to the password when passkeys were switched off since the dialog opened", async () => {
+    const off = problem(403, "experimental_feature_disabled", { feature: "passkeys" });
+    let on = true;
+    staleMember({
+      routes: {
+        "GET /me/passkeys": () => (on ? reply({ items: [passkey("p1", "iPhone")] }) : off),
+        "POST /me/reauthenticate/options": () => {
+          on = false;
+          return off;
+        },
+      },
+    });
+    const { user, dialog } = await attempt();
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm with a passkey" }));
+
+    await user.type(await within(dialog).findByLabelText("Password"), "correct horse{Enter}");
+    expect(await screen.findByText("success")).toBeInTheDocument();
+  });
+
   it("explains a prompt the member closed, and lets them try again", async () => {
     const { get } = stubAuthenticator();
     get.mockRejectedValueOnce(new DOMException("no", "NotAllowedError"));

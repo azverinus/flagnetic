@@ -199,7 +199,8 @@ func TestEveryPasskeyOperationIsRefusedWhilePasskeysAreOff(t *testing.T) {
 }
 
 func TestAnInstanceAdminStillListsAndRemovesAMembersPasskeysWhilePasskeysAreOff(t *testing.T) {
-	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
+	c := testkit.Clock()
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys(), testkit.WithClock(c)})
 	admin := signedIn(t, in.srv, in.member)
 	m := testkit.NewMember(t, in.pool)
 	b := signedIn(t, in.srv, m)
@@ -228,7 +229,9 @@ func TestAnInstanceAdminStillListsAndRemovesAMembersPasskeysWhilePasskeysAreOff(
 	if res := do(admin.RemoveMemberPasskeysWithResponse(t.Context(), m.ID.String())); res.StatusCode() != http.StatusNoContent || len(held()) != 0 {
 		t.Errorf("removing all = %d %s, want 204 and none left", res.StatusCode(), res.Body)
 	}
-	// Their own go by the rules of /me/passkeys, wherever they are removed.
+	// Their own go by the rules of /me/passkeys, wherever they are removed, and
+	// a session left open is not sent to re-authenticate for nothing.
+	c.Advance(access.RecentAuthentication + time.Minute)
 	res := do(admin.RemoveMemberPasskeyWithResponse(t.Context(), in.member.ID.String(), own.Id.String()))
 	wantPasskeysOff(t, "the admin's own", res.StatusCode(), res.Body, res.ApplicationproblemJSON403)
 }
@@ -295,6 +298,24 @@ func TestSwitchingPasskeysOffEndsWhatTheyOpenedAndWhatWaitsForThem(t *testing.T)
 	entries := in.auditOf(t, "experimental_feature.disabled", "passkeys")
 	if len(entries) != 1 || !reflect.DeepEqual(entries[0].After, any(map[string]any{"enabled": false, "sessions_revoked": float64(1)})) {
 		t.Errorf("experimental_feature.disabled = %+v, want one that ended one session", entries)
+	}
+
+	// Nothing of it was deleted, so it goes on where it stopped.
+	switchPasskeys(t, in.session(t), true)
+	confirmWith(t, pending, device)
+	wantSignedIn(t, pending, "the pending sign-in once passkeys are on again")
+}
+
+func TestAPasskeyIsNoUsableWayInWhilePasskeysAreOff(t *testing.T) {
+	in := startSMTPInstance(t, []testkit.ServerOption{withPasskeys()})
+	b := signedIn(t, in.srv, testkit.NewMember(t, in.pool))
+	registerPasskey(t, b, testkit.NewSyncedAuthenticator(smtpBaseURL), "Laptop")
+	switchPasskeys(t, in.session(t), false)
+	res := do(b.RemoveMyPasswordWithResponse(t.Context()))
+	refusedWith(t, "removing the password", res.StatusCode(), res.Body, res.ApplicationproblemJSON409, "last_auth_method", "", "")
+	switchPasskeys(t, in.session(t), true)
+	if res = do(b.RemoveMyPasswordWithResponse(t.Context())); res.StatusCode() != http.StatusNoContent {
+		t.Errorf("removing the password once passkeys are on = %d %s, want 204", res.StatusCode(), res.Body)
 	}
 }
 
