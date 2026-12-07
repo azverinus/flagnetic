@@ -1,4 +1,9 @@
-import { createAuthProvider, deleteAuthProvider } from "@flagnetic/api";
+import {
+  createAuthProvider,
+  deleteAuthProvider,
+  listMemberIdentities,
+  unlinkMemberIdentity,
+} from "@flagnetic/api";
 import { createHash, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
@@ -18,8 +23,12 @@ export type FakeGitHub = {
   slug: string;
   /** Who is signed in at GitHub in the browser, so who comes back from it. */
   account: GitHubAccount;
-  /** Removes the provider from the instance and stops answering. */
-  close: () => Promise<void>;
+  /**
+   * Removes the provider from the instance and stops answering. The member
+   * given, who may have signed in through it, is unlinked first: the server
+   * keeps a provider somebody is linked to.
+   */
+  close: (member: string) => Promise<void>;
 };
 
 const slug = "fake-github";
@@ -153,8 +162,18 @@ export async function startFakeGitHub(
     set account(value: GitHubAccount) {
       state.account = value;
     },
-    close: async () => {
+    close: async (member) => {
       try {
+        const { identities } = must(
+          "reading who is linked to the fake GitHub",
+          await listMemberIdentities({ client, path: { member } }),
+        );
+        for (const { id } of identities.filter(({ provider }) => provider === slug)) {
+          must(
+            "unlinking from the fake GitHub",
+            await unlinkMemberIdentity({ client, path: { member, identity: id } }),
+          );
+        }
         must(
           "removing the fake GitHub",
           await deleteAuthProvider({ client, path: { provider: slug } }),

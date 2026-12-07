@@ -197,7 +197,7 @@ test.describe("auth providers", () => {
     for (const [code, text] of [
       ["attempt_mismatch", "That sign-in was started in another browser or window"],
       ["sso_failed", "Signing in through the identity provider failed."],
-      ["idp_error", "The identity provider refused the sign-in."],
+      ["idp_error", "The identity provider refused the sign-in or did not answer in full."],
       ["member_deactivated", "You are deactivated here."],
       ["sso_required", "Your email address signs in through Dex only."],
     ] as const) {

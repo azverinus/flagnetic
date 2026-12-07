@@ -74,7 +74,7 @@ test.describe("a provider that refuses the person", () => {
     github = await startFakeGitHub(personal, { domains: ["flagnetic.test"], group });
   });
   // The sign-in page of every later spec offers what the instance has.
-  test.afterAll(() => github.close());
+  test.afterAll(() => github.close(gita.id));
 
   const throughGitHub = (page: Page) => page.getByRole("link", { name: "Sign in with GitHub" });
 
@@ -88,6 +88,10 @@ test.describe("a provider that refuses the person", () => {
     await expect(page.getByRole("button")).toHaveText(["Continue", "Sign in with a passkey"]);
     await expect(throughGitHub(page).locator("svg")).toHaveAttribute("data-icon", "github");
     await expectSound(page, "sign-in offering a passkey and a provider");
+    await page.getByLabel("Email").fill(gita.email);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByLabel("Password")).toBeVisible();
+    await expectSound(page, "sign-in asking for the password");
 
     await throughGitHub(page).click();
     const refusal = page.getByRole("alert");
@@ -114,13 +118,15 @@ test.describe("a provider that refuses the person", () => {
     await answerAsOverANetwork(page);
     for (const address of [
       "/sign-in",
-      `/sign-in?error=email_not_allowed&provider=${github.slug}&email=${encodeURIComponent(personal.email)}`,
+      `/sign-in?error=email_not_allowed&email=${encodeURIComponent(personal.email)}`,
       `/sign-in?error=group_not_allowed&provider=${github.slug}`,
     ]) {
       await page.goto("/invitations/not-a-secret");
       await expect(
         page.getByRole("heading", { name: "This invitation no longer works" }),
       ).toBeVisible();
+      // The page left behind may still be settling, which is not the sign-in page's move.
+      await page.waitForLoadState("networkidle");
       const found = await unsteadiness(
         page,
         () => follow(page, address),
