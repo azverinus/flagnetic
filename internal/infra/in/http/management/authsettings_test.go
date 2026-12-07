@@ -70,7 +70,10 @@ func TestReadingAndUpdatingEveryAuthSetting(t *testing.T) {
 	want := management.AuthSettings{
 		SessionIdleTimeoutSeconds: 7200, SessionAbsoluteTimeoutSeconds: 172800, TokenMaxLifetimeSeconds: 604800,
 		TokenExpiryRequired: true, PasswordMinLength: 16, SelfServicePasswordReset: false,
-		LocalLoginEnabled: true, PasskeySignInEnabled: new(false), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
+		LocalLoginEnabled: true, PasskeySignInEnabled: new(false),
+		// Requiring a passkey takes a base URL and a caller who holds one,
+		// which this instance lacks.
+		PasskeyRequired: new(management.PasskeyRequirementOff), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
 	}
 	if got := putSettings(t, admin, want); !reflect.DeepEqual(got, want) {
 		t.Errorf("PUT answered %+v, want %+v", got, want)
