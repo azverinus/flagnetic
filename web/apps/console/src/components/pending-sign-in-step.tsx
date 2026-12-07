@@ -85,6 +85,14 @@ export function PendingSignInStep({
     },
   });
 
+  // The button is what the step is about. It is disabled while the browser's
+  // window is open, which takes the focus from it, so it is given back.
+  const button = useRef<HTMLButtonElement>(null);
+  const { isPending } = finish;
+  useEffect(() => {
+    if (!isPending) button.current?.focus();
+  }, [isPending]);
+
   const { error } = finish;
   let refusal: string | undefined;
   if (error instanceof PasskeyPromptError) {
@@ -101,22 +109,24 @@ export function PendingSignInStep({
       >
         <UserRoundKeyIcon className="size-6" />
       </div>
-      <PageTitle>
-        {enrolling ? (
-          <Trans>Add a passkey to continue</Trans>
-        ) : (
-          <Trans>Confirm with your passkey</Trans>
-        )}
-      </PageTitle>
-      <p id={leadId} className="text-sm text-muted-foreground">
-        {enrolling ? enrolmentLeads[source] : confirmationLeads[source]}
-      </p>
+      <div className="mb-2 flex flex-col gap-2">
+        <PageTitle>
+          {enrolling ? (
+            <Trans>Add a passkey to continue</Trans>
+          ) : (
+            <Trans>Confirm with your passkey</Trans>
+          )}
+        </PageTitle>
+        <p id={leadId} className="text-sm text-muted-foreground">
+          {enrolling ? enrolmentLeads[source] : confirmationLeads[source]}
+        </p>
+      </div>
       {enrolling ? <PasskeyFacts /> : null}
       {refusal ? <SignedOutNotice tone="error">{refusal}</SignedOutNotice> : null}
       <Button
-        autoFocus
+        ref={button}
         aria-describedby={leadId}
-        disabled={finish.isPending}
+        disabled={isPending}
         onClick={() => finish.mutate()}
       >
         {refusal ? (
@@ -130,13 +140,13 @@ export function PendingSignInStep({
       <Button
         variant="link"
         size="sm"
-        className="h-auto self-center p-0"
+        className="h-auto self-center p-0 font-normal"
         onClick={() => void onStartOver()}
       >
         <Trans>Use another way to sign in</Trans>
       </Button>
       {enrolling ? null : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-center text-xs text-muted-foreground">
           <Trans>
             Lost your passkey? Ask an instance admin to remove it. You then sign in with your
             password.

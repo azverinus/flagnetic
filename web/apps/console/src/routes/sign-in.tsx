@@ -44,8 +44,10 @@ function SignInPage() {
     void router.navigate({ href: safeReturnTo(returnTo), replace: true });
   };
   if (owed) {
+    // Keyed as a screen of its own: it takes the form's place whole, instead
+    // of the form's frame changing size around it.
     return (
-      <SignedOutLayout>
+      <SignedOutLayout key="owed">
         <PendingSignInStep
           owed={owed}
           source="sign_in"

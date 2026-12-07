@@ -72,6 +72,7 @@ describe("confirming a password with a passkey", () => {
     await press("Confirm with your passkey");
     expect(await screen.findByRole("alert")).toHaveTextContent("The passkey was not confirmed.");
     expect(onStartOver).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 
     await press("Try again");
     await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
