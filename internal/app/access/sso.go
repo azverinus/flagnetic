@@ -313,10 +313,11 @@ func (s *SSO) record(ctx context.Context, now time.Time, req governance.Request,
 
 // HoldAuthSettings holds the auth settings against a change until the unit
 // of work ends, as OpenSession does: a sign-in takes it before locking
-// anything else, the order a change of the settings or of a provider takes.
-func (s *SSO) HoldAuthSettings(ctx context.Context) error {
-	_, err := s.store.ShareAuthSettings(ctx)
-	return err
+// anything else, the order a change of the settings or of a provider takes. It
+// returns the experimental features that are on, as stored.
+func (s *SSO) HoldAuthSettings(ctx context.Context) (access.FeaturesOn, error) {
+	settings, err := s.store.ShareAuthSettings(ctx)
+	return settings.Features, err
 }
 
 // sessionRecord is the audit record of action, a sign-out, of m and the

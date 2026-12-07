@@ -17,6 +17,7 @@ import (
 	"time"
 
 	appidentity "github.com/azverinus/flagnetic/internal/app/identity"
+	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/domain/identity"
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
@@ -44,7 +45,20 @@ type accessSettings struct{ store *pgaccess.Store }
 
 func (a accessSettings) LockProviderSettings(ctx context.Context, slug string) (appidentity.SettingsOfProvider, error) {
 	s, err := a.store.LockAuthSettings(ctx)
-	return appidentity.SettingsOfProvider{LocalLoginEnabled: s.LocalLoginEnabled, EnforcedDomains: s.EnforcedDomainsOf(slug)}, err
+	return appidentity.SettingsOfProvider{LocalLoginEnabled: s.LocalLoginEnabled, EnforcedDomains: s.EnforcedDomainsOf(slug), Features: featuresOf(s)}, err
+}
+
+func (a accessSettings) FeaturesOn(ctx context.Context) (identity.FeaturesOn, error) {
+	s, err := a.store.AuthSettings(ctx)
+	return featuresOf(s), err
+}
+
+func featuresOf(s access.AuthSettings) identity.FeaturesOn {
+	on := make(identity.FeaturesOn, len(s.Features))
+	for i, f := range s.Features {
+		on[i] = identity.Feature(f)
+	}
+	return on
 }
 
 func (a accessSettings) RevokeProviderSessions(ctx context.Context, slug string, at time.Time) (int, error) {

@@ -35,19 +35,22 @@ func (h *StartSignIn) startReauthentication(ctx context.Context, cmd StartComman
 	return started, inIntent(identity.IntentReauthenticate, err)
 }
 
-// holdProvider holds, until the unit of work ends, the provider a link or a
-// re-authentication completes through, and returns it as it is then, so one
-// that waited for an edit is held to it; an error when it was disabled
-// meanwhile. It takes the order a sign-in takes: the settings, then the
-// provider. The member comes after it and before the identity; a sign-in takes
-// those two the other way round, but holds the provider meanwhile.
+// holdProvider holds, until the unit of work ends, the provider a sign-in, a
+// link or a re-authentication completes through, and returns it as it is then,
+// so one that waited for an edit is held to it; an error when it was disabled
+// or its experimental feature switched off meanwhile: either ends the sessions
+// opened through it, and none may open after. The settings are held first, the
+// provider next. A link and a re-authentication then take the member before
+// the identity; a sign-in takes those two the other way round, but holds the
+// provider meanwhile.
 func (h *CompleteSignIn) holdProvider(ctx context.Context, slug string) (identity.Provider, error) {
-	if err := h.d.Members.HoldAuthSettings(ctx); err != nil {
+	on, err := h.d.Members.HoldAuthSettings(ctx)
+	if err != nil {
 		return identity.Provider{}, err
 	}
 	held, err := lockProvider(ctx, h.d.Providers, slug)
-	if err == nil && !held.Enabled {
-		err = errors.New("the provider was disabled meanwhile")
+	if err == nil && !held.Works(on) {
+		err = errors.New("the provider was disabled, or its experimental feature switched off, meanwhile")
 	}
 	return held, err
 }

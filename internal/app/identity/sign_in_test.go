@@ -11,6 +11,7 @@ import (
 	appidentity "github.com/azverinus/flagnetic/internal/app/identity"
 	"github.com/azverinus/flagnetic/internal/domain/identity"
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	pgidentity "github.com/azverinus/flagnetic/internal/infra/out/postgres/identity"
 	"github.com/azverinus/flagnetic/internal/shared/clock"
 	"github.com/azverinus/flagnetic/internal/shared/id"
@@ -56,7 +57,8 @@ func newSignIn(t *testing.T, base *url.URL) signInSetup {
 	outside := &outsideProvider{claims: identity.VerifiedClaims{Subject: "s", Email: "ada@example.com", EmailVerified: true}}
 	return signInSetup{
 		deps: appidentity.SignInDeps{
-			Tx: postgres.NewTransactor(pool), Providers: store, Attempts: store, Identities: store, OIDC: outside,
+			Features: accessSettings{store: pgaccess.NewStore(pool)},
+			Tx:       postgres.NewTransactor(pool), Providers: store, Attempts: store, Identities: store, OIDC: outside,
 			Opener: secret.NewKeyring(secret.New(testkit.SecretKey)), Audit: testkit.Record(pool), Clock: c,
 			IDs: id.NewSource(c), Random: rand.Reader, BaseURL: base,
 		},

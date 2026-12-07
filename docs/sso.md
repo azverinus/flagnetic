@@ -7,6 +7,23 @@ description: "OIDC, OAuth2 and SAML auth providers and setting them up with Keyc
 
 Members sign in through an identity provider the instance admin has added as an [auth provider](access.md#auth-providers). This guide covers OpenID Connect, OAuth 2.0 and SAML: how to set a provider up, what a sign-in does, how a person is matched to a member, and what each error on the sign-in page means.
 
+## Providers that are experimental
+
+OIDC providers without a preset and SAML providers work as soon as they are enabled. The others each belong to an [experimental feature](operations.md#experimental-features), which is off until an instance admin switches it on:
+
+| Provider | Feature |
+|---|---|
+| [GitHub](#example-github), the preset `github` | `github` |
+| [Google](#example-google), the preset `google` | `google` |
+| [Yandex ID](#example-yandex-id), the preset `yandex` | `yandex` |
+| [OAuth2](#setting-up-an-oauth2-provider), the kind `oauth2` without a preset | `oauth2` |
+
+Switch one on with `PUT /instance/experimental-features/{feature}` and `{"enabled": true}`, signed in as an instance admin. A provider names its feature in `experimental_feature`, `null` for one that belongs to none.
+
+While its feature is off, a provider is treated as a disabled one wherever this guide speaks of those, whatever its own `enabled` says: it signs nobody in, is not offered on the sign-in page or an invitation, neither links nor re-authenticates, is no usable way in, and its [SCIM tokens](scim.md) are refused. It can be read, disabled and deleted, and its group mappings replaced. Creating, editing, enabling and testing one are refused `403 experimental_feature_disabled`, with the feature in `feature`.
+
+Switching a feature off is refused where disabling its providers would be (`409 provider_in_use`), and ends the sessions they opened. It keeps the providers, their `enabled` and their members' identities, so once it is on again people sign in as before.
+
 ## Setting up an OIDC provider
 
 1. Set `FLAGNETIC_BASE_URL` to the address members reach the console at, such as `https://flags.example.com`. Without it a provider cannot be created, edited or enabled, and the redirect URI below cannot be built.
@@ -92,6 +109,8 @@ For group mappings, add a *Group Membership* mapper to the client's dedicated sc
 
 ### Example: Google
 
+> **Experimental.** Providers of the preset `google` are off until an instance admin switches the feature `google` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+
 The preset `google` knows Google's issuer, scopes and claims, so a provider made from it needs only the OAuth client and your domains. It links and provisions by email the accounts of your Google Workspace, not personal Google accounts.
 
 1. In the Google Cloud console, configure the OAuth consent screen (for a Google Workspace organization, choose *Internal*, so only its accounts can sign in) and create an *OAuth client ID* of type *Web application* with the authorized redirect URI `https://flags.example.com/sso/google/callback`, where `google` is the slug you give the provider.
@@ -116,9 +135,11 @@ The preset `google` knows Google's issuer, scopes and claims, so a provider made
 
 **What the rule leaves alone.** An identity already linked signs in whatever its `hd` says, and a member signed in may [link](#linking-and-unlinking-identities) a personal Google account to themselves. An **invited** address in the domains [accepts its invitation](#accepting-an-invitation-through-a-provider) with a personal account too, since somebody who may invite chose it; that account then signs in until it is unlinked or the member is deactivated.
 
-**A Google provider configured by hand**, of kind `oidc` with the issuer `https://accounts.google.com` and no preset, does not check `hd`. A preset is chosen when a provider is created, so to have the rule, add a provider from the preset.
+**A Google provider configured by hand**, of kind `oidc` with the issuer `https://accounts.google.com` and no preset, does not check `hd`. It is an OIDC provider like any other, not an experimental one. A preset is chosen when a provider is created, so to have the rule, add a provider from the preset.
 
 ## Setting up an OAuth2 provider
+
+> **Experimental.** Providers of the kind `oauth2` without a preset are off until an instance admin switches the feature `oauth2` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
 
 Use the kind `oauth2` for an identity provider that offers OAuth 2.0 and no OpenID Connect: it has no discovery document and issues no ID token, so the instance is told its three addresses and asks one of them who signed in. Where the identity provider offers OpenID Connect, prefer that: an ID token is signed, and says whom it was issued for and when.
 
@@ -156,6 +177,8 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 
 ### Example: GitHub
 
+> **Experimental.** Providers of the preset `github` are off until an instance admin switches the feature `github` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+
 1. On GitHub, register an *OAuth app* (not a GitHub App) under *Settings → Developer settings*, of your organization or of an account you keep, with the authorization callback URL `https://flags.example.com/sso/github/callback`, where `github` is the slug you give the provider. Generate a client secret.
 2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
 
@@ -181,6 +204,8 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 **Require your organization.** A GitHub account belongs to the person, not to their employer: a work address they verified once stays verified there after they leave. `required_groups` with your organization refuses them as soon as they are removed from it. If the organization is ever renamed, change the name here at once: GitHub lets somebody else take the old one.
 
 ### Example: Yandex ID
+
+> **Experimental.** Providers of the preset `yandex` are off until an instance admin switches the feature `yandex` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
 
 1. At [oauth.yandex.ru](https://oauth.yandex.ru/), create an app for signing people in (*Для авторизации пользователей*) on the web platform, with the redirect URI `https://flags.example.com/sso/yandex/callback`, where `yandex` is the slug you give the provider. Give it access to the email address (`login:email`) and to the login and name (`login:info`): the instance asks for both, and Yandex ID grants only what the app was registered with.
 2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
@@ -423,7 +448,7 @@ Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link]
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `sso_failed` | The sign-in could not be verified: the state was unknown, used or expired, the token's signature, issuer, audience, expiry or nonce was wrong, the code exchange was refused (check the client secret), an OAuth2 provider's user info could not be read or held no subject, a SAML response failed one of the [checks above](#what-the-instance-checks-of-a-response) (not signed by the provider's certificate, another audience or destination, not an answer to the request, expired, replayed, wrapped), the provider could not be reached, or the attempt was gone when it was completed. | Try again. If it repeats, `POST …/test` the provider and read the server's log: a record `single sign-on failed` carries the cause. |
+| `sso_failed` | The sign-in could not be verified: the state was unknown, used or expired, the token's signature, issuer, audience, expiry or nonce was wrong, the code exchange was refused (check the client secret), an OAuth2 provider's user info could not be read or held no subject, a SAML response failed one of the [checks above](#what-the-instance-checks-of-a-response) (not signed by the provider's certificate, another audience or destination, not an answer to the request, expired, replayed, wrapped), the provider could not be reached, it was disabled or its [experimental feature](#providers-that-are-experimental) switched off before the sign-in completed, or the attempt was gone when it was completed. | Try again. If it repeats, `POST …/test` the provider and read the server's log: a record `single sign-on failed` carries the cause. |
 | `idp_error` | The identity provider refused the sign-in itself, for example the person denied access. At a provider of the [GitHub preset](#example-github), also: GitHub did not answer the person's addresses, organizations or teams. | Ask the identity provider's administrator. For GitHub, try again; if it repeats, read the server's log: a record `single sign-on failed` says which list failed and how. |
 | `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. At a provider of the [Google preset](#example-google), also an address inside them whose Google account is personal or of another organization. The domains are not named, since anyone can open the page. | Sign in with a work account, or ask an instance admin, who may add the domain or let the person in another way. |
 | `group_not_allowed` | The provider, whose slug is in `provider`, [requires a group](#required-groups), and the person's groups claim names none of them, is missing or is not a list of strings. For a known member the failed sign-in is audited as `auth.sign_in_failed`. | Join one of the groups at the identity provider. If everybody is refused, check that it sends the groups claim. |

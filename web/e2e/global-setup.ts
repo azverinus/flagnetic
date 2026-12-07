@@ -55,13 +55,15 @@ export default async function globalSetup(): Promise<void> {
 
     // The specs share the instance, so the experimental features they use
     // are on from the start.
-    const switched = await switchExperimentalFeature({
-      client,
-      path: { feature: "passkeys" },
-      body: { enabled: true },
-    });
-    if (switched.error) {
-      throw new Error(`switching passkeys on failed: ${JSON.stringify(switched.error)}`);
+    for (const feature of ["passkeys", "oauth2"] as const) {
+      const switched = await switchExperimentalFeature({
+        client,
+        path: { feature },
+        body: { enabled: true },
+      });
+      if (switched.error) {
+        throw new Error(`switching ${feature} on failed: ${JSON.stringify(switched.error)}`);
+      }
     }
 
     for (const project of [seededProject, secondProject]) {

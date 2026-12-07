@@ -145,7 +145,8 @@ func NewListMemberAuthMethods(d SignInDeps) *ListMemberAuthMethods {
 }
 
 // Handle returns the ways member holds to sign in, the identities oldest
-// first; not found when no member has the identifier.
+// first, with ProviderEnabled false also where the provider's experimental
+// feature is off; not found when no member has the identifier.
 func (h *ListMemberAuthMethods) Handle(ctx context.Context, member identity.MemberID) (MemberAuthMethods, error) {
 	if _, ok, err := h.d.Members.MemberByID(ctx, member); err != nil {
 		return MemberAuthMethods{}, err
@@ -159,6 +160,13 @@ func (h *ListMemberAuthMethods) Handle(ctx context.Context, member identity.Memb
 	identities, err := h.d.Identities.MemberIdentities(ctx, member)
 	if err != nil {
 		return MemberAuthMethods{}, err
+	}
+	on, err := h.d.Features.FeaturesOn(ctx)
+	if err != nil {
+		return MemberAuthMethods{}, err
+	}
+	for i := range identities {
+		identities[i].ProviderEnabled = identities[i].Works(on)
 	}
 	if identities == nil {
 		identities = []LinkedIdentity{}
@@ -191,8 +199,8 @@ type UnlinkCommand struct {
 // the conflict member_provisioned; the identity at the provider the member's
 // email domain is enforced to is the only way in enforcement leaves them, and
 // is refused with the conflict provider_enforced. Unlinking what is no
-// usable way in, such as an identity at a disabled provider, never leaves a
-// member without one. When no identity of the member remains at the provider,
+// usable way in, such as an identity at a disabled provider or at one whose
+// experimental feature is off, never leaves a member without one. When no identity of the member remains at the provider,
 // what it brought them is taken back in the same unit of work, and
 // identity.unlinked records it: see takeBack.
 func (h *UnlinkIdentity) Handle(ctx context.Context, cmd UnlinkCommand) error {
@@ -241,7 +249,11 @@ func (h *UnlinkIdentity) Handle(ctx context.Context, cmd UnlinkCommand) error {
 		if enforced == unlinking.ProviderSlug {
 			return errProviderEnforced
 		}
-		if unlinking.ProviderEnabled {
+		on, err := h.d.Features.FeaturesOn(ctx)
+		if err != nil {
+			return err
+		}
+		if unlinking.Works(on) {
 			if err = h.d.Members.EnsureWayIn(ctx, m, identityID); err != nil {
 				return err
 			}

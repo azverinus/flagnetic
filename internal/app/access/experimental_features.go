@@ -14,29 +14,47 @@ import (
 // ErrExperimentalFeatureNotFound answers a name no experimental feature has.
 var ErrExperimentalFeatureNotFound = apperrors.NotFound("not_found", "no experimental feature has this name")
 
-// PasskeyHolder is a member who holds passkeys, and what else of theirs the
-// access context keeps that could sign them in.
-type PasskeyHolder struct {
+// FeatureUser is a member who uses an experimental feature, and what of theirs
+// the access context keeps that could sign them in.
+type FeatureUser struct {
 	Member access.Member
 	// PasswordSetAt is when they set the password they hold, nil for none.
 	PasswordSetAt *time.Time
-	// Passkeys is how many passkeys they hold, at least one.
+	// Passkeys is how many passkeys they hold.
 	Passkeys int
 }
 
-// FeatureUsers tells who uses the experimental features.
+// FeatureUsers reads the members who use the experimental features.
 type FeatureUsers interface {
 	// PasskeyHolders returns every member who holds a passkey, whatever their
 	// status.
-	PasskeyHolders(ctx context.Context) ([]PasskeyHolder, error)
+	PasskeyHolders(ctx context.Context) ([]FeatureUser, error)
+	// FeatureUsers returns the members named, whatever their status.
+	FeatureUsers(ctx context.Context, members []access.MemberID) ([]FeatureUser, error)
+}
+
+// FeatureProviders is what the access context asks of the identity context
+// about the auth providers that belong to an experimental feature; passkeys
+// have none. It reads in the unit of work ctx carries.
+type FeatureProviders interface {
+	// ProvidersOf returns the slugs of f's providers, enabled or not.
+	ProvidersOf(ctx context.Context, f access.ExperimentalFeature) ([]string, error)
+	// MembersAt returns the members who hold an identity at one of f's
+	// providers, enabled or not, each once.
+	MembersAt(ctx context.Context, f access.ExperimentalFeature) ([]access.MemberID, error)
+	// CheckSwitchOff refuses provider_in_use, naming what in used_by, switching
+	// f off where the settings s, locked and with f still on, would not let its
+	// providers be disabled.
+	CheckSwitchOff(ctx context.Context, f access.ExperimentalFeature, s access.AuthSettings) error
 }
 
 // IdentitiesOfMembers is what the access context asks of the identity context
 // about many members at once.
 type IdentitiesOfMembers interface {
 	// IdentitiesOf returns the identities each of members holds, whether or
-	// not their auth provider is enabled; a member who holds none is left out.
-	IdentitiesOf(ctx context.Context, members []access.MemberID) (map[access.MemberID][]access.IdentityMethod, error)
+	// not their auth provider is enabled, each judged with the experimental
+	// features on on; a member who holds none is left out.
+	IdentitiesOf(ctx context.Context, members []access.MemberID, on access.FeaturesOn) (map[access.MemberID][]access.IdentityMethod, error)
 }
 
 // FeatureStatus is an experimental feature as an instance admin sees it.
@@ -55,21 +73,32 @@ type FeatureStatus struct {
 type FeatureUse struct {
 	users      FeatureUsers
 	identities IdentitiesOfMembers
+	providers  FeatureProviders
 	ways       *WaysIn
 }
 
 // NewFeatureUse returns the service.
-func NewFeatureUse(users FeatureUsers, identities IdentitiesOfMembers, ways *WaysIn) *FeatureUse {
-	return &FeatureUse{users: users, identities: identities, ways: ways}
+func NewFeatureUse(users FeatureUsers, identities IdentitiesOfMembers, providers FeatureProviders, ways *WaysIn) *FeatureUse {
+	return &FeatureUse{users: users, identities: identities, providers: providers, ways: ways}
+}
+
+// holders returns the members who hold a way in that belongs to f, whatever
+// their status: a passkey, or an identity at one of its auth providers.
+func (u *FeatureUse) holders(ctx context.Context, f access.ExperimentalFeature) ([]FeatureUser, error) {
+	if f == access.FeaturePasskeys {
+		return u.users.PasskeyHolders(ctx)
+	}
+	members, err := u.providers.MembersAt(ctx, f)
+	if err != nil || len(members) == 0 {
+		return nil, err
+	}
+	return u.users.FeatureUsers(ctx, members)
 }
 
 // status returns f as settings have it, with the members who use it.
 func (u *FeatureUse) status(ctx context.Context, settings access.AuthSettings, f access.ExperimentalFeature) (FeatureStatus, error) {
 	out := FeatureStatus{Feature: f, Enabled: settings.Features.Has(f)}
-	if f != access.FeaturePasskeys {
-		return out, nil
-	}
-	holders, err := u.users.PasskeyHolders(ctx)
+	holders, err := u.holders(ctx, f)
 	if err != nil || len(holders) == 0 {
 		return out, err
 	}
@@ -77,12 +106,12 @@ func (u *FeatureUse) status(ctx context.Context, settings access.AuthSettings, f
 	for i, h := range holders {
 		members[i] = h.Member.ID
 	}
-	identities, err := u.identities.IdentitiesOf(ctx, members)
+	settings.Features = settings.Features.With(f, false)
+	identities, err := u.identities.IdentitiesOf(ctx, members, settings.Features)
 	if err != nil {
 		return out, err
 	}
 	out.Members = len(holders)
-	settings.Features = settings.Features.With(f, false)
 	for _, h := range holders {
 		// Neither a deactivated member nor an invited one signs in with what
 		// they hold, so the feature takes nothing from them.
@@ -135,6 +164,10 @@ type ExperimentalFeatureStore interface {
 	// settings s no longer let sign its member in, and returns how many it
 	// ended.
 	RevokeRefusedSessions(ctx context.Context, s access.AuthSettings, at time.Time) (int, error)
+	// RevokeSessionsThrough ends, at at, every session opened through one of
+	// the auth providers with the slugs providers that neither ended yet nor
+	// timed out under s, and returns how many it ended.
+	RevokeSessionsThrough(ctx context.Context, providers []string, s access.AuthSettings, at time.Time) (int, error)
 	// ForgetProofsOfPasskeyHolders makes every session of a member who holds
 	// a passkey one whose member last proved who they are before before, and
 	// leaves it open.
@@ -153,10 +186,12 @@ type SwitchExperimentalFeatureDeps struct {
 	Ways *WaysIn
 	// Passkeys tell whether the instance can have passkeys.
 	Passkeys PasskeyAvailability
-	Use      *FeatureUse
-	Audit    AuditLog
-	Clock    clock.Clock
-	IDs      *id.Source
+	// Providers are those that belong to a feature.
+	Providers FeatureProviders
+	Use       *FeatureUse
+	Audit     AuditLog
+	Clock     clock.Clock
+	IDs       *id.Source
 }
 
 // NewSwitchExperimentalFeature returns the handler.
@@ -179,11 +214,12 @@ type SwitchExperimentalFeatureCommand struct {
 //
 // Switching off works at once and deletes nothing: it ends the sessions the
 // feature opened, the caller's own included, and records how many in
-// sessions_revoked, while passkeys wait to be switched on again. It is refused
-// access.ErrNoWayInWithoutFeature to a caller it would leave without a usable
-// way in. Switching passkeys off lets a password sign in alone, so it takes a
-// session that proved recently who its member is:
-// access.ErrReauthenticationRequired otherwise.
+// sessions_revoked, while passkeys, and auth providers with their identities,
+// wait to be switched on again. It is refused provider_in_use where disabling
+// the feature's auth providers would be, and access.ErrNoWayInWithoutFeature to
+// a caller it would leave without a usable way in. Switching passkeys off lets
+// a password sign in alone, so it takes a session that proved recently who its
+// member is: access.ErrReauthenticationRequired otherwise.
 //
 // Switching on brings back what was kept. Passkeys held or required from
 // before are asked for again, so switching them on is refused
@@ -248,7 +284,7 @@ func (h *SwitchExperimentalFeature) change(ctx context.Context, cmd SwitchExperi
 	action, recorded := "experimental_feature.enabled", map[string]any{"enabled": cmd.Enabled}
 	if !cmd.Enabled {
 		action = "experimental_feature.disabled"
-		revoked, err := h.d.Store.RevokeRefusedSessions(ctx, after, now)
+		revoked, err := h.revoke(ctx, feature, after, now)
 		if err != nil {
 			return err
 		}
@@ -264,6 +300,19 @@ func (h *SwitchExperimentalFeature) change(ctx context.Context, cmd SwitchExperi
 	})
 }
 
+// revoke ends the sessions feature opened, which is off under after, and
+// returns how many it ended.
+func (h *SwitchExperimentalFeature) revoke(ctx context.Context, feature access.ExperimentalFeature, after access.AuthSettings, now time.Time) (int, error) {
+	if feature == access.FeaturePasskeys {
+		return h.d.Store.RevokeRefusedSessions(ctx, after, now)
+	}
+	providers, err := h.d.Providers.ProvidersOf(ctx, feature)
+	if err != nil || len(providers) == 0 {
+		return 0, err
+	}
+	return h.d.Store.RevokeSessionsThrough(ctx, providers, after, now)
+}
+
 // check refuses a switch that would lock somebody out, or that the caller must
 // prove first who they are for.
 func (h *SwitchExperimentalFeature) check(ctx context.Context, cmd SwitchExperimentalFeatureCommand, feature access.ExperimentalFeature,
@@ -275,8 +324,17 @@ func (h *SwitchExperimentalFeature) check(ctx context.Context, cmd SwitchExperim
 		}
 		return h.checkAddress(ctx, after)
 	}
-	if feature == access.FeaturePasskeys && !cmd.Caller.Session.RecentlyAuthenticated(now) {
-		return access.ErrReauthenticationRequired
+	if feature == access.FeaturePasskeys {
+		if !cmd.Caller.Session.RecentlyAuthenticated(now) {
+			return access.ErrReauthenticationRequired
+		}
+	} else {
+		// Before the caller's own ways in: this one would lock out others too.
+		before := after
+		before.Features = after.Features.With(feature, true)
+		if err := h.d.Providers.CheckSwitchOff(ctx, feature, before); err != nil {
+			return err
+		}
 	}
 	kept, err := h.d.Ways.keptUnder(ctx, cmd.Caller, after)
 	if err == nil && !kept {

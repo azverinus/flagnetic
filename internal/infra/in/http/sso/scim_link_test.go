@@ -16,7 +16,7 @@ import (
 // provider, created in an instance admin's session.
 func (e env) scimClient(t *testing.T, provider string) *scim.ClientWithResponses {
 	t.Helper()
-	admin := testkit.NewMember(t, testkit.Pool(t), testkit.AsInstanceAdmin())
+	admin := testkit.NewMember(t, e.pool, testkit.AsInstanceAdmin())
 	b := testkit.NewBrowser(t, e.srv.URL)
 	b.SignIn(t, admin.Email, admin.Password)
 	res, err := b.CreateScimTokenWithResponse(t.Context(), management.ScimTokenCreate{Provider: provider})

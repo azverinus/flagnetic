@@ -21,7 +21,7 @@ type memberAt struct {
 
 func (e env) passwordMember(t *testing.T) memberAt {
 	t.Helper()
-	m := testkit.NewMember(t, testkit.Pool(t))
+	m := testkit.NewMember(t, e.pool)
 	b := testkit.NewBrowser(t, e.srv.URL)
 	b.SignIn(t, m.Email, m.Password)
 	return memberAt{Member: m, b: b}

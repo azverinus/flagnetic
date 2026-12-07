@@ -25,7 +25,7 @@ func (e env) createGoogle(t *testing.T, idp *testkit.ForgingIDP, domains ...stri
 
 func TestGoogleAdmitsByEmailOnlyWorkspaceAccountsOfTheProvidersDomains(t *testing.T) {
 	idp := testkit.StartForgingGoogle(t)
-	e := start(t, testkit.WithForgedGoogle(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithForgedGoogle(idp))
 	exact, mask := e.createGoogle(t, idp, "example.com"), e.createGoogle(t, idp, "*.example.com")
 	for _, tc := range []struct {
 		name, slug string
@@ -77,7 +77,7 @@ func TestGoogleAdmitsByEmailOnlyWorkspaceAccountsOfTheProvidersDomains(t *testin
 
 func TestAGoogleAccountLinkedAlreadySignsInWhateverItsWorkspace(t *testing.T) {
 	idp := testkit.StartForgingGoogle(t)
-	e := start(t, testkit.WithForgedGoogle(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithForgedGoogle(idp))
 	slug := e.createGoogle(t, idp, "example.com")
 	signIn := func(claims map[string]any) (testkit.Visit, *testkit.Browser) {
 		t.Helper()
@@ -110,7 +110,7 @@ func TestAGoogleAccountLinkedAlreadySignsInWhateverItsWorkspace(t *testing.T) {
 
 func TestTheHostedDomainIsReadFromTheIDTokenAlone(t *testing.T) {
 	idp := testkit.StartForgingGoogle(t)
-	e := start(t, testkit.WithForgedGoogle(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithForgedGoogle(idp))
 	slug := e.createGoogle(t, idp, "example.com")
 	email := uniqueEmail()
 	idp.NextClaims(map[string]any{"sub": "sub-" + email, "email": nil})
@@ -122,7 +122,7 @@ func TestTheHostedDomainIsReadFromTheIDTokenAlone(t *testing.T) {
 
 func TestAPersonalGoogleAccountAcceptsTheInvitationOfItsAddress(t *testing.T) {
 	idp := testkit.StartForgingGoogle(t)
-	e := start(t, testkit.WithForgedGoogle(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithForgedGoogle(idp))
 	slug := e.createGoogle(t, idp, "example.com")
 	email := uniqueEmail()
 	_, invited := e.inviteTo(t, email, "", "")

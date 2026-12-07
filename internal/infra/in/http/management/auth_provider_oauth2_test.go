@@ -25,7 +25,7 @@ func codeForge(slug string) management.AuthProviderCreate {
 }
 
 func TestAnOAuth2ProviderIsCreatedWithTheNamesOfTheFieldsItReads(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	slug := providerSlug()
 	body := codeForge(slug)
@@ -61,7 +61,7 @@ func TestAnOAuth2ProviderIsCreatedWithTheNamesOfTheFieldsItReads(t *testing.T) {
 }
 
 func TestAnOAuth2ProviderStartsAsADraftAndIsEnabledOnceNothingIsMissing(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	slug := providerSlug()
 	p := createProvider(t, admin, management.AuthProviderCreate{Slug: slug, Kind: new(management.AuthProviderKindOauth2), DisplayName: "Code forge"})
@@ -90,7 +90,7 @@ func TestAnOAuth2ProviderStartsAsADraftAndIsEnabledOnceNothingIsMissing(t *testi
 }
 
 func TestAnOAuth2ClientSecretIsSealedForItsPurposeAndAskedForAgainWhereItWouldGoElsewhere(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	slug := providerSlug()
 	body := codeForge(slug)
@@ -149,7 +149,7 @@ func TestAnOAuth2ClientSecretIsSealedForItsPurposeAndAskedForAgainWhereItWouldGo
 }
 
 func TestAnOAuth2ProviderIsRefusedForEachRuleItBreaks(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	for name, tc := range map[string]struct {
 		change  func(*management.AuthProviderCreate)
@@ -188,7 +188,7 @@ func TestAnOAuth2ProviderIsRefusedForEachRuleItBreaks(t *testing.T) {
 // user-info address a request without a token.
 func TestTestingAnOAuth2ProviderReportsEachAddress(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	away := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("the test followed a redirect") }))
 	t.Cleanup(away.Close)
@@ -240,7 +240,7 @@ func TestTestingAProviderOfAnOAuth2PresetAsksThePresetsAddresses(t *testing.T) {
 		management.AuthProviderPresetGithub: testkit.StartFakeGitHub, management.AuthProviderPresetYandex: testkit.StartFakeYandex,
 	} {
 		t.Run(string(preset), func(t *testing.T) {
-			srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithFakeOAuth2(startIDP(t)))
+			srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(startIDP(t)))
 			admin := testkit.InstanceAdminSession(t, srv)
 			slug := providerSlug()
 			createProvider(t, admin, management.AuthProviderCreate{Slug: slug, Preset: &preset, DisplayName: "Corporate"})

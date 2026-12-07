@@ -43,11 +43,20 @@ func legacySCIMTokenBinding(t identity.SCIMTokenID) secret.Binding {
 }
 
 // SealedSCIMToken is a live SCIM token as authentication reads it: its hash
-// still sealed, and whether its provider is enabled.
+// still sealed, and what tells whether its provider works.
 type SealedSCIMToken struct {
 	SCIMTokenRecord
-	SealedHash      string
+	SealedHash string
+	// Kind, Preset and ProviderEnabled are the provider's.
+	Kind            identity.Kind
+	Preset          identity.Preset
 	ProviderEnabled bool
+}
+
+// providerWorks reports whether the token's provider works with the features
+// on on.
+func (t SealedSCIMToken) providerWorks(on identity.FeaturesOn) bool {
+	return identity.Provider{Kind: t.Kind, Preset: t.Preset, Enabled: t.ProviderEnabled}.Works(on)
 }
 
 // SCIMTokenStore keeps SCIM tokens.
@@ -74,6 +83,7 @@ type SCIMTokenStore interface {
 type SCIMTokenDeps struct {
 	Tx        Transactor
 	Providers ProviderStore
+	Features  Features
 	Store     SCIMTokenStore
 	Audit     AuditLog
 	Clock     clock.Clock
@@ -251,8 +261,8 @@ const presentableRevokedFor = 7 * 24 * time.Hour
 // with every token before anything is counted: one that matches a live
 // token is accepted whatever the source's failures, since it proves its
 // presenter knows it; one that matches a token that is revoked, expired or
-// of a disabled provider is refused ErrInvalidSCIMToken without counting,
-// since its presenter knew a token once. Every other value, unknown or
+// of a disabled provider, or of one whose experimental feature is off, is
+// refused ErrInvalidSCIMToken without counting, since its presenter knew a token once. Every other value, unknown or
 // malformed, counts as a failure of ip's source and is refused
 // ErrInvalidSCIMToken, or rate_limited once the source is throttled. A
 // token accepted has its use recorded, at most once a minute.
@@ -291,7 +301,11 @@ func (h *SCIMAuthenticator) Handle(ctx context.Context, value string, ip netip.A
 	if match == nil {
 		return SCIMCaller{}, h.fail(ctx, ip, now, identity.ErrInvalidSCIMToken)
 	}
-	if !match.Usable(now, match.ProviderEnabled) {
+	on, err := h.d.Features.FeaturesOn(ctx)
+	if err != nil {
+		return SCIMCaller{}, err
+	}
+	if !match.Usable(now, match.providerWorks(on)) {
 		return SCIMCaller{}, identity.ErrInvalidSCIMToken
 	}
 	if matchedLegacy {

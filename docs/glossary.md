@@ -82,7 +82,7 @@ The credential a member or a script presents to the management API as a bearer t
 _Avoid_: API key, access key, bearer token, SDK key (reserved for SDKs)
 
 **SCIM token**:
-The credential an identity provider presents to `/scim/v2` to provision and deprovision members. Each belongs, for life, to one auth provider, and reaches only that provider's provisioned members and SCIM groups; several may coexist for rotation. Its value is shown once and stored only as a hash. A disabled provider's SCIM tokens are refused.
+The credential an identity provider presents to `/scim/v2` to provision and deprovision members. Each belongs, for life, to one auth provider, and reaches only that provider's provisioned members and SCIM groups; several may coexist for rotation. Its value is shown once and stored only as a hash. The SCIM tokens of a disabled provider, or of one whose experimental feature is off, are refused.
 _Avoid_: SCIM secret, provisioning key
 
 **Session**:
@@ -150,7 +150,7 @@ One browser's trip through an auth provider, from the start of a sign-in to its 
 _Avoid_: SSO session, login flow, handshake
 
 **Auth method**:
-One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkeys and passkey sign-in are on and their email domain is not enforced, or the identity's auth provider is enabled; nothing removes a member's last usable one.
+One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkeys and passkey sign-in are on and their email domain is not enforced, or the identity's auth provider is enabled and its experimental feature, if it belongs to one, is on; nothing removes a member's last usable one.
 _Avoid_: login method, sign-in option, credential (the password alone)
 
 **Assertion**:

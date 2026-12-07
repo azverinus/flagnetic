@@ -926,6 +926,48 @@ func TestASignInCompletedWhileAProviderIsChangedWaitsForTheChange(t *testing.T) 
 	}
 }
 
+// A completion that read its provider enabled, then waited for the change that
+// disables it, opens no session: disabling ended those the provider had opened.
+func TestASignInCompletedWhileItsProviderIsDisabledOpensNoSession(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug := e.forged(t, idp, nil)
+	email, _ := e.provisionedMember(t, idp, slug, "sub-known")
+	idp.NextClaims(map[string]any{"email": email, "sub": "sub-known"})
+	b := testkit.NewBrowser(t, e.srv.URL)
+	o := e.opts()
+	o.Stop = func(u *url.URL) bool { return strings.HasPrefix(u.Path, "/sso/complete/") }
+	held := e.signIn(t, b, slug, "", o)
+	if !strings.HasPrefix(held.URL.Path, "/sso/complete/") {
+		t.Fatalf("the sign-in reached %s before completing", held.URL)
+	}
+
+	var (
+		wg   sync.WaitGroup
+		done testkit.Visit
+	)
+	store := pgidentity.NewStore(e.pool)
+	err := postgres.NewTransactor(e.pool).Within(t.Context(), func(ctx context.Context) error {
+		if _, err := pgaccess.NewStore(e.pool).LockAuthSettings(ctx); err != nil {
+			return err
+		}
+		wg.Go(func() { done = b.Visit(t, held.URL.String(), e.opts()) })
+		// The sign-in runs as far as the lock.
+		time.Sleep(300 * time.Millisecond)
+		p, err := store.LockProvider(ctx, slug)
+		if err != nil {
+			return err
+		}
+		p, _ = p.Disable(time.Now())
+		return store.SetProviderEnabled(ctx, p)
+	})
+	wg.Wait()
+	if err != nil {
+		t.Fatalf("disabling the provider: %v", err)
+	}
+	wantError(t, done, b, "sso_failed")
+}
+
 // An address that differs from a member's only by a letter Unicode folds into
 // an ASCII one (U+212A KELVIN SIGN is k) is another address: whoever claims it
 // is not the member, however the database's collation folds.

@@ -21,6 +21,7 @@ const provider: AuthProvider = {
   icon: "key",
   complete: true,
   missing: [],
+  experimental_feature: null,
   member_count: 0,
   display_name: "Acme",
   enabled: true,

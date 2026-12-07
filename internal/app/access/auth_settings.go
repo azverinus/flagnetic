@@ -66,6 +66,7 @@ func (h *GetAuthSettings) Handle(ctx context.Context) (access.AuthSettings, erro
 // EnforcementProvider is an auth provider as enforcing a domain to it asks:
 // whether it is enabled and vouches for the domain.
 type EnforcementProvider struct {
+	// Enabled is false also while the provider's experimental feature is off.
 	Enabled bool
 	// Vouches is whether the domain is one of the provider's, named by itself
 	// or covered by a mask.
@@ -76,8 +77,9 @@ type EnforcementProvider struct {
 // context about the auth providers enforced domains name.
 type EnforcementProviders interface {
 	// EnforcementProvider returns the provider with the slug as enforcing
-	// domain to it asks; false when none has the slug.
-	EnforcementProvider(ctx context.Context, slug, domain string) (EnforcementProvider, bool, error)
+	// domain to it asks, judged with the experimental features on on; false
+	// when none has the slug.
+	EnforcementProvider(ctx context.Context, slug, domain string, on access.FeaturesOn) (EnforcementProvider, bool, error)
 }
 
 // UpdateAuthSettings replaces the auth settings.
@@ -160,7 +162,7 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		if before.Equal(s) {
 			return nil
 		}
-		if err = h.checkProviders(ctx, s.SSOEnforcedDomains); err != nil {
+		if err = h.checkProviders(ctx, s); err != nil {
 			return err
 		}
 		// Whoever closes local login, or closes passkey sign-in or moves
@@ -218,12 +220,12 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 var authSettingsEntity = governance.Entity{Kind: "auth_settings", ID: "instance", Key: "instance"}
 
 // checkProviders refuses, invalid_auth_settings naming each, an enforced
-// domain whose provider is unknown or disabled, or does not vouch for it.
-func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []access.EnforcedDomain) error {
+// domain of s whose provider is unknown or disabled, or does not vouch for it.
+func (h *UpdateAuthSettings) checkProviders(ctx context.Context, s access.AuthSettings) error {
 	var vs []apperrors.Violation
-	for i, d := range domains {
+	for i, d := range s.SSOEnforcedDomains {
 		at := "/sso_enforced_domains/" + strconv.Itoa(i)
-		p, found, err := h.d.Providers.EnforcementProvider(ctx, d.Provider, d.Domain)
+		p, found, err := h.d.Providers.EnforcementProvider(ctx, d.Provider, d.Domain, s.Features)
 		switch {
 		case err != nil:
 			return err
@@ -231,7 +233,7 @@ func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []acces
 			vs = append(vs, apperrors.Violation{Pointer: at + "/provider", Code: "unknown_provider", Detail: "no auth provider has this slug"})
 		case !p.Enabled:
 			vs = append(vs, apperrors.Violation{Pointer: at + "/provider", Code: "provider_disabled",
-				Detail: "the auth provider is disabled; enable it first"})
+				Detail: "the auth provider is disabled, or its experimental feature is off; enable it first"})
 		case !p.Vouches:
 			vs = append(vs, apperrors.Violation{Pointer: at + "/domain", Code: "not_provider_domain",
 				Detail: "the auth provider does not vouch for this domain; add it to the provider's domains first"})

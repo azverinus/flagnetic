@@ -44,24 +44,33 @@ type ProviderTested struct {
 // TestProvider checks an auth provider can be reached.
 type TestProvider struct {
 	store      ProviderStore
+	features   Features
 	discoverer OIDCDiscoverer
 	saml       SAMLMetadataReader
 	oauth2     OAuth2Prober
 }
 
 // NewTestProvider returns the query.
-func NewTestProvider(store ProviderStore, discoverer OIDCDiscoverer, saml SAMLMetadataReader, oauth2 OAuth2Prober) *TestProvider {
-	return &TestProvider{store: store, discoverer: discoverer, saml: saml, oauth2: oauth2}
+func NewTestProvider(store ProviderStore, features Features, discoverer OIDCDiscoverer, saml SAMLMetadataReader, oauth2 OAuth2Prober) *TestProvider {
+	return &TestProvider{store: store, features: features, discoverer: discoverer, saml: saml, oauth2: oauth2}
 }
 
 // Handle fetches the discovery document of the OIDC provider with slug, or
 // fetches again the metadata of the SAML provider, or reads the metadata
 // pasted, or asks each address of the OAuth2 provider, enabled or not, and
 // answers what it found, or refuses provider_unreachable with why. A draft that names no identity provider yet
-// is refused provider_incomplete. Nothing is stored.
+// is refused provider_incomplete, and a provider whose experimental feature is
+// off experimental_feature_disabled. Nothing is stored.
 func (h *TestProvider) Handle(ctx context.Context, slug string) (ProviderTested, error) {
 	p, err := providerOf(ctx, h.store, slug)
 	if err != nil {
+		return ProviderTested{}, err
+	}
+	on, err := h.features.FeaturesOn(ctx)
+	if err != nil {
+		return ProviderTested{}, err
+	}
+	if err = p.FeatureRefusal(on); err != nil {
 		return ProviderTested{}, err
 	}
 	if err = p.CheckTestable(); err != nil {

@@ -126,7 +126,7 @@ func TestADraftSAMLProviderHasWhatIsRegisteredBeforeItsMetadata(t *testing.T) {
 }
 
 func TestAPresetFixesWhatItKnowsOfTheProvider(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	slug := providerSlug()
 	google := management.AuthProviderCreate{Slug: slug, Preset: new(management.AuthProviderPresetGoogle), DisplayName: "Google"}
@@ -167,7 +167,7 @@ func TestAPresetFixesWhatItKnowsOfTheProvider(t *testing.T) {
 }
 
 func TestAnOAuth2PresetAsksOnlyForTheClientAndWhoMaySignIn(t *testing.T) {
-	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithProviderFeatures())
 	admin := testkit.InstanceAdminSession(t, srv)
 	for preset, userInfo := range map[management.AuthProviderPreset]string{
 		management.AuthProviderPresetGithub: "https://api.github.com/user", management.AuthProviderPresetYandex: "https://login.yandex.ru/info",

@@ -18,7 +18,8 @@ type IdentityMethod struct {
 	// Provider is the slug of the auth provider the identity is at.
 	Provider string
 	// ProviderEnabled is whether the auth provider the identity is at is
-	// enabled: an identity at a disabled provider signs nobody in.
+	// enabled and its experimental feature, if it belongs to one, is on: an
+	// identity at a provider that is not signs nobody in.
 	ProviderEnabled bool
 }
 

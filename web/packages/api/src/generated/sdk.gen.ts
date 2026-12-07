@@ -1645,8 +1645,9 @@ export const renameMyPasskey = <ThrowOnError extends boolean = false>(
  * Whether the caller holds a password and when they set it, and the
  * identities they linked at auth providers, oldest first, with when
  * each last signed in. An identity at a disabled auth provider is
- * listed with `provider_enabled` false: it is no way in until the
- * provider is enabled again.
+ * listed with `provider_enabled` false, as is one at a provider whose
+ * experimental feature is off: it is no way in until the provider is
+ * enabled, or the feature switched on, again.
  *
  */
 export const listMyIdentities = <ThrowOnError extends boolean = false>(
@@ -6047,10 +6048,16 @@ export const listExperimentalFeatures = <ThrowOnError extends boolean = false>(
  * Every replica applies it within a second. The value it has already
  * changes and records nothing.
  *
- * Switching off deletes nothing: what members registered waits for the
- * feature to be switched on again. It ends the sessions the feature
+ * Switching off deletes nothing: what members registered, and the auth
+ * providers that belong to the feature with their identities, wait for
+ * it to be switched on again. It ends the sessions the feature
  * opened, at once, the caller's own included, and is refused 422
  * `identity_required` when the caller would have no usable way in left.
+ * Switching off the feature of auth providers is refused 409
+ * `provider_in_use` where disabling them would be: `used_by` names
+ * `enforced domains` while a domain is enforced to one of them, and
+ * `only way in` while no other provider is enabled and local login is
+ * disabled.
  * Switching `passkeys` off lets a password sign in alone, so it takes a
  * session whose member proved who they are in the last 10 minutes (403
  * `reauthentication_required`).
@@ -6152,7 +6159,9 @@ export const listAuthProviders = <ThrowOnError extends boolean = false>(
  * `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
  * `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
  * loopback address; private networks are allowed. A slug already in use is
- * 409 `already_exists`. Audited `auth_provider.created`.
+ * 409 `already_exists`. A provider whose experimental feature is off is
+ * 403 `experimental_feature_disabled`, with the `feature`. Audited
+ * `auth_provider.created`.
  *
  */
 export const createAuthProvider = <ThrowOnError extends boolean = false>(
@@ -6188,8 +6197,8 @@ export const createAuthProvider = <ThrowOnError extends boolean = false>(
  * is enforced to it, `only way in` while it is the only enabled
  * provider and local login is disabled, among others). Disable it instead:
  * that stops its sign-ins and leaves its members, identities and grants
- * as they are. Audited
- * `auth_provider.deleted`.
+ * as they are. Works while the provider's experimental feature is off.
+ * Audited `auth_provider.deleted`.
  *
  */
 export const deleteAuthProvider = <ThrowOnError extends boolean = false>(
@@ -6245,7 +6254,9 @@ export const getAuthProvider = <ThrowOnError extends boolean = false>(
  * is changed with `enable` and `disable`. Refused as a creation is, and
  * 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
  * domains no longer cover one enforced to the provider: lift the
- * enforcement first.
+ * enforcement first. While the provider's experimental feature is off it
+ * is 403 `experimental_feature_disabled`; its group mappings can still be
+ * replaced.
  * Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
  * `subject` claim of an OAuth2 one, or the identity provider
  * whose entity ID differs in new SAML metadata, while members have
@@ -6285,7 +6296,9 @@ export const updateAuthProvider = <ThrowOnError extends boolean = false>(
  *
  * Offers the provider on the sign-in page. Refused 422
  * `base_url_required` as a creation is, and 409 `provider_incomplete`,
- * with the fields in `missing`, while the provider lacks something. An enabled provider is answered
+ * with the fields in `missing`, while the provider lacks something.
+ * Refused 403 `experimental_feature_disabled`, with the `feature`, while
+ * the provider's experimental feature is off. An enabled provider is answered
  * as it is. Audited `auth_provider.enabled`.
  *
  */
@@ -6317,7 +6330,8 @@ export const enableAuthProvider = <ThrowOnError extends boolean = false>(
  * answered as it is. Refused 409 `provider_in_use` while people are sent
  * to it: `used_by` names `enforced domains` while a domain is enforced
  * to it, and `only way in` while it is the only enabled provider and
- * local login is disabled. Audited `auth_provider.disabled`.
+ * local login is disabled. Works while the provider's experimental
+ * feature is off. Audited `auth_provider.disabled`.
  *
  */
 export const disableAuthProvider = <ThrowOnError extends boolean = false>(
@@ -6548,7 +6562,8 @@ export const listAuthProviderScimGroups = <ThrowOnError extends boolean = false>
  * whatever its status: none of them is asked what a sign-in asks. When
  * one of them does not answer, the refusal says which in `failure` and
  * carries `authorization_url`, `token_url` and `userinfo_url` as the
- * answer does.
+ * answer does. Refused 403 `experimental_feature_disabled`, with the
+ * `feature`, while the provider's experimental feature is off.
  * Nothing is stored.
  *
  */
@@ -6599,8 +6614,8 @@ export const listScimTokens = <ThrowOnError extends boolean = false>(
  * answers its value, shown this once and never again. The token is bound
  * for life to the auth provider named by `provider`: it reaches that
  * provider's provisioned members and groups and nothing else, and it is
- * refused while the provider is disabled. An unknown provider and an expiry
- * that is not in the future are refused 422 `invalid_scim_token`, naming
+ * refused while the provider is disabled or its experimental feature is
+ * off. An unknown provider and an expiry that is not in the future are refused 422 `invalid_scim_token`, naming
  * the field. Only a session creates a token, so a leaked
  * credential can never multiply itself. Audited `scim_token.created`.
  *
