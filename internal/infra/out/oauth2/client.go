@@ -102,8 +102,8 @@ func (c *Client) Exchange(ctx context.Context, cfg appidentity.OAuth2Config, cod
 	case identity.PresetGitHub:
 		return c.gitHubAccount(ctx, cfg.UserInfoURL, authorization, claims)
 	case identity.PresetYandex:
-		claims, addresses := yandexAccount(info, claims)
-		return claims, addresses, nil
+		account, addresses := yandexAccount(info, claims)
+		return account, addresses, nil
 	}
 	return claims, nil, nil
 }

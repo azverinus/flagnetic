@@ -69,7 +69,7 @@ type presetRules struct {
 }
 
 var presets = map[Preset]presetRules{
-	PresetGitHub: {
+	PresetGitHub: { //nolint:gosec // public addresses, not a credential
 		kind: KindOAuth2, icon: IconGitHub, authorizationURL: "https://github.com/login/oauth/authorize",
 		tokenURL: "https://github.com/login/oauth/access_token", userInfoURL: "https://api.github.com/user",
 		scopes:    []string{"read:user", "user:email", "read:org"},
@@ -80,7 +80,7 @@ var presets = map[Preset]presetRules{
 		kind: KindOIDC, icon: IconGoogle, issuer: googleIssuer, scopes: defaultScopes, claims: defaultClaims,
 		workspaceOnly: true,
 	},
-	PresetYandex: {
+	PresetYandex: { //nolint:gosec // public addresses, not a credential
 		kind: KindOAuth2, icon: IconYandex, authorizationURL: "https://oauth.yandex.ru/authorize",
 		tokenURL: "https://oauth.yandex.ru/token", userInfoURL: "https://login.yandex.ru/info",
 		scopes: []string{"login:email", "login:info"},

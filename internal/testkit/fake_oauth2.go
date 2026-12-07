@@ -105,7 +105,7 @@ func StartFakeOAuth2(t testing.TB) *FakeOAuth2 {
 // test. NextGitHubAccount says whose account it answers of.
 func StartFakeGitHub(t testing.TB) *FakeOAuth2 {
 	t.Helper()
-	return startFakeOAuth2(t, oauth2Shape{
+	return startFakeOAuth2(t, oauth2Shape{ //nolint:gosec // public addresses, not a credential
 		authorizationURL: "https://github.com/login/oauth/authorize", tokenURL: "https://github.com/login/oauth/access_token",
 		userInfoURL: "https://api.github.com/user", scheme: "Bearer", github: true,
 		defaults: map[string]any{"id": 1001, "login": "ada", "name": "Ada Lovelace", "email": nil},
@@ -117,7 +117,7 @@ func StartFakeGitHub(t testing.TB) *FakeOAuth2 {
 // address; NextPerson gives them a default_email and emails.
 func StartFakeYandex(t testing.TB) *FakeOAuth2 {
 	t.Helper()
-	return startFakeOAuth2(t, oauth2Shape{
+	return startFakeOAuth2(t, oauth2Shape{ //nolint:gosec // public addresses, not a credential
 		authorizationURL: "https://oauth.yandex.ru/authorize", tokenURL: "https://oauth.yandex.ru/token",
 		userInfoURL: "https://login.yandex.ru/info", scheme: "OAuth",
 		defaults: map[string]any{"id": "1001", "login": "ada", "client_id": "oauth2-client", "real_name": "Ada Lovelace", "psuid": "1.AAAA"},
