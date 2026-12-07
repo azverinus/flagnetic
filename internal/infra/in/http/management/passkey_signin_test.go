@@ -10,7 +10,6 @@ import (
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/infra/in/http/management"
-	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
 
@@ -119,7 +118,8 @@ func TestAPasskeyThatProvesNothingSignsNobodyIn(t *testing.T) {
 	srv := testkit.StartServer(t, testkit.WithClock(c), testkit.WithBaseURL(passkeyOrigin))
 	m := testkit.NewMember(t, testkit.Pool(t))
 	device := testkit.NewSyncedAuthenticator(passkeyOrigin)
-	p := registerPasskey(t, signedIn(t, srv, m), device, "Laptop")
+	owner := signedIn(t, srv, m)
+	p := registerPasskey(t, owner, device, "Laptop")
 	// wantRecorded fails unless the member's failures are failed, the latest
 	// for the passkey.
 	wantRecorded := func(t *testing.T, failed int) {
@@ -152,7 +152,7 @@ func TestAPasskeyThatProvesNothingSignsNobodyIn(t *testing.T) {
 	t.Run("a passkey nobody holds", func(t *testing.T) {
 		b := testkit.NewBrowser(t, srv.URL)
 		stray := testkit.NewSyncedAuthenticator(passkeyOrigin)
-		stray.Create(t, beginRegistration(t, signedIn(t, srv, m)))
+		stray.Create(t, beginRegistration(t, owner))
 		wantNoSignIn(t, "a stray passkey", b, answerPasskeySignIn(t, b, stray.Get(t, beginPasskeySignIn(t, b))))
 	})
 	t.Run("a passkey that does not say whose it is", func(t *testing.T) {
@@ -194,9 +194,8 @@ func TestAPasskeyThatProvesNothingSignsNobodyIn(t *testing.T) {
 		wantRecorded(t, before+2)
 	})
 	t.Run("an answer to another ceremony", func(t *testing.T) {
-		b := signedIn(t, srv, m)
-		answer := device.Get(t, beginReauthentication(t, b))
-		res := answerPasskeySignIn(t, b, answer)
+		answer := device.Get(t, beginReauthentication(t, owner))
+		res := answerPasskeySignIn(t, owner, answer)
 		refusedWith(t, "a re-authentication", res.StatusCode(), res.Body, res.ApplicationproblemJSON401, "invalid_credentials", "", "")
 	})
 	t.Run("a challenge of five minutes ago", func(t *testing.T) {
@@ -264,7 +263,8 @@ func TestFailedPasskeySignInsThrottleTheAddressAndLockNoEmail(t *testing.T) {
 		t.Errorf("past the throttle = %s, want when to try again", res.Body)
 	}
 	elsewhere := fromAddress(t, srv, someAddress())
-	elsewhere.SignIn(t, m.Email, m.Password)
+	givePassword(t, elsewhere, m.Email, m.Password, owesSecondFactor)
+	confirmWith(t, elsewhere, device)
 }
 
 func TestAPasskeySignsInAnActiveMemberOnly(t *testing.T) {
@@ -302,9 +302,7 @@ func TestAMemberInvitedAgainIsNotSignedInByTheirPasskey(t *testing.T) {
 	m := testkit.NewMember(t, in.pool)
 	device := testkit.NewSyncedAuthenticator(smtpBaseURL)
 	registerPasskey(t, signedIn(t, in.srv, m), device, "Laptop")
-	if err := pgaccess.NewStore(in.pool).ClearPasswordHash(t.Context(), m.ID, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	in.clearPassword(t, m)
 	if res := do(in.admin.DeactivateMemberWithResponse(t.Context(), m.ID.String())); res.JSON200 == nil {
 		t.Fatalf("deactivating = %d %s", res.StatusCode(), res.Body)
 	}
@@ -396,9 +394,9 @@ func TestAPasskeyIsNoWayInWhileTheInstanceHasNoAddressForIt(t *testing.T) {
 	srv := testkit.StartServer(t, testkit.WithBaseURL(passkeyOrigin))
 	admin := testkit.InstanceAdminSession(t, srv)
 	staying, leaving := testkit.NewMember(t, testkit.Pool(t)), testkit.NewMember(t, testkit.Pool(t))
-	for _, m := range []testkit.Member{staying, leaving} {
-		registerPasskey(t, signedIn(t, srv, m), testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
-	}
+	open := signedIn(t, srv, staying)
+	registerPasskey(t, open, testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
+	registerPasskey(t, signedIn(t, srv, leaving), testkit.NewSyncedAuthenticator(passkeyOrigin), "Laptop")
 	clearPassword(t, leaving)
 	if res := do(admin.DeactivateMemberWithResponse(t.Context(), leaving.ID.String())); res.JSON200 == nil {
 		t.Fatalf("deactivating = %d %s", res.StatusCode(), res.Body)
@@ -406,7 +404,10 @@ func TestAPasskeyIsNoWayInWhileTheInstanceHasNoAddressForIt(t *testing.T) {
 
 	// The same instance, started again without its base URL.
 	bare := testkit.StartServer(t)
-	res := do(signedIn(t, bare, staying).RemoveMyPasswordWithResponse(t.Context()))
+	still := testkit.NewBrowser(t, bare.URL)
+	still.SetCookie(management.SecureSessionCookie, open.Cookie(management.SessionCookie))
+	still.SetCookie(management.SessionCookie, open.Cookie(management.SessionCookie))
+	res := do(still.RemoveMyPasswordWithResponse(t.Context()))
 	refusedWith(t, "removing the password", res.StatusCode(), res.Body, res.ApplicationproblemJSON409, "last_auth_method", "", "")
 	back := do(testkit.InstanceAdminSession(t, bare).ReactivateMemberWithResponse(t.Context(), leaving.ID.String()))
 	if back.JSON200 == nil || back.JSON200.Member.Status != management.MemberStatusInvited || back.JSON200.Invitation == nil {

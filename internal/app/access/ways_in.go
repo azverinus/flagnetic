@@ -81,16 +81,22 @@ func (w *WaysIn) methodsUnder(ctx context.Context, m access.Member, settings acc
 		return access.AuthMethods{}, err
 	}
 	methods := access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}
-	// Passkeys stay stored when the instance loses the address they are bound
-	// to, and sign nobody in until it has one again.
-	if w.passkeys.Available() == nil {
-		held, passkeysErr := w.store.Passkeys(ctx, m.ID)
-		if passkeysErr != nil {
-			return access.AuthMethods{}, passkeysErr
-		}
-		methods.Passkeys = len(held)
+	held, err := w.store.Passkeys(ctx, m.ID)
+	if err != nil {
+		return access.AuthMethods{}, err
 	}
-	return methods.UnderSettings(settings, m.Email), nil
+	if w.passkeys.Available() == nil {
+		methods.Passkeys = len(held)
+		return methods.UnderSettings(settings, m.Email), nil
+	}
+	// Passkeys stay stored when the instance loses the address they are bound
+	// to, and sign nobody in until it has one again, nor does a password that
+	// a passkey must confirm.
+	methods = methods.UnderSettings(settings, m.Email)
+	if _, owed := settings.OwedAfterPassword(m, len(held)); owed {
+		methods.PasswordRefused = true
+	}
+	return methods, nil
 }
 
 // EnsureWayIn refuses, with ErrLastAuthMethod, removing the password

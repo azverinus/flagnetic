@@ -379,7 +379,7 @@ type AcceptStore interface {
 	SaveMember(ctx context.Context, m access.Member, at time.Time) error
 	invitationGrantStore
 	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
-	sessionOpener
+	afterPasswordStore
 	// ReserveSourceAttempt counts a as a failure of its source alone,
 	// before what it presents is checked, and returns what it found.
 	ReserveSourceAttempt(ctx context.Context, a access.Attempt) (access.Reservation, error)
@@ -424,7 +424,10 @@ type AcceptInvitationCommand struct {
 
 // Handle sets the member's first password, makes them active, consumes
 // their invitations and opens a session, recording
-// member.invitation_accepted and auth.signed_in. An invitation that still
+// member.invitation_accepted and auth.signed_in. A member of whom a passkey is
+// required, or who holds one from before they were invited again, still owes
+// it: a pending sign-in begins, recorded as auth.sign_in_pending, instead of
+// the session. An invitation that still
 // grants a role in a project makes the grant, by hand and by the member who
 // invited, and records grant.created in the project's log for that member. The attempt counts as a
 // failure of its source before the secret is looked up, so a source
@@ -436,7 +439,7 @@ type AcceptInvitationCommand struct {
 // provider, and the invitation stays open for that provider. The password
 // policy applies (weak_password), before any hash.
 func (h *AcceptInvitation) Handle(ctx context.Context, cmd AcceptInvitationCommand) (SignInResult, error) {
-	return h.d.attempt(ctx, cmd.Secret, invitationDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
+	return h.d.attempt(ctx, cmd.Secret, signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
 		func(invited access.Member) (invitationProof, error) { return h.prove(ctx, cmd, invited) })
 }
 
@@ -465,17 +468,10 @@ func (h *AcceptInvitation) prove(ctx context.Context, cmd AcceptInvitationComman
 	}, nil
 }
 
-// invitationDevice is the device an invitation is accepted on, and the
-// request accepting it.
-type invitationDevice struct {
-	ClientIP  netip.Addr
-	UserAgent string
-	RequestID string
-}
-
 // invitationProof is what an invited person accepts their invitation with,
 // checked and ready to be stored as their first way in.
 type invitationProof struct {
+	// method is local for a password, or passkey, which owes nothing more.
 	method access.SignInMethod
 	// refusal returns why the settings refuse an email this way in, judged
 	// again where the session is stored.
@@ -489,7 +485,7 @@ type invitationProof struct {
 // member, and signs them in. The attempt counts as a failure of its source
 // before the secret is looked up; a secret that opens no invitation keeps it,
 // one that does takes it back, whatever happens next.
-func (d AcceptInvitationDeps) attempt(ctx context.Context, s secret.String, device invitationDevice,
+func (d AcceptInvitationDeps) attempt(ctx context.Context, s secret.String, device signInDevice,
 	prove func(invited access.Member) (invitationProof, error),
 ) (SignInResult, error) {
 	now := d.Clock.Now()
@@ -523,12 +519,12 @@ func (d AcceptInvitationDeps) attempt(ctx context.Context, s secret.String, devi
 }
 
 // join makes the member of opened active with the way in proof stores for
-// them, consumes their invitations, opens their session and takes back the
-// source's failure, in the unit of work ctx carries; invitation_gone when the
+// them, consumes their invitations, signs them in and takes back the source's
+// failure, in the unit of work ctx carries; invitation_gone when the
 // invitation was accepted, replaced or consumed since it was read. The member
 // is locked before their invitation, the order deactivating them and reissuing
 // their link take, so none of them waits on another in a deadlock.
-func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation, proof invitationProof, device invitationDevice,
+func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation, proof invitationProof, device signInDevice,
 	reserved access.Reservation,
 ) (SignInResult, error) {
 	now := d.Clock.Now()
@@ -562,22 +558,19 @@ func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation
 	if err != nil {
 		return SignInResult{}, err
 	}
-	if _, err := d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
+	if _, err = d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := grantInvitation(ctx, d.Store, d.Audit, d.IDs, inv, joined, device.RequestID, now); err != nil {
+	if err = grantInvitation(ctx, d.Store, d.Audit, d.IDs, inv, joined, device.RequestID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := d.Store.ReleaseAttempt(ctx, reserved); err != nil {
+	if err = d.Store.ReleaseAttempt(ctx, reserved); err != nil {
 		return SignInResult{}, err
 	}
-	session, cookie := access.NewSession(id.New[access.Session](d.IDs), access.NewSessionInput{
-		Member: m.ID, Method: proof.method, ClientIP: device.ClientIP, UserAgent: device.UserAgent,
-		Timeouts: settings.SessionTimeouts(), Now: now,
-	}, d.Random, d.Key)
 	// Accepting signs the member in, so where they accepted from is a
 	// source they sign in from, as after a sign-in.
-	if err := openSession(ctx, d.Store, session); err != nil {
+	res, signedIn, err := d.signIn(ctx, settings, joined, proof, device, now)
+	if err != nil {
 		return SignInResult{}, err
 	}
 	after := map[string]any{"status": joined.Status}
@@ -587,9 +580,27 @@ func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation
 	records := append([]governance.Record{{
 		Action: "member.invitation_accepted", Entity: memberEntity(joined), Before: map[string]any{"status": m.Status}, After: after,
 	}}, stored...)
-	res := SignInResult{Caller: access.SessionCaller(session, joined), Cookie: cookie}
 	return res, recordAll(ctx, d.Audit, d.IDs, now, governance.Request{Actor: memberActor(joined), ID: device.RequestID},
-		append(records, authRecord("auth.signed_in", joined, map[string]any{"method": proof.method}))...)
+		append(records, signedIn...)...)
+}
+
+// signIn opens the session of joined, who accepted with proof, or begins a
+// pending sign-in when they accepted with a password and still owe a passkey,
+// in the unit of work ctx carries, and returns what to record of it.
+func (d AcceptInvitationDeps) signIn(ctx context.Context, settings access.AuthSettings, joined access.Member, proof invitationProof,
+	device signInDevice, now time.Time,
+) (SignInResult, []governance.Record, error) {
+	if proof.method == access.SignInLocal {
+		return afterPassword{store: d.Store, ids: d.IDs, random: d.Random, key: d.Key}.open(ctx, settings, givenPassword{
+			member: joined, source: access.PendingFromInvitation, device: device, at: now,
+		})
+	}
+	session, cookie := access.NewSession(id.New[access.Session](d.IDs), access.NewSessionInput{
+		Member: joined.ID, Method: proof.method, ClientIP: device.ClientIP, UserAgent: device.UserAgent,
+		Timeouts: settings.SessionTimeouts(), Now: now,
+	}, d.Random, d.Key)
+	return SignInResult{Caller: access.SessionCaller(session, joined), Cookie: cookie},
+		[]governance.Record{authRecord("auth.signed_in", joined, map[string]any{"method": proof.method})}, openSession(ctx, d.Store, session)
 }
 
 // invitationGrantStore is what making the grant an invitation carries

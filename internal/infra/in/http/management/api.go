@@ -70,6 +70,10 @@ type Handlers struct {
 	RemovePasskeys               *appaccess.RemovePasskeys
 	BeginPasskeySignIn           *appaccess.BeginPasskeySignIn
 	SignInWithPasskey            *appaccess.SignInWithPasskey
+	BeginSecondFactor            *appaccess.BeginSecondFactor
+	ConfirmSecondFactor          *appaccess.ConfirmSecondFactor
+	BeginPasskeyEnrolment        *appaccess.BeginPasskeyEnrolment
+	EnrolPasskey                 *appaccess.EnrolPasskey
 	BeginInvitationPasskey       *appaccess.BeginInvitationPasskey
 	AcceptInvitationWithPasskey  *appaccess.AcceptInvitationWithPasskey
 
@@ -298,8 +302,11 @@ func Mount(edge *flaghttp.Server, h Handlers, reg prometheus.Registerer, opts Op
 		edge.WriteError(w, r, flaghttp.InvalidRequest(err.Error()))
 	}
 	strict := NewStrictHandlerWithOptions(a, nil, StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  invalidRequest,
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { edge.WriteError(w, r, httpError(err)) },
+		RequestErrorHandlerFunc: invalidRequest,
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			setRefusalCookie(w, err)
+			edge.WriteError(w, r, httpError(err))
+		},
 	})
 	// The links invitations and password resets hand out carry their secret
 	// in the path the browser opens.
@@ -458,6 +465,7 @@ func (a *api) seam(op operations.Entry, next http.Handler) http.Handler {
 			userAgent:     r.UserAgent(),
 			console:       a.opts.console(scheme, r.Host),
 			ceremony:      ceremonyCookieOf(r, secure),
+			pending:       pendingCookieOf(r, secure),
 		})
 		r = r.WithContext(ctx)
 		cred := credentialOf(r, secure)

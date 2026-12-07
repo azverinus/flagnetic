@@ -39,6 +39,9 @@ type AuthRetentionStore interface {
 	// PurgeCeremonies deletes at most limit ceremonies that expired at or
 	// before expiredBy.
 	PurgeCeremonies(ctx context.Context, expiredBy time.Time, limit int) (int, error)
+	// PurgePendingSignIns deletes at most limit pending sign-ins that expired
+	// at or before expiredBy.
+	PurgePendingSignIns(ctx context.Context, expiredBy time.Time, limit int) (int, error)
 }
 
 // AuthRetentionBatch is how many rows one transaction of the purge deletes,
@@ -55,12 +58,13 @@ type AuthPurged struct {
 	Invitations         int
 	PasswordResets      int
 	Ceremonies          int
+	PendingSignIns      int
 }
 
 // PurgeAuthRecords deletes ended sessions, emails' failures that no longer
 // count, sources' windows that are over, sources no longer known to their
-// members, invitations and password resets long past use, and ceremonies
-// nobody finished in time, so their tables do not grow forever.
+// members, invitations and password resets long past use, and ceremonies and
+// pending sign-ins nobody finished in time, so their tables do not grow forever.
 type PurgeAuthRecords struct {
 	tx       Transactor
 	store    AuthRetentionStore
@@ -118,6 +122,9 @@ func (h *PurgeAuthRecords) Handle(ctx context.Context) (AuthPurged, error) {
 		}},
 		{&purged.Ceremonies, func(ctx context.Context) (int, error) {
 			return h.store.PurgeCeremonies(ctx, now, AuthRetentionBatch)
+		}},
+		{&purged.PendingSignIns, func(ctx context.Context) (int, error) {
+			return h.store.PurgePendingSignIns(ctx, now, AuthRetentionBatch)
 		}},
 	} {
 		err = h.batches(ctx, step.count, step.purge)

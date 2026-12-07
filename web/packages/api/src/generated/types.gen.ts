@@ -719,6 +719,13 @@ export type PasskeySignIn = {
 /**
  * An empty object.
  */
+export type PendingSignInStart = {
+  [key: string]: unknown;
+};
+
+/**
+ * An empty object.
+ */
 export type InvitationPasskeyStart = {
   [key: string]: unknown;
 };
@@ -1213,6 +1220,11 @@ export type RoleList = {
 export type SessionMethod = "local" | "passkey" | "oidc" | "saml" | "oauth2";
 
 /**
+ * What confirms a password before a session opens; `passkey` is a passkey of the member.
+ */
+export type SessionSecondFactor = "passkey";
+
+/**
  * One device a member is signed in on.
  */
 export type Session = {
@@ -1222,6 +1234,10 @@ export type Session = {
    * The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
    */
   provider?: string;
+  /**
+   * What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
+   */
+  second_factor: SessionSecondFactor | null;
   /**
    * The address the session opened from.
    */
@@ -1296,11 +1312,17 @@ export type AuthSettings = {
    * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
    */
   passkey_sign_in_enabled?: boolean;
+  passkey_required?: PasskeyRequirement;
   /**
    * The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
    */
   sso_enforced_domains: Array<SsoEnforcedDomain>;
 };
+
+/**
+ * Of whom a passkey is required with their password, `off` for nobody. A covered member who holds none registers one at their next sign-in with a password; one who holds a passkey confirms with it whatever this says. Sign-ins with a passkey alone and through auth providers are never asked. `off` on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+ */
+export type PasskeyRequirement = "off" | "instance_admins" | "everyone";
 
 /**
  * An email domain sent to one auth provider.
@@ -5212,12 +5234,11 @@ export type SignInErrors = {
    */
   400: Problem;
   /**
-   * No credential, or one that is not accepted: `unauthenticated` without
-   * a credential (a session cookie the server did not issue counts as
-   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
-   * token, with a `WWW-Authenticate` header naming the code;
-   * `session_expired` for a session that has ended, whose cookie is
-   * cleared; `invalid_credentials` for a sign-in.
+   * As for every operation, `invalid_credentials` for a sign-in; or the
+   * password was right and a passkey is still owed, and a pending sign-in
+   * began instead of a session: `second_factor_required` to confirm with
+   * one the member holds, `passkey_enrolment_required` to register their
+   * first.
    *
    */
   401: Problem;
@@ -5265,6 +5286,236 @@ export type SignInResponses = {
 };
 
 export type SignInResponse = SignInResponses[keyof SignInResponses];
+
+export type BeginSecondFactorData = {
+  body: PendingSignInStart;
+  path?: never;
+  query?: never;
+  url: "/auth/sign-in/second-factor/options";
+};
+
+export type BeginSecondFactorErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * As for every operation; `sign_in_expired` when the browser holds no
+   * pending sign-in that this operation can finish, and
+   * `invalid_credentials` for an answer that proves none of the member's
+   * passkeys.
+   *
+   */
+  401: Problem;
+  /**
+   * A password is no way in for this email: its domain is enforced to an
+   * auth provider (`sso_required`, with the `provider` to sign in
+   * through), or local login is disabled (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+};
+
+export type BeginSecondFactorError = BeginSecondFactorErrors[keyof BeginSecondFactorErrors];
+
+export type BeginSecondFactorResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyRequestOptions;
+};
+
+export type BeginSecondFactorResponse =
+  BeginSecondFactorResponses[keyof BeginSecondFactorResponses];
+
+export type ConfirmSecondFactorData = {
+  body: PasskeySignIn;
+  path?: never;
+  query?: never;
+  url: "/auth/sign-in/second-factor";
+};
+
+export type ConfirmSecondFactorErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * As for every operation; `sign_in_expired` when the browser holds no
+   * pending sign-in that this operation can finish, and
+   * `invalid_credentials` for an answer that proves none of the member's
+   * passkeys.
+   *
+   */
+  401: Problem;
+  /**
+   * A password is no way in for this email: its domain is enforced to an
+   * auth provider (`sso_required`, with the `provider` to sign in
+   * through), or local login is disabled (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+  /**
+   * Refused before the password is checked: `locked` while the email is
+   * locked by consecutive failures (from an address its member signed in
+   * from within thirty days, by that address's own consecutive failures
+   * on it), `rate_limited` while the address is
+   * throttled. `retry_after` and the `Retry-After` header give the
+   * seconds until the attempt can be made again.
+   *
+   */
+  429: Problem;
+};
+
+export type ConfirmSecondFactorError = ConfirmSecondFactorErrors[keyof ConfirmSecondFactorErrors];
+
+export type ConfirmSecondFactorResponses = {
+  /**
+   * Signed in. The body is the caller, as `GET /me` answers it.
+   */
+  200: Me;
+};
+
+export type ConfirmSecondFactorResponse =
+  ConfirmSecondFactorResponses[keyof ConfirmSecondFactorResponses];
+
+export type BeginPasskeyEnrolmentData = {
+  body: PendingSignInStart;
+  path?: never;
+  query?: never;
+  url: "/auth/sign-in/enrol/options";
+};
+
+export type BeginPasskeyEnrolmentErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * As for every operation; `sign_in_expired` when the browser holds no
+   * pending sign-in that this operation can finish, and
+   * `invalid_credentials` for an answer that proves none of the member's
+   * passkeys.
+   *
+   */
+  401: Problem;
+  /**
+   * A password is no way in for this email: its domain is enforced to an
+   * auth provider (`sso_required`, with the `provider` to sign in
+   * through), or local login is disabled (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+};
+
+export type BeginPasskeyEnrolmentError =
+  BeginPasskeyEnrolmentErrors[keyof BeginPasskeyEnrolmentErrors];
+
+export type BeginPasskeyEnrolmentResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyCreationOptions;
+};
+
+export type BeginPasskeyEnrolmentResponse =
+  BeginPasskeyEnrolmentResponses[keyof BeginPasskeyEnrolmentResponses];
+
+export type EnrolPasskeyData = {
+  body: PasskeyCreate;
+  path?: never;
+  query?: never;
+  url: "/auth/sign-in/enrol";
+};
+
+export type EnrolPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * As for every operation; `sign_in_expired` when the browser holds no
+   * pending sign-in that this operation can finish, and
+   * `invalid_credentials` for an answer that proves none of the member's
+   * passkeys.
+   *
+   */
+  401: Problem;
+  /**
+   * A password is no way in for this email: its domain is enforced to an
+   * auth provider (`sso_required`, with the `provider` to sign in
+   * through), or local login is disabled (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type EnrolPasskeyError = EnrolPasskeyErrors[keyof EnrolPasskeyErrors];
+
+export type EnrolPasskeyResponses = {
+  /**
+   * Signed in. The body is the caller, as `GET /me` answers it.
+   */
+  200: Me;
+};
+
+export type EnrolPasskeyResponse = EnrolPasskeyResponses[keyof EnrolPasskeyResponses];
 
 export type BeginPasskeySignInData = {
   body: PasskeySignInStart;
@@ -5534,12 +5785,11 @@ export type AcceptInvitationErrors = {
    */
   400: Problem;
   /**
-   * No credential, or one that is not accepted: `unauthenticated` without
-   * a credential (a session cookie the server did not issue counts as
-   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
-   * token, with a `WWW-Authenticate` header naming the code;
-   * `session_expired` for a session that has ended, whose cookie is
-   * cleared; `invalid_credentials` for a sign-in.
+   * As for every operation, `invalid_credentials` for a sign-in; or the
+   * password was right and a passkey is still owed, and a pending sign-in
+   * began instead of a session: `second_factor_required` to confirm with
+   * one the member holds, `passkey_enrolment_required` to register their
+   * first.
    *
    */
   401: Problem;
@@ -5858,12 +6108,11 @@ export type CompletePasswordResetErrors = {
    */
   400: Problem;
   /**
-   * No credential, or one that is not accepted: `unauthenticated` without
-   * a credential (a session cookie the server did not issue counts as
-   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
-   * token, with a `WWW-Authenticate` header naming the code;
-   * `session_expired` for a session that has ended, whose cookie is
-   * cleared; `invalid_credentials` for a sign-in.
+   * As for every operation, `invalid_credentials` for a sign-in; or the
+   * password was right and a passkey is still owed, and a pending sign-in
+   * began instead of a session: `second_factor_required` to confirm with
+   * one the member holds, `passkey_enrolment_required` to register their
+   * first.
    *
    */
   401: Problem;

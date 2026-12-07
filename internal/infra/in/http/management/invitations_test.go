@@ -313,6 +313,7 @@ func TestThePublicOperationsAreTheOnesDeclaredPublic(t *testing.T) {
 		"GET /auth/invitations/{secret}", "GET /auth/methods", "GET /auth/password-reset/{secret}", "POST /auth/invitations/{secret}",
 		"POST /auth/invitations/{secret}/passkey", "POST /auth/invitations/{secret}/passkey/options", "POST /auth/passkey/options",
 		"POST /auth/passkey/sign-in", "POST /auth/password-reset", "POST /auth/password-reset/{secret}", "POST /auth/sign-in",
+		"POST /auth/sign-in/enrol", "POST /auth/sign-in/enrol/options", "POST /auth/sign-in/second-factor", "POST /auth/sign-in/second-factor/options",
 	}
 	if !slices.Equal(public, want) {
 		t.Fatalf("public operations = %v, want %v", public, want)

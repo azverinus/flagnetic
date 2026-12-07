@@ -16,6 +16,7 @@ function session(id: string, userAgent: string, current: boolean): Session {
   return {
     id,
     method: "local",
+    second_factor: null,
     client_ip: "127.0.0.1",
     user_agent: userAgent,
     created_at: "2026-10-21T10:00:00Z",

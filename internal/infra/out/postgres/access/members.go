@@ -184,18 +184,25 @@ func (s *Store) ProjectMemberEmails(ctx context.Context, project workspace.Proje
 	return out, rows.Err()
 }
 
-// SetPasswordHash replaces the password hash of member.
+// SetPasswordHash replaces the password hash of member, and ends the sign-ins
+// begun with the one before. That is a statement of its own: one that waited
+// for a sign-in holding the member would not see what it began.
 func (s *Store) SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = $2, password_set_at = $3, updated_at = $3 WHERE id = $1`,
-		member.Bytes(), hash, at)
-	return err
+	if _, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = $2, password_set_at = $3, updated_at = $3 WHERE id = $1`,
+		member.Bytes(), hash, at); err != nil {
+		return err
+	}
+	return s.endPendingSignIns(ctx, member)
 }
 
-// ClearPasswordHash removes the password of member.
+// ClearPasswordHash removes the password of member, and ends the sign-ins
+// begun with it, as SetPasswordHash does.
 func (s *Store) ClearPasswordHash(ctx context.Context, member access.MemberID, at time.Time) error {
-	_, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = NULL, password_set_at = NULL, updated_at = $2 WHERE id = $1`,
-		member.Bytes(), at)
-	return err
+	if _, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = NULL, password_set_at = NULL, updated_at = $2 WHERE id = $1`,
+		member.Bytes(), at); err != nil {
+		return err
+	}
+	return s.endPendingSignIns(ctx, member)
 }
 
 // PasswordSetAt returns when member set the password they hold; nil when

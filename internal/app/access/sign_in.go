@@ -37,7 +37,7 @@ type SignInStore interface {
 	// there is none.
 	LockMemberPassword(ctx context.Context, member access.MemberID) (access.Member, string, error)
 	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
-	sessionOpener
+	afterPasswordStore
 }
 
 // sessionOpener stores a session just opened and what signing in leaves
@@ -141,10 +141,13 @@ type SignInCommand struct {
 }
 
 // SignInResult is the session opened and the value of its cookie, which is
-// handed to the browser and never stored.
+// handed to the browser and never stored; or, when the password was right and
+// a passkey is still owed, the pending sign-in begun instead.
 type SignInResult struct {
 	Caller access.Caller
 	Cookie secret.String
+	// Pending is the pending sign-in, nil when the session opened.
+	Pending *PendingSignInBegun
 }
 
 // reasonWrongPassword is why a sign-in failed when its password was wrong,
@@ -153,7 +156,8 @@ type SignInResult struct {
 // status instead when the password was right, or when they hold none.
 const reasonWrongPassword = "wrong_password"
 
-// Handle signs the member in, opening a fresh session, or refuses with
+// Handle signs the member in, opening a fresh session, or beginning a pending
+// sign-in for one who still owes a passkey, or refuses with
 // invalid_credentials. The attempt is counted as a failure of its email and
 // its source before the password is verified, so attempts made at once
 // cannot all pass the lockout; a locked email (locked) or a throttled source
@@ -307,8 +311,8 @@ func releaseAttempt(ctx context.Context, tx Transactor, store attemptReleaser, r
 	}))
 }
 
-// succeed opens a session for the member whose password a proved right,
-// rehashing it when outdated, and clears the attempt reserved in the same
+// succeed opens a session for the member whose password a proved right, or
+// begins a pending sign-in when they still owe a passkey, rehashing it when outdated, and clears the attempt reserved in the same
 // unit of work. The password is verified outside any unit of work, so a
 // change of it may commit before the session is opened: the member is
 // locked and read again, and a password or status no longer the one
@@ -324,75 +328,67 @@ func (h *SignIn) succeed(ctx context.Context, cmd SignInCommand, a passwordAttem
 			return SignInResult{}, err
 		}
 	}
-	member := a.member
+	var res SignInResult
+	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
+		res, err = h.open(ctx, cmd, a, rehash)
+		return err
+	})
+	return res, err
+}
+
+// open signs in the member whose password a proved right, storing rehash in
+// its place unless it is "", in the unit of work ctx carries.
+func (h *SignIn) open(ctx context.Context, cmd SignInCommand, a passwordAttempt, rehash string) (SignInResult, error) {
 	now := h.d.Clock.Now()
-	var session access.Session
-	var cookie secret.String
-	if err := h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		// The settings are read where the session is stored, held against
-		// a change: one that closed local login while the password was
-		// verified refuses this sign-in, and one that comes after sees the
-		// session and ends it.
-		settings, err := h.d.Store.ShareAuthSettings(ctx)
-		if err != nil {
-			return err
-		}
-		if err = settings.PasswordRefusal(member.Email); err != nil {
-			return err
-		}
-		if err = h.stillHolds(ctx, member, a.hash); err != nil {
-			return err
-		}
-		session, cookie = access.NewSession(id.New[access.Session](h.d.IDs), access.NewSessionInput{
-			Member: member.ID, Method: access.SignInLocal, ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent,
-			Timeouts: settings.SessionTimeouts(), Now: now,
-		}, h.d.Random, h.d.Key)
-		entry, err := governance.NewEntry(id.New[governance.Entry](h.d.IDs), now, governance.Request{
-			Actor: memberActor(member), ID: cmd.RequestID,
-		}, authRecord("auth.signed_in", member, nil))
-		if err != nil {
-			return err
-		}
-		if err := h.d.Store.ClearAttempt(ctx, a.reserved); err != nil {
-			return err
-		}
-		return h.open(ctx, session, rehash, entry)
-	}); err != nil {
+	// The settings are read where the session is stored, held against
+	// a change: one that closed local login while the password was
+	// verified refuses this sign-in, and one that comes after sees the
+	// session and ends it.
+	settings, err := h.d.Store.ShareAuthSettings(ctx)
+	if err != nil {
 		return SignInResult{}, err
 	}
-	return SignInResult{Caller: access.SessionCaller(session, member), Cookie: cookie}, nil
-}
-
-// stillHolds locks member and refuses, as invalid credentials, a sign-in
-// whose verified password hash is no longer the one stored, or whose member
-// is no longer active, in the unit of work ctx carries.
-func (h *SignIn) stillHolds(ctx context.Context, member access.Member, verified string) error {
-	current, hash, err := h.d.Store.LockMemberPassword(ctx, member.ID)
-	if errors.Is(err, ErrNotFound) {
-		return ErrInvalidCredentials
+	if err = settings.PasswordRefusal(a.member.Email); err != nil {
+		return SignInResult{}, err
 	}
+	member, err := h.stillHolds(ctx, a.member, a.hash)
 	if err != nil {
-		return err
+		return SignInResult{}, err
 	}
-	if hash != verified || current.Status != access.MemberActive {
-		return ErrInvalidCredentials
+	if err = h.d.Store.ClearAttempt(ctx, a.reserved); err != nil {
+		return SignInResult{}, err
 	}
-	return nil
-}
-
-// open stores session, the rehashed password of its member when rehash is
-// not "", the member's sign-in and its audit entry, in the unit of work ctx
-// carries.
-func (h *SignIn) open(ctx context.Context, session access.Session, rehash string, entry governance.Entry) error {
 	if rehash != "" {
-		if err := h.d.Store.SetPasswordHash(ctx, session.Member, rehash, session.CreatedAt); err != nil {
-			return err
+		if err = h.d.Store.SetPasswordHash(ctx, member.ID, rehash, now); err != nil {
+			return SignInResult{}, err
 		}
 	}
-	if err := openSession(ctx, h.d.Store, session); err != nil {
-		return err
+	res, records, err := afterPassword{store: h.d.Store, ids: h.d.IDs, random: h.d.Random, key: h.d.Key}.open(ctx, settings, givenPassword{
+		member: member, source: access.PendingFromSignIn, at: now,
+		device: signInDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
+	})
+	if err != nil {
+		return SignInResult{}, err
 	}
-	return h.d.Audit.Record(ctx, entry)
+	return res, recordAll(ctx, h.d.Audit, h.d.IDs, now, governance.Request{Actor: memberActor(member), ID: cmd.RequestID}, records...)
+}
+
+// stillHolds locks member and returns them as they are now, and refuses, as
+// invalid credentials, a sign-in whose verified password hash is no longer the
+// one stored, or whose member is no longer active, in the unit of work ctx
+// carries.
+func (h *SignIn) stillHolds(ctx context.Context, member access.Member, verified string) (access.Member, error) {
+	current, hash, err := h.d.Store.LockMemberPassword(ctx, member.ID)
+	if errors.Is(err, ErrNotFound) {
+		return access.Member{}, ErrInvalidCredentials
+	}
+	if err != nil {
+		return access.Member{}, err
+	}
+	if hash != verified || current.Status != access.MemberActive {
+		return access.Member{}, ErrInvalidCredentials
+	}
+	return current, nil
 }
 
 // signInFailureBound is how long the audit entry of a failed sign-in, written
