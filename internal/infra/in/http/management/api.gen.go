@@ -152,13 +152,19 @@ func (e AuthProviderKind) Valid() bool {
 
 // Defines values for AuthProviderPreset.
 const (
+	AuthProviderPresetGithub AuthProviderPreset = "github"
 	AuthProviderPresetGoogle AuthProviderPreset = "google"
+	AuthProviderPresetYandex AuthProviderPreset = "yandex"
 )
 
 // Valid indicates whether the value is a known member of the AuthProviderPreset enum.
 func (e AuthProviderPreset) Valid() bool {
 	switch e {
+	case AuthProviderPresetGithub:
+		return true
 	case AuthProviderPresetGoogle:
+		return true
+	case AuthProviderPresetYandex:
 		return true
 	default:
 		return false
@@ -1635,10 +1641,20 @@ type AuthProvider struct {
 	NameIdFormat *SAMLNameIDFormat `json:"name_id_format,omitempty"`
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
-	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
-	// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
-	// the email.
+	// absent for a provider configured by hand.
+	//
+	// `github` is of kind `oauth2`. The email is the verified address of the person's account that is in the
+	// provider's `domains`, else their primary address when it is verified, else none. The groups are the person's
+	// organizations (`acme`) and teams (`acme/backend`), up to 100 of each; a sign-in GitHub does not answer them for
+	// is refused `idp_error`.
+	//
+	// `google` is of kind `oidc`, with Google's issuer and the default scopes and claims; it links an active member
+	// by email, and provisions, only for an account whose Google Workspace domain, the ID token's `hd` claim, is one
+	// of the provider's `domains`. An invited member needs only the email.
+	//
+	// `yandex` is Yandex ID, of kind `oauth2`. The email is the address of the account that is in the provider's
+	// `domains`, else its default one. Yandex ID does not say whether an address was confirmed, so none is verified:
+	// nobody is linked, activated or provisioned by email while `require_verified_email` is on. It sends no groups.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RedirectUri OIDC and OAuth2 only: the redirect URI to register at the identity provider, built from
@@ -1760,10 +1776,20 @@ type AuthProviderCreate struct {
 	NameIdFormat *SAMLNameIDFormat `json:"name_id_format,omitempty"`
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
-	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
-	// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
-	// the email.
+	// absent for a provider configured by hand.
+	//
+	// `github` is of kind `oauth2`. The email is the verified address of the person's account that is in the
+	// provider's `domains`, else their primary address when it is verified, else none. The groups are the person's
+	// organizations (`acme`) and teams (`acme/backend`), up to 100 of each; a sign-in GitHub does not answer them for
+	// is refused `idp_error`.
+	//
+	// `google` is of kind `oidc`, with Google's issuer and the default scopes and claims; it links an active member
+	// by email, and provisions, only for an account whose Google Workspace domain, the ID token's `hd` claim, is one
+	// of the provider's `domains`. An invited member needs only the email.
+	//
+	// `yandex` is Yandex ID, of kind `oauth2`. The email is the address of the account that is in the provider's
+	// `domains`, else its default one. Yandex ID does not say whether an address was confirmed, so none is verified:
+	// nobody is linked, activated or provisioned by email while `require_verified_email` is on. It sends no groups.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RequireVerifiedEmail Default true.
@@ -1847,10 +1873,20 @@ type AuthProviderPatch struct {
 }
 
 // AuthProviderPreset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
-// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-// scopes and claims; it links an active member by email, and provisions, only for an account whose Google
-// Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
-// the email.
+// absent for a provider configured by hand.
+//
+// `github` is of kind `oauth2`. The email is the verified address of the person's account that is in the
+// provider's `domains`, else their primary address when it is verified, else none. The groups are the person's
+// organizations (`acme`) and teams (`acme/backend`), up to 100 of each; a sign-in GitHub does not answer them for
+// is refused `idp_error`.
+//
+// `google` is of kind `oidc`, with Google's issuer and the default scopes and claims; it links an active member
+// by email, and provisions, only for an account whose Google Workspace domain, the ID token's `hd` claim, is one
+// of the provider's `domains`. An invited member needs only the email.
+//
+// `yandex` is Yandex ID, of kind `oauth2`. The email is the address of the account that is in the provider's
+// `domains`, else its default one. Yandex ID does not say whether an address was confirmed, so none is verified:
+// nobody is linked, activated or provisioned by email while `require_verified_email` is on. It sends no groups.
 type AuthProviderPreset string
 
 // AuthProviderTest What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
@@ -3663,7 +3699,7 @@ type Invitation struct {
 	// Project The project an invitation grants a role in. Absent once the invitation's grant was dropped.
 	Project *InvitationProject `json:"project,omitempty"`
 
-	// Providers The enabled auth providers signing in through which accepts the invitation, ordered by display name; those whose domains hold the invited email, only `enforced_provider` when the email's domain is enforced to it, and none when no provider vouches for the email.
+	// Providers The enabled auth providers signing in through which accepts the invitation, ordered by display name; those whose domains hold the invited email, only `enforced_provider` when the email's domain is enforced to it, and none when no provider vouches for the email. A provider of the `yandex` preset is left out while its `require_verified_email` is on, since Yandex ID never says an address is verified.
 	Providers []AuthMethodProvider `json:"providers"`
 
 	// Role The built-in role accepting grants in `project`; absent with it.
@@ -8975,8 +9011,9 @@ type ClientInterface interface {
 	// fields in `missing`. What is sent must be valid, on a draft too.
 	//
 	// A `preset` sets the kind and fixes the fields that are the same for
-	// everyone: for `google` the issuer, the scopes and the claims. Naming one
-	// of them is 422 `preset_fixed`, its violations naming each.
+	// everyone: for `google` the issuer, the scopes and the claims, for
+	// `github` and `yandex` the three addresses, the scopes and the claims.
+	// Naming one of them is 422 `preset_fixed`, its violations naming each.
 	//
 	// The provider vouches only for the email domains it names (`domains`,
 	// lowercased), each a domain or a mask: `*.example.com` covers every
@@ -9011,8 +9048,9 @@ type ClientInterface interface {
 	// fields in `missing`. What is sent must be valid, on a draft too.
 	//
 	// A `preset` sets the kind and fixes the fields that are the same for
-	// everyone: for `google` the issuer, the scopes and the claims. Naming one
-	// of them is 422 `preset_fixed`, its violations naming each.
+	// everyone: for `google` the issuer, the scopes and the claims, for
+	// `github` and `yandex` the three addresses, the scopes and the claims.
+	// Naming one of them is 422 `preset_fixed`, its violations naming each.
 	//
 	// The provider vouches only for the email domains it names (`domains`,
 	// lowercased), each a domain or a mask: `*.example.com` covers every
@@ -14012,8 +14050,9 @@ func (c *Client) ListAuthProviders(ctx context.Context, reqEditors ...RequestEdi
 // fields in `missing`. What is sent must be valid, on a draft too.
 //
 // A `preset` sets the kind and fixes the fields that are the same for
-// everyone: for `google` the issuer, the scopes and the claims. Naming one
-// of them is 422 `preset_fixed`, its violations naming each.
+// everyone: for `google` the issuer, the scopes and the claims, for
+// `github` and `yandex` the three addresses, the scopes and the claims.
+// Naming one of them is 422 `preset_fixed`, its violations naming each.
 //
 // The provider vouches only for the email domains it names (`domains`,
 // lowercased), each a domain or a mask: `*.example.com` covers every
@@ -14058,8 +14097,9 @@ func (c *Client) CreateAuthProviderWithBody(ctx context.Context, contentType str
 // fields in `missing`. What is sent must be valid, on a draft too.
 //
 // A `preset` sets the kind and fixes the fields that are the same for
-// everyone: for `google` the issuer, the scopes and the claims. Naming one
-// of them is 422 `preset_fixed`, its violations naming each.
+// everyone: for `google` the issuer, the scopes and the claims, for
+// `github` and `yandex` the three addresses, the scopes and the claims.
+// Naming one of them is 422 `preset_fixed`, its violations naming each.
 //
 // The provider vouches only for the email domains it names (`domains`,
 // lowercased), each a domain or a mask: `*.example.com` covers every
@@ -33162,8 +33202,9 @@ type ClientWithResponsesInterface interface {
 	// fields in `missing`. What is sent must be valid, on a draft too.
 	//
 	// A `preset` sets the kind and fixes the fields that are the same for
-	// everyone: for `google` the issuer, the scopes and the claims. Naming one
-	// of them is 422 `preset_fixed`, its violations naming each.
+	// everyone: for `google` the issuer, the scopes and the claims, for
+	// `github` and `yandex` the three addresses, the scopes and the claims.
+	// Naming one of them is 422 `preset_fixed`, its violations naming each.
 	//
 	// The provider vouches only for the email domains it names (`domains`,
 	// lowercased), each a domain or a mask: `*.example.com` covers every
@@ -33198,8 +33239,9 @@ type ClientWithResponsesInterface interface {
 	// fields in `missing`. What is sent must be valid, on a draft too.
 	//
 	// A `preset` sets the kind and fixes the fields that are the same for
-	// everyone: for `google` the issuer, the scopes and the claims. Naming one
-	// of them is 422 `preset_fixed`, its violations naming each.
+	// everyone: for `google` the issuer, the scopes and the claims, for
+	// `github` and `yandex` the three addresses, the scopes and the claims.
+	// Naming one of them is 422 `preset_fixed`, its violations naming each.
 	//
 	// The provider vouches only for the email domains it names (`domains`,
 	// lowercased), each a domain or a mask: `*.example.com` covers every
@@ -56713,8 +56755,9 @@ func (c *ClientWithResponses) ListAuthProvidersWithResponse(ctx context.Context,
 // fields in `missing`. What is sent must be valid, on a draft too.
 //
 // A `preset` sets the kind and fixes the fields that are the same for
-// everyone: for `google` the issuer, the scopes and the claims. Naming one
-// of them is 422 `preset_fixed`, its violations naming each.
+// everyone: for `google` the issuer, the scopes and the claims, for
+// `github` and `yandex` the three addresses, the scopes and the claims.
+// Naming one of them is 422 `preset_fixed`, its violations naming each.
 //
 // The provider vouches only for the email domains it names (`domains`,
 // lowercased), each a domain or a mask: `*.example.com` covers every
@@ -56755,8 +56798,9 @@ func (c *ClientWithResponses) CreateAuthProviderWithBodyWithResponse(ctx context
 // fields in `missing`. What is sent must be valid, on a draft too.
 //
 // A `preset` sets the kind and fixes the fields that are the same for
-// everyone: for `google` the issuer, the scopes and the claims. Naming one
-// of them is 422 `preset_fixed`, its violations naming each.
+// everyone: for `google` the issuer, the scopes and the claims, for
+// `github` and `yandex` the three addresses, the scopes and the claims.
+// Naming one of them is 422 `preset_fixed`, its violations naming each.
 //
 // The provider vouches only for the email domains it names (`domains`,
 // lowercased), each a domain or a mask: `*.example.com` covers every

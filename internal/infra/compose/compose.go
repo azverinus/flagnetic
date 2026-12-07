@@ -127,9 +127,9 @@ type Options struct {
 	// Resolver resolves the names of webhook and sink targets; nil is the
 	// system's resolver.
 	Resolver TargetResolver
-	// OIDCTransport lets a test answer for an OpenID Connect provider whose
-	// issuer a preset fixes; nil in production.
-	OIDCTransport http.RoundTripper
+	// IDPTransport lets a test answer for an OpenID Connect or OAuth2 provider
+	// whose addresses a preset fixes; nil in production.
+	IDPTransport http.RoundTripper
 	// WebhookTick is how often the replica fans the outbox out and sends the
 	// webhook deliveries that are due.
 	WebhookTick time.Duration
@@ -455,8 +455,8 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// Signing in through an auth provider: the identity context decides who
 	// signs in, the access context opens the session.
 	ssoAccess := appaccess.NewSSO(accessStore, settings, audit, d.Clock, d.IDs, rand.Reader, sessionKey)
-	oidcClient := oidc.NewClient(d.Clock).WithTransport(o.OIDCTransport)
-	oauth2Client := oauth2.NewClient()
+	oidcClient := oidc.NewClient(d.Clock).WithTransport(o.IDPTransport)
+	oauth2Client := oauth2.NewClient().WithTransport(o.IDPTransport)
 	identities := identityDirectory{store: identityStore}
 	// Passkeys are bound to the instance's public address.
 	passkeyProtocol := webauthn.New(o.BaseURL)

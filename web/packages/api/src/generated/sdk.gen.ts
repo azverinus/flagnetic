@@ -5856,8 +5856,9 @@ export const listAuthProviders = <ThrowOnError extends boolean = false>(
  * fields in `missing`. What is sent must be valid, on a draft too.
  *
  * A `preset` sets the kind and fixes the fields that are the same for
- * everyone: for `google` the issuer, the scopes and the claims. Naming one
- * of them is 422 `preset_fixed`, its violations naming each.
+ * everyone: for `google` the issuer, the scopes and the claims, for
+ * `github` and `yandex` the three addresses, the scopes and the claims.
+ * Naming one of them is 422 `preset_fixed`, its violations naming each.
  *
  * The provider vouches only for the email domains it names (`domains`,
  * lowercased), each a domain or a mask: `*.example.com` covers every

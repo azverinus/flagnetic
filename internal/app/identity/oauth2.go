@@ -14,6 +14,9 @@ import (
 // OAuth2Config is what the instance presents to an OAuth2 provider as a
 // client.
 type OAuth2Config struct {
+	// Preset is the provider whose shape the answers have, empty for one that
+	// says all there is in its user info.
+	Preset           identity.Preset
 	AuthorizationURL string
 	TokenURL         string
 	UserInfoURL      string
@@ -22,11 +25,14 @@ type OAuth2Config struct {
 	RedirectURL      string
 	Scopes           []string
 	Claims           identity.Claims
-	// Prompt, when not empty, asks the provider to authenticate the person
-	// anew. OAuth2 defines no such request: a provider that does not know it
-	// ignores it.
-	Prompt string
+	// AuthorizationParams are sent with the authorization request besides those
+	// of the protocol.
+	AuthorizationParams map[string]string
 }
+
+// ErrIDPFailed is an identity provider that let the person in and then did not
+// say what its preset must know of them.
+var ErrIDPFailed = errors.New("identity: the identity provider did not say who the person is in full")
 
 // OAuth2Client speaks the OAuth2 authorization code flow with PKCE.
 type OAuth2Client interface {
@@ -34,9 +40,11 @@ type OAuth2Client interface {
 	// attempt with this state and code verifier.
 	AuthorizationURL(cfg OAuth2Config, state, codeVerifier string) string
 	// Exchange trades code for an access token and reads, with it, the fields
-	// cfg names of the person it belongs to; an error when they have no
-	// subject.
-	Exchange(ctx context.Context, cfg OAuth2Config, code, codeVerifier string) (identity.VerifiedClaims, error)
+	// cfg names of the person it belongs to, and the addresses of their account
+	// where the preset of cfg lists them; an error when they have no subject,
+	// ErrIDPFailed when what the preset reads besides the user info could not be
+	// read.
+	Exchange(ctx context.Context, cfg OAuth2Config, code, codeVerifier string) (identity.VerifiedClaims, []identity.Address, error)
 }
 
 // OAuth2Prober asks an address of an OAuth2 provider for an answer.
@@ -83,7 +91,7 @@ func (d SignInDeps) oauth2Config(p identity.Provider) (OAuth2Config, error) {
 		return OAuth2Config{}, fmt.Errorf("opening the client secret of %s: %w", p.Slug, err)
 	}
 	return OAuth2Config{
-		AuthorizationURL: o.AuthorizationURL, TokenURL: o.TokenURL, UserInfoURL: o.UserInfoURL,
+		Preset: p.Preset, AuthorizationURL: o.AuthorizationURL, TokenURL: o.TokenURL, UserInfoURL: o.UserInfoURL,
 		ClientID: o.ClientID, ClientSecret: secret.New(string(plain)), RedirectURL: identity.RedirectURI(d.BaseURL, p.Slug),
 		Scopes: o.Scopes, Claims: o.Claims,
 	}, nil

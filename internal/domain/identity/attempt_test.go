@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"maps"
 	"testing"
 	"time"
 
@@ -71,6 +72,16 @@ func TestAProviderIsAskedForAFreshSignInWithAPromptItDocuments(t *testing.T) {
 	for issuer, want := range map[string]string{"https://idp.example.com": "login", "https://accounts.google.com": "select_account"} {
 		if got := identity.FreshSignInPrompt(issuer); got != want {
 			t.Errorf("prompt at %s = %q, want %q", issuer, got, want)
+		}
+	}
+}
+
+func TestAnOAuth2ProviderIsAskedForAFreshSignInWithWhatItDocuments(t *testing.T) {
+	for preset, want := range map[identity.Preset]map[string]string{
+		"": {"prompt": "login"}, identity.PresetGitHub: {"prompt": "select_account"}, identity.PresetYandex: {"force_confirm": "yes"},
+	} {
+		if got := (identity.Provider{Preset: preset}).FreshSignInParams(); !maps.Equal(got, want) {
+			t.Errorf("preset %q is asked with %v, want %v", preset, got, want)
 		}
 	}
 }

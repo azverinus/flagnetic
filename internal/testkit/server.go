@@ -166,9 +166,9 @@ type serverOptions struct {
 	listen   pglisten.Options
 	targets  governance.TargetPolicy
 	resolver compose.TargetResolver
-	// oidc carries the requests to OpenID Connect providers, the default
-	// transport when nil.
-	oidc        http.RoundTripper
+	// idp carries the requests to OpenID Connect and OAuth2 providers, the
+	// default transport when nil.
+	idp         http.RoundTripper
 	hashCounter *HashCounter
 	fault       *pgdelivery.RulesetLoadFault
 	limits      []func(*config.RateLimits)
@@ -303,7 +303,14 @@ func WithResolver(r compose.TargetResolver) ServerOption {
 // WithForgedGoogle serves with idp, started by StartForgingGoogle, answering
 // for Google: a provider of the Google preset signs in through it.
 func WithForgedGoogle(idp *ForgingIDP) ServerOption {
-	return func(o *serverOptions) { o.oidc = forgedGoogle{idp} }
+	return func(o *serverOptions) { o.idp = forgedGoogle{idp} }
+}
+
+// WithFakeOAuth2 serves with idp, started by StartFakeGitHub or
+// StartFakeYandex, answering for that provider: one of its preset signs in
+// through it.
+func WithFakeOAuth2(idp *FakeOAuth2) ServerOption {
+	return func(o *serverOptions) { o.idp = answeredByFake{idp} }
 }
 
 // HashCounter counts the password hashes and verifications of a server.
@@ -440,7 +447,7 @@ func StartServer(t testing.TB, opts ...ServerOption) *Server {
 		FirstExposuresLimit:   cmp.Or(o.firstExposuresLimit, cfg.FirstExposuresLimit),
 		WebhookTargets:        o.targets,
 		Resolver:              cmp.Or[compose.TargetResolver](o.resolver, reservedNamesResolver{}),
-		OIDCTransport:         o.oidc,
+		IDPTransport:          o.idp,
 		WebhookTick:           cfg.WebhookTick,
 		SinkTick:              cfg.SinkTick,
 		SinkLagWarning:        cfg.SinkLagWarning,

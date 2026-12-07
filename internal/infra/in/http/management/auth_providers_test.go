@@ -193,7 +193,7 @@ func TestAnAuthProviderIsRefusedForEachRuleItBreaks(t *testing.T) {
 		"an empty list of domains":     {func(b *management.AuthProviderCreate) { b.Domains = &[]string{} }, "invalid_auth_provider", "/domains"},
 		"a mask of a top-level domain": {func(b *management.AuthProviderCreate) { b.Domains = &[]string{"*.com"} }, "invalid_auth_provider", "/domains/0"},
 		"an unknown icon":              {func(b *management.AuthProviderCreate) { b.Icon = new(management.AuthProviderIcon("star")) }, "invalid_auth_provider", "/icon"},
-		"an unknown preset":            {func(b *management.AuthProviderCreate) { b.Preset = new(management.AuthProviderPreset("github")) }, "invalid_auth_provider", "/preset"},
+		"an unknown preset":            {func(b *management.AuthProviderCreate) { b.Preset = new(management.AuthProviderPreset("gitlab")) }, "invalid_auth_provider", "/preset"},
 		"an email as a domain":         {func(b *management.AuthProviderCreate) { b.Domains = &[]string{"a@example.com"} }, "invalid_auth_provider", "/domains/0"},
 		"a relative issuer":            {func(b *management.AuthProviderCreate) { b.Issuer = ptr("idp.example.com") }, "invalid_auth_provider", "/issuer"},
 		"a blank client ID":            {func(b *management.AuthProviderCreate) { b.ClientId = ptr("") }, "invalid_auth_provider", "/client_id"},

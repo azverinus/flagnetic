@@ -1,6 +1,6 @@
 ---
 title: "Single sign-on"
-description: "OIDC, OAuth2 and SAML auth providers and setting them up with Keycloak, Entra ID, Okta and Google, their domains, group mappings, SSO enforcement, how a sign-in matches a member, and what each sign-in error means."
+description: "OIDC, OAuth2 and SAML auth providers and setting them up with Keycloak, Entra ID, Okta, Google, GitHub and Yandex ID, their domains, group mappings, SSO enforcement, how a sign-in matches a member, and what each sign-in error means."
 ---
 
 # Single sign-on
@@ -26,6 +26,7 @@ A provider vouches only for the email domains it names. A domain is the part of 
 - So does a person whose subject is the `externalId` of a member the provider [provisioned through SCIM](scim.md#signing-in): the directory named them itself, so the sign-in is linked to that member, at this provider only, with `link_by_email` and `auto_provision` off.
 - Otherwise the email must be in one of the provider's domains, and verified (the provider's `email_verified` claim, or the field an [OAuth2 provider](#setting-up-an-oauth2-provider) names for it, is exactly `true`) unless `require_verified_email` is switched off. The `email_verified` claim of an OIDC provider speaks of the standard `email` claim alone: when `claims.email` names another claim (`upn`, a custom one), whose value a person may be able to set themselves, nothing is verified and the address counts only with `require_verified_email` switched off, so switch it off only where the directory controls that claim.
 - At a provider of the [Google preset](#example-google), linking an active member and creating a new one also need the person's account to belong to a Google Workspace of the provider's domains.
+- A provider of the [GitHub](#example-github) or [Yandex ID](#example-yandex-id) preset chooses which address of the person's account is their email: one in the provider's domains before the primary one.
 - An **invited** member holding the email [accepts their invitation](#accepting-an-invitation-through-a-provider) by signing in, whether `link_by_email` is on or not.
 - With `link_by_email` on, an **active** member holding the email is then linked to the person and signed in. With it off, they are not found.
 - With `auto_provision` on, an email no member holds creates a new **active** member, named after the `name` claim or else the email, with no password.
@@ -52,7 +53,7 @@ An invited person never needs a password when a provider vouches for their email
 - For an email in an [enforced domain](#sso-enforcement-and-local-login), only the enforced provider accepts it; another one is `sso_required`.
 - The acceptance is recorded as `member.invitation_accepted` with its `method` (`oidc`, `oauth2` or `saml`) and `provider`, beside `identity.linked`, `grant.created` in the project and `auth.signed_in`.
 
-`GET /auth/invitations/{secret}` answers in `providers` the enabled providers that accept the invitation (`{slug, display_name, kind, icon}`, ordered by display name): those whose domains hold the invited email, only the enforced one when its domain is enforced, none when no provider vouches for it.
+`GET /auth/invitations/{secret}` answers in `providers` the enabled providers that accept the invitation (`{slug, display_name, kind, icon}`, ordered by display name): those whose domains hold the invited email, only the enforced one when its domain is enforced, none when no provider vouches for it. A provider of the [Yandex preset](#example-yandex-id) is left out while its `require_verified_email` is on, since it would refuse the person.
 
 If the ID token carries no email, the instance asks the provider's UserInfo endpoint for it, and trusts the answer only when its `sub` is the token's; its `email_verified` is judged on its own.
 
@@ -151,6 +152,59 @@ The person is read from the JSON object the `userinfo_url` answers to a `GET` wi
 
 The three addresses must be `https`, except on a loopback address. Private networks are allowed.
 
+GitHub and Yandex ID have presets, which know their addresses, scopes and fields. A provider made from one takes the client ID, the client secret, the domains, the required groups, the icon and the switches; naming `authorization_url`, `token_url`, `userinfo_url`, `scopes` or `claims`, when it is created or in an edit, is `422 preset_fixed`.
+
+### Example: GitHub
+
+1. On GitHub, register an *OAuth app* (not a GitHub App) under *Settings → Developer settings*, of your organization or of an account you keep, with the authorization callback URL `https://flags.example.com/sso/github/callback`, where `github` is the slug you give the provider. Generate a client secret.
+2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
+
+   ```json
+   {
+     "slug": "github",
+     "preset": "github",
+     "display_name": "GitHub",
+     "client_id": "<client ID>",
+     "client_secret": "<client secret>",
+     "domains": ["example.com"],
+     "required_groups": ["acme"],
+     "auto_provision": true
+   }
+   ```
+
+3. Have an owner of each organization you name approve the app, under the organization's *Third-party access* settings. New organizations restrict OAuth apps by default, and GitHub does not document whether one that has not approved the app is among those it answers for a member. If somebody in the organization is refused `group_not_allowed`, check the approval first.
+
+**The email** is the verified address of the person's account that is in the provider's `domains` (the primary one when several are), else the primary address when it is verified, else none. An unverified address is never taken, whether `require_verified_email` is on or off.
+
+**Groups.** The person's organizations and teams are their groups: `acme` for an organization, by its login, and `acme/backend` for a team, by its slug, the name in its address. Both are for [required groups](#required-groups) and [group mappings](#group-mappings), spelled as GitHub spells them, case included. Up to 100 organizations and 100 teams are read at each sign-in. When GitHub does not answer the addresses, the organizations or the teams, the sign-in is refused `idp_error` rather than taken as one without groups, so an outage neither admits nor strips anybody.
+
+**Require your organization.** A GitHub account belongs to the person, not to their employer: a work address they verified once stays verified there after they leave. `required_groups` with your organization refuses them as soon as they are removed from it. If the organization is ever renamed, change the name here at once: GitHub lets somebody else take the old one.
+
+### Example: Yandex ID
+
+1. At [oauth.yandex.ru](https://oauth.yandex.ru/), create an app for signing people in (*Для авторизации пользователей*) on the web platform, with the redirect URI `https://flags.example.com/sso/yandex/callback`, where `yandex` is the slug you give the provider. Give it access to the email address (`login:email`) and to the login and name (`login:info`): the instance asks for both, and Yandex ID grants only what the app was registered with.
+2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
+
+   ```json
+   {
+     "slug": "yandex",
+     "preset": "yandex",
+     "display_name": "Yandex",
+     "client_id": "<client ID>",
+     "client_secret": "<client secret>",
+     "domains": ["example.com"],
+     "auto_provision": true
+   }
+   ```
+
+3. Decide whether to trust its addresses, as below. Until then a person signs in through it only once their account is [linked](#linking-and-unlinking-identities).
+
+**The email** is the address of the person's account that is in the provider's `domains`, else the account's default address.
+
+**Its addresses are unverified.** Yandex ID does not say whether an address was confirmed, and does not document that it answers confirmed addresses alone. With `require_verified_email` on, as it is by default, nobody is linked to a member, accepts an invitation or is provisioned by email: they are refused `member_not_found`, and an invitation does not offer the provider. Switching it off admits everybody whose account names an address in the `domains`. If Yandex ID lets a person enter an address they do not receive mail at, that is a way in for an outsider: as a new member with `auto_provision`, as the active member holding the address with `link_by_email`, and, whatever those two say, as an invited member holding it, with the role their invitation grants. Switch it off only if you accept that risk, and leave `link_by_email` off if you can.
+
+**No groups.** Yandex ID sends none. Group mappings have nothing to read, so grant roles by hand, and leave `required_groups` empty: with a group required, nobody signs in.
+
 ## Setting up a SAML provider
 
 1. Set `FLAGNETIC_BASE_URL`, as for an OIDC provider.
@@ -241,7 +295,7 @@ Create a *SAML 2.0* app integration. Set **Single sign-on URL** to the `acs_url`
 
 A provider's group mappings turn the directory groups of the people who sign in through it into access: a role in a project, or instance admin. The access follows the directory: it is made when a person signs in with a group, and removed when they no longer have it.
 
-**Reading the groups.** A member's groups at a provider are those their last sign-in through it claimed together with the provider's [SCIM groups](scim.md#groups) they are in. For the claim, the identity provider has to send them. For an OIDC provider that is the claim `claims.groups` names (default `groups`) in the ID token, and the provider usually needs a scope or a setting to include it: Dex and Keycloak ask for the `groups` scope, Okta for a groups claim on the authorization server, Entra ID for the groups claim of the app registration. For an OAuth2 provider it is the field `claims.groups` names in the user info. For a SAML provider it is the multi-valued attribute `claims.groups` names. A claim counts only when it is a list of strings; a list may be empty, which says the person is in no group.
+**Reading the groups.** A member's groups at a provider are those their last sign-in through it claimed together with the provider's [SCIM groups](scim.md#groups) they are in. For the claim, the identity provider has to send them. For an OIDC provider that is the claim `claims.groups` names (default `groups`) in the ID token, and the provider usually needs a scope or a setting to include it: Dex and Keycloak ask for the `groups` scope, Okta for a groups claim on the authorization server, Entra ID for the groups claim of the app registration. For an OAuth2 provider it is the field `claims.groups` names in the user info, and for one of the [GitHub preset](#example-github) the person's organizations and teams. For a SAML provider it is the multi-valued attribute `claims.groups` names. A claim counts only when it is a list of strings; a list may be empty, which says the person is in no group.
 
 **Mapping groups.** In the console, the provider's page has a **Group mappings** section: one row per mapping, in order, each naming a directory group and either a role in a project or instance admin, with buttons to add, move and remove rows. **Save mappings** replaces the whole list and says how many grants it granted and removed, and how many members stayed instance admin as the last active one. Through the API, `PUT /instance/auth-providers/{slug}/group-mappings` replaces the provider's whole list, and `GET` reads it. The `ETag` of the `GET` is the version of the list, and the `PUT` names it in `If-Match`: without it the call is refused `428 precondition_required`, and when another admin changed the list since, `412 version_mismatch`, so a stale page cannot put back a mapping that was removed or revoke what was just granted. The version moves on with each replacement that changes the list, and the `PUT` answers the new one. The console takes the list as it is now when it changes under a page with no edits, and says so when the page has edits. An instance admin's call, from a signed-in session (an API token is refused `403 session_required`, since a mapping promotes members in a way revoking the token would not undo), with a body of `items`, in order:
 
@@ -284,7 +338,7 @@ Replacing the mappings is audited as `group_mappings.updated` (the list before a
 2. The identity provider sends the browser back to `/sso/<slug>/callback`. The instance exchanges the code, verifies the ID token (signature, issuer, audience, expiry, nonce), and stores the verified claims on the attempt. **Nothing about any member changes yet.** An answer is taken once: a replayed one finds the attempt used.
 3. The browser is redirected to `/sso/complete/<attempt>`. The instance checks that the browser presents the attempt's cookie, in constant time, then, in one transaction, resolves the person to a member, provisions or links as the provider allows, gives the member what their groups map to ([group mappings](#group-mappings)), opens the session and redirects to `return_to`. A completion from any other browser changes nothing: no member, no identity, no session.
 
-An OAuth2 sign-in differs in its second step, and sends no nonce: having exchanged the code, the instance asks the user-info address whom the access token belongs to, and stores the fields the provider names. The access token is not kept.
+An OAuth2 sign-in differs in its second step, and sends no nonce: having exchanged the code, the instance asks the user-info address whom the access token belongs to, and stores the fields the provider names. At GitHub it also asks for the person's addresses, organizations and teams. The access token is not kept.
 
 A SAML sign-in differs in its first two steps. The instance sends the browser to the identity provider's single sign-on endpoint with an AuthnRequest, by the HTTP-Redirect binding, whose ID the attempt remembers and whose `RelayState` is the attempt's state; the identity provider posts its response to `/sso/<slug>/acs`, where the instance verifies it as [above](#what-the-instance-checks-of-a-response) and stores the claims on the attempt. The attempt is taken once there too, so the same response posted again finds it used. Completion is the same.
 
@@ -321,6 +375,7 @@ A member signed in proves again who they are through a provider they hold an ide
 - It starts only in a live session. Without one the browser lands on `/sign-in?error=attempt_mismatch` and never reaches the provider. The attempt is bound to the browser and to that session, as a link's is.
 - The provider is asked to authenticate the person anew, whatever session they hold there: an OIDC provider with `prompt=login` and `max_age=0`, an OAuth2 one with `prompt=login`, a SAML one with `ForceAuthn`. An answer that says the person authenticated before the attempt started (`auth_time`, `AuthnInstant`), less two minutes of clock skew, is refused `sso_failed`. An answer that does not say when is accepted, so how strong the proof is depends on the provider honouring the request.
 - **OAuth2** defines no request for a fresh sign-in and no answer that says when the person authenticated. A provider that does not know `prompt=login` ignores it and may send the person straight back, which then proves only that they are still signed in there.
+- **GitHub** and **Yandex ID**, at a provider of their preset, are asked with what they document instead: GitHub with `prompt=select_account`, so the person chooses their account, Yandex ID with `force_confirm=yes`, so they choose it and confirm the access. Neither may ask for a password again.
 - **Google** documents no `prompt=login`. It is asked with `prompt=select_account`, so the person chooses their account and Google may not ask for its password again.
 - The subject must be an identity of the member signed in already. Another member's identity, or a subject linked to nobody, is refused `attempt_mismatch`, whatever its email: nothing is linked or provisioned, and no group mapping runs.
 - `return_to` falls back to `/settings`, and a failure after the start lands on `/settings?error=<code>` where a link's does: `attempt_mismatch`, `sso_failed`, `idp_error`, `sso_required` with the `provider` when the member's email domain is enforced to another one, or `group_not_allowed` with the `provider` when the member is in none of its [required groups](#required-groups).
@@ -353,10 +408,10 @@ Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link]
 | Code | Meaning | What to do |
 |---|---|---|
 | `sso_failed` | The sign-in could not be verified: the state was unknown, used or expired, the token's signature, issuer, audience, expiry or nonce was wrong, the code exchange was refused (check the client secret), an OAuth2 provider's user info could not be read or held no subject, a SAML response failed one of the [checks above](#what-the-instance-checks-of-a-response) (not signed by the provider's certificate, another audience or destination, not an answer to the request, expired, replayed, wrapped), the provider could not be reached, or the attempt was gone when it was completed. | Try again. If it repeats, `POST …/test` the provider and read the server's log: a record `single sign-on failed` carries the cause. |
-| `idp_error` | The identity provider refused the sign-in itself, for example the person denied access. | Ask the identity provider's administrator. |
+| `idp_error` | The identity provider refused the sign-in itself, for example the person denied access. At a provider of the [GitHub preset](#example-github), also: GitHub did not answer the person's addresses, organizations or teams. | Ask the identity provider's administrator. For GitHub, try again; if it repeats, read the server's log: a record `single sign-on failed` says which list failed and how. |
 | `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. At a provider of the [Google preset](#example-google), also an address inside them whose Google account is personal or of another organization. The domains are not named, since anyone can open the page. | Sign in with a work account, or ask an instance admin, who may add the domain or let the person in another way. |
 | `group_not_allowed` | The provider, whose slug is in `provider`, [requires a group](#required-groups), and the person's groups claim names none of them, is missing or is not a list of strings. For a known member the failed sign-in is audited as `auth.sign_in_failed`. | Join one of the groups at the identity provider. If everybody is refused, check that it sends the groups claim. |
-| `member_not_found` | No member matches the person: their email is in the provider's domains but (OIDC, OAuth2) unverified (at a provider of the Google preset, only for an account of a Workspace of its domains), linking by email is off, or provisioning is off; or the provider sent no email. | Verify the email at the provider, switch `link_by_email` or `auto_provision` on, or invite the person. |
+| `member_not_found` | No member matches the person: their email is in the provider's domains but (OIDC, OAuth2) unverified (at a provider of the Google preset, only for an account of a Workspace of its domains), linking by email is off, or provisioning is off; or the provider sent no email (at GitHub, the account has no verified address to take). At a provider of the [Yandex ID preset](#example-yandex-id) every email is unverified. | Verify the email at the provider, switch `link_by_email` or `auto_provision` on, or invite the person. |
 | `member_deactivated` | The member was deactivated. The failure is audited as `auth.sign_in_failed`. | An instance admin may reactivate them. |
 | `sso_required` | The person's email domain is enforced to another auth provider, whose slug is in `provider`. | Sign in through that provider. |
 | `attempt_mismatch` | The browser completing the sign-in is not the one that started it. For a [re-authentication](#re-authenticating-through-a-provider), also: nobody is signed in, or the person at the provider is not the member signed in. | Start again in the same browser, with your own account at the provider. |

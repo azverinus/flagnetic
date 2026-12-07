@@ -32,16 +32,32 @@ var (
 
 // NewClient returns a client that makes its requests to providers as
 // idphttp's client does.
-func NewClient() *Client {
-	probe := *idphttp.NewClient()
+func NewClient() *Client { return over(idphttp.NewClient()) }
+
+// WithTransport returns c sending its requests over transport, for a test to
+// answer for a provider whose addresses a preset fixes; c itself when nil.
+func (c *Client) WithTransport(transport http.RoundTripper) *Client {
+	if transport == nil {
+		return c
+	}
+	return over(idphttp.NewClientOver(transport))
+}
+
+func over(client *http.Client) *Client {
+	probe := *client
 	probe.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{http: idphttp.NewClient(), probe: &probe}
+	return &Client{http: client, probe: &probe}
 }
 
 func configOf(cfg appidentity.OAuth2Config) oauth2.Config {
+	endpoint := oauth2.Endpoint{AuthURL: cfg.AuthorizationURL, TokenURL: cfg.TokenURL}
+	if cfg.Preset != "" {
+		// Both presets document the client's credentials in the body. Elsewhere
+		// they are tried in a header first, and again in the body when refused.
+		endpoint.AuthStyle = oauth2.AuthStyleInParams
+	}
 	return oauth2.Config{
-		ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret.Reveal(), RedirectURL: cfg.RedirectURL, Scopes: cfg.Scopes,
-		Endpoint: oauth2.Endpoint{AuthURL: cfg.AuthorizationURL, TokenURL: cfg.TokenURL},
+		ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret.Reveal(), RedirectURL: cfg.RedirectURL, Scopes: cfg.Scopes, Endpoint: endpoint,
 	}
 }
 
@@ -50,28 +66,46 @@ func configOf(cfg appidentity.OAuth2Config) oauth2.Config {
 // codeVerifier.
 func (c *Client) AuthorizationURL(cfg appidentity.OAuth2Config, state, codeVerifier string) string {
 	params := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(codeVerifier)}
-	if cfg.Prompt != "" {
-		params = append(params, oauth2.SetAuthURLParam("prompt", cfg.Prompt))
+	for name, value := range cfg.AuthorizationParams {
+		params = append(params, oauth2.SetAuthURLParam(name, value))
 	}
 	oc := configOf(cfg)
 	return oc.AuthCodeURL(state, params...)
 }
 
-// Exchange trades code for an access token and asks the user-info address
-// whom it belongs to. What it answers is trusted as the provider's word: it
-// was fetched from the address an instance admin named, with a token issued
-// to this client for this attempt's code.
-func (c *Client) Exchange(ctx context.Context, cfg appidentity.OAuth2Config, code, codeVerifier string) (identity.VerifiedClaims, error) {
+// Exchange trades code for an access token and asks the user-info address, and
+// whatever else the preset of cfg reads, whom it belongs to. What it answers is
+// trusted as the provider's word: it was fetched from the address an instance
+// admin or the preset named, with a token issued to this client for this
+// attempt's code.
+func (c *Client) Exchange(ctx context.Context, cfg appidentity.OAuth2Config, code, codeVerifier string) (identity.VerifiedClaims, []identity.Address, error) {
 	oc := configOf(cfg)
 	token, err := oc.Exchange(context.WithValue(ctx, oauth2.HTTPClient, c.http), code, oauth2.VerifierOption(codeVerifier))
 	if err != nil {
-		return identity.VerifiedClaims{}, fmt.Errorf("exchanging the code: %w", withoutBody(err))
+		return identity.VerifiedClaims{}, nil, fmt.Errorf("exchanging the code: %w", withoutBody(err))
 	}
-	info, err := c.userInfo(ctx, cfg.UserInfoURL, token)
+	authorization := token.Type() + " " + token.AccessToken
+	if cfg.Preset == identity.PresetYandex {
+		// Yandex ID calls the token a bearer one and takes it under a scheme of
+		// its own.
+		authorization = "OAuth " + token.AccessToken
+	}
+	var info map[string]any
+	if _, err = c.get(ctx, cfg.UserInfoURL, authorization, &info); err != nil {
+		return identity.VerifiedClaims{}, nil, fmt.Errorf("reading the user info: %w", err)
+	}
+	claims, err := readClaims(info, cfg.Claims)
 	if err != nil {
-		return identity.VerifiedClaims{}, fmt.Errorf("reading the user info: %w", err)
+		return identity.VerifiedClaims{}, nil, err
 	}
-	return readClaims(info, cfg.Claims)
+	switch cfg.Preset {
+	case identity.PresetGitHub:
+		return c.gitHubAccount(ctx, cfg.UserInfoURL, authorization, claims)
+	case identity.PresetYandex:
+		account, addresses := yandexAccount(info, claims)
+		return account, addresses, nil
+	}
+	return claims, nil, nil
 }
 
 // withoutBody returns err without the body of a refusal that names no OAuth2
@@ -85,13 +119,17 @@ func withoutBody(err error) error {
 	return err
 }
 
-func (c *Client) userInfo(ctx context.Context, address string, token *oauth2.Token) (map[string]any, error) {
+// get reads into out the one JSON value address answers to authorization, and
+// returns the answer's header.
+func (c *Client) get(ctx context.Context, address, authorization string, out any) (http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	token.SetAuthHeader(req)
+	req.Header.Set("Authorization", authorization)
+	// GitHub refuses a request that does not say who makes it.
+	req.Header.Set("User-Agent", "Flagnetic-Sign-In")
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
@@ -104,14 +142,13 @@ func (c *Client) userInfo(ctx context.Context, address string, token *oauth2.Tok
 	// holds exactly, and two people must never round to one.
 	dec := json.NewDecoder(res.Body)
 	dec.UseNumber()
-	var info map[string]any
-	if err = dec.Decode(&info); err != nil {
-		return nil, fmt.Errorf("the answer is not a JSON object: %w", err)
+	if err = dec.Decode(out); err != nil {
+		return nil, fmt.Errorf("the answer is not the JSON expected: %w", err)
 	}
 	if _, err = dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("the answer goes on after its JSON object")
+		return nil, errors.New("the answer goes on after its JSON value")
 	}
-	return info, nil
+	return res.Header, nil
 }
 
 // wholeNumber is a JSON number written as an integer. One written otherwise
