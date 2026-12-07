@@ -90,6 +90,8 @@ test.describe("the experimental features", () => {
     await expect(passkeysSwitch(page)).toBeChecked();
     await expectSound(page, "the experimental features");
 
+    // That looked at narrow widths last, and the sidebar slides back in.
+    await page.waitForTimeout(600);
     await answerAsOverANetwork(page);
     const opened = await unsteadiness(
       page,
