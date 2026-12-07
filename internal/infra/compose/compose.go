@@ -11,6 +11,7 @@ import (
 	"fmt"
 	mrand "math/rand/v2"
 	"net"
+	"net/http"
 	"net/netip"
 	"strings"
 	"time"
@@ -125,6 +126,9 @@ type Options struct {
 	// Resolver resolves the names of webhook and sink targets; nil is the
 	// system's resolver.
 	Resolver TargetResolver
+	// OIDCTransport lets a test answer for an OpenID Connect provider whose
+	// issuer a preset fixes; nil in production.
+	OIDCTransport http.RoundTripper
 	// WebhookTick is how often the replica fans the outbox out and sends the
 	// webhook deliveries that are due.
 	WebhookTick time.Duration
@@ -450,7 +454,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// Signing in through an auth provider: the identity context decides who
 	// signs in, the access context opens the session.
 	ssoAccess := appaccess.NewSSO(accessStore, settings, audit, d.Clock, d.IDs, rand.Reader, sessionKey)
-	oidcClient := oidc.NewClient(d.Clock)
+	oidcClient := oidc.NewClient(d.Clock).WithTransport(o.OIDCTransport)
 	identities := identityDirectory{store: identityStore}
 	waysIn := appaccess.NewWaysIn(accessStore, identities, settings)
 	// Passkeys are bound to the instance's public address.

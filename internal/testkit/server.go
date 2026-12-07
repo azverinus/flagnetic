@@ -162,10 +162,13 @@ type serverOptions struct {
 	edge    []func(*flaghttp.Options)
 	routes  []route
 	// console is the default locale of the console served, "" for none.
-	console     string
-	listen      pglisten.Options
-	targets     governance.TargetPolicy
-	resolver    compose.TargetResolver
+	console  string
+	listen   pglisten.Options
+	targets  governance.TargetPolicy
+	resolver compose.TargetResolver
+	// oidc carries the requests to OpenID Connect providers, the default
+	// transport when nil.
+	oidc        http.RoundTripper
 	hashCounter *HashCounter
 	fault       *pgdelivery.RulesetLoadFault
 	limits      []func(*config.RateLimits)
@@ -295,6 +298,12 @@ func WithWebhookTargets(p governance.TargetPolicy) ServerOption {
 // resolves passes one answering the addresses it wants.
 func WithResolver(r compose.TargetResolver) ServerOption {
 	return func(o *serverOptions) { o.resolver = r }
+}
+
+// WithForgedGoogle serves with idp, started by StartForgingGoogle, answering
+// for Google: a provider of the Google preset signs in through it.
+func WithForgedGoogle(idp *ForgingIDP) ServerOption {
+	return func(o *serverOptions) { o.oidc = forgedGoogle{idp} }
 }
 
 // HashCounter counts the password hashes and verifications of a server.
@@ -431,6 +440,7 @@ func StartServer(t testing.TB, opts ...ServerOption) *Server {
 		FirstExposuresLimit:   cmp.Or(o.firstExposuresLimit, cfg.FirstExposuresLimit),
 		WebhookTargets:        o.targets,
 		Resolver:              cmp.Or[compose.TargetResolver](o.resolver, reservedNamesResolver{}),
+		OIDCTransport:         o.oidc,
 		WebhookTick:           cfg.WebhookTick,
 		SinkTick:              cfg.SinkTick,
 		SinkLagWarning:        cfg.SinkLagWarning,

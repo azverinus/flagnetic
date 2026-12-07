@@ -36,9 +36,10 @@ var (
 	// ErrMemberNotFound refuses a subject no rule lets in.
 	ErrMemberNotFound = errors.New("identity: no member matches the signed-in subject")
 	// ErrEmailNotAllowed refuses a subject linked to nobody whose email is
-	// outside the provider's domains: a personal address, where the provider
-	// admits work ones.
-	ErrEmailNotAllowed = errors.New("identity: the email is outside the provider's domains")
+	// outside the provider's domains, or whose Google account is of no
+	// Workspace of those domains: a personal address or account, where the
+	// provider admits work ones.
+	ErrEmailNotAllowed = errors.New("identity: the email or its account is outside the provider's domains")
 	// ErrMemberDeactivated refuses a subject whose member was deactivated.
 	ErrMemberDeactivated = errors.New("identity: the member is deactivated")
 )
@@ -100,7 +101,9 @@ type Resolution struct {
 //  3. the email is not one the provider vouches for (in its domains, and
 //     verified when the provider requires it): no member, whoever holds it. An
 //     address outside the domains is ErrEmailNotAllowed, which says so to the
-//     person; one that is unverified, or no address at all, is not;
+//     person; one that is unverified, or no address at all, is not. Where the
+//     preset is Google, an account of no Workspace of the domains is
+//     ErrEmailNotAllowed too, unless its address was invited;
 //  4. a member holds the email: a deactivated one is refused as such, an
 //     active one is linked when the provider links by email, and an invited
 //     one is activated and linked whether or not it does, since the provider
@@ -128,8 +131,8 @@ func Resolve(in ResolveInput) (Resolution, error) {
 		}
 		return Resolution{}, ErrMemberNotFound
 	}
-	if !in.Provider.Vouches(in.Claims) {
-		if strings.Contains(in.Claims.Email, "@") && !in.Provider.VouchesForEmail(in.Claims.Email) {
+	if !in.Vouched() {
+		if strings.Contains(in.Claims.Email, "@") && (!in.Provider.VouchesForEmail(in.Claims.Email) || !in.Provider.hosts(in.Claims)) {
 			return Resolution{}, ErrEmailNotAllowed
 		}
 		return Resolution{}, ErrMemberNotFound
@@ -151,14 +154,32 @@ func Resolve(in ResolveInput) (Resolution, error) {
 	return Resolution{}, ErrMemberNotFound
 }
 
-// Vouches reports whether the provider vouches for the person claims
-// describe: their email is in one of its domains, and verified where the
-// provider requires verification.
+// Vouched reports whether the provider vouches for the person as the holder of
+// their email: it vouches for the address and, where its preset is Google, the
+// person's account is of a Workspace of its domains or the address was invited.
+// Anyone may open a personal Google account on a company address, which Google
+// calls verified and which outlives their employment, so the address alone
+// proves nothing there; an invitation names the address by the choice of
+// somebody who may invite, so it needs no more than the address.
+func (in ResolveInput) Vouched() bool {
+	invited := in.ByEmail != nil && in.ByEmail.Status == MemberInvited
+	return in.Provider.Vouches(in.Claims) && (invited || in.Provider.hosts(in.Claims))
+}
+
+// Vouches reports whether the provider vouches for the address claims hold: it
+// is in one of its domains, and verified where the provider requires
+// verification.
 func (p Provider) Vouches(c VerifiedClaims) bool {
 	if p.OIDC != nil && p.OIDC.RequireVerifiedEmail && !c.EmailVerified {
 		return false
 	}
 	return p.VouchesForEmail(c.Email)
+}
+
+// hosts reports whether the account claims describe belongs to a Workspace of
+// the provider's domains, true of any account where the preset does not ask.
+func (p Provider) hosts(c VerifiedClaims) bool {
+	return !presets[p.Preset].workspaceOnly || p.VouchesForDomain(c.HostedDomain)
 }
 
 // InvitationProviders returns those of providers signing in through which

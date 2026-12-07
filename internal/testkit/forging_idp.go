@@ -41,7 +41,8 @@ const (
 // another key, for another audience or issuer, expired, or answering another
 // nonce. It fakes the outside party for refusals, never a repository.
 type ForgingIDP struct {
-	// Issuer is the provider's address, plain http on a loopback address.
+	// Issuer is the provider's address, plain http on a loopback address, or
+	// Google's when StartForgingGoogle started it.
 	Issuer string
 	// ClientID and ClientSecret are the only credentials it accepts.
 	ClientID, ClientSecret string
@@ -101,6 +102,35 @@ func StartForgingIDP(t testing.TB) *ForgingIDP {
 	return f
 }
 
+// googleIssuer is the issuer the Google preset fixes.
+const googleIssuer = "https://accounts.google.com"
+
+// StartForgingGoogle starts a forging provider that signs as Google does, its
+// issuer the one the Google preset fixes. A server reaches it WithForgedGoogle.
+func StartForgingGoogle(t testing.TB) *ForgingIDP {
+	t.Helper()
+	f := StartForgingIDP(t)
+	f.Issuer = googleIssuer
+	return f
+}
+
+// forgedGoogle sends the requests for Google's issuer, which are those for its
+// discovery document, to idp. The document names idp's own address for
+// everything else, so a browser follows it there as well.
+type forgedGoogle struct{ idp *ForgingIDP }
+
+func (g forgedGoogle) RoundTrip(req *http.Request) (*http.Response, error) {
+	if rest, ok := strings.CutPrefix(req.URL.String(), googleIssuer); ok {
+		to, err := url.Parse(g.idp.srv.URL + rest)
+		if err != nil {
+			return nil, err
+		}
+		req = req.Clone(req.Context())
+		req.URL, req.Host = to, to.Host
+	}
+	return http.DefaultTransport.RoundTrip(req)
+}
+
 func newKey(t testing.TB) *rsa.PrivateKey {
 	t.Helper()
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -156,8 +186,8 @@ func (f *ForgingIDP) writeJSON(w http.ResponseWriter, v any) {
 
 func (f *ForgingIDP) discovery(w http.ResponseWriter, _ *http.Request) {
 	f.writeJSON(w, map[string]any{
-		"issuer": f.Issuer, "authorization_endpoint": f.Issuer + "/authorize", "token_endpoint": f.Issuer + "/token",
-		"jwks_uri": f.Issuer + "/jwks", "userinfo_endpoint": f.Issuer + "/userinfo",
+		"issuer": f.Issuer, "authorization_endpoint": f.srv.URL + "/authorize", "token_endpoint": f.srv.URL + "/token",
+		"jwks_uri": f.srv.URL + "/jwks", "userinfo_endpoint": f.srv.URL + "/userinfo",
 		"id_token_signing_alg_values_supported": []string{"RS256"}, "code_challenge_methods_supported": []string{"S256"},
 		"response_types_supported": []string{"code"}, "subject_types_supported": []string{"public"},
 	})

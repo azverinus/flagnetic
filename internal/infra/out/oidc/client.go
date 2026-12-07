@@ -70,6 +70,15 @@ func NewClient(clk clock.Clock) *Client {
 	return &Client{http: idphttp.NewClient(), clock: clk, cache: map[string]discovered{}, failed: map[string]failure{}}
 }
 
+// WithTransport returns c sending its requests over transport, for a test to
+// answer for a provider whose issuer a preset fixes; nil leaves c as it is.
+func (c *Client) WithTransport(transport http.RoundTripper) *Client {
+	if transport != nil {
+		c.http = idphttp.NewClientOver(transport)
+	}
+	return c
+}
+
 // provider returns the discovered provider of issuer, from the replica's
 // short-lived cache when it holds a fresh one. The endpoints the document
 // names must be https too, except on a loopback address: they decide where
@@ -210,6 +219,8 @@ func (c *Client) Exchange(ctx context.Context, cfg appidentity.OIDCConfig, code,
 	}
 	out := readClaims(claims, cfg.Claims)
 	out.Subject = idToken.Subject
+	// Only the token's hosted domain counts: it is what Google signs.
+	out.HostedDomain, _ = claims["hd"].(string)
 	if seconds, ok := claims["auth_time"].(float64); ok {
 		at := time.Unix(int64(seconds), 0)
 		out.AuthenticatedAt = &at

@@ -31,7 +31,7 @@ func (s *Store) CreateAttempt(ctx context.Context, a identity.Attempt, now time.
 }
 
 const attemptColumns = `id, provider_id, intent, state_hash, nonce, code_verifier, saml_request_id, cookie_hash, return_to, created_at,
-	expires_at, callback_at, completion_hash, subject, email, email_verified, display_name, groups, member_id, session_id`
+	expires_at, callback_at, completion_hash, subject, email, email_verified, display_name, groups, hosted_domain, member_id, session_id`
 
 func scanAttempt(row pgx.Row) (identity.Attempt, error) {
 	var (
@@ -41,13 +41,13 @@ func scanAttempt(row pgx.Row) (identity.Attempt, error) {
 		state, cookie         []byte
 		completion            []byte
 		subject, email, name  *string
-		requestID             *string
+		requestID, hosted     *string
 		verified              *bool
 		groups                []string
 		member, session       *[16]byte
 	)
 	err := row.Scan(&attemptID, &providerID, &intent, &state, &a.Nonce, &a.CodeVerifier, &requestID, &cookie, &a.ReturnTo, &a.CreatedAt,
-		&a.ExpiresAt, &a.CallbackAt, &completion, &subject, &email, &verified, &name, &groups, &member, &session)
+		&a.ExpiresAt, &a.CallbackAt, &completion, &subject, &email, &verified, &name, &groups, &hosted, &member, &session)
 	if err != nil {
 		return a, err
 	}
@@ -64,7 +64,8 @@ func scanAttempt(row pgx.Row) (identity.Attempt, error) {
 		h := identity.SecretHash(completion)
 		a.CompletionHash = &h
 		a.Claims = &identity.VerifiedClaims{
-			Subject: *subject, Email: *email, EmailVerified: *verified, Name: *name, Groups: groups, HasGroups: groups != nil,
+			Subject: *subject, Email: *email, EmailVerified: *verified, HostedDomain: deref(hosted), Name: *name,
+			Groups: groups, HasGroups: groups != nil,
 		}
 	}
 	return a, nil
@@ -91,8 +92,9 @@ func (s *Store) TakeCallback(ctx context.Context, state identity.SecretHash, now
 // token its browser completes with.
 func (s *Store) StoreClaims(ctx context.Context, attempt identity.AttemptID, completion identity.SecretHash, c identity.VerifiedClaims) error {
 	_, err := s.db(ctx).Exec(ctx, `
-		UPDATE sso_attempts SET completion_hash = $2, subject = $3, email = $4, email_verified = $5, display_name = $6, groups = $7
-		WHERE id = $1`, attempt.Bytes(), completion[:], c.Subject, c.Email, c.EmailVerified, c.Name, groupsOf(c))
+		UPDATE sso_attempts SET completion_hash = $2, subject = $3, email = $4, email_verified = $5, display_name = $6, groups = $7,
+			hosted_domain = $8
+		WHERE id = $1`, attempt.Bytes(), completion[:], c.Subject, c.Email, c.EmailVerified, c.Name, groupsOf(c), nonEmpty(c.HostedDomain))
 	if err != nil {
 		return fmt.Errorf("storing a sign-in attempt's claims: %w", err)
 	}

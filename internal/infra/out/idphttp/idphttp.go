@@ -34,7 +34,10 @@ var ErrTooLarge = errors.New("the identity provider's answer is larger than 1 Mi
 // its place, must not steer the instance to a host of its choosing inside the
 // network. It connects to private networks: only an instance admin names a
 // provider.
-func NewClient() *http.Client {
+func NewClient() *http.Client { return NewClientOver(http.DefaultTransport) }
+
+// NewClientOver is NewClient sending its requests over transport.
+func NewClientOver(transport http.RoundTripper) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -49,7 +52,7 @@ func NewClient() *http.Client {
 			}
 			return nil
 		},
-		Transport: capped{http.DefaultTransport},
+		Transport: capped{transport},
 	}
 }
 

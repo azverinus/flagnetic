@@ -91,7 +91,8 @@ export type AuthProviderKind = "oidc" | "saml";
 /**
  * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
  * absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
- * scopes and claims.
+ * scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
+ * token's `hd` claim, is one of the provider's `domains`.
  *
  */
 export type AuthProviderPreset = "google";

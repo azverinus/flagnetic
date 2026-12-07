@@ -1621,7 +1621,8 @@ type AuthProvider struct {
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims.
+	// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
+	// token's `hd` claim, is one of the provider's `domains`.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RedirectUri OIDC only: the redirect URI to register at the identity provider, built from
@@ -1718,7 +1719,8 @@ type AuthProviderCreate struct {
 
 	// Preset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 	// absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-	// scopes and claims.
+	// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
+	// token's `hd` claim, is one of the provider's `domains`.
 	Preset *AuthProviderPreset `json:"preset,omitempty"`
 
 	// RequireVerifiedEmail Default true.
@@ -1784,7 +1786,8 @@ type AuthProviderPatch struct {
 
 // AuthProviderPreset A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
 // absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
-// scopes and claims.
+// scopes and claims; it links and provisions by email only an account whose Google Workspace domain, the ID
+// token's `hd` claim, is one of the provider's `domains`.
 type AuthProviderPreset string
 
 // AuthProviderTest What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
