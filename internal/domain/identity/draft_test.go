@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -218,9 +219,62 @@ func TestAPresetSetsTheKindAndFixesItsFields(t *testing.T) {
 	}
 
 	unknown := google
-	unknown.Preset = "github"
+	unknown.Preset = "gitlab"
 	if vs := violationsOf(t, errOf(identity.CheckProviderInput(unknown))); len(vs) != 1 || vs[0].Pointer != "/preset" || vs[0].Code != "unsupported_preset" {
 		t.Errorf("an unknown preset = %+v", vs)
+	}
+}
+
+func TestAnOAuth2PresetFixesTheAddressesScopesAndFields(t *testing.T) {
+	for preset, want := range map[identity.Preset]struct {
+		icon   identity.Icon
+		oauth2 identity.OAuth2
+	}{
+		identity.PresetGitHub: {identity.IconGitHub, identity.OAuth2{
+			AuthorizationURL: "https://github.com/login/oauth/authorize", TokenURL: "https://github.com/login/oauth/access_token",
+			UserInfoURL: "https://api.github.com/user", Scopes: []string{"read:user", "user:email", "read:org"},
+			Claims: identity.Claims{Subject: "id", Email: "email", EmailVerified: "verified", Name: "name", Groups: "groups"},
+		}},
+		identity.PresetYandex: {identity.IconYandex, identity.OAuth2{
+			AuthorizationURL: "https://oauth.yandex.ru/authorize", TokenURL: "https://oauth.yandex.ru/token",
+			UserInfoURL: "https://login.yandex.ru/info", Scopes: []string{"login:email", "login:info"},
+			Claims: identity.Claims{Subject: "id", Email: "default_email", EmailVerified: "email_verified", Name: "real_name", Groups: "groups"},
+		}},
+	} {
+		t.Run(string(preset), func(t *testing.T) {
+			bare := identity.ProviderInput{Slug: "corp", Preset: preset, DisplayName: "Corporate"}
+			p := draft(t, bare)
+			if p.Kind != identity.KindOAuth2 || p.Preset != preset || p.Icon != want.icon || !reflect.DeepEqual(*p.OAuth2, want.oauth2) {
+				t.Errorf("created from the preset = %+v %+v", p, p.OAuth2)
+			}
+			if missing := []string{"client_id", "client_secret", "domains"}; !slices.Equal(p.Missing(), missing) {
+				t.Errorf("missing %v, want %v", p.Missing(), missing)
+			}
+
+			given := bare
+			given.Kind = identity.KindOIDC
+			given.OAuth2 = identity.OAuth2Input{
+				AuthorizationURL: &want.oauth2.AuthorizationURL, TokenURL: &want.oauth2.TokenURL, UserInfoURL: &want.oauth2.UserInfoURL,
+				Scopes: want.oauth2.Scopes, Claims: &want.oauth2.Claims,
+			}
+			fixed := []string{"/kind", "/authorization_url", "/token_url", "/userinfo_url", "/scopes", "/claims"}
+			if code, pointers := problemOf(t, errOf(identity.CheckProviderInput(given))); code != "preset_fixed" || !slices.Equal(pointers, fixed) {
+				t.Errorf("creating with fixed fields = %s at %v, want preset_fixed at %v", code, pointers, fixed)
+			}
+			if code, pointers := problemOf(t, errOf(p.CheckChange(identity.ProviderChange{
+				AuthorizationURL: &want.oauth2.AuthorizationURL, TokenURL: &want.oauth2.TokenURL, UserInfoURL: &want.oauth2.UserInfoURL,
+				Scopes: &want.oauth2.Scopes, Claims: &identity.ClaimsChange{Subject: new("login")},
+			}))); code != "preset_fixed" || !slices.Equal(pointers, fixed[1:]) {
+				t.Errorf("editing fixed fields = %s at %v, want preset_fixed at %v", code, pointers, fixed[1:])
+			}
+			if _, err := p.CheckChange(identity.ProviderChange{
+				ClientID: new("flagnetic"), ClientSecret: new(secret.New("given")), Domains: &[]string{"example.com"},
+				RequireVerifiedEmail: new(false), LinkByEmail: new(true), AutoProvision: new(true), RequiredGroups: &[]string{"acme"},
+				Icon: new(identity.IconBuilding),
+			}); err != nil {
+				t.Errorf("editing what the preset leaves open = %v", err)
+			}
+		})
 	}
 }
 

@@ -165,3 +165,47 @@ func TestAPresetFixesWhatItKnowsOfTheProvider(t *testing.T) {
 		t.Errorf("completing it = %d: %s", done.StatusCode(), done.Body)
 	}
 }
+
+func TestAnOAuth2PresetAsksOnlyForTheClientAndWhoMaySignIn(t *testing.T) {
+	srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL))
+	admin := testkit.InstanceAdminSession(t, srv)
+	for preset, userInfo := range map[management.AuthProviderPreset]string{
+		management.AuthProviderPresetGithub: "https://api.github.com/user", management.AuthProviderPresetYandex: "https://login.yandex.ru/info",
+	} {
+		t.Run(string(preset), func(t *testing.T) {
+			slug := providerSlug()
+			body := management.AuthProviderCreate{Slug: slug, Preset: &preset, DisplayName: "Corporate"}
+			named := body
+			named.UserinfoUrl = &userInfo
+			refused := do(admin.CreateAuthProviderWithResponse(t.Context(), named))
+			assertProblem(t, "creating with the preset's own address", refused.StatusCode(), refused.Body, http.StatusUnprocessableEntity, "preset_fixed")
+
+			p := createProvider(t, admin, body)
+			if p.Preset == nil || *p.Preset != preset || p.Kind != management.AuthProviderKindOauth2 || string(p.Icon) != string(preset) ||
+				p.UserinfoUrl == nil || *p.UserinfoUrl != userInfo || !slices.Equal(p.Missing, []string{"client_id", "client_secret", "domains"}) {
+				t.Errorf("created from the preset = %s", raw(p))
+			}
+			for pointer, patch := range map[string]management.AuthProviderPatch{
+				"/authorization_url": {AuthorizationUrl: p.AuthorizationUrl}, "/token_url": {TokenUrl: p.TokenUrl},
+				"/userinfo_url": {UserinfoUrl: p.UserinfoUrl}, "/scopes": {Scopes: p.Scopes},
+				"/claims": {Claims: &management.AuthProviderClaimsPatch{Email: ptr("email")}},
+			} {
+				res := patchProvider(t, admin, slug, 1, patch)
+				problem := assertProblem(t, "editing "+pointer, res.StatusCode(), res.Body, http.StatusUnprocessableEntity, "preset_fixed")
+				if problem.Errors == nil || len(*problem.Errors) != 1 || (*problem.Errors)[0].Pointer != pointer {
+					t.Errorf("violations = %s, want one at %s", raw(problem.Errors), pointer)
+				}
+			}
+
+			clientSecret := "client-secret-" + rand.Text()
+			testkit.RecordSecret(clientSecret)
+			done := patchProvider(t, admin, slug, 1, management.AuthProviderPatch{
+				ClientId: ptr("flagnetic"), ClientSecret: &clientSecret, Domains: &[]string{"example.com"}, RequireVerifiedEmail: ptr(false),
+				Icon: new(management.AuthProviderIconBuilding),
+			})
+			if done.JSON200 == nil || !done.JSON200.Complete || *done.JSON200.Preset != preset || *done.JSON200.UserinfoUrl != userInfo {
+				t.Errorf("completing it = %d: %s", done.StatusCode(), done.Body)
+			}
+		})
+	}
+}

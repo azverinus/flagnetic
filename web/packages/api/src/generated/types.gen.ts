@@ -90,13 +90,23 @@ export type AuthProviderKind = "oidc" | "saml" | "oauth2";
 
 /**
  * A well-known identity provider whose connection the instance knows, chosen at creation and never changed;
- * absent for a provider configured by hand. `google` is of kind `oidc`, with Google's issuer and the default
- * scopes and claims; it links an active member by email, and provisions, only for an account whose Google
- * Workspace domain, the ID token's `hd` claim, is one of the provider's `domains`. An invited member needs only
- * the email.
+ * absent for a provider configured by hand.
+ *
+ * `github` is of kind `oauth2`. The email is the verified address of the person's account that is in the
+ * provider's `domains`, else their primary address when it is verified, else none. The groups are the person's
+ * organizations (`acme`) and teams (`acme/backend`), up to 100 of each; a sign-in GitHub does not answer them for
+ * is refused `idp_error`.
+ *
+ * `google` is of kind `oidc`, with Google's issuer and the default scopes and claims; it links an active member
+ * by email, and provisions, only for an account whose Google Workspace domain, the ID token's `hd` claim, is one
+ * of the provider's `domains`. An invited member needs only the email.
+ *
+ * `yandex` is Yandex ID, of kind `oauth2`. The email is the address of the account that is in the provider's
+ * `domains`, else its default one. Yandex ID does not say whether an address was confirmed, so none is verified:
+ * nobody is linked, activated or provisioned by email while `require_verified_email` is on. It sends no groups.
  *
  */
-export type AuthProviderPreset = "google";
+export type AuthProviderPreset = "github" | "google" | "yandex";
 
 /**
  * The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC or OAuth2 provider
