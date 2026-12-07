@@ -55,6 +55,7 @@ func TestAMalformedOAuth2ProviderNamesEveryField(t *testing.T) {
 		}, []string{"/authorization_url", "/token_url", "/userinfo_url"}},
 		"credentials in an address": {func(in *identity.OAuth2Input) { in.TokenURL = new("https://u:p@forge.example.com/token") }, []string{"/token_url"}},
 		"a fragment":                {func(in *identity.OAuth2Input) { in.AuthorizationURL = new("https://forge.example.com/a#b") }, []string{"/authorization_url"}},
+		"an empty fragment":         {func(in *identity.OAuth2Input) { in.AuthorizationURL = new("https://forge.example.com/a#") }, []string{"/authorization_url"}},
 		"another scheme":            {func(in *identity.OAuth2Input) { in.UserInfoURL = new("ftp://forge.example.com/user") }, []string{"/userinfo_url"}},
 		"a blank client":            {func(in *identity.OAuth2Input) { in.ClientID, in.ClientSecret = new(" "), new(secret.New(" ")) }, []string{"/client_id", "/client_secret"}},
 		"a scope with a space":      {func(in *identity.OAuth2Input) { in.Scopes = []string{"read user"} }, []string{"/scopes/0"}},

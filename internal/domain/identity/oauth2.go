@@ -126,11 +126,13 @@ func (o OAuth2) same(q OAuth2) bool {
 
 // checkEndpointURL returns address trimmed, noting under field when it is not
 // the URL of an endpoint. A query is part of the address some providers
-// document, such as the fields a user-info request asks for.
+// document, such as the fields a user-info request asks for. An empty fragment
+// (a trailing #) is refused too: what a request adds to the address would end
+// up behind it and never be sent.
 func checkEndpointURL(v *violations, field, address string) string {
 	address = strings.TrimSpace(address)
 	u, err := url.Parse(address)
-	if err != nil || !u.IsAbs() || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
+	if err != nil || !u.IsAbs() || u.Hostname() == "" || u.User != nil || strings.Contains(address, "#") || (u.Scheme != "https" && u.Scheme != "http") {
 		v.add("/"+field, "invalid_url", "the address is an http or https URL without credentials or a fragment", nil)
 	}
 	return address
