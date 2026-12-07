@@ -1,6 +1,7 @@
 package sso_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +61,18 @@ func TestYandexAddressesAreUnverified(t *testing.T) {
 	e := start(t, testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetYandex, nil)
 	held, stranger := testkit.NewMember(t, e.pool, testkit.WithEmail(uniqueEmail())), uniqueEmail()
-	_, invited := e.inviteTo(t, uniqueEmail(), "", "")
+	secret, invited := e.inviteTo(t, uniqueEmail(), "", "")
+	offered := func() bool {
+		t.Helper()
+		res, err := testkit.NewBrowser(t, e.srv.URL).GetInvitationWithResponse(t.Context(), secret)
+		if err != nil || res.JSON200 == nil {
+			t.Fatalf("GET the invitation = %d: %v", res.StatusCode(), err)
+		}
+		return slices.ContainsFunc(res.JSON200.Providers, func(p management.AuthMethodProvider) bool { return p.Slug == slug })
+	}
+	if offered() {
+		t.Error("the invitation offers the provider, which would refuse the person invited")
+	}
 	for _, email := range []string{held.Email, stranger, invited.Email} {
 		// Not even a field that claims it says so.
 		idp.NextPerson(map[string]any{"id": "y-" + email, "default_email": email, "emails": []string{email}, "email_verified": true})
@@ -81,6 +93,17 @@ func TestYandexAddressesAreUnverified(t *testing.T) {
 	wantSettings(t, m.b.Visit(t, res.JSON200.StartUrl, e.at(idp)), "")
 	b, v := e.yandexSignIn(t, idp, slug, "own", stranger)
 	wantSignedInAs(t, b, v, m.Email)
+
+	edited, err := e.session(t).UpdateAuthProviderWithResponse(t.Context(), slug, &management.UpdateAuthProviderParams{IfMatch: new(`"1"`)},
+		management.AuthProviderPatch{RequireVerifiedEmail: new(false)})
+	if err != nil || edited.JSON200 == nil {
+		t.Fatalf("requiring no verified email = %d, %v: %s", edited.StatusCode(), err, edited.Body)
+	}
+	if !offered() {
+		t.Error("the invitation does not offer the provider, which now accepts it")
+	}
+	b, v = e.yandexSignIn(t, idp, slug, "y-"+invited.Email, invited.Email)
+	wantSignedInAs(t, b, v, invited.Email)
 }
 
 func TestYandexSendsNoGroups(t *testing.T) {

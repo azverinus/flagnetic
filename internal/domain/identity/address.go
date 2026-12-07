@@ -21,7 +21,7 @@ const (
 	claimedAddress addressRule = iota
 	// verifiedAddress: one the provider confirmed, never another.
 	verifiedAddress
-	// listedAddress: any of them, verified or not.
+	// listedAddress: any of them, as the provider never says one is verified.
 	listedAddress
 )
 

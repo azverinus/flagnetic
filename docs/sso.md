@@ -53,7 +53,7 @@ An invited person never needs a password when a provider vouches for their email
 - For an email in an [enforced domain](#sso-enforcement-and-local-login), only the enforced provider accepts it; another one is `sso_required`.
 - The acceptance is recorded as `member.invitation_accepted` with its `method` (`oidc`, `oauth2` or `saml`) and `provider`, beside `identity.linked`, `grant.created` in the project and `auth.signed_in`.
 
-`GET /auth/invitations/{secret}` answers in `providers` the enabled providers that accept the invitation (`{slug, display_name, kind, icon}`, ordered by display name): those whose domains hold the invited email, only the enforced one when its domain is enforced, none when no provider vouches for it.
+`GET /auth/invitations/{secret}` answers in `providers` the enabled providers that accept the invitation (`{slug, display_name, kind, icon}`, ordered by display name): those whose domains hold the invited email, only the enforced one when its domain is enforced, none when no provider vouches for it. A provider of the [Yandex preset](#example-yandex-id) is left out while its `require_verified_email` is on, since it would refuse the person.
 
 If the ID token carries no email, the instance asks the provider's UserInfo endpoint for it, and trusts the answer only when its `sub` is the token's; its `email_verified` is judged on its own.
 
@@ -201,7 +201,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 
 **The email** is the address of the person's account that is in the provider's `domains`, else the account's default address.
 
-**Its addresses are unverified.** Yandex ID does not say whether an address was confirmed, and does not document that it answers confirmed addresses alone. With `require_verified_email` on, as it is by default, nobody is linked to a member, accepts an invitation or is provisioned by email: they are refused `member_not_found`. Switching it off admits everybody whose account names an address in the `domains`. If Yandex ID lets a person enter an address they do not receive mail at, that is a way in for an outsider: as a new member with `auto_provision`, as the active member holding the address with `link_by_email`, and, whatever those two say, as an invited member holding it, with the role their invitation grants. Switch it off only if you accept that risk, and leave `link_by_email` off if you can.
+**Its addresses are unverified.** Yandex ID does not say whether an address was confirmed, and does not document that it answers confirmed addresses alone. With `require_verified_email` on, as it is by default, nobody is linked to a member, accepts an invitation or is provisioned by email: they are refused `member_not_found`, and an invitation does not offer the provider. Switching it off admits everybody whose account names an address in the `domains`. If Yandex ID lets a person enter an address they do not receive mail at, that is a way in for an outsider: as a new member with `auto_provision`, as the active member holding the address with `link_by_email`, and, whatever those two say, as an invited member holding it, with the role their invitation grants. Switch it off only if you accept that risk, and leave `link_by_email` off if you can.
 
 **No groups.** Yandex ID sends none. Group mappings have nothing to read, so grant roles by hand, and leave `required_groups` empty: with a group required, nobody signs in.
 

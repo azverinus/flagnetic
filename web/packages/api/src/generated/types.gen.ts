@@ -912,7 +912,7 @@ export type Invitation = {
   passkey_allowed: boolean;
   enforced_provider?: AuthMethodProvider;
   /**
-   * The enabled auth providers signing in through which accepts the invitation, ordered by display name; those whose domains hold the invited email, only `enforced_provider` when the email's domain is enforced to it, and none when no provider vouches for the email.
+   * The enabled auth providers signing in through which accepts the invitation, ordered by display name; those whose domains hold the invited email, only `enforced_provider` when the email's domain is enforced to it, and none when no provider vouches for the email. A provider of the `yandex` preset is left out while its `require_verified_email` is on, since Yandex ID never says an address is verified.
    */
   providers: Array<AuthMethodProvider>;
 };

@@ -97,6 +97,35 @@ func TestTheProvidersAcceptingAnInvitationVouchForItsEmail(t *testing.T) {
 	}
 }
 
+// Yandex ID never says an address is verified, so signing in there accepts no
+// invitation while the provider requires a verified one.
+func TestAnInvitationIsNotOfferedAProviderThatNeverVerifiesTheEmailItRequires(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		preset   identity.Preset
+		requires bool
+		offered  bool
+	}{
+		{"Yandex requiring a verified email", identity.PresetYandex, true, false},
+		{"Yandex requiring none", identity.PresetYandex, false, true},
+		{"GitHub, which verifies", identity.PresetGitHub, true, true},
+		{"a provider without a preset, which may verify", "", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := identity.Provider{
+				Slug: "corp", Preset: tc.preset, Domains: []string{"corp.example"},
+				OAuth2: &identity.OAuth2{RequireVerifiedEmail: tc.requires},
+			}
+			for _, enforced := range []string{"", "corp"} {
+				got := identity.InvitationProviders([]identity.Provider{p}, "carol@corp.example", enforced)
+				if (len(got) == 1) != tc.offered {
+					t.Errorf("enforced to %q, the invitation is offered %v, want the provider offered: %v", enforced, got, tc.offered)
+				}
+			}
+		})
+	}
+}
+
 // Emails are ASCII-case-insensitive byte strings. Unicode folding maps U+212A
 // KELVIN SIGN to k, so an address written with it must not be taken for the
 // ASCII one.
