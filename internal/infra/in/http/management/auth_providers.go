@@ -72,6 +72,14 @@ func (a *api) authProviderOut(v appidentity.ProviderView) AuthProvider {
 		out.Scopes, out.RequireVerifiedEmail = &o.Scopes, &o.RequireVerifiedEmail
 		out.Claims = &AuthProviderClaims{Email: o.Claims.Email, Name: o.Claims.Name, Groups: o.Claims.Groups}
 	}
+	if o := p.OAuth2; o != nil {
+		out.AuthorizationUrl, out.TokenUrl, out.UserinfoUrl = given(o.AuthorizationURL), given(o.TokenURL), given(o.UserInfoURL)
+		out.ClientId, out.ClientSecretSet = given(o.ClientID), new(o.SealedClientSecret != "")
+		out.Scopes, out.RequireVerifiedEmail = &o.Scopes, &o.RequireVerifiedEmail
+		out.Claims = &AuthProviderClaims{
+			Subject: &o.Claims.Subject, Email: o.Claims.Email, EmailVerified: &o.Claims.EmailVerified, Name: o.Claims.Name, Groups: o.Claims.Groups,
+		}
+	}
 	if c := p.SAML; c != nil {
 		if c.IDP.EntityID != "" {
 			out.IdpEntityId, out.IdpSsoUrl = &c.IDP.EntityID, &c.IDP.SSOURL
@@ -115,7 +123,9 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 		icon   *identity.Icon
 	)
 	if c := b.Claims; c != nil {
-		claims = &identity.Claims{Email: valueOf(c.Email), Name: valueOf(c.Name), Groups: valueOf(c.Groups)}
+		claims = &identity.Claims{
+			Subject: valueOf(c.Subject), Email: valueOf(c.Email), EmailVerified: valueOf(c.EmailVerified), Name: valueOf(c.Name), Groups: valueOf(c.Groups),
+		}
 	}
 	if b.Icon != nil {
 		icon = new(identity.Icon(*b.Icon))
@@ -141,6 +151,11 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 				NameIDFormat: string(valueOr(b.NameIdFormat, "")),
 				Claims:       valueOr(claims, identity.Claims{}),
 			},
+			OAuth2: identity.OAuth2Input{
+				AuthorizationURL: b.AuthorizationUrl, TokenURL: b.TokenUrl, UserInfoURL: b.UserinfoUrl,
+				ClientID: b.ClientId, ClientSecret: clientSecret, Scopes: valueOr(b.Scopes, nil), Claims: claims,
+				RequireVerifiedEmail: valueOr(b.RequireVerifiedEmail, true),
+			},
 		},
 	})
 	if err != nil {
@@ -149,11 +164,14 @@ func (a *api) CreateAuthProvider(ctx context.Context, req CreateAuthProviderRequ
 	return CreateAuthProvider201JSONResponse{Body: a.authProviderOut(p), Headers: CreateAuthProvider201ResponseHeaders{ETag: etag(p.Version)}}, nil
 }
 
-// createdFields names the properties of a provider's creation that belong to
-// one kind of provider only, which the body sets.
+// createdFields names the properties of a provider's creation that not every
+// kind of provider has, which the body sets.
 func createdFields(b AuthProviderCreate) []string {
+	claims := valueOr(b.Claims, AuthProviderClaimsPatch{})
 	var out []string
 	for name, set := range map[string]bool{
+		"authorization_url": b.AuthorizationUrl != nil, "token_url": b.TokenUrl != nil, "userinfo_url": b.UserinfoUrl != nil,
+		"claims/subject": claims.Subject != nil, "claims/email_verified": claims.EmailVerified != nil,
 		"issuer": b.Issuer != nil, "client_id": b.ClientId != nil, "client_secret": b.ClientSecret != nil, "scopes": b.Scopes != nil,
 		"require_verified_email": b.RequireVerifiedEmail != nil, "idp_metadata_url": b.IdpMetadataUrl != nil,
 		"idp_metadata_xml": b.IdpMetadataXml != nil, "sign_requests": b.SignRequests != nil, "name_id_format": b.NameIdFormat != nil,
@@ -185,7 +203,8 @@ func (a *api) UpdateAuthProvider(ctx context.Context, req UpdateAuthProviderRequ
 	change := identity.ProviderChange{
 		DisplayName: b.DisplayName, Domains: b.Domains, LinkByEmail: b.LinkByEmail, AutoProvision: b.AutoProvision,
 		RequiredGroups: b.RequiredGroups,
-		Issuer:         b.Issuer, ClientID: b.ClientId, Scopes: b.Scopes, RequireVerifiedEmail: b.RequireVerifiedEmail,
+		Issuer:         b.Issuer, AuthorizationURL: b.AuthorizationUrl, TokenURL: b.TokenUrl, UserInfoURL: b.UserinfoUrl,
+		ClientID: b.ClientId, Scopes: b.Scopes, RequireVerifiedEmail: b.RequireVerifiedEmail,
 		IDPMetadataURL: b.IdpMetadataUrl, IDPMetadataXML: b.IdpMetadataXml, SignRequests: b.SignRequests,
 	}
 	if b.Icon != nil {
@@ -198,7 +217,7 @@ func (a *api) UpdateAuthProvider(ctx context.Context, req UpdateAuthProviderRequ
 		change.ClientSecret = new(secret.New(*b.ClientSecret))
 	}
 	if c := b.Claims; c != nil {
-		change.Claims = &identity.ClaimsChange{Email: c.Email, Name: c.Name, Groups: c.Groups}
+		change.Claims = &identity.ClaimsChange{Subject: c.Subject, Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name, Groups: c.Groups}
 	}
 	p, err := a.h.UpdateAuthProvider.Handle(ctx, appidentity.UpdateProviderCommand{
 		Slug: req.Provider, Change: change, Expected: expected, Request: requestOf(ctx),
@@ -255,8 +274,12 @@ func (a *api) CompleteAuthProviderCertificateRotation(ctx context.Context, req C
 	return CompleteAuthProviderCertificateRotation200JSONResponse{Body: a.authProviderOut(p), Headers: CompleteAuthProviderCertificateRotation200ResponseHeaders{ETag: etag(p.Version)}}, nil
 }
 
+func endpointTestOut(e appidentity.EndpointTested) *AuthProviderEndpointTest {
+	return &AuthProviderEndpointTest{Reachable: e.Reachable(), Status: &e.Status}
+}
+
 // TestAuthProvider answers what an auth provider's discovery document or
-// metadata says.
+// metadata says, or what each of its addresses answered.
 func (a *api) TestAuthProvider(ctx context.Context, req TestAuthProviderRequestObject) (TestAuthProviderResponseObject, error) {
 	tested, err := a.h.TestAuthProvider.Handle(ctx, req.Provider)
 	if err != nil {
@@ -264,6 +287,11 @@ func (a *api) TestAuthProvider(ctx context.Context, req TestAuthProviderRequestO
 	}
 	if m := tested.SAML; m != nil {
 		return TestAuthProvider200JSONResponse{IdpEntityId: &m.EntityID, IdpSsoUrl: &m.SSOURL, IdpCertificates: new(idpCertificatesOut(*m))}, nil
+	}
+	if o := tested.OAuth2; o != nil {
+		return TestAuthProvider200JSONResponse{
+			AuthorizationUrl: endpointTestOut(o.Authorization), TokenUrl: endpointTestOut(o.Token), UserinfoUrl: endpointTestOut(o.UserInfo),
+		}, nil
 	}
 	d := tested.OIDC
 	out := AuthProviderTest{

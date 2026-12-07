@@ -6378,7 +6378,7 @@ paths:
         subdomain of `example.com` and not `example.com` itself. The star is the
         whole leftmost label of a name with at least two more.
         The client secret is sealed and never read back. The answer carries the
-        `redirect_uri` (OIDC) or the `acs_url`, `entity_id` and `metadata_url`
+        `redirect_uri` (OIDC and OAuth2) or the `acs_url`, `entity_id` and `metadata_url`
         (SAML) to register at the identity provider. A SAML provider's metadata,
         when given, is fetched or read now, and a key pair for the instance to present to it
         is generated and sealed; metadata that cannot be used is 422
@@ -6386,7 +6386,7 @@ paths:
         identity provider offers no HTTP-Redirect sign-on service), and one that
         cannot be fetched 502 `provider_unreachable`. Refused 422
         `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
-        `insecure_url` for an `http` issuer or metadata URL other than on a
+        `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
         loopback address; private networks are allowed. A slug already in use is
         409 `already_exists`. Audited `auth_provider.created`.
       x-permission: instance_admin
@@ -6451,17 +6451,18 @@ paths:
         edits as it takes and a complete provider stays complete. Naming a field
         the provider's preset fixes is 422 `preset_fixed`. A sent `client_secret` replaces the stored one, and a `claims`
         member names only the claims to rename. The stored client secret stays
-        only for the `issuer` and `client_id` it was given for: an edit that
+        only for the `issuer` (OIDC) or `token_url` (OAuth2) and the `client_id` it was given for: an edit that
         changes either without sending `client_secret` is refused
         `invalid_auth_provider` with a violation at `/client_secret`. Whether the provider is enabled
         is changed with `enable` and `disable`. Refused as a creation is, and
         409 `provider_in_use` (`used_by` naming `enforced domains`) when its
         domains no longer cover one enforced to the provider: lift the
         enforcement first.
-        Changing the `issuer` of an OIDC provider, or the identity provider
+        Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
+        `subject` claim of an OAuth2 one, or the identity provider
         whose entity ID differs in new SAML metadata, while members have
         identities linked at it is 409 `provider_identities_linked`: a subject
-        of the new issuer equal to a linked one would sign in as the member who
+        read from the new one equal to a linked one would sign in as the member who
         linked it, so the identities are unlinked first or a new provider is
         created. Audited `auth_provider.updated`; an edit that changes nothing
         is not.
@@ -6788,18 +6789,24 @@ paths:
       summary: Test that an auth provider can be reached
       description: |
         Fetches the provider's discovery document now (OIDC), or fetches its
-        metadata again and reads it, or reads the metadata pasted (SAML),
+        metadata again and reads it, or reads the metadata pasted (SAML), or
+        asks each of its three addresses for an answer (OAuth2),
         enabled or not, and answers what it found. Refused 502
         `provider_unreachable` with the `failure` when the provider does not
         answer, answers anything but a document, names another issuer, or its
         metadata cannot be used, and 409 `provider_incomplete`, with the
-        fields in `missing`, for a draft that has no issuer or metadata yet.
+        fields in `missing`, for a draft that has no issuer, metadata or
+        address to ask yet. Any HTTP answer of an OAuth2 address counts,
+        whatever its status: none of them is asked what a sign-in asks. When
+        one of them does not answer, the refusal says which in `failure` and
+        carries `authorization_url`, `token_url` and `userinfo_url` as the
+        answer does.
         Nothing is stored.
       x-permission: instance_admin
       tags: [instance]
       responses:
         "200":
-          description: What the discovery document says.
+          description: What the provider answered.
           content:
             application/json:
               schema:
@@ -9101,8 +9108,8 @@ components:
           format: password
     AuthProviderKind:
       type: string
-      description: The protocol the provider speaks.
-      enum: [oidc, saml]
+      description: The protocol the provider speaks; `oauth2` is OAuth2 without OpenID Connect.
+      enum: [oidc, saml, oauth2]
     AuthProviderPreset:
       type: string
       description: |
@@ -9115,20 +9122,30 @@ components:
     AuthProviderIcon:
       type: string
       description: |
-        The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC provider and
-        `shield` for a SAML one.
+        The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC or OAuth2 provider
+        and `shield` for a SAML one.
       enum: [github, google, yandex, gitlab, microsoft, okta, keycloak, authentik, key, shield, building]
     AuthProviderClaims:
       type: object
       description: |
-        The claims of an OIDC provider's tokens, or the attributes of a SAML provider's assertions, that carry what
-        the instance reads of a person. A SAML provider reads the email from the NameID when its format is
+        The claims of an OIDC provider's tokens, the attributes of a SAML provider's assertions, or the top-level
+        fields of an OAuth2 provider's user info, that carry what the instance reads of a person. A SAML provider reads the email from the NameID when its format is
         `emailAddress`, else from the attribute named here.
       required: [email, name, groups]
       properties:
+        subject:
+          type: string
+          description: |
+            OAuth2 only: what identifies the person at the provider and never changes, a string or a whole number.
+            Default `id`.
         email:
           type: string
           description: Default `email`.
+        email_verified:
+          type: string
+          description: |
+            OAuth2 only: what says that the provider verified the address in `email`. Anything but the boolean
+            `true` is unverified. Default `email_verified`.
         name:
           type: string
           description: Default `name`.
@@ -9139,8 +9156,14 @@ components:
       type: object
       description: The claims to rename; each absent one is left as it is.
       properties:
+        subject:
+          type: string
+          description: OAuth2 only.
         email:
           type: string
+        email_verified:
+          type: string
+          description: OAuth2 only.
         name:
           type: string
         groups:
@@ -9210,7 +9233,7 @@ components:
           type: array
           description: |
             What the provider needs before it can be enabled: `issuer`, `client_id` and `client_secret` (OIDC),
-            `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
+            `authorization_url`, `token_url`, `userinfo_url`, `client_id` and `client_secret` (OAuth2), `idp_metadata` (SAML, given as `idp_metadata_url` or `idp_metadata_xml`), `domains`. Empty when it is
             complete.
           items:
             type: string
@@ -9238,9 +9261,18 @@ components:
         issuer:
           type: string
           description: The OIDC provider's issuer URL; absent on a draft that has none yet.
+        authorization_url:
+          type: string
+          description: "OAuth2 only: where a browser is sent to sign in; absent on a draft that has none yet."
+        token_url:
+          type: string
+          description: "OAuth2 only: where the code is exchanged for an access token; absent on a draft that has none yet."
+        userinfo_url:
+          type: string
+          description: "OAuth2 only: where the person the access token belongs to is read; absent on a draft that has none yet."
         client_id:
           type: string
-          description: "OIDC only; absent on a draft that has none yet."
+          description: "OIDC and OAuth2 only; absent on a draft that has none yet."
         client_secret_set:
           type: boolean
           description: Whether a client secret is stored; the secret itself is never answered.
@@ -9252,11 +9284,13 @@ components:
           $ref: "#/components/schemas/AuthProviderClaims"
         require_verified_email:
           type: boolean
-          description: Whether a sign-in whose token does not say the email is verified is refused.
+          description: |
+            OIDC and OAuth2 only: whether only an email the provider says it verified links, activates or creates a
+            member. A linked identity signs in either way.
         redirect_uri:
           type: string
           description: |
-            OIDC only: the redirect URI to register at the identity provider, built from
+            OIDC and OAuth2 only: the redirect URI to register at the identity provider, built from
             `FLAGNETIC_BASE_URL`; absent while the instance has none.
         idp_metadata_url:
           type: string
@@ -9378,8 +9412,9 @@ components:
       description: |
         `kind`, or a `preset`, which sets it, with `display_name` and `slug` make a draft; the rest can be given now or
         later. A provider of kind `oidc` is completed by `domains`, `issuer`, `client_id`, `client_secret` and its optional OIDC
-        fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml` and its optional SAML fields. A
-        field of the other kind is refused 422.
+        fields; one of kind `oauth2` by `domains`, `authorization_url`, `token_url`, `userinfo_url`, `client_id`,
+        `client_secret` and its optional fields; one of kind `saml` by `domains`, `idp_metadata_url` or `idp_metadata_xml`
+        and its optional SAML fields. A field of another kind is refused 422.
       required: [slug, display_name]
       properties:
         slug:
@@ -9415,6 +9450,15 @@ components:
         issuer:
           type: string
           description: "OIDC: `https`, or `http` on a loopback address."
+        authorization_url:
+          type: string
+          description: "OAuth2: `https`, or `http` on a loopback address. It may carry a query."
+        token_url:
+          type: string
+          description: "OAuth2: as `authorization_url`."
+        userinfo_url:
+          type: string
+          description: "OAuth2: as `authorization_url`."
         client_id:
           type: string
         client_secret:
@@ -9423,7 +9467,7 @@ components:
           writeOnly: true
         scopes:
           type: array
-          description: Default `openid`, `email` and `profile`.
+          description: Default `openid`, `email` and `profile` (OIDC), none (OAuth2).
           items:
             type: string
         claims:
@@ -9467,6 +9511,12 @@ components:
             type: string
         issuer:
           type: string
+        authorization_url:
+          type: string
+        token_url:
+          type: string
+        userinfo_url:
+          type: string
         client_id:
           type: string
         client_secret:
@@ -9492,12 +9542,31 @@ components:
           type: boolean
         name_id_format:
           $ref: "#/components/schemas/SAMLNameIDFormat"
+    AuthProviderEndpointTest:
+      type: object
+      description: Whether an address of an OAuth2 provider answered.
+      required: [reachable]
+      properties:
+        reachable:
+          type: boolean
+        status:
+          type: integer
+          description: The HTTP status it answered with; absent when it did not answer.
+        failure:
+          type: string
+          description: Why it did not answer; absent when it did.
     AuthProviderTest:
       type: object
       description: |
         What the provider answers: the discovery document of an OIDC provider, the metadata of a SAML
-        provider.
+        provider, whether each address of an OAuth2 provider answered.
       properties:
+        authorization_url:
+          $ref: "#/components/schemas/AuthProviderEndpointTest"
+        token_url:
+          $ref: "#/components/schemas/AuthProviderEndpointTest"
+        userinfo_url:
+          $ref: "#/components/schemas/AuthProviderEndpointTest"
         idp_entity_id:
           type: string
           description: SAML only.
@@ -10229,10 +10298,10 @@ components:
             $ref: "#/components/schemas/Role"
     SessionMethod:
       type: string
-      enum: [local, oidc, saml]
+      enum: [local, oidc, saml, oauth2]
       description: >-
-        How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider and
-        `saml` through a SAML one, named by `provider`.
+        How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider,
+        `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
     Session:
       type: object
       description: One device a member is signed in on.
