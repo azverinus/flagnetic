@@ -67,6 +67,9 @@ func (a *api) authProviderOut(v appidentity.ProviderView) AuthProvider {
 	if p.Preset != "" {
 		out.Preset = new(AuthProviderPreset(p.Preset))
 	}
+	if f := p.Feature(); f != "" {
+		out.ExperimentalFeature = new(ExperimentalFeatureName(f))
+	}
 	if o := p.OIDC; o != nil {
 		out.Issuer, out.ClientId, out.ClientSecretSet = given(o.Issuer), given(o.ClientID), new(o.SealedClientSecret != "")
 		out.Scopes, out.RequireVerifiedEmail = &o.Scopes, &o.RequireVerifiedEmail

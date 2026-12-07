@@ -383,6 +383,12 @@ func WithExperimentalFeatures(features ...access.ExperimentalFeature) ServerOpti
 	return func(o *serverOptions) { o.features = append(o.features, features...) }
 }
 
+// WithProviderFeatures is WithExperimentalFeatures for every feature an auth
+// provider belongs to: GitHub, Google, Yandex ID and OAuth2.
+func WithProviderFeatures() ServerOption {
+	return WithExperimentalFeatures(access.FeatureGitHub, access.FeatureGoogle, access.FeatureYandex, access.FeatureOAuth2)
+}
+
 // SwitchOn switches features on in pool's database.
 func SwitchOn(t testing.TB, pool *pgxpool.Pool, features ...access.ExperimentalFeature) {
 	t.Helper()

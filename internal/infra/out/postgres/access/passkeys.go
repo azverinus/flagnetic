@@ -56,22 +56,36 @@ func (s *Store) PasskeyByCredential(ctx context.Context, credential []byte) (acc
 
 // PasskeyHolders returns every member who holds a passkey, whatever their
 // status, with how many they hold and when they set their password.
-func (s *Store) PasskeyHolders(ctx context.Context) ([]appaccess.PasskeyHolder, error) {
-	rows, err := s.db(ctx).Query(ctx, `
-		SELECT `+memberColumns+`, m.password_set_at, p.held
-		FROM members m JOIN (SELECT member_id, count(*) AS held FROM passkeys GROUP BY member_id) p ON p.member_id = m.id`)
-	if err != nil {
-		return nil, fmt.Errorf("listing the members who hold a passkey: %w", err)
+func (s *Store) PasskeyHolders(ctx context.Context) ([]appaccess.FeatureUser, error) {
+	return s.featureUsers(ctx, `WHERE p.held > 0`)
+}
+
+// FeatureUsers returns the members named, whatever their status, with how many
+// passkeys they hold and when they set their password.
+func (s *Store) FeatureUsers(ctx context.Context, members []access.MemberID) ([]appaccess.FeatureUser, error) {
+	asked := make([][16]byte, len(members))
+	for i, m := range members {
+		asked[i] = m.Bytes()
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appaccess.PasskeyHolder, error) {
-		var h appaccess.PasskeyHolder
+	return s.featureUsers(ctx, `WHERE m.id = ANY($1::uuid[])`, asked)
+}
+
+func (s *Store) featureUsers(ctx context.Context, where string, args ...any) ([]appaccess.FeatureUser, error) {
+	rows, err := s.db(ctx).Query(ctx, `
+		SELECT `+memberColumns+`, m.password_set_at, COALESCE(p.held, 0)
+		FROM members m LEFT JOIN (SELECT member_id, count(*) AS held FROM passkeys GROUP BY member_id) p ON p.member_id = m.id `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("listing the members who use an experimental feature: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appaccess.FeatureUser, error) {
+		var h appaccess.FeatureUser
 		dest, member := scanMember()
 		scanErr := row.Scan(append(dest, &h.PasswordSetAt, &h.Passkeys)...)
 		h.Member = member()
 		return h, scanErr
 	})
 	if err != nil {
-		return nil, fmt.Errorf("reading the members who hold a passkey: %w", err)
+		return nil, fmt.Errorf("reading the members who use an experimental feature: %w", err)
 	}
 	return out, nil
 }

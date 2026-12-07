@@ -13,6 +13,7 @@ import (
 
 	appidentity "github.com/azverinus/flagnetic/internal/app/identity"
 	"github.com/azverinus/flagnetic/internal/domain/identity"
+	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	pgidentity "github.com/azverinus/flagnetic/internal/infra/out/postgres/identity"
 	"github.com/azverinus/flagnetic/internal/shared/secret"
 	"github.com/azverinus/flagnetic/internal/testkit"
@@ -46,6 +47,7 @@ func newSCIMSetup(t *testing.T) scimSetup {
 	keyring := secret.NewKeyring(secret.New(testkit.SecretKey))
 	d := appidentity.SCIMTokenDeps{
 		Tx: pd.Tx, Providers: pd.Store, Store: pgidentity.NewStore(pool), Audit: pd.Audit, Clock: pd.Clock, IDs: pd.IDs, Random: rand.Reader, Sealer: keyring,
+		Features: accessSettings{store: pgaccess.NewStore(pool)},
 	}
 	return scimSetup{
 		deps: d, auth: appidentity.NewAuthenticateSCIM(d, noThrottle{}, keyring, slog.New(slog.DiscardHandler)),

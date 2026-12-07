@@ -23,6 +23,7 @@ const provider: AuthProvider = {
   icon: "shield",
   complete: true,
   missing: [],
+  experimental_feature: null,
   member_count: 0,
   display_name: "Corp",
   enabled: true,

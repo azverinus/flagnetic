@@ -54,7 +54,7 @@ func gitHubAccount(email string) testkit.GitHubAccount {
 
 func TestGitHubSignsAPersonInByTheVerifiedAddressInTheDomains(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetGithub, nil)
 	work := uniqueEmail()
 	personal := personalAddress(work)
@@ -85,7 +85,7 @@ func TestGitHubSignsAPersonInByTheVerifiedAddressInTheDomains(t *testing.T) {
 
 func TestGitHubVouchesForNoUnverifiedAddress(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	strict := e.createPreset(t, idp, management.AuthProviderPresetGithub, nil)
 	// Not even where the provider asks for no verified email: the preset takes
 	// no other address.
@@ -101,7 +101,7 @@ func TestGitHubVouchesForNoUnverifiedAddress(t *testing.T) {
 
 func TestGitHubOrganizationsAndTeamsAdmitAndGrant(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetGithub, func(b *management.AuthProviderCreate) { b.RequiredGroups = &[]string{"acme"} })
 	project := e.project(t)
 	e.mapGroups(t, slug, projectMapping("acme/backend", project, "developer"))
@@ -127,7 +127,7 @@ func TestGitHubOrganizationsAndTeamsAdmitAndGrant(t *testing.T) {
 func TestGitHubListsAreReadPageByPageUpToAHundred(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
 	idp.ServePagesOf(30)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	account := gitHubAccount(uniqueEmail())
 	for i := 1; i <= 120; i++ {
 		account.Organizations = append(account.Organizations, fmt.Sprintf("org-%d", i))
@@ -150,7 +150,7 @@ func TestGitHubListsAreReadPageByPageUpToAHundred(t *testing.T) {
 func TestAGitHubAccountWhoseListsCannotBeReadIsRefused(t *testing.T) {
 	const jsonType = "application/json"
 	idp := testkit.StartFakeGitHub(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetGithub, nil)
 	project := e.project(t)
 	e.mapGroups(t, slug, projectMapping("acme", project, "developer"))
@@ -215,7 +215,7 @@ func TestAGitHubAccountWhoseListsCannotBeReadIsRefused(t *testing.T) {
 func TestGitHubIsAskedToHaveThePersonChooseTheirAccountToReauthenticate(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
 	c := testkit.Clock()
-	e := start(t, testkit.WithClock(c), testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithClock(c), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetGithub, nil)
 	account := gitHubAccount(uniqueEmail())
 	b, v := e.gitHubSignIn(t, idp, slug, account)
@@ -237,7 +237,7 @@ func TestGitHubIsAskedToHaveThePersonChooseTheirAccountToReauthenticate(t *testi
 
 func TestARefusedGitHubCodeFailsTheSignIn(t *testing.T) {
 	idp := testkit.StartFakeGitHub(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetGithub, func(b *management.AuthProviderCreate) { b.ClientSecret = new("another-client-secret") })
 	b, v := e.gitHubSignIn(t, idp, slug, gitHubAccount(uniqueEmail()))
 	wantError(t, v, b, "sso_failed")

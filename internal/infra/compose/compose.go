@@ -439,8 +439,12 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		References: []appidentity.ProviderReference{identityStore, providerGrants{providers: identityStore, access: accessStore}, providerProvisioned{providers: identityStore, svc: provisioning}},
 		Settings:   providerSettings{store: accessStore},
 	}
+	// Which experimental features are on is kept with the auth settings; the
+	// providers that belong to one obey it.
+	providerFeatures := features{settings: settings}
+	providersOfFeature := featureProviders{svc: appidentity.NewFeatureProviders(identityStore, identityStore)}
 	scimTokens := appidentity.SCIMTokenDeps{
-		Tx: tx, Providers: identityStore, Store: identityStore, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, Sealer: o.Keyring,
+		Tx: tx, Providers: identityStore, Features: providerFeatures, Store: identityStore, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, Sealer: o.Keyring,
 	}
 	// A provider's group mappings give members grants and instance admin: the
 	// identity context decides what the groups map to, the access context
@@ -461,7 +465,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// Passkeys are bound to the instance's public address.
 	passkeyProtocol := webauthn.New(o.BaseURL)
 	waysIn := appaccess.NewWaysIn(accessStore, identities, settings, passkeyProtocol)
-	featureUse := appaccess.NewFeatureUse(accessStore, identities, waysIn)
+	featureUse := appaccess.NewFeatureUse(accessStore, identities, providersOfFeature, waysIn)
 	passkeys := appaccess.PasskeyDeps{
 		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Ways: waysIn, Mail: appaccess.NewPasskeyMailer(postman, smtpSettings),
 		Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader,
@@ -482,7 +486,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	invitationPasskey := appaccess.InvitationPasskeyDeps{Accept: acceptInvitation, Passkeys: passkeys}
 	authenticateSession := appaccess.NewAuthenticateSession(accessStore, settings, d.Clock, sessionKey)
 	signIn := appidentity.SignInDeps{
-		Tx: tx, Providers: identityStore, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
+		Tx: tx, Providers: identityStore, Features: providerFeatures, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
 		Sessions: sessionResolver{authenticate: authenticateSession},
 		Mappings: identityStore, Access: groupMappings.Access, Logger: edge.Logger(),
 		OIDC: oidcClient, SAML: samlClient, OAuth2: oauth2Client, Replays: identityStore, Opener: o.Keyring, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, BaseURL: o.BaseURL,
@@ -522,7 +526,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	}
 	management.Mount(edge, management.Handlers{
 		ListAuthProviders:                       appidentity.NewListProviders(identityStore),
-		ListEnabledAuthProviders:                appidentity.NewListEnabledProviders(identityStore),
+		ListEnabledAuthProviders:                appidentity.NewListEnabledProviders(identityStore, providerFeatures),
 		CreateAuthProvider:                      appidentity.NewCreateProvider(authProviders),
 		GetAuthProvider:                         appidentity.NewGetProvider(identityStore),
 		UpdateAuthProvider:                      appidentity.NewUpdateProvider(authProviders),
@@ -531,7 +535,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		DisableAuthProvider:                     appidentity.NewDisableProvider(authProviders),
 		RotateAuthProviderCertificate:           appidentity.NewRotateCertificate(authProviders),
 		CompleteAuthProviderCertificateRotation: appidentity.NewCompleteCertificateRotation(authProviders),
-		TestAuthProvider:                        appidentity.NewTestProvider(identityStore, oidc.NewDiscoverer(), samlClient, oauth2Client),
+		TestAuthProvider:                        appidentity.NewTestProvider(identityStore, providerFeatures, oidc.NewDiscoverer(), samlClient, oauth2Client),
 		GetGroupMappings:                        appidentity.NewGetGroupMappings(identityStore, identityStore),
 		ReplaceGroupMappings:                    appidentity.NewReplaceGroupMappings(groupMappings),
 		ListProviderSCIMGroups:                  appidentity.NewListProviderSCIMGroups(identityStore, identityStore),
@@ -554,7 +558,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		}),
 		ListExperimentalFeatures: appaccess.NewListExperimentalFeatures(settings, featureUse),
 		SwitchExperimentalFeature: appaccess.NewSwitchExperimentalFeature(appaccess.SwitchExperimentalFeatureDeps{
-			Tx: tx, Store: accessStore, Cache: settings, Ways: waysIn, Passkeys: passkeyProtocol, Use: featureUse,
+			Tx: tx, Store: accessStore, Cache: settings, Ways: waysIn, Passkeys: passkeyProtocol, Providers: providersOfFeature, Use: featureUse,
 			Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		}),
 		GetSMTP: appaccess.NewGetSMTP(smtpSettings),

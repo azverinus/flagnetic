@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/governance"
@@ -152,6 +153,8 @@ type SettingsOfProvider struct {
 	LocalLoginEnabled bool
 	// EnforcedDomains are the email domains enforced to the provider.
 	EnforcedDomains []string
+	// Features are the experimental features that are on.
+	Features identity.FeaturesOn
 }
 
 // What a provider_in_use refusal names besides what ProviderReference does:
@@ -185,24 +188,36 @@ func providerInUse(detail string, uses []string) error {
 	return apperrors.Conflict("provider_in_use", detail).WithExtension("used_by", uses)
 }
 
-// settingsUses names what the auth settings ask of p that taking it away,
-// by disabling or deleting it, would break: the domains enforced to it, and
-// its being the only enabled provider while local login is disabled. The
-// settings were locked with LockProviderSettings.
-func (d ProviderDeps) settingsUses(ctx context.Context, p identity.Provider, rules SettingsOfProvider) ([]string, error) {
+// workingProviders returns the providers that sign people in with the
+// features on on, ordered by display name.
+func workingProviders(ctx context.Context, store ProviderStore, on identity.FeaturesOn) ([]identity.Provider, error) {
+	enabled, err := store.EnabledProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(enabled, func(p identity.Provider) bool { return !p.Works(on) }), nil
+}
+
+// settingsUses names what the auth settings ask of the providers taken that
+// taking them away at once, by disabling or deleting one or switching off the
+// feature of several, would break: the domains enforced to them, and no other
+// provider working while local login is disabled. The settings, whose rules
+// are for all of taken, are locked.
+func settingsUses(ctx context.Context, store ProviderStore, rules SettingsOfProvider, taken ...identity.Provider) ([]string, error) {
 	var uses []string
 	if len(rules.EnforcedDomains) > 0 {
 		uses = append(uses, usedByEnforcedDomains)
 	}
-	if !p.Enabled || rules.LocalLoginEnabled {
+	works := func(p identity.Provider) bool { return p.Works(rules.Features) }
+	if rules.LocalLoginEnabled || !slices.ContainsFunc(taken, works) {
 		return uses, nil
 	}
-	enabled, err := d.Store.EnabledProviders(ctx)
+	working, err := workingProviders(ctx, store, rules.Features)
 	if err != nil {
 		return nil, err
 	}
-	for _, other := range enabled {
-		if other.ID != p.ID {
+	for _, other := range working {
+		if !slices.ContainsFunc(taken, func(p identity.Provider) bool { return p.ID == other.ID }) {
 			return uses, nil
 		}
 	}
@@ -396,16 +411,24 @@ func (h *GetProvider) Handle(ctx context.Context, slug string) (ProviderView, er
 }
 
 // ListEnabledProviders answers the providers the sign-in page offers.
-type ListEnabledProviders struct{ store ProviderStore }
-
-// NewListEnabledProviders returns the query.
-func NewListEnabledProviders(store ProviderStore) *ListEnabledProviders {
-	return &ListEnabledProviders{store: store}
+type ListEnabledProviders struct {
+	store    ProviderStore
+	features Features
 }
 
-// Handle returns the enabled providers, ordered by display name.
+// NewListEnabledProviders returns the query.
+func NewListEnabledProviders(store ProviderStore, features Features) *ListEnabledProviders {
+	return &ListEnabledProviders{store: store, features: features}
+}
+
+// Handle returns the enabled providers whose experimental feature, if they
+// belong to one, is on, ordered by display name.
 func (h *ListEnabledProviders) Handle(ctx context.Context) ([]identity.Provider, error) {
-	return h.store.EnabledProviders(ctx)
+	on, err := h.features.FeaturesOn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return workingProviders(ctx, h.store, on)
 }
 
 // CreateProviderCommand asks for an auth provider.
@@ -423,6 +446,8 @@ func NewCreateProvider(d ProviderDeps) *CreateProvider { return &CreateProvider{
 // Handle checks the provider, seals its client secret, stores it and records
 // auth_provider.created without the secret. A provider that still lacks
 // something is stored as a disabled draft, unless it was asked to be enabled.
+// One whose experimental feature is off is refused
+// experimental_feature_disabled.
 func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
 		return ProviderView{}, err
@@ -443,7 +468,14 @@ func (h *CreateProvider) Handle(ctx context.Context, cmd CreateProviderCommand) 
 		return ProviderView{}, err
 	}
 	return h.d.change(ctx, func(ctx context.Context) (identity.Provider, error) {
-		if txErr := h.d.Store.CreateProvider(ctx, p); txErr != nil {
+		rules, txErr := h.d.Settings.LockProviderSettings(ctx, p.Slug)
+		if txErr != nil {
+			return p, txErr
+		}
+		if txErr = p.FeatureRefusal(rules.Features); txErr != nil {
+			return p, txErr
+		}
+		if txErr = h.d.Store.CreateProvider(ctx, p); txErr != nil {
 			return p, txErr
 		}
 		return p, h.d.record(ctx, now, cmd.Request, "auth_provider.created", nil, &p)
@@ -510,7 +542,8 @@ func NewUpdateProvider(d ProviderDeps) *UpdateProvider { return &UpdateProvider{
 // Handle applies the change to the provider read under its lock, sealing a
 // new client secret, and records auth_provider.updated; an edit that changes
 // nothing stores and records nothing. Enabling and disabling are operations
-// of their own.
+// of their own. While the provider's experimental feature is off it is refused
+// experimental_feature_disabled.
 func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
 		return ProviderView{}, err
@@ -546,6 +579,9 @@ func (h *UpdateProvider) Handle(ctx context.Context, cmd UpdateProviderCommand) 
 		}
 		before, err := lockProvider(ctx, h.d.Store, cmd.Slug)
 		if err != nil {
+			return before, err
+		}
+		if err = before.FeatureRefusal(rules.Features); err != nil {
 			return before, err
 		}
 		if err = precondition.Check(cmd.Expected, before.Version); err != nil {
@@ -615,7 +651,8 @@ func NewEnableProvider(d ProviderDeps) *EnableProvider { return &EnableProvider{
 
 // Handle enables the provider and records auth_provider.enabled; an enabled
 // provider is returned as it is and nothing is recorded. One that lacks
-// something is refused provider_incomplete.
+// something is refused provider_incomplete, and one whose experimental feature
+// is off experimental_feature_disabled, enabled already or not.
 func (h *EnableProvider) Handle(ctx context.Context, cmd ProviderCommand) (ProviderView, error) {
 	if err := h.d.requireBaseURL(); err != nil {
 		return ProviderView{}, err
@@ -650,8 +687,12 @@ func setEnabled(ctx context.Context, d ProviderDeps, cmd ProviderCommand, enable
 		if err != nil {
 			return before, err
 		}
-		if !enabled {
-			uses, usesErr := d.settingsUses(ctx, before, rules)
+		if enabled {
+			if err = before.FeatureRefusal(rules.Features); err != nil {
+				return before, err
+			}
+		} else {
+			uses, usesErr := settingsUses(ctx, d.Store, rules, before)
 			if usesErr != nil {
 				return before, usesErr
 			}
@@ -706,7 +747,7 @@ func (h *DeleteProvider) Handle(ctx context.Context, cmd ProviderCommand) error 
 		if err != nil {
 			return err
 		}
-		uses, err := h.d.settingsUses(ctx, before, rules)
+		uses, err := settingsUses(ctx, h.d.Store, rules, before)
 		if err != nil {
 			return err
 		}

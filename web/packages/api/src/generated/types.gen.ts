@@ -45,7 +45,7 @@ export type Problem = {
    */
   feature?: string;
   /**
-   * What keeps an auth provider from being deleted, disabled or edited, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
+   * What keeps an auth provider from being deleted, disabled or edited, or its experimental feature from being switched off, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
    */
   used_by?: Array<string>;
   /**
@@ -223,10 +223,17 @@ export type AuthProvider = {
   kind: AuthProviderKind;
   preset?: AuthProviderPreset;
   /**
+   * The experimental feature the provider belongs to: its preset's, or `oauth2` for an OAuth2 provider without one. Null for an OIDC provider without a preset and for a SAML one, which are no experimental feature.
+   */
+  experimental_feature: ExperimentalFeatureName | null;
+  /**
    * What the sign-in button says, 1 to 200 characters.
    */
   display_name: string;
   icon: AuthProviderIcon;
+  /**
+   * Whether an instance admin enabled it. While its experimental feature is off this is kept, and the provider signs nobody in.
+   */
   enabled: boolean;
   /**
    * When the provider was last enabled; absent while it is disabled.
@@ -977,7 +984,7 @@ export type LinkedIdentity = {
   provider_name: string;
   kind: AuthProviderKind;
   /**
-   * Whether the auth provider is enabled; an identity at a disabled one is no way in.
+   * Whether the auth provider is enabled and its experimental feature, if it belongs to one, is on; an identity at a provider that is not is no way in.
    */
   provider_enabled: boolean;
   /**
@@ -1335,7 +1342,7 @@ export type AuthSettings = {
 };
 
 /**
- * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+ * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). While the feature of an auth provider is off, the provider is treated as a disabled one, whatever its `enabled` says.
  */
 export type ExperimentalFeatureName = "passkeys" | "github" | "google" | "yandex" | "oauth2";
 
@@ -1349,7 +1356,7 @@ export type ExperimentalFeature = {
    */
   enabled: boolean;
   /**
-   * How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
+   * How many members, of any status, hold a way in that belongs to it, a passkey or an identity at one of its auth providers, whether or not it is on.
    */
   members: number;
   /**
@@ -16181,6 +16188,10 @@ export type SwitchExperimentalFeatureErrors = {
    * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
    */
   404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
   /**
    * The request is well formed but breaks a rule; `errors` names each field to fix.
    */

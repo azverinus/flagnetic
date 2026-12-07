@@ -67,7 +67,7 @@ func (s *Store) IdentitiesOf(ctx context.Context, members []identity.MemberID) (
 		asked[i] = m.Bytes()
 	}
 	rows, err := s.db(ctx).Query(ctx, `
-		SELECT i.id, i.provider_id, i.subject, i.member_id, i.linked_at, i.last_sign_in_at, p.slug, p.display_name, p.kind, p.enabled
+		SELECT i.id, i.provider_id, i.subject, i.member_id, i.linked_at, i.last_sign_in_at, p.slug, p.display_name, p.kind, COALESCE(p.preset, ''), p.enabled
 		FROM identities i JOIN auth_providers p ON p.id = i.provider_id
 		WHERE i.member_id = ANY($1::uuid[]) ORDER BY i.linked_at, i.id`, asked)
 	if err != nil {
@@ -79,14 +79,14 @@ func (s *Store) IdentitiesOf(ctx context.Context, members []identity.MemberID) (
 		var (
 			v                              appidentity.LinkedIdentity
 			identityID, providerID, holder [16]byte
-			kind                           string
+			kind, preset                   string
 		)
 		if err = rows.Scan(&identityID, &providerID, &v.Subject, &holder, &v.LinkedAt, &v.LastSignInAt, &v.ProviderSlug, &v.ProviderName,
-			&kind, &v.ProviderEnabled); err != nil {
+			&kind, &preset, &v.ProviderEnabled); err != nil {
 			return nil, fmt.Errorf("reading a member's identity: %w", err)
 		}
 		v.ID, v.Provider, v.Member = id.FromBytes[identity.Identity](identityID), id.FromBytes[identity.Provider](providerID), id.FromBytes[identity.Member](holder)
-		v.Kind, v.LinkedAt = identity.Kind(kind), v.LinkedAt.UTC()
+		v.Kind, v.Preset, v.LinkedAt = identity.Kind(kind), identity.Preset(preset), v.LinkedAt.UTC()
 		if v.LastSignInAt != nil {
 			at := v.LastSignInAt.UTC()
 			v.LastSignInAt = &at
@@ -94,6 +94,28 @@ func (s *Store) IdentitiesOf(ctx context.Context, members []identity.MemberID) (
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// MembersWithIdentityAt returns the members who hold an identity at one of
+// providers, each once.
+func (s *Store) MembersWithIdentityAt(ctx context.Context, providers []identity.ProviderID) ([]identity.MemberID, error) {
+	asked := make([][16]byte, len(providers))
+	for i, p := range providers {
+		asked[i] = p.Bytes()
+	}
+	rows, err := s.db(ctx).Query(ctx, `SELECT DISTINCT member_id FROM identities WHERE provider_id = ANY($1::uuid[])`, asked)
+	if err != nil {
+		return nil, fmt.Errorf("listing the members with an identity at auth providers: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (identity.MemberID, error) {
+		var member [16]byte
+		scanErr := row.Scan(&member)
+		return id.FromBytes[identity.Member](member), scanErr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading the members with an identity at auth providers: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteIdentity deletes the identity.

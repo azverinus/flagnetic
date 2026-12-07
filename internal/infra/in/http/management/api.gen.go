@@ -1646,7 +1646,9 @@ type AuthProvider struct {
 	// Domains The email domains the provider vouches for, lowercase, each a domain or a mask such as `*.example.com`
 	// for every subdomain of `example.com`. Empty on a draft that names none yet.
 	Domains []string `json:"domains"`
-	Enabled bool     `json:"enabled"`
+
+	// Enabled Whether an instance admin enabled it. While its experimental feature is off this is kept, and the provider signs nobody in.
+	Enabled bool `json:"enabled"`
 
 	// EnabledAt When the provider was last enabled; absent while it is disabled.
 	EnabledAt *time.Time `json:"enabled_at,omitempty"`
@@ -1654,6 +1656,9 @@ type AuthProvider struct {
 	// EntityId SAML only: the instance's entity ID for the provider, which is its metadata address; absent while
 	// the instance has no `FLAGNETIC_BASE_URL`.
 	EntityId *string `json:"entity_id,omitempty"`
+
+	// ExperimentalFeature The experimental feature the provider belongs to: its preset's, or `oauth2` for an OAuth2 provider without one. Null for an OIDC provider without a preset and for a SAML one, which are no experimental feature.
+	ExperimentalFeature *ExperimentalFeatureName `json:"experimental_feature"`
 
 	// Icon The mark of the provider's sign-in button. Default the preset's, else `key` for an OIDC or OAuth2 provider
 	// and `shield` for a SAML one.
@@ -3106,10 +3111,10 @@ type ExperimentalFeature struct {
 	// Enabled Whether it is on. False on a fresh instance.
 	Enabled bool `json:"enabled"`
 
-	// Feature A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+	// Feature A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). While the feature of an auth provider is off, the provider is treated as a disabled one, whatever its `enabled` says.
 	Feature ExperimentalFeatureName `json:"feature"`
 
-	// Members How many members, of any status, hold a way in that belongs to it, such as a passkey, whether or not it is on.
+	// Members How many members, of any status, hold a way in that belongs to it, a passkey or an identity at one of its auth providers, whether or not it is on.
 	Members int `json:"members"`
 
 	// MembersWithoutOtherWayIn How many of them are active and have no usable way in while it is off.
@@ -3121,7 +3126,7 @@ type ExperimentalFeatureList struct {
 	Items []ExperimentalFeature `json:"items"`
 }
 
-// ExperimentalFeatureName A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+// ExperimentalFeatureName A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). While the feature of an auth provider is off, the provider is treated as a disabled one, whatever its `enabled` says.
 type ExperimentalFeatureName string
 
 // ExperimentalFeatureSwitch defines model for ExperimentalFeatureSwitch.
@@ -3902,7 +3907,7 @@ type LinkedIdentity struct {
 	// Provider The slug of the auth provider.
 	Provider string `json:"provider"`
 
-	// ProviderEnabled Whether the auth provider is enabled; an identity at a disabled one is no way in.
+	// ProviderEnabled Whether the auth provider is enabled and its experimental feature, if it belongs to one, is on; an identity at a provider that is not is no way in.
 	ProviderEnabled bool `json:"provider_enabled"`
 
 	// ProviderName The auth provider's display name.
@@ -4251,7 +4256,7 @@ type Problem struct {
 	Title      string `json:"title"`
 	Type       string `json:"type"`
 
-	// UsedBy What keeps an auth provider from being deleted, disabled or edited, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
+	// UsedBy What keeps an auth provider from being deleted, disabled or edited, or its experimental feature from being switched off, for `provider_in_use`, such as `identities`, `enforced domains` or `only way in` (the only enabled provider while local login is disabled).
 	UsedBy *[]string `json:"used_by,omitempty"`
 }
 
@@ -9389,7 +9394,9 @@ type ClientInterface interface {
 	// `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 	// `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 	// loopback address; private networks are allowed. A slug already in use is
-	// 409 `already_exists`. Audited `auth_provider.created`.
+	// 409 `already_exists`. A provider whose experimental feature is off is
+	// 403 `experimental_feature_disabled`, with the `feature`. Audited
+	// `auth_provider.created`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9426,7 +9433,9 @@ type ClientInterface interface {
 	// `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 	// `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 	// loopback address; private networks are allowed. A slug already in use is
-	// 409 `already_exists`. Audited `auth_provider.created`.
+	// 409 `already_exists`. A provider whose experimental feature is off is
+	// 403 `experimental_feature_disabled`, with the `feature`. Audited
+	// `auth_provider.created`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9441,8 +9450,8 @@ type ClientInterface interface {
 	// is enforced to it, `only way in` while it is the only enabled
 	// provider and local login is disabled, among others). Disable it instead:
 	// that stops its sign-ins and leaves its members, identities and grants
-	// as they are. Audited
-	// `auth_provider.deleted`.
+	// as they are. Works while the provider's experimental feature is off.
+	// Audited `auth_provider.deleted`.
 	//
 	// Corresponds with DELETE /instance/auth-providers/{provider} (the `DeleteAuthProvider` operationId).
 	DeleteAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9465,7 +9474,9 @@ type ClientInterface interface {
 	// is changed with `enable` and `disable`. Refused as a creation is, and
 	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 	// domains no longer cover one enforced to the provider: lift the
-	// enforcement first.
+	// enforcement first. While the provider's experimental feature is off it
+	// is 403 `experimental_feature_disabled`; its group mappings can still be
+	// replaced.
 	// Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 	// `subject` claim of an OAuth2 one, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
@@ -9493,7 +9504,9 @@ type ClientInterface interface {
 	// is changed with `enable` and `disable`. Refused as a creation is, and
 	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 	// domains no longer cover one enforced to the provider: lift the
-	// enforcement first.
+	// enforcement first. While the provider's experimental feature is off it
+	// is 403 `experimental_feature_disabled`; its group mappings can still be
+	// replaced.
 	// Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 	// `subject` claim of an OAuth2 one, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
@@ -9515,7 +9528,8 @@ type ClientInterface interface {
 	// answered as it is. Refused 409 `provider_in_use` while people are sent
 	// to it: `used_by` names `enforced domains` while a domain is enforced
 	// to it, and `only way in` while it is the only enabled provider and
-	// local login is disabled. Audited `auth_provider.disabled`.
+	// local login is disabled. Works while the provider's experimental
+	// feature is off. Audited `auth_provider.disabled`.
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/disable (the `DisableAuthProvider` operationId).
 	DisableAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9524,7 +9538,9 @@ type ClientInterface interface {
 	//
 	// Offers the provider on the sign-in page. Refused 422
 	// `base_url_required` as a creation is, and 409 `provider_incomplete`,
-	// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
+	// with the fields in `missing`, while the provider lacks something.
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. An enabled provider is answered
 	// as it is. Audited `auth_provider.enabled`.
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/enable (the `EnableAuthProvider` operationId).
@@ -9649,7 +9665,8 @@ type ClientInterface interface {
 	// whatever its status: none of them is asked what a sign-in asks. When
 	// one of them does not answer, the refusal says which in `failure` and
 	// carries `authorization_url`, `token_url` and `userinfo_url` as the
-	// answer does.
+	// answer does. Refused 403 `experimental_feature_disabled`, with the
+	// `feature`, while the provider's experimental feature is off.
 	// Nothing is stored.
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
@@ -9751,10 +9768,16 @@ type ClientInterface interface {
 	// Every replica applies it within a second. The value it has already
 	// changes and records nothing.
 	//
-	// Switching off deletes nothing: what members registered waits for the
-	// feature to be switched on again. It ends the sessions the feature
+	// Switching off deletes nothing: what members registered, and the auth
+	// providers that belong to the feature with their identities, wait for
+	// it to be switched on again. It ends the sessions the feature
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
+	// Switching off the feature of auth providers is refused 409
+	// `provider_in_use` where disabling them would be: `used_by` names
+	// `enforced domains` while a domain is enforced to one of them, and
+	// `only way in` while no other provider is enabled and local login is
+	// disabled.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
 	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
@@ -9779,10 +9802,16 @@ type ClientInterface interface {
 	// Every replica applies it within a second. The value it has already
 	// changes and records nothing.
 	//
-	// Switching off deletes nothing: what members registered waits for the
-	// feature to be switched on again. It ends the sessions the feature
+	// Switching off deletes nothing: what members registered, and the auth
+	// providers that belong to the feature with their identities, wait for
+	// it to be switched on again. It ends the sessions the feature
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
+	// Switching off the feature of auth providers is refused 409
+	// `provider_in_use` where disabling them would be: `used_by` names
+	// `enforced domains` while a domain is enforced to one of them, and
+	// `only way in` while no other provider is enabled and local login is
+	// disabled.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
 	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
@@ -9956,8 +9985,9 @@ type ClientInterface interface {
 	// Whether the caller holds a password and when they set it, and the
 	// identities they linked at auth providers, oldest first, with when
 	// each last signed in. An identity at a disabled auth provider is
-	// listed with `provider_enabled` false: it is no way in until the
-	// provider is enabled again.
+	// listed with `provider_enabled` false, as is one at a provider whose
+	// experimental feature is off: it is no way in until the provider is
+	// enabled, or the feature switched on, again.
 	//
 	// Corresponds with GET /me/identities (the `ListMyIdentities` operationId).
 	ListMyIdentities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14827,7 +14857,9 @@ func (c *Client) ListAuthProviders(ctx context.Context, reqEditors ...RequestEdi
 // `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 // `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 // loopback address; private networks are allowed. A slug already in use is
-// 409 `already_exists`. Audited `auth_provider.created`.
+// 409 `already_exists`. A provider whose experimental feature is off is
+// 403 `experimental_feature_disabled`, with the `feature`. Audited
+// `auth_provider.created`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14874,7 +14906,9 @@ func (c *Client) CreateAuthProviderWithBody(ctx context.Context, contentType str
 // `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 // `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 // loopback address; private networks are allowed. A slug already in use is
-// 409 `already_exists`. Audited `auth_provider.created`.
+// 409 `already_exists`. A provider whose experimental feature is off is
+// 403 `experimental_feature_disabled`, with the `feature`. Audited
+// `auth_provider.created`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14899,8 +14933,8 @@ func (c *Client) CreateAuthProvider(ctx context.Context, body CreateAuthProvider
 // is enforced to it, `only way in` while it is the only enabled
 // provider and local login is disabled, among others). Disable it instead:
 // that stops its sign-ins and leaves its members, identities and grants
-// as they are. Audited
-// `auth_provider.deleted`.
+// as they are. Works while the provider's experimental feature is off.
+// Audited `auth_provider.deleted`.
 //
 // Corresponds with DELETE /instance/auth-providers/{provider} (the `DeleteAuthProvider` operationId).
 func (c *Client) DeleteAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14943,7 +14977,9 @@ func (c *Client) GetAuthProvider(ctx context.Context, provider AuthProviderSlug,
 // is changed with `enable` and `disable`. Refused as a creation is, and
 // 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 // domains no longer cover one enforced to the provider: lift the
-// enforcement first.
+// enforcement first. While the provider's experimental feature is off it
+// is 403 `experimental_feature_disabled`; its group mappings can still be
+// replaced.
 // Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 // `subject` claim of an OAuth2 one, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
@@ -14981,7 +15017,9 @@ func (c *Client) UpdateAuthProviderWithBody(ctx context.Context, provider AuthPr
 // is changed with `enable` and `disable`. Refused as a creation is, and
 // 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 // domains no longer cover one enforced to the provider: lift the
-// enforcement first.
+// enforcement first. While the provider's experimental feature is off it
+// is 403 `experimental_feature_disabled`; its group mappings can still be
+// replaced.
 // Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 // `subject` claim of an OAuth2 one, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
@@ -15013,7 +15051,8 @@ func (c *Client) UpdateAuthProvider(ctx context.Context, provider AuthProviderSl
 // answered as it is. Refused 409 `provider_in_use` while people are sent
 // to it: `used_by` names `enforced domains` while a domain is enforced
 // to it, and `only way in` while it is the only enabled provider and
-// local login is disabled. Audited `auth_provider.disabled`.
+// local login is disabled. Works while the provider's experimental
+// feature is off. Audited `auth_provider.disabled`.
 //
 // Corresponds with POST /instance/auth-providers/{provider}/disable (the `DisableAuthProvider` operationId).
 func (c *Client) DisableAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15032,7 +15071,9 @@ func (c *Client) DisableAuthProvider(ctx context.Context, provider AuthProviderS
 //
 // Offers the provider on the sign-in page. Refused 422
 // `base_url_required` as a creation is, and 409 `provider_incomplete`,
-// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
+// with the fields in `missing`, while the provider lacks something.
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. An enabled provider is answered
 // as it is. Audited `auth_provider.enabled`.
 //
 // Corresponds with POST /instance/auth-providers/{provider}/enable (the `EnableAuthProvider` operationId).
@@ -15227,7 +15268,8 @@ func (c *Client) ListAuthProviderScimGroups(ctx context.Context, provider AuthPr
 // whatever its status: none of them is asked what a sign-in asks. When
 // one of them does not answer, the refusal says which in `failure` and
 // carries `authorization_url`, `token_url` and `userinfo_url` as the
-// answer does.
+// answer does. Refused 403 `experimental_feature_disabled`, with the
+// `feature`, while the provider's experimental feature is off.
 // Nothing is stored.
 //
 // Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
@@ -15379,10 +15421,16 @@ func (c *Client) ListExperimentalFeatures(ctx context.Context, reqEditors ...Req
 // Every replica applies it within a second. The value it has already
 // changes and records nothing.
 //
-// Switching off deletes nothing: what members registered waits for the
-// feature to be switched on again. It ends the sessions the feature
+// Switching off deletes nothing: what members registered, and the auth
+// providers that belong to the feature with their identities, wait for
+// it to be switched on again. It ends the sessions the feature
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
+// Switching off the feature of auth providers is refused 409
+// `provider_in_use` where disabling them would be: `used_by` names
+// `enforced domains` while a domain is enforced to one of them, and
+// `only way in` while no other provider is enabled and local login is
+// disabled.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
 // session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
@@ -15417,10 +15465,16 @@ func (c *Client) SwitchExperimentalFeatureWithBody(ctx context.Context, feature 
 // Every replica applies it within a second. The value it has already
 // changes and records nothing.
 //
-// Switching off deletes nothing: what members registered waits for the
-// feature to be switched on again. It ends the sessions the feature
+// Switching off deletes nothing: what members registered, and the auth
+// providers that belong to the feature with their identities, wait for
+// it to be switched on again. It ends the sessions the feature
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
+// Switching off the feature of auth providers is refused 409
+// `provider_in_use` where disabling them would be: `used_by` names
+// `enforced domains` while a domain is enforced to one of them, and
+// `only way in` while no other provider is enabled and local login is
+// disabled.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
 // session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
@@ -15724,8 +15778,9 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 // Whether the caller holds a password and when they set it, and the
 // identities they linked at auth providers, oldest first, with when
 // each last signed in. An identity at a disabled auth provider is
-// listed with `provider_enabled` false: it is no way in until the
-// provider is enabled again.
+// listed with `provider_enabled` false, as is one at a provider whose
+// experimental feature is off: it is no way in until the provider is
+// enabled, or the feature switched on, again.
 //
 // Corresponds with GET /me/identities (the `ListMyIdentities` operationId).
 func (c *Client) ListMyIdentities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -34562,7 +34617,9 @@ type ClientWithResponsesInterface interface {
 	// `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 	// `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 	// loopback address; private networks are allowed. A slug already in use is
-	// 409 `already_exists`. Audited `auth_provider.created`.
+	// 409 `already_exists`. A provider whose experimental feature is off is
+	// 403 `experimental_feature_disabled`, with the `feature`. Audited
+	// `auth_provider.created`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34599,7 +34656,9 @@ type ClientWithResponsesInterface interface {
 	// `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 	// `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 	// loopback address; private networks are allowed. A slug already in use is
-	// 409 `already_exists`. Audited `auth_provider.created`.
+	// 409 `already_exists`. A provider whose experimental feature is off is
+	// 403 `experimental_feature_disabled`, with the `feature`. Audited
+	// `auth_provider.created`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34614,8 +34673,8 @@ type ClientWithResponsesInterface interface {
 	// is enforced to it, `only way in` while it is the only enabled
 	// provider and local login is disabled, among others). Disable it instead:
 	// that stops its sign-ins and leaves its members, identities and grants
-	// as they are. Audited
-	// `auth_provider.deleted`.
+	// as they are. Works while the provider's experimental feature is off.
+	// Audited `auth_provider.deleted`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34642,7 +34701,9 @@ type ClientWithResponsesInterface interface {
 	// is changed with `enable` and `disable`. Refused as a creation is, and
 	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 	// domains no longer cover one enforced to the provider: lift the
-	// enforcement first.
+	// enforcement first. While the provider's experimental feature is off it
+	// is 403 `experimental_feature_disabled`; its group mappings can still be
+	// replaced.
 	// Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 	// `subject` claim of an OAuth2 one, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
@@ -34670,7 +34731,9 @@ type ClientWithResponsesInterface interface {
 	// is changed with `enable` and `disable`. Refused as a creation is, and
 	// 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 	// domains no longer cover one enforced to the provider: lift the
-	// enforcement first.
+	// enforcement first. While the provider's experimental feature is off it
+	// is 403 `experimental_feature_disabled`; its group mappings can still be
+	// replaced.
 	// Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 	// `subject` claim of an OAuth2 one, or the identity provider
 	// whose entity ID differs in new SAML metadata, while members have
@@ -34692,7 +34755,8 @@ type ClientWithResponsesInterface interface {
 	// answered as it is. Refused 409 `provider_in_use` while people are sent
 	// to it: `used_by` names `enforced domains` while a domain is enforced
 	// to it, and `only way in` while it is the only enabled provider and
-	// local login is disabled. Audited `auth_provider.disabled`.
+	// local login is disabled. Works while the provider's experimental
+	// feature is off. Audited `auth_provider.disabled`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34703,7 +34767,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Offers the provider on the sign-in page. Refused 422
 	// `base_url_required` as a creation is, and 409 `provider_incomplete`,
-	// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
+	// with the fields in `missing`, while the provider lacks something.
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. An enabled provider is answered
 	// as it is. Audited `auth_provider.enabled`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34838,7 +34904,8 @@ type ClientWithResponsesInterface interface {
 	// whatever its status: none of them is asked what a sign-in asks. When
 	// one of them does not answer, the refusal says which in `failure` and
 	// carries `authorization_url`, `token_url` and `userinfo_url` as the
-	// answer does.
+	// answer does. Refused 403 `experimental_feature_disabled`, with the
+	// `feature`, while the provider's experimental feature is off.
 	// Nothing is stored.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34946,10 +35013,16 @@ type ClientWithResponsesInterface interface {
 	// Every replica applies it within a second. The value it has already
 	// changes and records nothing.
 	//
-	// Switching off deletes nothing: what members registered waits for the
-	// feature to be switched on again. It ends the sessions the feature
+	// Switching off deletes nothing: what members registered, and the auth
+	// providers that belong to the feature with their identities, wait for
+	// it to be switched on again. It ends the sessions the feature
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
+	// Switching off the feature of auth providers is refused 409
+	// `provider_in_use` where disabling them would be: `used_by` names
+	// `enforced domains` while a domain is enforced to one of them, and
+	// `only way in` while no other provider is enabled and local login is
+	// disabled.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
 	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
@@ -34974,10 +35047,16 @@ type ClientWithResponsesInterface interface {
 	// Every replica applies it within a second. The value it has already
 	// changes and records nothing.
 	//
-	// Switching off deletes nothing: what members registered waits for the
-	// feature to be switched on again. It ends the sessions the feature
+	// Switching off deletes nothing: what members registered, and the auth
+	// providers that belong to the feature with their identities, wait for
+	// it to be switched on again. It ends the sessions the feature
 	// opened, at once, the caller's own included, and is refused 422
 	// `identity_required` when the caller would have no usable way in left.
+	// Switching off the feature of auth providers is refused 409
+	// `provider_in_use` where disabling them would be: `used_by` names
+	// `enforced domains` while a domain is enforced to one of them, and
+	// `only way in` while no other provider is enabled and local login is
+	// disabled.
 	// Switching `passkeys` off lets a password sign in alone, so it takes a
 	// session whose member proved who they are in the last 10 minutes (403
 	// `reauthentication_required`).
@@ -35163,8 +35242,9 @@ type ClientWithResponsesInterface interface {
 	// Whether the caller holds a password and when they set it, and the
 	// identities they linked at auth providers, oldest first, with when
 	// each last signed in. An identity at a disabled auth provider is
-	// listed with `provider_enabled` false: it is no way in until the
-	// provider is enabled again.
+	// listed with `provider_enabled` false, as is one at a provider whose
+	// experimental feature is off: it is no way in until the provider is
+	// enabled, or the feature switched on, again.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42282,6 +42362,8 @@ type SwitchExperimentalFeatureResponse struct {
 	ApplicationproblemJSON403 *Forbidden
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *Invalid
 	// Headers401 the parsed response headers for an HTTP 401 response
@@ -42306,6 +42388,11 @@ func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON403() *Forbi
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON404() *NotFound {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SwitchExperimentalFeatureResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
@@ -59041,7 +59128,9 @@ func (c *ClientWithResponses) ListAuthProvidersWithResponse(ctx context.Context,
 // `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 // `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 // loopback address; private networks are allowed. A slug already in use is
-// 409 `already_exists`. Audited `auth_provider.created`.
+// 409 `already_exists`. A provider whose experimental feature is off is
+// 403 `experimental_feature_disabled`, with the `feature`. Audited
+// `auth_provider.created`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -59084,7 +59173,9 @@ func (c *ClientWithResponses) CreateAuthProviderWithBodyWithResponse(ctx context
 // `base_url_required` while the instance has no `FLAGNETIC_BASE_URL`, and
 // `insecure_url` for an `http` issuer, OAuth2 address or metadata URL other than on a
 // loopback address; private networks are allowed. A slug already in use is
-// 409 `already_exists`. Audited `auth_provider.created`.
+// 409 `already_exists`. A provider whose experimental feature is off is
+// 403 `experimental_feature_disabled`, with the `feature`. Audited
+// `auth_provider.created`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -59105,8 +59196,8 @@ func (c *ClientWithResponses) CreateAuthProviderWithResponse(ctx context.Context
 // is enforced to it, `only way in` while it is the only enabled
 // provider and local login is disabled, among others). Disable it instead:
 // that stops its sign-ins and leaves its members, identities and grants
-// as they are. Audited
-// `auth_provider.deleted`.
+// as they are. Works while the provider's experimental feature is off.
+// Audited `auth_provider.deleted`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -59145,7 +59236,9 @@ func (c *ClientWithResponses) GetAuthProviderWithResponse(ctx context.Context, p
 // is changed with `enable` and `disable`. Refused as a creation is, and
 // 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 // domains no longer cover one enforced to the provider: lift the
-// enforcement first.
+// enforcement first. While the provider's experimental feature is off it
+// is 403 `experimental_feature_disabled`; its group mappings can still be
+// replaced.
 // Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 // `subject` claim of an OAuth2 one, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
@@ -59179,7 +59272,9 @@ func (c *ClientWithResponses) UpdateAuthProviderWithBodyWithResponse(ctx context
 // is changed with `enable` and `disable`. Refused as a creation is, and
 // 409 `provider_in_use` (`used_by` naming `enforced domains`) when its
 // domains no longer cover one enforced to the provider: lift the
-// enforcement first.
+// enforcement first. While the provider's experimental feature is off it
+// is 403 `experimental_feature_disabled`; its group mappings can still be
+// replaced.
 // Changing the `issuer` of an OIDC provider, the `userinfo_url` or the
 // `subject` claim of an OAuth2 one, or the identity provider
 // whose entity ID differs in new SAML metadata, while members have
@@ -59207,7 +59302,8 @@ func (c *ClientWithResponses) UpdateAuthProviderWithResponse(ctx context.Context
 // answered as it is. Refused 409 `provider_in_use` while people are sent
 // to it: `used_by` names `enforced domains` while a domain is enforced
 // to it, and `only way in` while it is the only enabled provider and
-// local login is disabled. Audited `auth_provider.disabled`.
+// local login is disabled. Works while the provider's experimental
+// feature is off. Audited `auth_provider.disabled`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -59224,7 +59320,9 @@ func (c *ClientWithResponses) DisableAuthProviderWithResponse(ctx context.Contex
 //
 // Offers the provider on the sign-in page. Refused 422
 // `base_url_required` as a creation is, and 409 `provider_incomplete`,
-// with the fields in `missing`, while the provider lacks something. An enabled provider is answered
+// with the fields in `missing`, while the provider lacks something.
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. An enabled provider is answered
 // as it is. Audited `auth_provider.enabled`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -59401,7 +59499,8 @@ func (c *ClientWithResponses) ListAuthProviderScimGroupsWithResponse(ctx context
 // whatever its status: none of them is asked what a sign-in asks. When
 // one of them does not answer, the refusal says which in `failure` and
 // carries `authorization_url`, `token_url` and `userinfo_url` as the
-// answer does.
+// answer does. Refused 403 `experimental_feature_disabled`, with the
+// `feature`, while the provider's experimental feature is off.
 // Nothing is stored.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -59539,10 +59638,16 @@ func (c *ClientWithResponses) ListExperimentalFeaturesWithResponse(ctx context.C
 // Every replica applies it within a second. The value it has already
 // changes and records nothing.
 //
-// Switching off deletes nothing: what members registered waits for the
-// feature to be switched on again. It ends the sessions the feature
+// Switching off deletes nothing: what members registered, and the auth
+// providers that belong to the feature with their identities, wait for
+// it to be switched on again. It ends the sessions the feature
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
+// Switching off the feature of auth providers is refused 409
+// `provider_in_use` where disabling them would be: `used_by` names
+// `enforced domains` while a domain is enforced to one of them, and
+// `only way in` while no other provider is enabled and local login is
+// disabled.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
 // session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
@@ -59573,10 +59678,16 @@ func (c *ClientWithResponses) SwitchExperimentalFeatureWithBodyWithResponse(ctx 
 // Every replica applies it within a second. The value it has already
 // changes and records nothing.
 //
-// Switching off deletes nothing: what members registered waits for the
-// feature to be switched on again. It ends the sessions the feature
+// Switching off deletes nothing: what members registered, and the auth
+// providers that belong to the feature with their identities, wait for
+// it to be switched on again. It ends the sessions the feature
 // opened, at once, the caller's own included, and is refused 422
 // `identity_required` when the caller would have no usable way in left.
+// Switching off the feature of auth providers is refused 409
+// `provider_in_use` where disabling them would be: `used_by` names
+// `enforced domains` while a domain is enforced to one of them, and
+// `only way in` while no other provider is enabled and local login is
+// disabled.
 // Switching `passkeys` off lets a password sign in alone, so it takes a
 // session whose member proved who they are in the last 10 minutes (403
 // `reauthentication_required`).
@@ -59840,8 +59951,9 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 // Whether the caller holds a password and when they set it, and the
 // identities they linked at auth providers, oldest first, with when
 // each last signed in. An identity at a disabled auth provider is
-// listed with `provider_enabled` false: it is no way in until the
-// provider is enabled again.
+// listed with `provider_enabled` false, as is one at a provider whose
+// experimental feature is off: it is no way in until the provider is
+// enabled, or the feature switched on, again.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -68261,6 +68373,13 @@ func ParseSwitchExperimentalFeatureResponse(rsp *http.Response) (*SwitchExperime
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest Invalid
@@ -96951,6 +97070,22 @@ func (response SwitchExperimentalFeature404ApplicationProblemPlusJSONResponse) V
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchExperimentalFeature409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SwitchExperimentalFeature409ApplicationProblemPlusJSONResponse) VisitSwitchExperimentalFeatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

@@ -28,7 +28,7 @@ import (
 // provider with the slug, as disabling local login asks of whoever does it.
 type holdsIdentity string
 
-func (h holdsIdentity) MemberIdentities(context.Context, access.MemberID) ([]access.IdentityMethod, error) {
+func (h holdsIdentity) MemberIdentities(context.Context, access.MemberID, access.FeaturesOn) ([]access.IdentityMethod, error) {
 	return []access.IdentityMethod{{ID: "identity", Provider: string(h), ProviderEnabled: true}}, nil
 }
 
@@ -36,7 +36,7 @@ func (h holdsIdentity) MemberIdentities(context.Context, access.MemberID) ([]acc
 // every domain.
 type vouchingProvider struct{}
 
-func (vouchingProvider) EnforcementProvider(context.Context, string, string) (appaccess.EnforcementProvider, bool, error) {
+func (vouchingProvider) EnforcementProvider(context.Context, string, string, access.FeaturesOn) (appaccess.EnforcementProvider, bool, error) {
 	return appaccess.EnforcementProvider{Enabled: true, Vouches: true}, true, nil
 }
 
