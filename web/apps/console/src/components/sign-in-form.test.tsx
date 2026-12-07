@@ -346,6 +346,45 @@ describe("the sign-in form", () => {
     );
   });
 
+  it.each([
+    ["second_factor_required", "second_factor"],
+    ["passkey_enrolment_required", "enrol"],
+  ])("goes on to the passkey a right password owes (%s), refusing nothing", async (code, owed) => {
+    fakeServer({
+      "GET /auth/methods": methods,
+      "POST /auth/sign-in": problem(401, code),
+    });
+    const onPasskeyOwed = vi.fn();
+    const onSignedIn = vi.fn();
+    renderWithProviders(<SignInForm onPasskeyOwed={onPasskeyOwed} onSignedIn={onSignedIn} />);
+
+    await signIn("ada@example.com", "correct horse battery");
+
+    await waitFor(() => expect(onPasskeyOwed).toHaveBeenCalledExactlyOnceWith(owed));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it("says that a sign-in waiting for its passkey was cancelled", async () => {
+    fakeServer({ "GET /auth/methods": methods });
+    renderWithProviders(<SignInForm error="sign_in_expired" onSignedIn={() => {}} />);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /That sign-in was cancelled.*Sign in again\./,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("Email")).toBeVisible();
+  });
+
+  it("says that passwords were switched off while a sign-in waited for its passkey", async () => {
+    fakeServer({ "GET /auth/methods": methods });
+    renderWithProviders(<SignInForm error="local_login_disabled" onSignedIn={() => {}} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This instance signs nobody in with a password.",
+    );
+  });
+
   describe("a forgotten password", () => {
     it("offers the forgotten-password page when the instance mails resets", async () => {
       fakeServer({

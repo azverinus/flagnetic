@@ -1342,8 +1342,13 @@ msgid "Add a mapping to give the members of a directory group a role in a projec
 msgstr "Добавьте сопоставление, чтобы участники группы каталога получали роль в проекте или становились администраторами инстанса."
 
 #: src/components/my-passkeys.tsx
+#: src/components/pending-sign-in-step.tsx
 msgid "Add a passkey"
 msgstr "Добавить passkey"
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Add a passkey to continue"
+msgstr "Чтобы продолжить, добавьте passkey"
 
 #: src/components/sink-editor.tsx
 msgid "Add a setting"
@@ -2802,6 +2807,10 @@ msgstr "Повторите пароль"
 #: src/components/reauthentication.tsx
 msgid "Confirm with a passkey"
 msgstr "Подтвердить с помощью passkey"
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Confirm with your passkey"
+msgstr "Подтвердите вход с помощью passkey"
 
 #: src/lib/sso-errors.ts
 msgid "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
@@ -4866,6 +4875,14 @@ msgstr "Откуда"
 msgid "From a time: also the events received since then, still within retention."
 msgstr "С указанного времени: также события, полученные с тех пор, если срок их хранения ещё не истёк."
 
+#: src/components/pending-sign-in-step.tsx
+msgid "From now on you confirm your password with it, or sign in with it alone."
+msgstr "Дальше вы будете подтверждать им пароль или входить с ним одним, без пароля."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "From now on you confirm your password with it."
+msgstr "Дальше вы будете подтверждать им пароль."
+
 #: src/components/sink-actions.tsx
 msgid "From now: only events received from now on."
 msgstr "С текущего момента: только события, которые поступят после него."
@@ -5451,6 +5468,10 @@ msgstr "Оно уже первое."
 msgid "It is already last."
 msgstr "Оно уже последнее."
 
+#: src/components/pending-sign-in-step.tsx
+msgid "It is kept by your computer, phone or security key, and opened with a fingerprint, a face or a PIN."
+msgstr "Он хранится на компьютере, телефоне или ключе безопасности и открывается по отпечатку, лицу или PIN-коду."
+
 #: src/components/propose-dialog.tsx
 msgid "It is opened for review at once. Once a member who may approve change requests approves it, it is applied by hand or at the time given."
 msgstr "Запрос сразу открывается на проверку. Когда участник, который может одобрять запросы на изменение, одобрит его, он применяется вручную или в указанное время."
@@ -5849,6 +5870,10 @@ msgstr "Вход заблокирован после неудачных попы
 #: src/components/experiment-assignment.tsx
 msgid "Look up"
 msgstr "Найти"
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Lost your passkey? Ask an instance admin to remove it. You then sign in with your password."
+msgstr "Потеряли passkey? Попросите администратора инстанса удалить его. После этого вы войдёте по паролю."
 
 #: src/components/attribute-form.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
@@ -6919,7 +6944,6 @@ msgid "Number"
 msgstr "Число"
 
 #: src/components/auth-provider-badges.tsx
-#: src/components/session-list.tsx
 msgid "OAuth 2.0"
 msgstr "OAuth 2.0"
 
@@ -7153,7 +7177,6 @@ msgstr "Открыть подписку на вебхук"
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/new-auth-provider.tsx
-#: src/components/session-list.tsx
 msgid "OpenID Connect"
 msgstr "OpenID Connect"
 
@@ -7389,6 +7412,10 @@ msgstr "Пароль"
 #: src/lib/audit.ts
 msgid "Password accepted, passkey still owed"
 msgstr "Пароль принят, ожидается passkey"
+
+#: src/components/session-list.tsx
+msgid "Password and passkey"
+msgstr "Пароль и passkey"
 
 #: src/lib/audit.ts
 msgid "Password changed"
@@ -8542,7 +8569,6 @@ msgstr "Соль <0>{salt}</0>"
 
 #: src/components/auth-provider-badges.tsx
 #: src/components/new-auth-provider.tsx
-#: src/components/session-list.tsx
 msgid "SAML"
 msgstr "SAML"
 
@@ -9737,9 +9763,13 @@ msgstr "Это последний рабочий способ входа, поэ
 msgid "That linking was started in another browser, window or session, so nothing was linked. Start it again from here."
 msgstr "Эта привязка начата в другом браузере, окне или сессии, поэтому ничего не привязано. Начните её заново отсюда."
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "That passkey was not accepted. It may have been removed from your account, or this page waited too long. Try again, or sign in another way."
 msgstr "Этот passkey не принят. Возможно, его удалили из вашего аккаунта или страница была открыта слишком долго. Попробуйте ещё раз или войдите другим способом."
+
+#: src/components/sign-in-form.tsx
+msgid "That sign-in was cancelled: it was not finished within 5 minutes, or something changed meanwhile. Sign in again."
+msgstr "Вход отменён: его не завершили за 5 минут или за это время что-то изменилось. Войдите снова."
 
 #: src/lib/sso-errors.ts
 msgid "That sign-in was started in another browser or window, so it was not completed. Start it again from here."
@@ -11101,8 +11131,8 @@ msgstr "На этом инстансе у каждого токена долже
 msgid "This instance sends no mail, so pass this link to {name} yourself. It works once, until {until}."
 msgstr "Этот инстанс не отправляет почту, поэтому передайте ссылку участнику {name} сами. Она сработает один раз, до {until}."
 
-#: src/components/sign-in-form.tsx
 #: src/lib/problem-messages.ts
+#: src/lib/sign-in-refusals.ts
 msgid "This instance signs nobody in with a passkey alone. Sign in another way instead."
 msgstr "Вход по одному passkey на этом инстансе отключён. Войдите другим способом."
 
@@ -11111,6 +11141,7 @@ msgid "This instance signs nobody in with a password. Send an invitation instead
 msgstr "В этом инстансе вход по паролю отключён. Отправьте приглашение."
 
 #: src/lib/problem-messages.ts
+#: src/lib/sso-errors.ts
 msgid "This instance signs nobody in with a password. Sign in through your identity provider instead."
 msgstr "На этом инстансе никто не входит по паролю. Войдите через провайдера идентификации."
 
@@ -11362,11 +11393,11 @@ msgstr "Слишком много запросов. Попробуйте поз�
 msgid "Too many scopes."
 msgstr "Слишком много областей доступа."
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "Too many sign-in attempts from your network. Try again in {retry}."
 msgstr "Слишком много попыток входа из вашей сети. Попробуйте ещё раз через {retry}."
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sign-in-refusals.ts
 msgid "Too many sign-in attempts from your network. Try again later."
 msgstr "Слишком много попыток входа из вашей сети. Попробуйте позже."
 
@@ -11403,6 +11434,7 @@ msgid "Transient: new at every sign-in, so nothing stays linked"
 msgstr "Временный: новый при каждом входе, поэтому ничего не остаётся привязанным"
 
 #: src/components/navigation.tsx
+#: src/components/pending-sign-in-step.tsx
 #: src/components/query-error.tsx
 msgid "Try again"
 msgstr "Попробовать ещё раз"
@@ -11671,6 +11703,10 @@ msgstr "Используйте https-адрес. Обычный http прини�
 #: src/components/sign-in-form.tsx
 msgid "Use another email"
 msgstr "Другой адрес"
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Use another way to sign in"
+msgstr "Войти другим способом"
 
 #: src/lib/problem-messages.ts
 msgid "Use letters, digits and underscores, not starting with a digit."
@@ -12342,6 +12378,14 @@ msgstr "Ваш новый API-токен"
 msgid "Your new password is set. Every other session of yours is signed out."
 msgstr "Новый пароль сохранён. Все остальные ваши сессии завершены."
 
+#: src/components/pending-sign-in-step.tsx
+msgid "Your new password is set. This instance also requires a passkey, so add one to sign in."
+msgstr "Новый пароль задан. На этом инстансе нужен ещё и passkey: добавьте его, чтобы войти."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your new password is set. You hold a passkey, so confirm with it to sign in."
+msgstr "Новый пароль задан. У вас есть passkey, поэтому подтвердите вход с его помощью."
+
 #: src/components/scim-tokens.tsx
 msgid "Your new SCIM token"
 msgstr "Ваш новый токен SCIM"
@@ -12357,6 +12401,22 @@ msgstr "Пароль изменён. Все остальные устройст�
 #: src/components/sign-in-methods.tsx
 msgid "Your password is removed."
 msgstr "Ваш пароль удалён."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is right. This instance also requires a passkey, and you have none yet."
+msgstr "Пароль верный. На этом инстансе нужен ещё и passkey, а у вас его пока нет."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is right. You hold a passkey, so one more step: confirm with it in your browser's window."
+msgstr "Пароль верный. У вас есть passkey, поэтому остался ещё один шаг: подтвердите вход в окне браузера."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is set. This instance also requires a passkey, so add one to finish joining."
+msgstr "Пароль задан. На этом инстансе нужен ещё и passkey: добавьте его, чтобы завершить присоединение."
+
+#: src/components/pending-sign-in-step.tsx
+msgid "Your password is set. You hold a passkey, so confirm with it to finish joining."
+msgstr "Пароль задан. У вас есть passkey: подтвердите им вход, чтобы завершить присоединение."
 
 #: src/components/sign-in-methods.tsx
 msgid "Your password was set on <0>{setOn}</0>."

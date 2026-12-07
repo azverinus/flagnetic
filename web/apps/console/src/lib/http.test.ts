@@ -25,16 +25,20 @@ describe("the fetch the generated client runs on", () => {
   });
 
   it.each([
-    "http://console.test/api/v1/auth/sign-in",
-    "http://console.test/api/v1/auth/passkey/sign-in",
-  ])("does not report a sign-in refused at %s as an ended session", async (address) => {
+    ["/auth/sign-in", "invalid_credentials"],
+    ["/auth/sign-in", "second_factor_required"],
+    ["/auth/sign-in", "passkey_enrolment_required"],
+    ["/auth/passkey/sign-in", "invalid_credentials"],
+    ["/auth/password-reset/s3cret", "second_factor_required"],
+    ["/auth/invitations/s3cret", "passkey_enrolment_required"],
+    ["/auth/sign-in/second-factor/options", "sign_in_expired"],
+    ["/auth/sign-in/second-factor", "invalid_credentials"],
+    ["/auth/sign-in/enrol", "sign_in_expired"],
+  ])("does not take %s refused %s for an ended session", async (path, code) => {
     const onUnauthenticated = vi.fn();
-    const send = managementFetch({
-      fetch: async () => answer(401, { code: "invalid_credentials" }),
-      onUnauthenticated,
-    });
+    const send = managementFetch({ fetch: async () => answer(401, { code }), onUnauthenticated });
 
-    await send(address, { method: "POST" });
+    await send(`http://console.test/api/v1${path}`, { method: "POST" });
 
     expect(onUnauthenticated).not.toHaveBeenCalled();
   });

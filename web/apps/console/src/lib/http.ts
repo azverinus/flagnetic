@@ -3,15 +3,18 @@ import { client } from "@flagnetic/api";
 import { errorOf } from "./errors";
 import { hideLossyNumbers, revealLossless, stringifyLossless } from "./lossless-json";
 
-/** Signing in is where a 401 means a wrong password or passkey, not "signed out". */
-const signInOperationPaths = ["/api/v1/auth/sign-in", "/api/v1/auth/passkey/sign-in"];
-
 /**
- * Re-authenticating, where a 401 `second_factor_required` refuses the
- * password of a member who holds a passkey and leaves them signed in. Any
- * other 401 there is an ended session, as everywhere.
+ * The 401s that refuse what the person gave, or say what they still owe: a
+ * wrong password or passkey, a password that a passkey must confirm, and a
+ * sign-in no longer waiting for that passkey. None of them says that a
+ * session ended. Any other 401 does.
  */
-const reauthenticateOperationPath = "/api/v1/me/reauthenticate";
+const notEnough = [
+  "invalid_credentials",
+  "passkey_enrolment_required",
+  "second_factor_required",
+  "sign_in_expired",
+];
 
 export type ManagementFetchOptions = {
   /** The fetch the requests go through; the global one by default. */
@@ -59,14 +62,6 @@ async function keepingNumbers(response: Response, url: string): Promise<Response
   );
 }
 
-/** Whether a 401 says the caller is not signed in, rather than that what they gave is not enough. */
-async function saysSignedOut(response: Response, url: string): Promise<boolean> {
-  const { pathname } = new URL(url, "http://origin.invalid");
-  if (signInOperationPaths.includes(pathname)) return false;
-  if (pathname !== reauthenticateOperationPath) return true;
-  return (await errorOf(response)).code !== "second_factor_required";
-}
-
 /**
  * The fetch the generated client runs on. The session cookie travels on
  * its own, same-origin; the server refuses a request from another origin
@@ -79,7 +74,7 @@ export function managementFetch(options: ManagementFetchOptions): typeof globalT
   return async (input, init) => {
     const request = new Request(input as RequestInfo, init);
     const response = await send(request);
-    if (response.status === 401 && (await saysSignedOut(response, request.url))) {
+    if (response.status === 401 && !notEnough.includes((await errorOf(response)).code)) {
       options.onUnauthenticated();
     }
     return keepingNumbers(response, request.url);

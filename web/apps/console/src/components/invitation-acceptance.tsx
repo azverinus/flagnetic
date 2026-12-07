@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { QueryError } from "@/components/query-error";
 import { OrDivider } from "@/components/or-divider";
+import { PendingSignInStep, type PendingSignInStepProps } from "@/components/pending-sign-in-step";
 import { PasskeyRefusal } from "@/components/passkey-refusal";
 import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import { signInStartPath } from "@/lib/auth-providers";
 import { roleName } from "@/lib/access-names";
 import { ApiError, unwrap } from "@/lib/errors";
 import { suggestedPasskeyName } from "@/lib/passkeys";
+import { type OwedPasskey, owedPasskey } from "@/lib/pending-sign-in";
 import { formRefusal } from "@/lib/problem-messages";
 import { invitationQuery } from "@/lib/queries";
 import { forgetsSecret } from "@/lib/mutations";
@@ -40,6 +42,8 @@ export type InvitationAcceptanceProps = {
   secret: string;
   /** Called with the new member once they are signed in. */
   onAccepted: (me: Me) => void;
+  /** Called to sign in from the start, when the passkey their password owes is not given. */
+  onStartOver: PendingSignInStepProps["onStartOver"];
 };
 
 function isGone(error: unknown): boolean {
@@ -50,11 +54,16 @@ function isGone(error: unknown): boolean {
  * What an invitation's link opens: whose invitation it is, and the ways to
  * join it: the member's first password, which signs them in, or a passkey
  * created in its stead, where the instance allows one, and signing in
- * through an identity provider that vouches for their email. A link that
+ * through an identity provider that vouches for their email. Where a passkey
+ * is owed with a password, it is given before they are signed in. A link that
  * opens nothing any more says why, whether it was used, replaced or expired,
  * alike.
  */
-export function InvitationAcceptance({ secret, onAccepted }: InvitationAcceptanceProps) {
+export function InvitationAcceptance({
+  secret,
+  onAccepted,
+  onStartOver,
+}: InvitationAcceptanceProps) {
   const invitation = useQuery(invitationQuery(secret));
   if (invitation.data === undefined) {
     if (isGone(invitation.error)) return <InvitationGone />;
@@ -68,7 +77,14 @@ export function InvitationAcceptance({ secret, onAccepted }: InvitationAcceptanc
       </div>
     );
   }
-  return <AcceptForm secret={secret} invitation={invitation.data} onAccepted={onAccepted} />;
+  return (
+    <AcceptForm
+      secret={secret}
+      invitation={invitation.data}
+      onAccepted={onAccepted}
+      onStartOver={onStartOver}
+    />
+  );
 }
 
 /** The refusals that say the instance's rules changed since the page was read. */
@@ -87,14 +103,14 @@ function AcceptForm({
   secret,
   invitation,
   onAccepted,
-}: {
-  secret: string;
-  invitation: Invitation;
-} & Pick<InvitationAcceptanceProps, "onAccepted">) {
+  onStartOver,
+}: { invitation: Invitation } & InvitationAcceptanceProps) {
   const { i18n } = useLingui();
   const queryClient = useQueryClient();
   // Accepting found the link no longer works: the page says so in place of the form.
   const [gone, setGone] = useState(false);
+  // Accepted with a password that a passkey must follow.
+  const [owed, setOwed] = useState<OwedPasskey>();
   const { display_name: name, email, password_allowed: passwordAllowed, providers } = invitation;
   const passkey = useMutation({
     mutationFn: async () => {
@@ -116,6 +132,16 @@ function AcceptForm({
   });
   const until = formatDateTime(i18n, invitation.expires_at);
   if (gone) return <InvitationGone />;
+  if (owed) {
+    return (
+      <PendingSignInStep
+        owed={owed}
+        source="invitation"
+        onSignedIn={onAccepted}
+        onStartOver={onStartOver}
+      />
+    );
+  }
   const passkeyAllowed = invitation.passkey_allowed;
   const throughProvider = providers.length > 0;
   const withoutPassword = passkeyAllowed || throughProvider;
@@ -158,7 +184,12 @@ function AcceptForm({
         )}
       </p>
       {passwordAllowed ? (
-        <PasswordForm secret={secret} onAccepted={onAccepted} onGone={() => setGone(true)} />
+        <PasswordForm
+          secret={secret}
+          onAccepted={onAccepted}
+          onOwed={setOwed}
+          onGone={() => setGone(true)}
+        />
       ) : null}
       {passwordAllowed && withoutPassword ? (
         <OrDivider>
@@ -212,8 +243,12 @@ function ProviderButtons({ providers }: { providers: Invitation["providers"] }) 
 function PasswordForm({
   secret,
   onAccepted,
+  onOwed,
   onGone,
-}: { secret: string; onGone: () => void } & Pick<InvitationAcceptanceProps, "onAccepted">) {
+}: {
+  onOwed: (owed: OwedPasskey) => void;
+  onGone: () => void;
+} & Pick<InvitationAcceptanceProps, "secret" | "onAccepted">) {
   const { i18n } = useLingui();
   const schema = z
     .object({
@@ -237,7 +272,9 @@ function PasswordForm({
     meta: { toast: false, readsAuditAgain: false },
     onSuccess: (me) => onAccepted(me),
     onError: (error) => {
-      if (isGone(error)) onGone();
+      const owed = owedPasskey(error);
+      if (owed) onOwed(owed);
+      else if (isGone(error)) onGone();
     },
   });
 

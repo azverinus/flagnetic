@@ -1,28 +1,28 @@
 import { type AuthMethods, getAuthMethods, signIn, type Me, zSignInRequest } from "@flagnetic/api";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CircleAlertIcon, InfoIcon, UserRoundKeyIcon } from "lucide-react";
+import { UserRoundKeyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { OrDivider } from "@/components/or-divider";
 import { ProviderButton } from "@/components/provider-button";
+import { SignedOutNotice } from "@/components/signed-out-notice";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { signInStartPath } from "@/lib/auth-providers";
-import { cn } from "@/lib/cn";
 import { ApiError, unwrap } from "@/lib/errors";
 import { passkeyPromptMessage } from "@/lib/passkeys";
-import { problemMessage, retryWait } from "@/lib/problem-messages";
+import { type OwedPasskey, owedPasskey } from "@/lib/pending-sign-in";
 import { authMethodsQuery, domainOnly } from "@/lib/queries";
 import { forgetsSecret } from "@/lib/mutations";
+import { signInRefusalMessage } from "@/lib/sign-in-refusals";
 import { ssoErrorMessage } from "@/lib/sso-errors";
 import { usePasskeySignIn } from "@/lib/use-passkey-sign-in";
 import { PasskeyPromptError } from "@/lib/webauthn";
@@ -35,7 +35,7 @@ export type SignInFormProps = {
   ended?: boolean;
   /** Where to go once signed in, kept through a provider's sign-in. */
   returnTo?: string;
-  /** The code a failed single sign-on sent the member back with. */
+  /** The code a failed single sign-on, or a sign-in that could not be finished, sent the member back with. */
   error?: string;
   /** The slug of the provider the error names. */
   errorProvider?: string;
@@ -43,6 +43,8 @@ export type SignInFormProps = {
   errorEmail?: string;
   /** Called when the form goes on to the password, and back to the email. */
   onStep?: (step: SignInStep) => void;
+  /** Called when the password was right and a passkey is still owed before a session opens. */
+  onPasskeyOwed?: (owed: OwedPasskey) => void;
   /** Called with the caller once the session is open. */
   onSignedIn: (me: Me) => void;
   /**
@@ -73,6 +75,7 @@ export function SignInForm({
   errorProvider,
   errorEmail,
   onStep,
+  onPasskeyOwed,
   onSignedIn,
   onRedirect = leaveFor,
 }: SignInFormProps) {
@@ -118,6 +121,10 @@ export function SignInForm({
     ...forgetsSecret,
     meta: { toast: false, readsAuditAgain: false },
     onSuccess: onSignedIn,
+    onError: (error) => {
+      const owed = owedPasskey(error);
+      if (owed) onPasskeyOwed?.(owed);
+    },
   });
   const lookup = useMutation({
     mutationFn: (email: string) => unwrap(getAuthMethods({ query: { email: domainOnly(email) } })),
@@ -171,7 +178,9 @@ export function SignInForm({
   }
 
   // One way in is tried at a time, and starting one forgets how another ended.
-  const refusal = [submit.error, lookup.error, passkey.error].find(
+  // A password that owes a passkey was right, and is gone on with instead.
+  const refused = owedPasskey(submit.error) ? null : submit.error;
+  const refusal = [refused, lookup.error, passkey.error].find(
     (failure) => failure instanceof ApiError || failure instanceof PasskeyPromptError,
   );
   const { errors } = form.formState;
@@ -184,15 +193,15 @@ export function SignInForm({
   return (
     <div className="flex flex-col gap-4">
       {ended && !refusal && !error ? (
-        <Notice>
+        <SignedOutNotice>
           <Trans>Your session has ended. Sign in again to continue.</Trans>
-        </Notice>
+        </SignedOutNotice>
       ) : null}
       {error && !refusal && !namesProvider ? (
         <SsoRefusal code={error} provider={nameOf(errorProvider)} email={errorEmail} />
       ) : null}
       {refusal ? (
-        <Notice tone="error" id={refusalId}>
+        <SignedOutNotice tone="error" id={refusalId}>
           {refusal instanceof PasskeyPromptError
             ? passkeyPromptMessage(i18n, refusal, "asking")
             : signInRefusalMessage(
@@ -201,14 +210,14 @@ export function SignInForm({
                 refusal === passkey.error ? "passkey" : "password",
                 nameOf(refusal.problem.provider),
               )}
-        </Notice>
+        </SignedOutNotice>
       ) : null}
       {methods.isPending ? (
         <Skeleton aria-busy className="h-40 w-full" />
       ) : leaving ? (
-        <Notice>
+        <SignedOutNotice>
           <Trans>Taking you to {leaving} to sign in…</Trans>
-        </Notice>
+        </SignedOutNotice>
       ) : localLogin ? (
         <form
           noValidate
@@ -328,41 +337,9 @@ export function SignInForm({
   );
 }
 
-/** A notice above the ways in: why the last one did not work, or what is going on. */
-function Notice({
-  tone = "info",
-  id,
-  title,
-  children,
-}: {
-  tone?: "info" | "error";
-  id?: string;
-  /** What happened, when the text under it says what to do. */
-  title?: ReactNode;
-  children: ReactNode;
-}) {
-  const failed = tone === "error";
-  const Icon = failed ? CircleAlertIcon : InfoIcon;
-  return (
-    <div
-      id={id}
-      role={failed ? "alert" : "status"}
-      className={cn(
-        "flex items-start gap-2 rounded-md border p-3 text-sm",
-        failed ? "border-destructive/40 bg-destructive/5" : "bg-muted",
-      )}
-    >
-      <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", failed && "text-destructive")} />
-      <div className="min-w-0 flex-1">
-        {title ? <p className="font-medium">{title}</p> : null}
-        <p>{children}</p>
-      </div>
-    </div>
-  );
-}
-
 /**
- * Why a single sign-on sent the person back. The two refusals of somebody
+ * Why a single sign-on sent the person back, or why a password they gave
+ * right did not get them in: the passkey it owed did not follow. The two refusals of somebody
  * the provider knows say what to do about it: which account was used, since
  * a browser often picks a personal one by itself, or whom to ask for the
  * group. Neither the provider's domains nor its groups are named, because
@@ -378,9 +355,19 @@ function SsoRefusal({
   email?: string;
 }) {
   const { i18n } = useLingui();
+  if (code === "sign_in_expired") {
+    return (
+      <SignedOutNotice>
+        <Trans>
+          That sign-in was cancelled: it was not finished within 5 minutes, or something changed
+          meanwhile. Sign in again.
+        </Trans>
+      </SignedOutNotice>
+    );
+  }
   if (code === "email_not_allowed") {
     return (
-      <Notice tone="error" title={<Trans>Only work addresses can sign in this way</Trans>}>
+      <SignedOutNotice tone="error" title={<Trans>Only work addresses can sign in this way</Trans>}>
         {email ? (
           <Trans>
             You used <span className="font-medium wrap-anywhere">{email}</span>. Try again and
@@ -391,12 +378,12 @@ function SsoRefusal({
             Try again and choose your work account, or ask an instance admin to invite you.
           </Trans>
         )}
-      </Notice>
+      </SignedOutNotice>
     );
   }
   if (code === "group_not_allowed") {
     return (
-      <Notice
+      <SignedOutNotice
         tone="error"
         title={
           provider ? (
@@ -407,10 +394,10 @@ function SsoRefusal({
         }
       >
         <Trans>Ask an instance admin which group you need to be in, then sign in again.</Trans>
-      </Notice>
+      </SignedOutNotice>
     );
   }
-  return <Notice tone="error">{ssoErrorMessage(i18n, code, provider)}</Notice>;
+  return <SignedOutNotice tone="error">{ssoErrorMessage(i18n, code, provider)}</SignedOutNotice>;
 }
 
 /**
@@ -442,47 +429,4 @@ export function SignInLead({ step = "email" }: { step?: SignInStep }) {
     return null;
   }
   return <p className="text-sm text-muted-foreground">{lead}</p>;
-}
-
-/**
- * A refusal of sign-in, in the words of the way in that was tried. The
- * address throttle refuses only sign-ins, so here it can say whose attempts
- * were too many; elsewhere the same code reads as too many requests.
- */
-function signInRefusalMessage(
-  i18n: I18n,
-  refusal: ApiError,
-  by: "password" | "passkey",
-  provider?: string,
-): string {
-  switch (refusal.code) {
-    case "rate_limited": {
-      const retry = retryWait(i18n, refusal);
-      return retry
-        ? i18n._(msg`Too many sign-in attempts from your network. Try again in ${retry}.`)
-        : i18n._(msg`Too many sign-in attempts from your network. Try again later.`);
-    }
-    case "sso_required":
-      // The provider to use is offered as a way in below.
-      if (by === "passkey" || provider) return ssoErrorMessage(i18n, "sso_required", provider);
-      break;
-    case "invalid_credentials":
-      // The server does not say which: the passkey is unknown to it, or the
-      // answer came too late.
-      if (by === "passkey") {
-        return i18n._(
-          msg`That passkey was not accepted. It may have been removed from your account, or this page waited too long. Try again, or sign in another way.`,
-        );
-      }
-      break;
-    case "member_deactivated":
-      if (by === "passkey") return ssoErrorMessage(i18n, "member_deactivated");
-      break;
-    case "experimental_feature_disabled":
-    case "passkeys_unavailable":
-      return i18n._(
-        msg`This instance signs nobody in with a passkey alone. Sign in another way instead.`,
-      );
-  }
-  return problemMessage(i18n, refusal);
 }
