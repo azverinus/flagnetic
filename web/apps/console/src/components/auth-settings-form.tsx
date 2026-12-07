@@ -231,10 +231,10 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
                 hint={<Trans>Members sign in with their email and password</Trans>}
                 details={
                   <Trans>
-                    Switching it off leaves auth providers as the only way in, so it is refused
-                    unless you hold an identity at an enabled provider yourself. If a provider
-                    breaks and nobody can sign in, run "flagnetic admin unlock" on the server: it
-                    switches local login back on and lifts every enforced domain.
+                    Switching it off leaves auth providers and passkeys as the only ways in, so it
+                    is refused unless you can sign in with one yourself. If a provider breaks and
+                    nobody can sign in, run "flagnetic admin unlock" on the server: it switches
+                    local login and passkey sign-in back on and lifts every enforced domain.
                   </Trans>
                 }
                 checked={field.value}

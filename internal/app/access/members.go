@@ -384,8 +384,8 @@ func NewReactivateMember(tx Transactor, store ReactivationStore, ways *WaysIn, a
 }
 
 // Handle makes a deactivated member active when they hold a usable way to
-// sign in, a password or an identity at an enabled auth provider, recording
-// member.reactivated. One who holds neither is invited again, with a fresh
+// sign in, a password, a passkey or an identity at an enabled auth provider,
+// recording member.reactivated. One who holds none is invited again, with a fresh
 // invitation, since the one they had was consumed when they were
 // deactivated, mailed when the instance can. What their deactivation revoked stays revoked. A
 // member who is not deactivated is left as they are.

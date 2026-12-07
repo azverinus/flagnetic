@@ -30,7 +30,7 @@ func freshInstance(t *testing.T, c clock.Clock) (*testkit.Server, *pgxpool.Pool,
 var defaultSettings = management.AuthSettings{
 	SessionIdleTimeoutSeconds: 86400, SessionAbsoluteTimeoutSeconds: 2592000, TokenMaxLifetimeSeconds: 31536000,
 	TokenExpiryRequired: false, PasswordMinLength: 12, SelfServicePasswordReset: true,
-	LocalLoginEnabled: true, SsoEnforcedDomains: []management.SsoEnforcedDomain{},
+	LocalLoginEnabled: true, PasskeySignInEnabled: new(true), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
 }
 
 func getSettings(t *testing.T, c *management.ClientWithResponses) management.AuthSettings {
@@ -69,7 +69,7 @@ func TestReadingAndUpdatingEveryAuthSetting(t *testing.T) {
 	want := management.AuthSettings{
 		SessionIdleTimeoutSeconds: 7200, SessionAbsoluteTimeoutSeconds: 172800, TokenMaxLifetimeSeconds: 604800,
 		TokenExpiryRequired: true, PasswordMinLength: 16, SelfServicePasswordReset: false,
-		LocalLoginEnabled: true, SsoEnforcedDomains: []management.SsoEnforcedDomain{},
+		LocalLoginEnabled: true, PasskeySignInEnabled: new(false), SsoEnforcedDomains: []management.SsoEnforcedDomain{},
 	}
 	if got := putSettings(t, admin, want); !reflect.DeepEqual(got, want) {
 		t.Errorf("PUT answered %+v, want %+v", got, want)

@@ -212,7 +212,7 @@ describe("the auth settings form", () => {
   });
 
   describe("local login", () => {
-    it("names the command that restores it, and the identity needed to switch it off", async () => {
+    it("names the command that restores it, and the way in needed to switch it off", async () => {
       fakeServer(providers);
       await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
 
@@ -220,7 +220,7 @@ describe("the auth settings form", () => {
       expect(toggle).toBeChecked();
       const disclosure = screen.getByText(/flagnetic admin unlock/).closest("details")!;
       expect(disclosure).not.toHaveAttribute("open");
-      expect(disclosure).toHaveTextContent(/identity at an enabled provider/);
+      expect(disclosure).toHaveTextContent(/unless you can sign in with one yourself/);
     });
 
     it("switches local login off", async () => {
@@ -240,7 +240,7 @@ describe("the auth settings form", () => {
       expect(await put.json()).toEqual(saved);
     });
 
-    it("explains that the admin needs an identity of their own to switch it off", async () => {
+    it("explains that the admin needs another way in of their own to switch it off", async () => {
       fakeServer({
         ...providers,
         "PUT /instance/auth-settings": problem(422, "identity_required"),
@@ -252,7 +252,7 @@ describe("the auth settings form", () => {
       await user.click(screen.getByRole("button", { name: "Save" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "an identity of your own at an enabled auth provider",
+        "a passkey that signs you in, or an identity of your own at an enabled auth provider",
       );
     });
   });

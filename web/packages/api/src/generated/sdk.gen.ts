@@ -13,6 +13,9 @@ import type {
   AcceptInvitationData,
   AcceptInvitationErrors,
   AcceptInvitationResponses,
+  AcceptInvitationWithPasskeyData,
+  AcceptInvitationWithPasskeyErrors,
+  AcceptInvitationWithPasskeyResponses,
   AcknowledgeExperimentAlertData,
   AcknowledgeExperimentAlertErrors,
   AcknowledgeExperimentAlertResponses,
@@ -28,9 +31,15 @@ import type {
   ArchiveFlagData,
   ArchiveFlagErrors,
   ArchiveFlagResponses,
+  BeginInvitationPasskeyData,
+  BeginInvitationPasskeyErrors,
+  BeginInvitationPasskeyResponses,
   BeginMyPasskeyRegistrationData,
   BeginMyPasskeyRegistrationErrors,
   BeginMyPasskeyRegistrationResponses,
+  BeginPasskeySignInData,
+  BeginPasskeySignInErrors,
+  BeginPasskeySignInResponses,
   BeginReauthenticationData,
   BeginReauthenticationErrors,
   BeginReauthenticationResponses,
@@ -580,6 +589,9 @@ import type {
   SignInData,
   SignInErrors,
   SignInResponses,
+  SignInWithPasskeyData,
+  SignInWithPasskeyErrors,
+  SignInWithPasskeyResponses,
   SignOutData,
   SignOutErrors,
   SignOutResponses,
@@ -726,6 +738,84 @@ export const signIn = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Begin signing in with a passkey
+ *
+ * Answers the WebAuthn request options the browser asks for a passkey
+ * with, and sets the cookie that binds them to this browser;
+ * `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+ * They name no passkey and no member: the device offers those it holds
+ * for this instance, so nobody has to type an email first, and the
+ * answer is the same whoever asks.
+ *
+ * An `email` the person typed already may be given. When its domain is
+ * enforced to an auth provider it is refused `sso_required`, naming the
+ * `provider`, before the device asks for anything; that is judged from
+ * the domain alone, whoever holds the email, and the email changes
+ * nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+ * is disabled, and 409 `passkeys_unavailable` while the instance has no
+ * public address a passkey can be bound to. The body must be sent as
+ * `application/json`, at most 8 KiB.
+ *
+ */
+export const beginPasskeySignIn = <ThrowOnError extends boolean = false>(
+  options: Options<BeginPasskeySignInData, ThrowOnError>,
+): RequestResult<BeginPasskeySignInResponses, BeginPasskeySignInErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    BeginPasskeySignInResponses,
+    BeginPasskeySignInErrors,
+    ThrowOnError
+  >({
+    url: "/auth/passkey/options",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sign in with a passkey
+ *
+ * Takes the browser's answer to the options of
+ * `POST /auth/passkey/options`, in the browser that asked for them,
+ * within 5 minutes and once, opens a fresh session of the member the
+ * passkey belongs to and sets its cookie. The session's `method` is
+ * `passkey`.
+ *
+ * Anything else, such as a passkey the instance does not know, one used
+ * without verifying who uses it, or one bound to a device whose count of
+ * signatures did not grow, is refused 401 `invalid_credentials`, alike.
+ * It counts as a failure of the address alone, never of an email: a
+ * hundred failures from one address in fifteen minutes, wrong passwords
+ * included, throttle the address (`rate_limited`).
+ *
+ * A passkey that proves who its member is and may not sign them in is
+ * refused 403: `sso_required`, naming the `provider`, when the domain of
+ * their email is enforced to an auth provider, `member_deactivated` when
+ * they are deactivated, and `passkey_sign_in_disabled` while passkey
+ * sign-in is disabled, which is judged before anything is read. Refused
+ * 409 `passkeys_unavailable` while the instance has no public address a
+ * passkey can be bound to. The body must be sent as `application/json`,
+ * at most 8 KiB.
+ *
+ */
+export const signInWithPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<SignInWithPasskeyData, ThrowOnError>,
+): RequestResult<SignInWithPasskeyResponses, SignInWithPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    SignInWithPasskeyResponses,
+    SignInWithPasskeyErrors,
+    ThrowOnError
+  >({
+    url: "/auth/passkey/sign-in",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Sign out
  *
  * Ends the session the request is signed in to and clears its cookie. An API token has no session to end and is refused `session_required`, so a script never believes it ended something.
@@ -772,7 +862,8 @@ export const getAuthMethods = <ThrowOnError extends boolean = false>(
  * was never issued, has been used or replaced, or has expired, is
  * `invitation_gone`, alike. The secret never reaches a log line.
  * `password_allowed` says whether the invitation can be accepted with
- * a password; when the invited email's domain is enforced to an auth
+ * a password, and `passkey_allowed` whether by creating a passkey
+ * instead; when the invited email's domain is enforced to an auth
  * provider, `enforced_provider` names it, the only way to accept.
  * `providers` lists the auth providers signing in through which
  * accepts it: those whose domains hold the invited email. Signing in
@@ -811,6 +902,84 @@ export const acceptInvitation = <ThrowOnError extends boolean = false>(
 ): RequestResult<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError> =>
   (options.client ?? client).post<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError>({
     url: "/auth/invitations/{secret}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Begin accepting an invitation by creating a passkey
+ *
+ * Answers the WebAuthn creation options the invited person's browser
+ * creates a passkey with, and sets the cookie that binds them to this
+ * browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+ * within 5 minutes, once. They name the invited email masked, as
+ * `GET /auth/invitations/{secret}` shows it, and the device labels the
+ * passkey with that. Refused as that operation is when the invitation
+ * cannot be accepted by passkey. The body is an empty object,
+ * sent as `application/json`.
+ *
+ */
+export const beginInvitationPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<BeginInvitationPasskeyData, ThrowOnError>,
+): RequestResult<BeginInvitationPasskeyResponses, BeginInvitationPasskeyErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    BeginInvitationPasskeyResponses,
+    BeginInvitationPasskeyErrors,
+    ThrowOnError
+  >({
+    url: "/auth/invitations/{secret}/passkey/options",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Accept an invitation by creating a passkey
+ *
+ * Takes the browser's answer to the options of
+ * `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+ * asked for them, within 5 minutes and once, registers the passkey it
+ * created, makes the member active without setting a password, uses up the link,
+ * makes the grant the invitation carries and opens a session, setting
+ * its cookie. An answer that proves no passkey is refused 422
+ * `invalid_passkey` with a violation at `/credential`, and the invitation
+ * stays open: start again with new options.
+ *
+ * A passkey accepts an invitation where a password would, while passkey
+ * sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+ * refused, and the invitation stays open: `sso_required`, naming the
+ * `provider`, when the invited email's domain is enforced to an auth
+ * provider, `local_login_disabled` while local login is disabled,
+ * `passkey_sign_in_disabled` while passkey sign-in is, and 409
+ * `passkeys_unavailable` while the instance has no public address a
+ * passkey can be bound to.
+ *
+ * Each attempt counts as a failure of its address before the secret is
+ * looked up, and is taken back once the secret opens an invitation, as
+ * when accepting with a password. The body must be sent as
+ * `application/json`, at most 8 KiB. Recorded as
+ * `member.invitation_accepted` and `passkey.registered`; the member is
+ * told of the passkey by mail, when the instance sends mail.
+ *
+ */
+export const acceptInvitationWithPasskey = <ThrowOnError extends boolean = false>(
+  options: Options<AcceptInvitationWithPasskeyData, ThrowOnError>,
+): RequestResult<
+  AcceptInvitationWithPasskeyResponses,
+  AcceptInvitationWithPasskeyErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AcceptInvitationWithPasskeyResponses,
+    AcceptInvitationWithPasskeyErrors,
+    ThrowOnError
+  >({
+    url: "/auth/invitations/{secret}/passkey",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -970,9 +1139,12 @@ export const updateMe = <ThrowOnError extends boolean = false>(
 /**
  * Remove your password
  *
- * Removes the caller's password, so they sign in only through the
- * auth providers they linked. Refused 409 `last_auth_method` when no
- * other usable way in remains: an identity at an enabled auth provider.
+ * Removes the caller's password, so they sign in only with their
+ * passkeys and through the auth providers they linked. Refused 409
+ * `last_auth_method` when no other usable way in remains: a passkey,
+ * while passkey sign-in is enabled and the caller's email domain is not
+ * enforced, or an identity at an enabled auth provider that SSO
+ * enforcement allows.
  * A member who holds no password is answered 204 and nothing is
  * recorded. Removing a password ends the member's open invitations and
  * password resets, as changing it does, so an old link cannot set one
@@ -1064,10 +1236,10 @@ export const changeMyPassword = <ThrowOnError extends boolean = false>(
  * without being checked: they use the passkey. The caller stays signed
  * in then too.
  *
- * What does not sign the caller in does not re-authenticate them
- * either: 403 `local_login_disabled` for a password while local login is
- * disabled, and 403 `sso_required`, naming the provider, for an email in
- * an enforced domain. A caller who holds an identity may re-authenticate
+ * A password is refused 403 `local_login_disabled` while local login is
+ * disabled, and a password or a passkey 403 `sso_required`, naming the
+ * provider, for an email in an enforced domain. Disabling passkey
+ * sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
  * through its auth provider instead, by sending the browser to
  * `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
  * `auth.reauthenticated`. Only a session may do this.
@@ -1232,7 +1404,9 @@ export const beginMyPasskeyRegistration = <ThrowOnError extends boolean = false>
  * Remove a passkey
  *
  * Removes a passkey of the caller. Refused 409 `last_auth_method` when
- * neither another passkey nor another usable way in remains. A passkey
+ * no usable way in remains: another passkey, while passkey sign-in is
+ * enabled and the caller's email domain is not enforced, a password local
+ * login accepts, or an identity at an enabled auth provider. A passkey
  * that is not the caller's is not found. The caller is told by mail, when
  * the instance sends mail. Recorded as `passkey.removed`. Only a session
  * may do this, and only one whose member proved who they are in the last
@@ -1354,8 +1528,9 @@ export const linkMyIdentity = <ThrowOnError extends boolean = false>(
  *
  * Unlinks an identity of the caller. Refused 409 `last_auth_method`
  * when it is the caller's last usable way in: the other ways are a
- * password local login accepts for the caller's email and identities
- * at enabled auth providers that SSO enforcement allows. Unlinking an
+ * password local login accepts for the caller's email, a passkey
+ * passkey sign-in accepts for it, and identities at enabled auth
+ * providers that SSO enforcement allows. Unlinking an
  * identity that is no way in, such as one at a disabled auth provider,
  * is always allowed. The identity at the auth provider the caller's
  * email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -5200,9 +5375,11 @@ export const deactivateMember = <ThrowOnError extends boolean = false>(
 /**
  * Bring a deactivated member back
  *
- * The member becomes active when they hold a password. One who never
- * set one is invited again, and the answer carries their fresh
- * invitation's one-time link, as on invitation. What their
+ * The member becomes active when they hold a usable way in: a password
+ * local login accepts for their email, a passkey passkey sign-in accepts
+ * for it, or an identity at an enabled auth provider that SSO enforcement
+ * allows. One who holds none is invited again, and the answer carries
+ * their fresh invitation's one-time link, as on invitation. What their
  * deactivation revoked stays revoked: they sign in afresh and create
  * new tokens. Reactivating a member who is not deactivated changes
  * nothing. Needs a signed-in session: an API token is refused
@@ -5592,7 +5769,9 @@ export const getAuthSettings = <ThrowOnError extends boolean = false>(
 /**
  * Change the instance's auth settings
  *
- * Replaces every setting. Every replica applies a change within a
+ * Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+ * its stored value when it is left out. Every replica applies a change
+ * within a
  * second, and live sessions are judged by lowered timeouts at once: a
  * session past a lowered idle or absolute timeout ends. A raised
  * absolute timeout never lengthens a session that opened under a lower
@@ -5602,11 +5781,13 @@ export const getAuthSettings = <ThrowOnError extends boolean = false>(
  * minimum length from 12 to 128, and each enforced domain named once,
  * to an enabled auth provider that lists it among its domains.
  * `sso_enforced_domains` is the whole list: a domain left out is
- * lifted. Disabling local login, or changing the enforced domains while
- * it is disabled, is refused `identity_required` unless the caller
- * holds an identity that signs them in under the new settings: at an
- * enabled auth provider and, when their own email domain is enforced,
- * at the provider it is enforced to. Whoever closes the door keeps a
+ * lifted. Disabling local login, or changing the enforced domains or
+ * disabling passkey sign-in while it is disabled, is refused
+ * `identity_required` unless the caller can still sign in under the new
+ * settings: with an identity at an enabled auth provider and, when their
+ * own email domain is enforced, at the provider it is enforced to, or
+ * with a passkey while passkey sign-in is on and their domain is not
+ * enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
  * way through it; `flagnetic admin unlock`
  * enables it again from the server's side. Audited
  * `auth_settings.updated`.

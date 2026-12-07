@@ -22,6 +22,8 @@ type SignInRules struct {
 	LocalLoginEnabled bool
 	// PasswordResetAvailable is whether a reset can be asked for by mail.
 	PasswordResetAvailable bool
+	// PasskeySignInAvailable is whether members sign in with a passkey alone.
+	PasskeySignInAvailable bool
 	// EnforcedProvider is the slug of the auth provider the email's domain
 	// is enforced to, "" when it is not.
 	EnforcedProvider string
@@ -31,11 +33,12 @@ type SignInRules struct {
 type GetSignInRules struct {
 	settings AuthSettingsReader
 	smtp     SMTPReader
+	passkeys PasskeyAvailability
 }
 
 // NewGetSignInRules returns the query.
-func NewGetSignInRules(settings AuthSettingsReader, smtp SMTPReader) *GetSignInRules {
-	return &GetSignInRules{settings: settings, smtp: smtp}
+func NewGetSignInRules(settings AuthSettingsReader, smtp SMTPReader, passkeys PasskeyAvailability) *GetSignInRules {
+	return &GetSignInRules{settings: settings, smtp: smtp, passkeys: passkeys}
 }
 
 // Handle returns the rules for email, "" for anybody. They are judged from
@@ -43,13 +46,14 @@ func NewGetSignInRules(settings AuthSettingsReader, smtp SMTPReader) *GetSignInR
 // reset by mail is available when the instance has an SMTP server, lets
 // members ask, and accepts a password from the email: local login is on and
 // its domain is not enforced. A reset that could not be completed is never
-// offered.
+// offered. Signing in with a passkey is available, whatever the email, while
+// it is enabled and the instance has an address passkeys are bound to.
 func (q *GetSignInRules) Handle(ctx context.Context, email string) (SignInRules, error) {
 	s, err := q.settings.AuthSettings(ctx)
 	if err != nil {
 		return SignInRules{}, err
 	}
-	out := SignInRules{LocalLoginEnabled: s.LocalLoginEnabled}
+	out := SignInRules{LocalLoginEnabled: s.LocalLoginEnabled, PasskeySignInAvailable: s.PasskeySignInEnabled && q.passkeys.Available() == nil}
 	if d, ok := s.EnforcedFor(email); ok {
 		out.EnforcedProvider = d.Provider
 	}

@@ -872,10 +872,11 @@ func (e SdkKeyStatus) Valid() bool {
 
 // Defines values for SessionMethod.
 const (
-	SessionMethodLocal  SessionMethod = "local"
-	SessionMethodOauth2 SessionMethod = "oauth2"
-	SessionMethodOidc   SessionMethod = "oidc"
-	SessionMethodSaml   SessionMethod = "saml"
+	SessionMethodLocal   SessionMethod = "local"
+	SessionMethodOauth2  SessionMethod = "oauth2"
+	SessionMethodOidc    SessionMethod = "oidc"
+	SessionMethodPasskey SessionMethod = "passkey"
+	SessionMethodSaml    SessionMethod = "saml"
 )
 
 // Valid indicates whether the value is a known member of the SessionMethod enum.
@@ -886,6 +887,8 @@ func (e SessionMethod) Valid() bool {
 	case SessionMethodOauth2:
 		return true
 	case SessionMethodOidc:
+		return true
+	case SessionMethodPasskey:
 		return true
 	case SessionMethodSaml:
 		return true
@@ -1531,6 +1534,9 @@ type AuthMethods struct {
 	// LocalLoginEnabled Whether a member signs in with their email and password.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
 
+	// PasskeySignInAvailable Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
+	PasskeySignInAvailable bool `json:"passkey_sign_in_available"`
+
 	// PasswordResetAvailable Whether a member can ask for a password reset by mail (`POST /auth/password-reset`): the instance has an SMTP server, self-service password reset is on, local login is enabled and, given an `email`, its domain is not enforced. The sign-in page offers the forgotten-password link only then.
 	PasswordResetAvailable bool `json:"password_reset_available"`
 
@@ -1885,8 +1891,11 @@ type AuthProviderTest struct {
 
 // AuthSettings The instance's rules for sessions, API tokens and passwords.
 type AuthSettings struct {
-	// LocalLoginEnabled Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers. True on a fresh instance.
+	// LocalLoginEnabled Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
 	LocalLoginEnabled bool `json:"local_login_enabled"`
+
+	// PasskeySignInEnabled Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+	PasskeySignInEnabled *bool `json:"passkey_sign_in_enabled,omitempty"`
 
 	// PasswordMinLength The fewest characters a password chosen from now on has, never below 12. 12 on a fresh instance.
 	PasswordMinLength int `json:"password_min_length"`
@@ -1900,7 +1909,7 @@ type AuthSettings struct {
 	// SessionIdleTimeoutSeconds A session ends this long after its last request. 86400 (a day) on a fresh instance.
 	SessionIdleTimeoutSeconds int64 `json:"session_idle_timeout_seconds"`
 
-	// SsoEnforcedDomains The email domains whose people sign in only through one auth provider, in the order given. A password is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
+	// SsoEnforcedDomains The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
 	SsoEnforcedDomains []SsoEnforcedDomain `json:"sso_enforced_domains"`
 
 	// TokenExpiryRequired Whether an API token must be created with an expiry. False on a fresh instance.
@@ -3645,6 +3654,9 @@ type Invitation struct {
 	// InvitedBy The display name of the member who issued the invitation; absent when none did.
 	InvitedBy *string `json:"invited_by,omitempty"`
 
+	// PasskeyAllowed Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
+	PasskeyAllowed bool `json:"passkey_allowed"`
+
 	// PasswordAllowed Whether the invitation can be accepted with a password; false while local login is disabled or when the invited email's domain is enforced to an auth provider.
 	PasswordAllowed bool `json:"password_allowed"`
 
@@ -3673,6 +3685,9 @@ type InvitationGrantCreate struct {
 	// Role One of the built-in roles `owner`, `maintainer`, `developer` and `viewer`.
 	Role string `json:"role"`
 }
+
+// InvitationPasskeyStart An empty object.
+type InvitationPasskeyStart = map[string]interface{}
 
 // InvitationProject The project an invitation grants a role in. Absent once the invitation's grant was dropped.
 type InvitationProject struct {
@@ -3961,6 +3976,19 @@ type PasskeyList struct {
 // PasskeyRequestOptions WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, which
 // `PublicKeyCredential.parseRequestOptionsFromJSON()` reads.
 type PasskeyRequestOptions = json.RawMessage
+
+// PasskeySignIn defines model for PasskeySignIn.
+type PasskeySignIn struct {
+	// Credential The credential the browser answered the options with, as
+	// `PublicKeyCredential.toJSON()` writes it.
+	Credential PasskeyAnswer `json:"credential"`
+}
+
+// PasskeySignInStart defines model for PasskeySignInStart.
+type PasskeySignInStart struct {
+	// Email The email the person typed, if any, to learn before the device asks for anything that its domain signs in through an auth provider only. It narrows no choice of passkey.
+	Email *string `json:"email,omitempty"`
+}
 
 // PasskeyUpdate defines model for PasskeyUpdate.
 type PasskeyUpdate struct {
@@ -4834,10 +4862,10 @@ type Session struct {
 	// LastSeenAt The session's last request, written at most once a minute.
 	LastSeenAt time.Time `json:"last_seen_at"`
 
-	// Method How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+	// Method How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
 	Method SessionMethod `json:"method"`
 
-	// Provider The slug of the auth provider the session opened through; absent for a local sign-in.
+	// Provider The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
 	Provider *string `json:"provider,omitempty"`
 
 	// UserAgent At most 256 bytes of the browser's User-Agent at sign-in.
@@ -4849,7 +4877,7 @@ type SessionList struct {
 	Items []Session `json:"items"`
 }
 
-// SessionMethod How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+// SessionMethod How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
 type SessionMethod string
 
 // SessionRevocation defines model for SessionRevocation.
@@ -5971,6 +5999,9 @@ type InvitationGone = Problem
 
 // NotFound A problem document (RFC 9457). Code-specific values are further members.
 type NotFound = Problem
+
+// PasskeyRefused A problem document (RFC 9457). Code-specific values are further members.
+type PasskeyRefused = Problem
 
 // PasswordRefused A problem document (RFC 9457). Code-specific values are further members.
 type PasswordRefused = Problem
@@ -7115,6 +7146,18 @@ type ListInstanceWebhookDeliveriesParams struct {
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = InvitationAcceptance
+
+// AcceptInvitationWithPasskeyJSONRequestBody defines body for AcceptInvitationWithPasskey for application/json ContentType.
+type AcceptInvitationWithPasskeyJSONRequestBody = PasskeyCreate
+
+// BeginInvitationPasskeyJSONRequestBody defines body for BeginInvitationPasskey for application/json ContentType.
+type BeginInvitationPasskeyJSONRequestBody = InvitationPasskeyStart
+
+// BeginPasskeySignInJSONRequestBody defines body for BeginPasskeySignIn for application/json ContentType.
+type BeginPasskeySignInJSONRequestBody = PasskeySignInStart
+
+// SignInWithPasskeyJSONRequestBody defines body for SignInWithPasskey for application/json ContentType.
+type SignInWithPasskeyJSONRequestBody = PasskeySignIn
 
 // RequestPasswordResetJSONRequestBody defines body for RequestPasswordReset for application/json ContentType.
 type RequestPasswordResetJSONRequestBody = PasswordResetRequest
@@ -8459,7 +8502,8 @@ type ClientInterface interface {
 	// was never issued, has been used or replaced, or has expired, is
 	// `invitation_gone`, alike. The secret never reaches a log line.
 	// `password_allowed` says whether the invitation can be accepted with
-	// a password; when the invited email's domain is enforced to an auth
+	// a password, and `passkey_allowed` whether by creating a passkey
+	// instead; when the invited email's domain is enforced to an auth
 	// provider, `enforced_provider` names it, the only way to accept.
 	// `providers` lists the auth providers signing in through which
 	// accepts it: those whose domains hold the invited email. Signing in
@@ -8511,6 +8555,102 @@ type ClientInterface interface {
 	// Corresponds with POST /auth/invitations/{secret} (the `AcceptInvitation` operationId).
 	AcceptInvitation(ctx context.Context, secret string, body AcceptInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AcceptInvitationWithPasskeyWithBody Accept an invitation by creating a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+	// asked for them, within 5 minutes and once, registers the passkey it
+	// created, makes the member active without setting a password, uses up the link,
+	// makes the grant the invitation carries and opens a session, setting
+	// its cookie. An answer that proves no passkey is refused 422
+	// `invalid_passkey` with a violation at `/credential`, and the invitation
+	// stays open: start again with new options.
+	//
+	// A passkey accepts an invitation where a password would, while passkey
+	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+	// refused, and the invitation stays open: `sso_required`, naming the
+	// `provider`, when the invited email's domain is enforced to an auth
+	// provider, `local_login_disabled` while local login is disabled,
+	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to.
+	//
+	// Each attempt counts as a failure of its address before the secret is
+	// looked up, and is taken back once the secret opens an invitation, as
+	// when accepting with a password. The body must be sent as
+	// `application/json`, at most 8 KiB. Recorded as
+	// `member.invitation_accepted` and `passkey.registered`; the member is
+	// told of the passkey by mail, when the instance sends mail.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+	AcceptInvitationWithPasskeyWithBody(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptInvitationWithPasskey Accept an invitation by creating a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+	// asked for them, within 5 minutes and once, registers the passkey it
+	// created, makes the member active without setting a password, uses up the link,
+	// makes the grant the invitation carries and opens a session, setting
+	// its cookie. An answer that proves no passkey is refused 422
+	// `invalid_passkey` with a violation at `/credential`, and the invitation
+	// stays open: start again with new options.
+	//
+	// A passkey accepts an invitation where a password would, while passkey
+	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+	// refused, and the invitation stays open: `sso_required`, naming the
+	// `provider`, when the invited email's domain is enforced to an auth
+	// provider, `local_login_disabled` while local login is disabled,
+	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to.
+	//
+	// Each attempt counts as a failure of its address before the secret is
+	// looked up, and is taken back once the secret opens an invitation, as
+	// when accepting with a password. The body must be sent as
+	// `application/json`, at most 8 KiB. Recorded as
+	// `member.invitation_accepted` and `passkey.registered`; the member is
+	// told of the passkey by mail, when the instance sends mail.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+	AcceptInvitationWithPasskey(ctx context.Context, secret string, body AcceptInvitationWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginInvitationPasskeyWithBody Begin accepting an invitation by creating a passkey
+	//
+	// Answers the WebAuthn creation options the invited person's browser
+	// creates a passkey with, and sets the cookie that binds them to this
+	// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+	// within 5 minutes, once. They name the invited email masked, as
+	// `GET /auth/invitations/{secret}` shows it, and the device labels the
+	// passkey with that. Refused as that operation is when the invitation
+	// cannot be accepted by passkey. The body is an empty object,
+	// sent as `application/json`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+	BeginInvitationPasskeyWithBody(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginInvitationPasskey Begin accepting an invitation by creating a passkey
+	//
+	// Answers the WebAuthn creation options the invited person's browser
+	// creates a passkey with, and sets the cookie that binds them to this
+	// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+	// within 5 minutes, once. They name the invited email masked, as
+	// `GET /auth/invitations/{secret}` shows it, and the device labels the
+	// passkey with that. Refused as that operation is when the invitation
+	// cannot be accepted by passkey. The body is an empty object,
+	// sent as `application/json`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+	BeginInvitationPasskey(ctx context.Context, secret string, body BeginInvitationPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAuthMethods How members sign in
 	//
 	// The ways the sign-in page offers, read before anyone is signed in.
@@ -8521,6 +8661,110 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /auth/methods (the `GetAuthMethods` operationId).
 	GetAuthMethods(ctx context.Context, params *GetAuthMethodsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskeySignInWithBody Begin signing in with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+	// They name no passkey and no member: the device offers those it holds
+	// for this instance, so nobody has to type an email first, and the
+	// answer is the same whoever asks.
+	//
+	// An `email` the person typed already may be given. When its domain is
+	// enforced to an auth provider it is refused `sso_required`, naming the
+	// `provider`, before the device asks for anything; that is judged from
+	// the domain alone, whoever holds the email, and the email changes
+	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+	// is disabled, and 409 `passkeys_unavailable` while the instance has no
+	// public address a passkey can be bound to. The body must be sent as
+	// `application/json`, at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+	BeginPasskeySignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskeySignIn Begin signing in with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+	// They name no passkey and no member: the device offers those it holds
+	// for this instance, so nobody has to type an email first, and the
+	// answer is the same whoever asks.
+	//
+	// An `email` the person typed already may be given. When its domain is
+	// enforced to an auth provider it is refused `sso_required`, naming the
+	// `provider`, before the device asks for anything; that is judged from
+	// the domain alone, whoever holds the email, and the email changes
+	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+	// is disabled, and 409 `passkeys_unavailable` while the instance has no
+	// public address a passkey can be bound to. The body must be sent as
+	// `application/json`, at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+	BeginPasskeySignIn(ctx context.Context, body BeginPasskeySignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SignInWithPasskeyWithBody Sign in with a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/passkey/options`, in the browser that asked for them,
+	// within 5 minutes and once, opens a fresh session of the member the
+	// passkey belongs to and sets its cookie. The session's `method` is
+	// `passkey`.
+	//
+	// Anything else, such as a passkey the instance does not know, one used
+	// without verifying who uses it, or one bound to a device whose count of
+	// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+	// It counts as a failure of the address alone, never of an email: a
+	// hundred failures from one address in fifteen minutes, wrong passwords
+	// included, throttle the address (`rate_limited`).
+	//
+	// A passkey that proves who its member is and may not sign them in is
+	// refused 403: `sso_required`, naming the `provider`, when the domain of
+	// their email is enforced to an auth provider, `member_deactivated` when
+	// they are deactivated, and `passkey_sign_in_disabled` while passkey
+	// sign-in is disabled, which is judged before anything is read. Refused
+	// 409 `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body must be sent as `application/json`,
+	// at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+	SignInWithPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SignInWithPasskey Sign in with a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/passkey/options`, in the browser that asked for them,
+	// within 5 minutes and once, opens a fresh session of the member the
+	// passkey belongs to and sets its cookie. The session's `method` is
+	// `passkey`.
+	//
+	// Anything else, such as a passkey the instance does not know, one used
+	// without verifying who uses it, or one bound to a device whose count of
+	// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+	// It counts as a failure of the address alone, never of an email: a
+	// hundred failures from one address in fifteen minutes, wrong passwords
+	// included, throttle the address (`rate_limited`).
+	//
+	// A passkey that proves who its member is and may not sign them in is
+	// refused 403: `sso_required`, naming the `provider`, when the domain of
+	// their email is enforced to an auth provider, `member_deactivated` when
+	// they are deactivated, and `passkey_sign_in_disabled` while passkey
+	// sign-in is disabled, which is judged before anything is read. Refused
+	// 409 `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body must be sent as `application/json`,
+	// at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+	SignInWithPasskey(ctx context.Context, body SignInWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestPasswordResetWithBody Ask for a password reset by mail
 	//
@@ -9016,7 +9260,9 @@ type ClientInterface interface {
 
 	// UpdateAuthSettingsWithBody Change the instance's auth settings
 	//
-	// Replaces every setting. Every replica applies a change within a
+	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+	// its stored value when it is left out. Every replica applies a change
+	// within a
 	// second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
@@ -9026,11 +9272,13 @@ type ClientInterface interface {
 	// minimum length from 12 to 128, and each enforced domain named once,
 	// to an enabled auth provider that lists it among its domains.
 	// `sso_enforced_domains` is the whole list: a domain left out is
-	// lifted. Disabling local login, or changing the enforced domains while
-	// it is disabled, is refused `identity_required` unless the caller
-	// holds an identity that signs them in under the new settings: at an
-	// enabled auth provider and, when their own email domain is enforced,
-	// at the provider it is enforced to. Whoever closes the door keeps a
+	// lifted. Disabling local login, or changing the enforced domains or
+	// disabling passkey sign-in while it is disabled, is refused
+	// `identity_required` unless the caller can still sign in under the new
+	// settings: with an identity at an enabled auth provider and, when their
+	// own email domain is enforced, at the provider it is enforced to, or
+	// with a passkey while passkey sign-in is on and their domain is not
+	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
 	// enables it again from the server's side. Audited
 	// `auth_settings.updated`.
@@ -9042,7 +9290,9 @@ type ClientInterface interface {
 
 	// UpdateAuthSettings Change the instance's auth settings
 	//
-	// Replaces every setting. Every replica applies a change within a
+	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+	// its stored value when it is left out. Every replica applies a change
+	// within a
 	// second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
@@ -9052,11 +9302,13 @@ type ClientInterface interface {
 	// minimum length from 12 to 128, and each enforced domain named once,
 	// to an enabled auth provider that lists it among its domains.
 	// `sso_enforced_domains` is the whole list: a domain left out is
-	// lifted. Disabling local login, or changing the enforced domains while
-	// it is disabled, is refused `identity_required` unless the caller
-	// holds an identity that signs them in under the new settings: at an
-	// enabled auth provider and, when their own email domain is enforced,
-	// at the provider it is enforced to. Whoever closes the door keeps a
+	// lifted. Disabling local login, or changing the enforced domains or
+	// disabling passkey sign-in while it is disabled, is refused
+	// `identity_required` unless the caller can still sign in under the new
+	// settings: with an identity at an enabled auth provider and, when their
+	// own email domain is enforced, at the provider it is enforced to, or
+	// with a passkey while passkey sign-in is on and their domain is not
+	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
 	// enables it again from the server's side. Audited
 	// `auth_settings.updated`.
@@ -9230,8 +9482,9 @@ type ClientInterface interface {
 	//
 	// Unlinks an identity of the caller. Refused 409 `last_auth_method`
 	// when it is the caller's last usable way in: the other ways are a
-	// password local login accepts for the caller's email and identities
-	// at enabled auth providers that SSO enforcement allows. Unlinking an
+	// password local login accepts for the caller's email, a passkey
+	// passkey sign-in accepts for it, and identities at enabled auth
+	// providers that SSO enforcement allows. Unlinking an
 	// identity that is no way in, such as one at a disabled auth provider,
 	// is always allowed. The identity at the auth provider the caller's
 	// email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -9358,7 +9611,9 @@ type ClientInterface interface {
 	// RemoveMyPasskey Remove a passkey
 	//
 	// Removes a passkey of the caller. Refused 409 `last_auth_method` when
-	// neither another passkey nor another usable way in remains. A passkey
+	// no usable way in remains: another passkey, while passkey sign-in is
+	// enabled and the caller's email domain is not enforced, a password local
+	// login accepts, or an identity at an enabled auth provider. A passkey
 	// that is not the caller's is not found. The caller is told by mail, when
 	// the instance sends mail. Recorded as `passkey.removed`. Only a session
 	// may do this, and only one whose member proved who they are in the last
@@ -9391,9 +9646,12 @@ type ClientInterface interface {
 
 	// RemoveMyPassword Remove your password
 	//
-	// Removes the caller's password, so they sign in only through the
-	// auth providers they linked. Refused 409 `last_auth_method` when no
-	// other usable way in remains: an identity at an enabled auth provider.
+	// Removes the caller's password, so they sign in only with their
+	// passkeys and through the auth providers they linked. Refused 409
+	// `last_auth_method` when no other usable way in remains: a passkey,
+	// while passkey sign-in is enabled and the caller's email domain is not
+	// enforced, or an identity at an enabled auth provider that SSO
+	// enforcement allows.
 	// A member who holds no password is answered 204 and nothing is
 	// recorded. Removing a password ends the member's open invitations and
 	// password resets, as changing it does, so an old link cannot set one
@@ -9471,10 +9729,10 @@ type ClientInterface interface {
 	// without being checked: they use the passkey. The caller stays signed
 	// in then too.
 	//
-	// What does not sign the caller in does not re-authenticate them
-	// either: 403 `local_login_disabled` for a password while local login is
-	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who holds an identity may re-authenticate
+	// A password is refused 403 `local_login_disabled` while local login is
+	// disabled, and a password or a passkey 403 `sso_required`, naming the
+	// provider, for an email in an enforced domain. Disabling passkey
+	// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -9508,10 +9766,10 @@ type ClientInterface interface {
 	// without being checked: they use the passkey. The caller stays signed
 	// in then too.
 	//
-	// What does not sign the caller in does not re-authenticate them
-	// either: 403 `local_login_disabled` for a password while local login is
-	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who holds an identity may re-authenticate
+	// A password is refused 403 `local_login_disabled` while local login is
+	// disabled, and a password or a passkey 403 `sso_required`, naming the
+	// provider, for an email in an enforced domain. Disabling passkey
+	// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -9832,9 +10090,11 @@ type ClientInterface interface {
 
 	// ReactivateMember Bring a deactivated member back
 	//
-	// The member becomes active when they hold a password. One who never
-	// set one is invited again, and the answer carries their fresh
-	// invitation's one-time link, as on invitation. What their
+	// The member becomes active when they hold a usable way in: a password
+	// local login accepts for their email, a passkey passkey sign-in accepts
+	// for it, or an identity at an enabled auth provider that SSO enforcement
+	// allows. One who holds none is invited again, and the answer carries
+	// their fresh invitation's one-time link, as on invitation. What their
 	// deactivation revoked stays revoked: they sign in afresh and create
 	// new tokens. Reactivating a member who is not deactivated changes
 	// nothing. Needs a signed-in session: an API token is refused
@@ -13069,7 +13329,8 @@ func (c *Client) ExportAuditEntries(ctx context.Context, params *ExportAuditEntr
 // was never issued, has been used or replaced, or has expired, is
 // `invitation_gone`, alike. The secret never reaches a log line.
 // `password_allowed` says whether the invitation can be accepted with
-// a password; when the invited email's domain is enforced to an auth
+// a password, and `passkey_allowed` whether by creating a passkey
+// instead; when the invited email's domain is enforced to an auth
 // provider, `enforced_provider` names it, the only way to accept.
 // `providers` lists the auth providers signing in through which
 // accepts it: those whose domains hold the invited email. Signing in
@@ -13151,6 +13412,142 @@ func (c *Client) AcceptInvitation(ctx context.Context, secret string, body Accep
 	return c.Client.Do(req)
 }
 
+// AcceptInvitationWithPasskeyWithBody Accept an invitation by creating a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+// asked for them, within 5 minutes and once, registers the passkey it
+// created, makes the member active without setting a password, uses up the link,
+// makes the grant the invitation carries and opens a session, setting
+// its cookie. An answer that proves no passkey is refused 422
+// `invalid_passkey` with a violation at `/credential`, and the invitation
+// stays open: start again with new options.
+//
+// A passkey accepts an invitation where a password would, while passkey
+// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+// refused, and the invitation stays open: `sso_required`, naming the
+// `provider`, when the invited email's domain is enforced to an auth
+// provider, `local_login_disabled` while local login is disabled,
+// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to.
+//
+// Each attempt counts as a failure of its address before the secret is
+// looked up, and is taken back once the secret opens an invitation, as
+// when accepting with a password. The body must be sent as
+// `application/json`, at most 8 KiB. Recorded as
+// `member.invitation_accepted` and `passkey.registered`; the member is
+// told of the passkey by mail, when the instance sends mail.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+func (c *Client) AcceptInvitationWithPasskeyWithBody(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptInvitationWithPasskeyRequestWithBody(c.Server, secret, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptInvitationWithPasskey Accept an invitation by creating a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+// asked for them, within 5 minutes and once, registers the passkey it
+// created, makes the member active without setting a password, uses up the link,
+// makes the grant the invitation carries and opens a session, setting
+// its cookie. An answer that proves no passkey is refused 422
+// `invalid_passkey` with a violation at `/credential`, and the invitation
+// stays open: start again with new options.
+//
+// A passkey accepts an invitation where a password would, while passkey
+// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+// refused, and the invitation stays open: `sso_required`, naming the
+// `provider`, when the invited email's domain is enforced to an auth
+// provider, `local_login_disabled` while local login is disabled,
+// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to.
+//
+// Each attempt counts as a failure of its address before the secret is
+// looked up, and is taken back once the secret opens an invitation, as
+// when accepting with a password. The body must be sent as
+// `application/json`, at most 8 KiB. Recorded as
+// `member.invitation_accepted` and `passkey.registered`; the member is
+// told of the passkey by mail, when the instance sends mail.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+func (c *Client) AcceptInvitationWithPasskey(ctx context.Context, secret string, body AcceptInvitationWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptInvitationWithPasskeyRequest(c.Server, secret, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginInvitationPasskeyWithBody Begin accepting an invitation by creating a passkey
+//
+// Answers the WebAuthn creation options the invited person's browser
+// creates a passkey with, and sets the cookie that binds them to this
+// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+// within 5 minutes, once. They name the invited email masked, as
+// `GET /auth/invitations/{secret}` shows it, and the device labels the
+// passkey with that. Refused as that operation is when the invitation
+// cannot be accepted by passkey. The body is an empty object,
+// sent as `application/json`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+func (c *Client) BeginInvitationPasskeyWithBody(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginInvitationPasskeyRequestWithBody(c.Server, secret, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginInvitationPasskey Begin accepting an invitation by creating a passkey
+//
+// Answers the WebAuthn creation options the invited person's browser
+// creates a passkey with, and sets the cookie that binds them to this
+// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+// within 5 minutes, once. They name the invited email masked, as
+// `GET /auth/invitations/{secret}` shows it, and the device labels the
+// passkey with that. Refused as that operation is when the invitation
+// cannot be accepted by passkey. The body is an empty object,
+// sent as `application/json`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+func (c *Client) BeginInvitationPasskey(ctx context.Context, secret string, body BeginInvitationPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginInvitationPasskeyRequest(c.Server, secret, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAuthMethods How members sign in
 //
 // The ways the sign-in page offers, read before anyone is signed in.
@@ -13162,6 +13559,150 @@ func (c *Client) AcceptInvitation(ctx context.Context, secret string, body Accep
 // Corresponds with GET /auth/methods (the `GetAuthMethods` operationId).
 func (c *Client) GetAuthMethods(ctx context.Context, params *GetAuthMethodsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuthMethodsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskeySignInWithBody Begin signing in with a passkey
+//
+// Answers the WebAuthn request options the browser asks for a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+// They name no passkey and no member: the device offers those it holds
+// for this instance, so nobody has to type an email first, and the
+// answer is the same whoever asks.
+//
+// An `email` the person typed already may be given. When its domain is
+// enforced to an auth provider it is refused `sso_required`, naming the
+// `provider`, before the device asks for anything; that is judged from
+// the domain alone, whoever holds the email, and the email changes
+// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+// is disabled, and 409 `passkeys_unavailable` while the instance has no
+// public address a passkey can be bound to. The body must be sent as
+// `application/json`, at most 8 KiB.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+func (c *Client) BeginPasskeySignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeySignInRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskeySignIn Begin signing in with a passkey
+//
+// Answers the WebAuthn request options the browser asks for a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+// They name no passkey and no member: the device offers those it holds
+// for this instance, so nobody has to type an email first, and the
+// answer is the same whoever asks.
+//
+// An `email` the person typed already may be given. When its domain is
+// enforced to an auth provider it is refused `sso_required`, naming the
+// `provider`, before the device asks for anything; that is judged from
+// the domain alone, whoever holds the email, and the email changes
+// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+// is disabled, and 409 `passkeys_unavailable` while the instance has no
+// public address a passkey can be bound to. The body must be sent as
+// `application/json`, at most 8 KiB.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+func (c *Client) BeginPasskeySignIn(ctx context.Context, body BeginPasskeySignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeySignInRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SignInWithPasskeyWithBody Sign in with a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/passkey/options`, in the browser that asked for them,
+// within 5 minutes and once, opens a fresh session of the member the
+// passkey belongs to and sets its cookie. The session's `method` is
+// `passkey`.
+//
+// Anything else, such as a passkey the instance does not know, one used
+// without verifying who uses it, or one bound to a device whose count of
+// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+// It counts as a failure of the address alone, never of an email: a
+// hundred failures from one address in fifteen minutes, wrong passwords
+// included, throttle the address (`rate_limited`).
+//
+// A passkey that proves who its member is and may not sign them in is
+// refused 403: `sso_required`, naming the `provider`, when the domain of
+// their email is enforced to an auth provider, `member_deactivated` when
+// they are deactivated, and `passkey_sign_in_disabled` while passkey
+// sign-in is disabled, which is judged before anything is read. Refused
+// 409 `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body must be sent as `application/json`,
+// at most 8 KiB.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+func (c *Client) SignInWithPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSignInWithPasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SignInWithPasskey Sign in with a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/passkey/options`, in the browser that asked for them,
+// within 5 minutes and once, opens a fresh session of the member the
+// passkey belongs to and sets its cookie. The session's `method` is
+// `passkey`.
+//
+// Anything else, such as a passkey the instance does not know, one used
+// without verifying who uses it, or one bound to a device whose count of
+// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+// It counts as a failure of the address alone, never of an email: a
+// hundred failures from one address in fifteen minutes, wrong passwords
+// included, throttle the address (`rate_limited`).
+//
+// A passkey that proves who its member is and may not sign them in is
+// refused 403: `sso_required`, naming the `provider`, when the domain of
+// their email is enforced to an auth provider, `member_deactivated` when
+// they are deactivated, and `passkey_sign_in_disabled` while passkey
+// sign-in is disabled, which is judged before anything is read. Refused
+// 409 `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body must be sent as `application/json`,
+// at most 8 KiB.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+func (c *Client) SignInWithPasskey(ctx context.Context, body SignInWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSignInWithPasskeyRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13916,7 +14457,9 @@ func (c *Client) GetAuthSettings(ctx context.Context, reqEditors ...RequestEdito
 
 // UpdateAuthSettingsWithBody Change the instance's auth settings
 //
-// Replaces every setting. Every replica applies a change within a
+// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+// its stored value when it is left out. Every replica applies a change
+// within a
 // second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
@@ -13926,11 +14469,13 @@ func (c *Client) GetAuthSettings(ctx context.Context, reqEditors ...RequestEdito
 // minimum length from 12 to 128, and each enforced domain named once,
 // to an enabled auth provider that lists it among its domains.
 // `sso_enforced_domains` is the whole list: a domain left out is
-// lifted. Disabling local login, or changing the enforced domains while
-// it is disabled, is refused `identity_required` unless the caller
-// holds an identity that signs them in under the new settings: at an
-// enabled auth provider and, when their own email domain is enforced,
-// at the provider it is enforced to. Whoever closes the door keeps a
+// lifted. Disabling local login, or changing the enforced domains or
+// disabling passkey sign-in while it is disabled, is refused
+// `identity_required` unless the caller can still sign in under the new
+// settings: with an identity at an enabled auth provider and, when their
+// own email domain is enforced, at the provider it is enforced to, or
+// with a passkey while passkey sign-in is on and their domain is not
+// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
 // enables it again from the server's side. Audited
 // `auth_settings.updated`.
@@ -13952,7 +14497,9 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 
 // UpdateAuthSettings Change the instance's auth settings
 //
-// Replaces every setting. Every replica applies a change within a
+// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+// its stored value when it is left out. Every replica applies a change
+// within a
 // second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
@@ -13962,11 +14509,13 @@ func (c *Client) UpdateAuthSettingsWithBody(ctx context.Context, contentType str
 // minimum length from 12 to 128, and each enforced domain named once,
 // to an enabled auth provider that lists it among its domains.
 // `sso_enforced_domains` is the whole list: a domain left out is
-// lifted. Disabling local login, or changing the enforced domains while
-// it is disabled, is refused `identity_required` unless the caller
-// holds an identity that signs them in under the new settings: at an
-// enabled auth provider and, when their own email domain is enforced,
-// at the provider it is enforced to. Whoever closes the door keeps a
+// lifted. Disabling local login, or changing the enforced domains or
+// disabling passkey sign-in while it is disabled, is refused
+// `identity_required` unless the caller can still sign in under the new
+// settings: with an identity at an enabled auth provider and, when their
+// own email domain is enforced, at the provider it is enforced to, or
+// with a passkey while passkey sign-in is on and their domain is not
+// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
 // enables it again from the server's side. Audited
 // `auth_settings.updated`.
@@ -14280,8 +14829,9 @@ func (c *Client) ListMyIdentities(ctx context.Context, reqEditors ...RequestEdit
 //
 // Unlinks an identity of the caller. Refused 409 `last_auth_method`
 // when it is the caller's last usable way in: the other ways are a
-// password local login accepts for the caller's email and identities
-// at enabled auth providers that SSO enforcement allows. Unlinking an
+// password local login accepts for the caller's email, a passkey
+// passkey sign-in accepts for it, and identities at enabled auth
+// providers that SSO enforcement allows. Unlinking an
 // identity that is no way in, such as one at a disabled auth provider,
 // is always allowed. The identity at the auth provider the caller's
 // email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -14478,7 +15028,9 @@ func (c *Client) BeginMyPasskeyRegistration(ctx context.Context, reqEditors ...R
 // RemoveMyPasskey Remove a passkey
 //
 // Removes a passkey of the caller. Refused 409 `last_auth_method` when
-// neither another passkey nor another usable way in remains. A passkey
+// no usable way in remains: another passkey, while passkey sign-in is
+// enabled and the caller's email domain is not enforced, a password local
+// login accepts, or an identity at an enabled auth provider. A passkey
 // that is not the caller's is not found. The caller is told by mail, when
 // the instance sends mail. Recorded as `passkey.removed`. Only a session
 // may do this, and only one whose member proved who they are in the last
@@ -14541,9 +15093,12 @@ func (c *Client) RenameMyPasskey(ctx context.Context, passkey PasskeyID, body Re
 
 // RemoveMyPassword Remove your password
 //
-// Removes the caller's password, so they sign in only through the
-// auth providers they linked. Refused 409 `last_auth_method` when no
-// other usable way in remains: an identity at an enabled auth provider.
+// Removes the caller's password, so they sign in only with their
+// passkeys and through the auth providers they linked. Refused 409
+// `last_auth_method` when no other usable way in remains: a passkey,
+// while passkey sign-in is enabled and the caller's email domain is not
+// enforced, or an identity at an enabled auth provider that SSO
+// enforcement allows.
 // A member who holds no password is answered 204 and nothing is
 // recorded. Removing a password ends the member's open invitations and
 // password resets, as changing it does, so an old link cannot set one
@@ -14651,10 +15206,10 @@ func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSON
 // without being checked: they use the passkey. The caller stays signed
 // in then too.
 //
-// What does not sign the caller in does not re-authenticate them
-// either: 403 `local_login_disabled` for a password while local login is
-// disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who holds an identity may re-authenticate
+// A password is refused 403 `local_login_disabled` while local login is
+// disabled, and a password or a passkey 403 `sso_required`, naming the
+// provider, for an email in an enforced domain. Disabling passkey
+// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -14698,10 +15253,10 @@ func (c *Client) ReauthenticateWithBody(ctx context.Context, contentType string,
 // without being checked: they use the passkey. The caller stays signed
 // in then too.
 //
-// What does not sign the caller in does not re-authenticate them
-// either: 403 `local_login_disabled` for a password while local login is
-// disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who holds an identity may re-authenticate
+// A password is refused 403 `local_login_disabled` while local login is
+// disabled, and a password or a passkey 403 `sso_required`, naming the
+// provider, for an email in an enforced domain. Disabling passkey
+// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -15252,9 +15807,11 @@ func (c *Client) IssuePasswordReset(ctx context.Context, member MemberID, reqEdi
 
 // ReactivateMember Bring a deactivated member back
 //
-// The member becomes active when they hold a password. One who never
-// set one is invited again, and the answer carries their fresh
-// invitation's one-time link, as on invitation. What their
+// The member becomes active when they hold a usable way in: a password
+// local login accepts for their email, a passkey passkey sign-in accepts
+// for it, or an identity at an enabled auth provider that SSO enforcement
+// allows. One who holds none is invited again, and the answer carries
+// their fresh invitation's one-time link, as on invitation. What their
 // deactivation revoked stays revoked: they sign in afresh and create
 // new tokens. Reactivating a member who is not deactivated changes
 // nothing. Needs a signed-in session: an API token is refused
@@ -20983,6 +21540,100 @@ func NewAcceptInvitationRequestWithBody(server string, secret string, contentTyp
 	return req, nil
 }
 
+// NewAcceptInvitationWithPasskeyRequest calls the generic AcceptInvitationWithPasskey builder with application/json body
+func NewAcceptInvitationWithPasskeyRequest(server string, secret string, body AcceptInvitationWithPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptInvitationWithPasskeyRequestWithBody(server, secret, "application/json", bodyReader)
+}
+
+// NewAcceptInvitationWithPasskeyRequestWithBody constructs an http.Request for the AcceptInvitationWithPasskey method, with any body, and a specified content type
+func NewAcceptInvitationWithPasskeyRequestWithBody(server string, secret string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "secret", secret, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/invitations/%s/passkey", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginInvitationPasskeyRequest calls the generic BeginInvitationPasskey builder with application/json body
+func NewBeginInvitationPasskeyRequest(server string, secret string, body BeginInvitationPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginInvitationPasskeyRequestWithBody(server, secret, "application/json", bodyReader)
+}
+
+// NewBeginInvitationPasskeyRequestWithBody constructs an http.Request for the BeginInvitationPasskey method, with any body, and a specified content type
+func NewBeginInvitationPasskeyRequestWithBody(server string, secret string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "secret", secret, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/invitations/%s/passkey/options", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetAuthMethodsRequest constructs an http.Request for the GetAuthMethods method
 func NewGetAuthMethodsRequest(server string, params *GetAuthMethodsParams) (*http.Request, error) {
 	var err error
@@ -21033,6 +21684,86 @@ func NewGetAuthMethodsRequest(server string, params *GetAuthMethodsParams) (*htt
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewBeginPasskeySignInRequest calls the generic BeginPasskeySignIn builder with application/json body
+func NewBeginPasskeySignInRequest(server string, body BeginPasskeySignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginPasskeySignInRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginPasskeySignInRequestWithBody constructs an http.Request for the BeginPasskeySignIn method, with any body, and a specified content type
+func NewBeginPasskeySignInRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/passkey/options")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSignInWithPasskeyRequest calls the generic SignInWithPasskey builder with application/json body
+func NewSignInWithPasskeyRequest(server string, body SignInWithPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSignInWithPasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSignInWithPasskeyRequestWithBody constructs an http.Request for the SignInWithPasskey method, with any body, and a specified content type
+func NewSignInWithPasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/passkey/sign-in")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -31948,7 +32679,8 @@ type ClientWithResponsesInterface interface {
 	// was never issued, has been used or replaced, or has expired, is
 	// `invitation_gone`, alike. The secret never reaches a log line.
 	// `password_allowed` says whether the invitation can be accepted with
-	// a password; when the invited email's domain is enforced to an auth
+	// a password, and `passkey_allowed` whether by creating a passkey
+	// instead; when the invited email's domain is enforced to an auth
 	// provider, `enforced_provider` names it, the only way to accept.
 	// `providers` lists the auth providers signing in through which
 	// accepts it: those whose domains hold the invited email. Signing in
@@ -32002,6 +32734,102 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /auth/invitations/{secret} (the `AcceptInvitation` operationId).
 	AcceptInvitationWithResponse(ctx context.Context, secret string, body AcceptInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptInvitationResponse, error)
 
+	// AcceptInvitationWithPasskeyWithBodyWithResponse Accept an invitation by creating a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+	// asked for them, within 5 minutes and once, registers the passkey it
+	// created, makes the member active without setting a password, uses up the link,
+	// makes the grant the invitation carries and opens a session, setting
+	// its cookie. An answer that proves no passkey is refused 422
+	// `invalid_passkey` with a violation at `/credential`, and the invitation
+	// stays open: start again with new options.
+	//
+	// A passkey accepts an invitation where a password would, while passkey
+	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+	// refused, and the invitation stays open: `sso_required`, naming the
+	// `provider`, when the invited email's domain is enforced to an auth
+	// provider, `local_login_disabled` while local login is disabled,
+	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to.
+	//
+	// Each attempt counts as a failure of its address before the secret is
+	// looked up, and is taken back once the secret opens an invitation, as
+	// when accepting with a password. The body must be sent as
+	// `application/json`, at most 8 KiB. Recorded as
+	// `member.invitation_accepted` and `passkey.registered`; the member is
+	// told of the passkey by mail, when the instance sends mail.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+	AcceptInvitationWithPasskeyWithBodyWithResponse(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptInvitationWithPasskeyResponse, error)
+
+	// AcceptInvitationWithPasskeyWithResponse Accept an invitation by creating a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+	// asked for them, within 5 minutes and once, registers the passkey it
+	// created, makes the member active without setting a password, uses up the link,
+	// makes the grant the invitation carries and opens a session, setting
+	// its cookie. An answer that proves no passkey is refused 422
+	// `invalid_passkey` with a violation at `/credential`, and the invitation
+	// stays open: start again with new options.
+	//
+	// A passkey accepts an invitation where a password would, while passkey
+	// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+	// refused, and the invitation stays open: `sso_required`, naming the
+	// `provider`, when the invited email's domain is enforced to an auth
+	// provider, `local_login_disabled` while local login is disabled,
+	// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+	// `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to.
+	//
+	// Each attempt counts as a failure of its address before the secret is
+	// looked up, and is taken back once the secret opens an invitation, as
+	// when accepting with a password. The body must be sent as
+	// `application/json`, at most 8 KiB. Recorded as
+	// `member.invitation_accepted` and `passkey.registered`; the member is
+	// told of the passkey by mail, when the instance sends mail.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+	AcceptInvitationWithPasskeyWithResponse(ctx context.Context, secret string, body AcceptInvitationWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptInvitationWithPasskeyResponse, error)
+
+	// BeginInvitationPasskeyWithBodyWithResponse Begin accepting an invitation by creating a passkey
+	//
+	// Answers the WebAuthn creation options the invited person's browser
+	// creates a passkey with, and sets the cookie that binds them to this
+	// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+	// within 5 minutes, once. They name the invited email masked, as
+	// `GET /auth/invitations/{secret}` shows it, and the device labels the
+	// passkey with that. Refused as that operation is when the invitation
+	// cannot be accepted by passkey. The body is an empty object,
+	// sent as `application/json`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+	BeginInvitationPasskeyWithBodyWithResponse(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginInvitationPasskeyResponse, error)
+
+	// BeginInvitationPasskeyWithResponse Begin accepting an invitation by creating a passkey
+	//
+	// Answers the WebAuthn creation options the invited person's browser
+	// creates a passkey with, and sets the cookie that binds them to this
+	// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+	// within 5 minutes, once. They name the invited email masked, as
+	// `GET /auth/invitations/{secret}` shows it, and the device labels the
+	// passkey with that. Refused as that operation is when the invitation
+	// cannot be accepted by passkey. The body is an empty object,
+	// sent as `application/json`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+	BeginInvitationPasskeyWithResponse(ctx context.Context, secret string, body BeginInvitationPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginInvitationPasskeyResponse, error)
+
 	// GetAuthMethodsWithResponse How members sign in
 	//
 	// The ways the sign-in page offers, read before anyone is signed in.
@@ -32014,6 +32842,110 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /auth/methods (the `GetAuthMethods` operationId).
 	GetAuthMethodsWithResponse(ctx context.Context, params *GetAuthMethodsParams, reqEditors ...RequestEditorFn) (*GetAuthMethodsResponse, error)
+
+	// BeginPasskeySignInWithBodyWithResponse Begin signing in with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+	// They name no passkey and no member: the device offers those it holds
+	// for this instance, so nobody has to type an email first, and the
+	// answer is the same whoever asks.
+	//
+	// An `email` the person typed already may be given. When its domain is
+	// enforced to an auth provider it is refused `sso_required`, naming the
+	// `provider`, before the device asks for anything; that is judged from
+	// the domain alone, whoever holds the email, and the email changes
+	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+	// is disabled, and 409 `passkeys_unavailable` while the instance has no
+	// public address a passkey can be bound to. The body must be sent as
+	// `application/json`, at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+	BeginPasskeySignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeySignInResponse, error)
+
+	// BeginPasskeySignInWithResponse Begin signing in with a passkey
+	//
+	// Answers the WebAuthn request options the browser asks for a passkey
+	// with, and sets the cookie that binds them to this browser;
+	// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+	// They name no passkey and no member: the device offers those it holds
+	// for this instance, so nobody has to type an email first, and the
+	// answer is the same whoever asks.
+	//
+	// An `email` the person typed already may be given. When its domain is
+	// enforced to an auth provider it is refused `sso_required`, naming the
+	// `provider`, before the device asks for anything; that is judged from
+	// the domain alone, whoever holds the email, and the email changes
+	// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+	// is disabled, and 409 `passkeys_unavailable` while the instance has no
+	// public address a passkey can be bound to. The body must be sent as
+	// `application/json`, at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+	BeginPasskeySignInWithResponse(ctx context.Context, body BeginPasskeySignInJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeySignInResponse, error)
+
+	// SignInWithPasskeyWithBodyWithResponse Sign in with a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/passkey/options`, in the browser that asked for them,
+	// within 5 minutes and once, opens a fresh session of the member the
+	// passkey belongs to and sets its cookie. The session's `method` is
+	// `passkey`.
+	//
+	// Anything else, such as a passkey the instance does not know, one used
+	// without verifying who uses it, or one bound to a device whose count of
+	// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+	// It counts as a failure of the address alone, never of an email: a
+	// hundred failures from one address in fifteen minutes, wrong passwords
+	// included, throttle the address (`rate_limited`).
+	//
+	// A passkey that proves who its member is and may not sign them in is
+	// refused 403: `sso_required`, naming the `provider`, when the domain of
+	// their email is enforced to an auth provider, `member_deactivated` when
+	// they are deactivated, and `passkey_sign_in_disabled` while passkey
+	// sign-in is disabled, which is judged before anything is read. Refused
+	// 409 `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body must be sent as `application/json`,
+	// at most 8 KiB.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+	SignInWithPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SignInWithPasskeyResponse, error)
+
+	// SignInWithPasskeyWithResponse Sign in with a passkey
+	//
+	// Takes the browser's answer to the options of
+	// `POST /auth/passkey/options`, in the browser that asked for them,
+	// within 5 minutes and once, opens a fresh session of the member the
+	// passkey belongs to and sets its cookie. The session's `method` is
+	// `passkey`.
+	//
+	// Anything else, such as a passkey the instance does not know, one used
+	// without verifying who uses it, or one bound to a device whose count of
+	// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+	// It counts as a failure of the address alone, never of an email: a
+	// hundred failures from one address in fifteen minutes, wrong passwords
+	// included, throttle the address (`rate_limited`).
+	//
+	// A passkey that proves who its member is and may not sign them in is
+	// refused 403: `sso_required`, naming the `provider`, when the domain of
+	// their email is enforced to an auth provider, `member_deactivated` when
+	// they are deactivated, and `passkey_sign_in_disabled` while passkey
+	// sign-in is disabled, which is judged before anything is read. Refused
+	// 409 `passkeys_unavailable` while the instance has no public address a
+	// passkey can be bound to. The body must be sent as `application/json`,
+	// at most 8 KiB.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+	SignInWithPasskeyWithResponse(ctx context.Context, body SignInWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SignInWithPasskeyResponse, error)
 
 	// RequestPasswordResetWithBodyWithResponse Ask for a password reset by mail
 	//
@@ -32535,7 +33467,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthSettingsWithBodyWithResponse Change the instance's auth settings
 	//
-	// Replaces every setting. Every replica applies a change within a
+	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+	// its stored value when it is left out. Every replica applies a change
+	// within a
 	// second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
@@ -32545,11 +33479,13 @@ type ClientWithResponsesInterface interface {
 	// minimum length from 12 to 128, and each enforced domain named once,
 	// to an enabled auth provider that lists it among its domains.
 	// `sso_enforced_domains` is the whole list: a domain left out is
-	// lifted. Disabling local login, or changing the enforced domains while
-	// it is disabled, is refused `identity_required` unless the caller
-	// holds an identity that signs them in under the new settings: at an
-	// enabled auth provider and, when their own email domain is enforced,
-	// at the provider it is enforced to. Whoever closes the door keeps a
+	// lifted. Disabling local login, or changing the enforced domains or
+	// disabling passkey sign-in while it is disabled, is refused
+	// `identity_required` unless the caller can still sign in under the new
+	// settings: with an identity at an enabled auth provider and, when their
+	// own email domain is enforced, at the provider it is enforced to, or
+	// with a passkey while passkey sign-in is on and their domain is not
+	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
 	// enables it again from the server's side. Audited
 	// `auth_settings.updated`.
@@ -32561,7 +33497,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAuthSettingsWithResponse Change the instance's auth settings
 	//
-	// Replaces every setting. Every replica applies a change within a
+	// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+	// its stored value when it is left out. Every replica applies a change
+	// within a
 	// second, and live sessions are judged by lowered timeouts at once: a
 	// session past a lowered idle or absolute timeout ends. A raised
 	// absolute timeout never lengthens a session that opened under a lower
@@ -32571,11 +33509,13 @@ type ClientWithResponsesInterface interface {
 	// minimum length from 12 to 128, and each enforced domain named once,
 	// to an enabled auth provider that lists it among its domains.
 	// `sso_enforced_domains` is the whole list: a domain left out is
-	// lifted. Disabling local login, or changing the enforced domains while
-	// it is disabled, is refused `identity_required` unless the caller
-	// holds an identity that signs them in under the new settings: at an
-	// enabled auth provider and, when their own email domain is enforced,
-	// at the provider it is enforced to. Whoever closes the door keeps a
+	// lifted. Disabling local login, or changing the enforced domains or
+	// disabling passkey sign-in while it is disabled, is refused
+	// `identity_required` unless the caller can still sign in under the new
+	// settings: with an identity at an enabled auth provider and, when their
+	// own email domain is enforced, at the provider it is enforced to, or
+	// with a passkey while passkey sign-in is on and their domain is not
+	// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 	// way through it; `flagnetic admin unlock`
 	// enables it again from the server's side. Audited
 	// `auth_settings.updated`.
@@ -32763,8 +33703,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Unlinks an identity of the caller. Refused 409 `last_auth_method`
 	// when it is the caller's last usable way in: the other ways are a
-	// password local login accepts for the caller's email and identities
-	// at enabled auth providers that SSO enforcement allows. Unlinking an
+	// password local login accepts for the caller's email, a passkey
+	// passkey sign-in accepts for it, and identities at enabled auth
+	// providers that SSO enforcement allows. Unlinking an
 	// identity that is no way in, such as one at a disabled auth provider,
 	// is always allowed. The identity at the auth provider the caller's
 	// email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -32897,7 +33838,9 @@ type ClientWithResponsesInterface interface {
 	// RemoveMyPasskeyWithResponse Remove a passkey
 	//
 	// Removes a passkey of the caller. Refused 409 `last_auth_method` when
-	// neither another passkey nor another usable way in remains. A passkey
+	// no usable way in remains: another passkey, while passkey sign-in is
+	// enabled and the caller's email domain is not enforced, a password local
+	// login accepts, or an identity at an enabled auth provider. A passkey
 	// that is not the caller's is not found. The caller is told by mail, when
 	// the instance sends mail. Recorded as `passkey.removed`. Only a session
 	// may do this, and only one whose member proved who they are in the last
@@ -32932,9 +33875,12 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveMyPasswordWithResponse Remove your password
 	//
-	// Removes the caller's password, so they sign in only through the
-	// auth providers they linked. Refused 409 `last_auth_method` when no
-	// other usable way in remains: an identity at an enabled auth provider.
+	// Removes the caller's password, so they sign in only with their
+	// passkeys and through the auth providers they linked. Refused 409
+	// `last_auth_method` when no other usable way in remains: a passkey,
+	// while passkey sign-in is enabled and the caller's email domain is not
+	// enforced, or an identity at an enabled auth provider that SSO
+	// enforcement allows.
 	// A member who holds no password is answered 204 and nothing is
 	// recorded. Removing a password ends the member's open invitations and
 	// password resets, as changing it does, so an old link cannot set one
@@ -33014,10 +33960,10 @@ type ClientWithResponsesInterface interface {
 	// without being checked: they use the passkey. The caller stays signed
 	// in then too.
 	//
-	// What does not sign the caller in does not re-authenticate them
-	// either: 403 `local_login_disabled` for a password while local login is
-	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who holds an identity may re-authenticate
+	// A password is refused 403 `local_login_disabled` while local login is
+	// disabled, and a password or a passkey 403 `sso_required`, naming the
+	// provider, for an email in an enforced domain. Disabling passkey
+	// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -33051,10 +33997,10 @@ type ClientWithResponsesInterface interface {
 	// without being checked: they use the passkey. The caller stays signed
 	// in then too.
 	//
-	// What does not sign the caller in does not re-authenticate them
-	// either: 403 `local_login_disabled` for a password while local login is
-	// disabled, and 403 `sso_required`, naming the provider, for an email in
-	// an enforced domain. A caller who holds an identity may re-authenticate
+	// A password is refused 403 `local_login_disabled` while local login is
+	// disabled, and a password or a passkey 403 `sso_required`, naming the
+	// provider, for an email in an enforced domain. Disabling passkey
+	// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 	// through its auth provider instead, by sending the browser to
 	// `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 	// `auth.reauthenticated`. Only a session may do this.
@@ -33407,9 +34353,11 @@ type ClientWithResponsesInterface interface {
 
 	// ReactivateMemberWithResponse Bring a deactivated member back
 	//
-	// The member becomes active when they hold a password. One who never
-	// set one is invited again, and the answer carries their fresh
-	// invitation's one-time link, as on invitation. What their
+	// The member becomes active when they hold a usable way in: a password
+	// local login accepts for their email, a passkey passkey sign-in accepts
+	// for it, or an identity at an enabled auth provider that SSO enforcement
+	// allows. One who holds none is invited again, and the answer carries
+	// their fresh invitation's one-time link, as on invitation. What their
 	// deactivation revoked stays revoked: they sign in afresh and create
 	// new tokens. Reactivating a member who is not deactivated changes
 	// nothing. Needs a signed-in session: an API token is refused
@@ -37157,6 +38105,242 @@ func (r AcceptInvitationResponse) ContentType() string {
 	return ""
 }
 
+// AcceptInvitationWithPasskeyResponse200Headers the declared response headers of an HTTP 200 response for AcceptInvitationWithPasskey
+type AcceptInvitationWithPasskeyResponse200Headers struct {
+	SetCookie *string
+}
+
+// AcceptInvitationWithPasskeyResponse401Headers the declared response headers of an HTTP 401 response for AcceptInvitationWithPasskey
+type AcceptInvitationWithPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// AcceptInvitationWithPasskeyResponse429Headers the declared response headers of an HTTP 429 response for AcceptInvitationWithPasskey
+type AcceptInvitationWithPasskeyResponse429Headers struct {
+	RetryAfter *int
+}
+
+type AcceptInvitationWithPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Me
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasskeyRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *InvitationGone
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyAttempts
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *AcceptInvitationWithPasskeyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *AcceptInvitationWithPasskeyResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *AcceptInvitationWithPasskeyResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptInvitationWithPasskeyResponse) GetJSON200() *Me {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON403() *PasskeyRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON410() *InvitationGone {
+	return r.ApplicationproblemJSON410
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r AcceptInvitationWithPasskeyResponse) GetApplicationproblemJSON429() *TooManyAttempts {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptInvitationWithPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptInvitationWithPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptInvitationWithPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptInvitationWithPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginInvitationPasskeyResponse200Headers the declared response headers of an HTTP 200 response for BeginInvitationPasskey
+type BeginInvitationPasskeyResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginInvitationPasskeyResponse401Headers the declared response headers of an HTTP 401 response for BeginInvitationPasskey
+type BeginInvitationPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginInvitationPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyCreationOptions
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasskeyRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *InvitationGone
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginInvitationPasskeyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginInvitationPasskeyResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginInvitationPasskeyResponse) GetJSON200() *PasskeyCreationOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON403() *PasskeyRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON410() *InvitationGone {
+	return r.ApplicationproblemJSON410
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r BeginInvitationPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginInvitationPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginInvitationPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginInvitationPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginInvitationPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAuthMethodsResponse401Headers the declared response headers of an HTTP 401 response for GetAuthMethods
 type GetAuthMethodsResponse401Headers struct {
 	WWWAuthenticate *string
@@ -37206,6 +38390,228 @@ func (r GetAuthMethodsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAuthMethodsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginPasskeySignInResponse200Headers the declared response headers of an HTTP 200 response for BeginPasskeySignIn
+type BeginPasskeySignInResponse200Headers struct {
+	SetCookie *string
+}
+
+// BeginPasskeySignInResponse401Headers the declared response headers of an HTTP 401 response for BeginPasskeySignIn
+type BeginPasskeySignInResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type BeginPasskeySignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyRequestOptions
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasskeyRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginPasskeySignInResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginPasskeySignInResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginPasskeySignInResponse) GetJSON200() *PasskeyRequestOptions {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON403() *PasskeyRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r BeginPasskeySignInResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginPasskeySignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginPasskeySignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginPasskeySignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginPasskeySignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// SignInWithPasskeyResponse200Headers the declared response headers of an HTTP 200 response for SignInWithPasskey
+type SignInWithPasskeyResponse200Headers struct {
+	SetCookie *string
+}
+
+// SignInWithPasskeyResponse401Headers the declared response headers of an HTTP 401 response for SignInWithPasskey
+type SignInWithPasskeyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// SignInWithPasskeyResponse429Headers the declared response headers of an HTTP 429 response for SignInWithPasskey
+type SignInWithPasskeyResponse429Headers struct {
+	RetryAfter *int
+}
+
+type SignInWithPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Me
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *PasskeyRefused
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyAttempts
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SignInWithPasskeyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *SignInWithPasskeyResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *SignInWithPasskeyResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SignInWithPasskeyResponse) GetJSON200() *Me {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON403() *PasskeyRefused {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SignInWithPasskeyResponse) GetApplicationproblemJSON429() *TooManyAttempts {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r SignInWithPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SignInWithPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SignInWithPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SignInWithPasskeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54698,7 +56104,8 @@ func (c *ClientWithResponses) ExportAuditEntriesWithResponse(ctx context.Context
 // was never issued, has been used or replaced, or has expired, is
 // `invitation_gone`, alike. The secret never reaches a log line.
 // `password_allowed` says whether the invitation can be accepted with
-// a password; when the invited email's domain is enforced to an auth
+// a password, and `passkey_allowed` whether by creating a passkey
+// instead; when the invited email's domain is enforced to an auth
 // provider, `enforced_provider` names it, the only way to accept.
 // `providers` lists the auth providers signing in through which
 // accepts it: those whose domains hold the invited email. Signing in
@@ -54770,6 +56177,126 @@ func (c *ClientWithResponses) AcceptInvitationWithResponse(ctx context.Context, 
 	return ParseAcceptInvitationResponse(rsp)
 }
 
+// AcceptInvitationWithPasskeyWithBodyWithResponse Accept an invitation by creating a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+// asked for them, within 5 minutes and once, registers the passkey it
+// created, makes the member active without setting a password, uses up the link,
+// makes the grant the invitation carries and opens a session, setting
+// its cookie. An answer that proves no passkey is refused 422
+// `invalid_passkey` with a violation at `/credential`, and the invitation
+// stays open: start again with new options.
+//
+// A passkey accepts an invitation where a password would, while passkey
+// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+// refused, and the invitation stays open: `sso_required`, naming the
+// `provider`, when the invited email's domain is enforced to an auth
+// provider, `local_login_disabled` while local login is disabled,
+// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to.
+//
+// Each attempt counts as a failure of its address before the secret is
+// looked up, and is taken back once the secret opens an invitation, as
+// when accepting with a password. The body must be sent as
+// `application/json`, at most 8 KiB. Recorded as
+// `member.invitation_accepted` and `passkey.registered`; the member is
+// told of the passkey by mail, when the instance sends mail.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+func (c *ClientWithResponses) AcceptInvitationWithPasskeyWithBodyWithResponse(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptInvitationWithPasskeyResponse, error) {
+	rsp, err := c.AcceptInvitationWithPasskeyWithBody(ctx, secret, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptInvitationWithPasskeyResponse(rsp)
+}
+
+// AcceptInvitationWithPasskeyWithResponse Accept an invitation by creating a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+// asked for them, within 5 minutes and once, registers the passkey it
+// created, makes the member active without setting a password, uses up the link,
+// makes the grant the invitation carries and opens a session, setting
+// its cookie. An answer that proves no passkey is refused 422
+// `invalid_passkey` with a violation at `/credential`, and the invitation
+// stays open: start again with new options.
+//
+// A passkey accepts an invitation where a password would, while passkey
+// sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+// refused, and the invitation stays open: `sso_required`, naming the
+// `provider`, when the invited email's domain is enforced to an auth
+// provider, `local_login_disabled` while local login is disabled,
+// `passkey_sign_in_disabled` while passkey sign-in is, and 409
+// `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to.
+//
+// Each attempt counts as a failure of its address before the secret is
+// looked up, and is taken back once the secret opens an invitation, as
+// when accepting with a password. The body must be sent as
+// `application/json`, at most 8 KiB. Recorded as
+// `member.invitation_accepted` and `passkey.registered`; the member is
+// told of the passkey by mail, when the instance sends mail.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey (the `AcceptInvitationWithPasskey` operationId).
+func (c *ClientWithResponses) AcceptInvitationWithPasskeyWithResponse(ctx context.Context, secret string, body AcceptInvitationWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptInvitationWithPasskeyResponse, error) {
+	rsp, err := c.AcceptInvitationWithPasskey(ctx, secret, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptInvitationWithPasskeyResponse(rsp)
+}
+
+// BeginInvitationPasskeyWithBodyWithResponse Begin accepting an invitation by creating a passkey
+//
+// Answers the WebAuthn creation options the invited person's browser
+// creates a passkey with, and sets the cookie that binds them to this
+// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+// within 5 minutes, once. They name the invited email masked, as
+// `GET /auth/invitations/{secret}` shows it, and the device labels the
+// passkey with that. Refused as that operation is when the invitation
+// cannot be accepted by passkey. The body is an empty object,
+// sent as `application/json`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+func (c *ClientWithResponses) BeginInvitationPasskeyWithBodyWithResponse(ctx context.Context, secret string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginInvitationPasskeyResponse, error) {
+	rsp, err := c.BeginInvitationPasskeyWithBody(ctx, secret, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginInvitationPasskeyResponse(rsp)
+}
+
+// BeginInvitationPasskeyWithResponse Begin accepting an invitation by creating a passkey
+//
+// Answers the WebAuthn creation options the invited person's browser
+// creates a passkey with, and sets the cookie that binds them to this
+// browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+// within 5 minutes, once. They name the invited email masked, as
+// `GET /auth/invitations/{secret}` shows it, and the device labels the
+// passkey with that. Refused as that operation is when the invitation
+// cannot be accepted by passkey. The body is an empty object,
+// sent as `application/json`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/invitations/{secret}/passkey/options (the `BeginInvitationPasskey` operationId).
+func (c *ClientWithResponses) BeginInvitationPasskeyWithResponse(ctx context.Context, secret string, body BeginInvitationPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginInvitationPasskeyResponse, error) {
+	rsp, err := c.BeginInvitationPasskey(ctx, secret, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginInvitationPasskeyResponse(rsp)
+}
+
 // GetAuthMethodsWithResponse How members sign in
 //
 // The ways the sign-in page offers, read before anyone is signed in.
@@ -54787,6 +56314,134 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseGetAuthMethodsResponse(rsp)
+}
+
+// BeginPasskeySignInWithBodyWithResponse Begin signing in with a passkey
+//
+// Answers the WebAuthn request options the browser asks for a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+// They name no passkey and no member: the device offers those it holds
+// for this instance, so nobody has to type an email first, and the
+// answer is the same whoever asks.
+//
+// An `email` the person typed already may be given. When its domain is
+// enforced to an auth provider it is refused `sso_required`, naming the
+// `provider`, before the device asks for anything; that is judged from
+// the domain alone, whoever holds the email, and the email changes
+// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+// is disabled, and 409 `passkeys_unavailable` while the instance has no
+// public address a passkey can be bound to. The body must be sent as
+// `application/json`, at most 8 KiB.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+func (c *ClientWithResponses) BeginPasskeySignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeySignInResponse, error) {
+	rsp, err := c.BeginPasskeySignInWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeySignInResponse(rsp)
+}
+
+// BeginPasskeySignInWithResponse Begin signing in with a passkey
+//
+// Answers the WebAuthn request options the browser asks for a passkey
+// with, and sets the cookie that binds them to this browser;
+// `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+// They name no passkey and no member: the device offers those it holds
+// for this instance, so nobody has to type an email first, and the
+// answer is the same whoever asks.
+//
+// An `email` the person typed already may be given. When its domain is
+// enforced to an auth provider it is refused `sso_required`, naming the
+// `provider`, before the device asks for anything; that is judged from
+// the domain alone, whoever holds the email, and the email changes
+// nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+// is disabled, and 409 `passkeys_unavailable` while the instance has no
+// public address a passkey can be bound to. The body must be sent as
+// `application/json`, at most 8 KiB.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/passkey/options (the `BeginPasskeySignIn` operationId).
+func (c *ClientWithResponses) BeginPasskeySignInWithResponse(ctx context.Context, body BeginPasskeySignInJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeySignInResponse, error) {
+	rsp, err := c.BeginPasskeySignIn(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeySignInResponse(rsp)
+}
+
+// SignInWithPasskeyWithBodyWithResponse Sign in with a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/passkey/options`, in the browser that asked for them,
+// within 5 minutes and once, opens a fresh session of the member the
+// passkey belongs to and sets its cookie. The session's `method` is
+// `passkey`.
+//
+// Anything else, such as a passkey the instance does not know, one used
+// without verifying who uses it, or one bound to a device whose count of
+// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+// It counts as a failure of the address alone, never of an email: a
+// hundred failures from one address in fifteen minutes, wrong passwords
+// included, throttle the address (`rate_limited`).
+//
+// A passkey that proves who its member is and may not sign them in is
+// refused 403: `sso_required`, naming the `provider`, when the domain of
+// their email is enforced to an auth provider, `member_deactivated` when
+// they are deactivated, and `passkey_sign_in_disabled` while passkey
+// sign-in is disabled, which is judged before anything is read. Refused
+// 409 `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body must be sent as `application/json`,
+// at most 8 KiB.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+func (c *ClientWithResponses) SignInWithPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SignInWithPasskeyResponse, error) {
+	rsp, err := c.SignInWithPasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSignInWithPasskeyResponse(rsp)
+}
+
+// SignInWithPasskeyWithResponse Sign in with a passkey
+//
+// Takes the browser's answer to the options of
+// `POST /auth/passkey/options`, in the browser that asked for them,
+// within 5 minutes and once, opens a fresh session of the member the
+// passkey belongs to and sets its cookie. The session's `method` is
+// `passkey`.
+//
+// Anything else, such as a passkey the instance does not know, one used
+// without verifying who uses it, or one bound to a device whose count of
+// signatures did not grow, is refused 401 `invalid_credentials`, alike.
+// It counts as a failure of the address alone, never of an email: a
+// hundred failures from one address in fifteen minutes, wrong passwords
+// included, throttle the address (`rate_limited`).
+//
+// A passkey that proves who its member is and may not sign them in is
+// refused 403: `sso_required`, naming the `provider`, when the domain of
+// their email is enforced to an auth provider, `member_deactivated` when
+// they are deactivated, and `passkey_sign_in_disabled` while passkey
+// sign-in is disabled, which is judged before anything is read. Refused
+// 409 `passkeys_unavailable` while the instance has no public address a
+// passkey can be bound to. The body must be sent as `application/json`,
+// at most 8 KiB.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/passkey/sign-in (the `SignInWithPasskey` operationId).
+func (c *ClientWithResponses) SignInWithPasskeyWithResponse(ctx context.Context, body SignInWithPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SignInWithPasskeyResponse, error) {
+	rsp, err := c.SignInWithPasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSignInWithPasskeyResponse(rsp)
 }
 
 // RequestPasswordResetWithBodyWithResponse Ask for a password reset by mail
@@ -55459,7 +57114,9 @@ func (c *ClientWithResponses) GetAuthSettingsWithResponse(ctx context.Context, r
 
 // UpdateAuthSettingsWithBodyWithResponse Change the instance's auth settings
 //
-// Replaces every setting. Every replica applies a change within a
+// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+// its stored value when it is left out. Every replica applies a change
+// within a
 // second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
@@ -55469,11 +57126,13 @@ func (c *ClientWithResponses) GetAuthSettingsWithResponse(ctx context.Context, r
 // minimum length from 12 to 128, and each enforced domain named once,
 // to an enabled auth provider that lists it among its domains.
 // `sso_enforced_domains` is the whole list: a domain left out is
-// lifted. Disabling local login, or changing the enforced domains while
-// it is disabled, is refused `identity_required` unless the caller
-// holds an identity that signs them in under the new settings: at an
-// enabled auth provider and, when their own email domain is enforced,
-// at the provider it is enforced to. Whoever closes the door keeps a
+// lifted. Disabling local login, or changing the enforced domains or
+// disabling passkey sign-in while it is disabled, is refused
+// `identity_required` unless the caller can still sign in under the new
+// settings: with an identity at an enabled auth provider and, when their
+// own email domain is enforced, at the provider it is enforced to, or
+// with a passkey while passkey sign-in is on and their domain is not
+// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
 // enables it again from the server's side. Audited
 // `auth_settings.updated`.
@@ -55491,7 +57150,9 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithBodyWithResponse(ctx context
 
 // UpdateAuthSettingsWithResponse Change the instance's auth settings
 //
-// Replaces every setting. Every replica applies a change within a
+// Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+// its stored value when it is left out. Every replica applies a change
+// within a
 // second, and live sessions are judged by lowered timeouts at once: a
 // session past a lowered idle or absolute timeout ends. A raised
 // absolute timeout never lengthens a session that opened under a lower
@@ -55501,11 +57162,13 @@ func (c *ClientWithResponses) UpdateAuthSettingsWithBodyWithResponse(ctx context
 // minimum length from 12 to 128, and each enforced domain named once,
 // to an enabled auth provider that lists it among its domains.
 // `sso_enforced_domains` is the whole list: a domain left out is
-// lifted. Disabling local login, or changing the enforced domains while
-// it is disabled, is refused `identity_required` unless the caller
-// holds an identity that signs them in under the new settings: at an
-// enabled auth provider and, when their own email domain is enforced,
-// at the provider it is enforced to. Whoever closes the door keeps a
+// lifted. Disabling local login, or changing the enforced domains or
+// disabling passkey sign-in while it is disabled, is refused
+// `identity_required` unless the caller can still sign in under the new
+// settings: with an identity at an enabled auth provider and, when their
+// own email domain is enforced, at the provider it is enforced to, or
+// with a passkey while passkey sign-in is on and their domain is not
+// enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
 // way through it; `flagnetic admin unlock`
 // enables it again from the server's side. Audited
 // `auth_settings.updated`.
@@ -55777,8 +57440,9 @@ func (c *ClientWithResponses) ListMyIdentitiesWithResponse(ctx context.Context, 
 //
 // Unlinks an identity of the caller. Refused 409 `last_auth_method`
 // when it is the caller's last usable way in: the other ways are a
-// password local login accepts for the caller's email and identities
-// at enabled auth providers that SSO enforcement allows. Unlinking an
+// password local login accepts for the caller's email, a passkey
+// passkey sign-in accepts for it, and identities at enabled auth
+// providers that SSO enforcement allows. Unlinking an
 // identity that is no way in, such as one at a disabled auth provider,
 // is always allowed. The identity at the auth provider the caller's
 // email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -55953,7 +57617,9 @@ func (c *ClientWithResponses) BeginMyPasskeyRegistrationWithResponse(ctx context
 // RemoveMyPasskeyWithResponse Remove a passkey
 //
 // Removes a passkey of the caller. Refused 409 `last_auth_method` when
-// neither another passkey nor another usable way in remains. A passkey
+// no usable way in remains: another passkey, while passkey sign-in is
+// enabled and the caller's email domain is not enforced, a password local
+// login accepts, or an identity at an enabled auth provider. A passkey
 // that is not the caller's is not found. The caller is told by mail, when
 // the instance sends mail. Recorded as `passkey.removed`. Only a session
 // may do this, and only one whose member proved who they are in the last
@@ -56006,9 +57672,12 @@ func (c *ClientWithResponses) RenameMyPasskeyWithResponse(ctx context.Context, p
 
 // RemoveMyPasswordWithResponse Remove your password
 //
-// Removes the caller's password, so they sign in only through the
-// auth providers they linked. Refused 409 `last_auth_method` when no
-// other usable way in remains: an identity at an enabled auth provider.
+// Removes the caller's password, so they sign in only with their
+// passkeys and through the auth providers they linked. Refused 409
+// `last_auth_method` when no other usable way in remains: a passkey,
+// while passkey sign-in is enabled and the caller's email domain is not
+// enforced, or an identity at an enabled auth provider that SSO
+// enforcement allows.
 // A member who holds no password is answered 204 and nothing is
 // recorded. Removing a password ends the member's open invitations and
 // password resets, as changing it does, so an old link cannot set one
@@ -56106,10 +57775,10 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 // without being checked: they use the passkey. The caller stays signed
 // in then too.
 //
-// What does not sign the caller in does not re-authenticate them
-// either: 403 `local_login_disabled` for a password while local login is
-// disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who holds an identity may re-authenticate
+// A password is refused 403 `local_login_disabled` while local login is
+// disabled, and a password or a passkey 403 `sso_required`, naming the
+// provider, for an email in an enforced domain. Disabling passkey
+// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -56149,10 +57818,10 @@ func (c *ClientWithResponses) ReauthenticateWithBodyWithResponse(ctx context.Con
 // without being checked: they use the passkey. The caller stays signed
 // in then too.
 //
-// What does not sign the caller in does not re-authenticate them
-// either: 403 `local_login_disabled` for a password while local login is
-// disabled, and 403 `sso_required`, naming the provider, for an email in
-// an enforced domain. A caller who holds an identity may re-authenticate
+// A password is refused 403 `local_login_disabled` while local login is
+// disabled, and a password or a passkey 403 `sso_required`, naming the
+// provider, for an email in an enforced domain. Disabling passkey
+// sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
 // through its auth provider instead, by sending the browser to
 // `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
 // `auth.reauthenticated`. Only a session may do this.
@@ -56643,9 +58312,11 @@ func (c *ClientWithResponses) IssuePasswordResetWithResponse(ctx context.Context
 
 // ReactivateMemberWithResponse Bring a deactivated member back
 //
-// The member becomes active when they hold a password. One who never
-// set one is invited again, and the answer carries their fresh
-// invitation's one-time link, as on invitation. What their
+// The member becomes active when they hold a usable way in: a password
+// local login accepts for their email, a passkey passkey sign-in accepts
+// for it, or an identity at an enabled auth provider that SSO enforcement
+// allows. One who holds none is invited again, and the answer carries
+// their fresh invitation's one-time link, as on invitation. What their
 // deactivation revoked stays revoked: they sign in afresh and create
 // new tokens. Reactivating a member who is not deactivated changes
 // nothing. Needs a signed-in session: an API token is refused
@@ -61601,6 +63272,233 @@ func ParseAcceptInvitationResponse(rsp *http.Response) (*AcceptInvitationRespons
 	return response, nil
 }
 
+// ParseAcceptInvitationWithPasskeyResponse parses an HTTP response from a AcceptInvitationWithPasskeyWithResponse call
+func ParseAcceptInvitationWithPasskeyResponse(rsp *http.Response) (*AcceptInvitationWithPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptInvitationWithPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Me
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasskeyRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest InvitationGone
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyAttempts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers AcceptInvitationWithPasskeyResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers AcceptInvitationWithPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers AcceptInvitationWithPasskeyResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginInvitationPasskeyResponse parses an HTTP response from a BeginInvitationPasskeyWithResponse call
+func ParseBeginInvitationPasskeyResponse(rsp *http.Response) (*BeginInvitationPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginInvitationPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyCreationOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasskeyRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest InvitationGone
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginInvitationPasskeyResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginInvitationPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetAuthMethodsResponse parses an HTTP response from a GetAuthMethodsWithResponse call
 func ParseGetAuthMethodsResponse(rsp *http.Response) (*GetAuthMethodsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -61642,6 +63540,219 @@ func ParseGetAuthMethodsResponse(rsp *http.Response) (*GetAuthMethodsResponse, e
 			headers.WWWAuthenticate = &value
 		}
 		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginPasskeySignInResponse parses an HTTP response from a BeginPasskeySignInWithResponse call
+func ParseBeginPasskeySignInResponse(rsp *http.Response) (*BeginPasskeySignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginPasskeySignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyRequestOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasskeyRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginPasskeySignInResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers BeginPasskeySignInResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseSignInWithPasskeyResponse parses an HTTP response from a SignInWithPasskeyWithResponse call
+func ParseSignInWithPasskeyResponse(rsp *http.Response) (*SignInWithPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SignInWithPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Me
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest PasskeyRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyAttempts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers SignInWithPasskeyResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers SignInWithPasskeyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers SignInWithPasskeyResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil
@@ -77589,9 +79700,21 @@ type ServerInterface interface {
 	// AcceptInvitation Accept an invitation
 	// (POST /auth/invitations/{secret})
 	AcceptInvitation(w http.ResponseWriter, r *http.Request, secret string)
+	// AcceptInvitationWithPasskey Accept an invitation by creating a passkey
+	// (POST /auth/invitations/{secret}/passkey)
+	AcceptInvitationWithPasskey(w http.ResponseWriter, r *http.Request, secret string)
+	// BeginInvitationPasskey Begin accepting an invitation by creating a passkey
+	// (POST /auth/invitations/{secret}/passkey/options)
+	BeginInvitationPasskey(w http.ResponseWriter, r *http.Request, secret string)
 	// GetAuthMethods How members sign in
 	// (GET /auth/methods)
 	GetAuthMethods(w http.ResponseWriter, r *http.Request, params GetAuthMethodsParams)
+	// BeginPasskeySignIn Begin signing in with a passkey
+	// (POST /auth/passkey/options)
+	BeginPasskeySignIn(w http.ResponseWriter, r *http.Request)
+	// SignInWithPasskey Sign in with a passkey
+	// (POST /auth/passkey/sign-in)
+	SignInWithPasskey(w http.ResponseWriter, r *http.Request)
 	// RequestPasswordReset Ask for a password reset by mail
 	// (POST /auth/password-reset)
 	RequestPasswordReset(w http.ResponseWriter, r *http.Request)
@@ -78711,6 +80834,58 @@ func (siw *ServerInterfaceWrapper) AcceptInvitation(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// AcceptInvitationWithPasskey operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInvitationWithPasskey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "secret" -------------
+	var secret string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secret", r.PathValue("secret"), &secret, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secret", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptInvitationWithPasskey(w, r, secret)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginInvitationPasskey operation middleware
+func (siw *ServerInterfaceWrapper) BeginInvitationPasskey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "secret" -------------
+	var secret string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secret", r.PathValue("secret"), &secret, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secret", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginInvitationPasskey(w, r, secret)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAuthMethods operation middleware
 func (siw *ServerInterfaceWrapper) GetAuthMethods(w http.ResponseWriter, r *http.Request) {
 
@@ -78735,6 +80910,34 @@ func (siw *ServerInterfaceWrapper) GetAuthMethods(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuthMethods(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginPasskeySignIn operation middleware
+func (siw *ServerInterfaceWrapper) BeginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginPasskeySignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignInWithPasskey operation middleware
+func (siw *ServerInterfaceWrapper) SignInWithPasskey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignInWithPasskey(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -87385,10 +89588,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in", wrapper.SignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/options", wrapper.BeginPasskeySignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/sign-in", wrapper.SignInWithPasskey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-out", wrapper.SignOut)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/methods", wrapper.GetAuthMethods)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/invitations/{secret}", wrapper.GetInvitation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/invitations/{secret}", wrapper.AcceptInvitation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/invitations/{secret}/passkey/options", wrapper.BeginInvitationPasskey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/invitations/{secret}/passkey", wrapper.AcceptInvitationWithPasskey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/password-reset", wrapper.RequestPasswordReset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/password-reset/{secret}", wrapper.GetPasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/password-reset/{secret}", wrapper.CompletePasswordReset)
@@ -87628,6 +89835,8 @@ type InvalidApplicationProblemPlusJSONResponse Problem
 type InvitationGoneApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
+
+type PasskeyRefusedApplicationProblemPlusJSONResponse Problem
 
 type PasswordRefusedApplicationProblemPlusJSONResponse Problem
 
@@ -88183,6 +90392,353 @@ func (response AcceptInvitation503ApplicationProblemPlusJSONResponse) VisitAccep
 	return err
 }
 
+type AcceptInvitationWithPasskeyRequestObject struct {
+	Secret string `json:"secret"`
+	Body   *AcceptInvitationWithPasskeyJSONRequestBody
+}
+
+type AcceptInvitationWithPasskeyResponseObject interface {
+	VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error
+}
+
+type AcceptInvitationWithPasskey200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type AcceptInvitationWithPasskey200JSONResponse struct {
+	Body    Me
+	Headers AcceptInvitationWithPasskey200ResponseHeaders
+}
+
+func (response AcceptInvitationWithPasskey200JSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey400ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey401ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey403ApplicationProblemPlusJSONResponse struct {
+	PasskeyRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey403ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey409ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey410ApplicationProblemPlusJSONResponse struct {
+	InvitationGoneApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey410ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey413ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey415ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey422ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitationWithPasskey429ApplicationProblemPlusJSONResponse struct {
+	TooManyAttemptsApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvitationWithPasskey429ApplicationProblemPlusJSONResponse) VisitAcceptInvitationWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskeyRequestObject struct {
+	Secret string `json:"secret"`
+	Body   *BeginInvitationPasskeyJSONRequestBody
+}
+
+type BeginInvitationPasskeyResponseObject interface {
+	VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error
+}
+
+type BeginInvitationPasskey200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginInvitationPasskey200JSONResponse struct {
+	Body    PasskeyCreationOptions
+	Headers BeginInvitationPasskey200ResponseHeaders
+}
+
+func (response BeginInvitationPasskey200JSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey400ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey401ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey403ApplicationProblemPlusJSONResponse struct {
+	PasskeyRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey403ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey409ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey410ApplicationProblemPlusJSONResponse struct {
+	InvitationGoneApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey410ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey413ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey415ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginInvitationPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response BeginInvitationPasskey422ApplicationProblemPlusJSONResponse) VisitBeginInvitationPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAuthMethodsRequestObject struct {
 	Params GetAuthMethodsParams
 }
@@ -88220,6 +90776,319 @@ func (response GetAuthMethods401ApplicationProblemPlusJSONResponse) VisitGetAuth
 		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
 	}
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignInRequestObject struct {
+	Body *BeginPasskeySignInJSONRequestBody
+}
+
+type BeginPasskeySignInResponseObject interface {
+	VisitBeginPasskeySignInResponse(w http.ResponseWriter) error
+}
+
+type BeginPasskeySignIn200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type BeginPasskeySignIn200JSONResponse struct {
+	Body    PasskeyRequestOptions
+	Headers BeginPasskeySignIn200ResponseHeaders
+}
+
+func (response BeginPasskeySignIn200JSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn400ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn401ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn403ApplicationProblemPlusJSONResponse struct {
+	PasskeyRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn403ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn409ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn413ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn415ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySignIn422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySignIn422ApplicationProblemPlusJSONResponse) VisitBeginPasskeySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskeyRequestObject struct {
+	Body *SignInWithPasskeyJSONRequestBody
+}
+
+type SignInWithPasskeyResponseObject interface {
+	VisitSignInWithPasskeyResponse(w http.ResponseWriter) error
+}
+
+type SignInWithPasskey200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type SignInWithPasskey200JSONResponse struct {
+	Body    Me
+	Headers SignInWithPasskey200ResponseHeaders
+}
+
+func (response SignInWithPasskey200JSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey400ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey401ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey403ApplicationProblemPlusJSONResponse struct {
+	PasskeyRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey403ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey409ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey413ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey415ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey422ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInWithPasskey429ApplicationProblemPlusJSONResponse struct {
+	TooManyAttemptsApplicationProblemPlusJSONResponse
+}
+
+func (response SignInWithPasskey429ApplicationProblemPlusJSONResponse) VisitSignInWithPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -109946,9 +112815,21 @@ type StrictServerInterface interface {
 	// AcceptInvitation Accept an invitation
 	// (POST /auth/invitations/{secret})
 	AcceptInvitation(ctx context.Context, request AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error)
+	// AcceptInvitationWithPasskey Accept an invitation by creating a passkey
+	// (POST /auth/invitations/{secret}/passkey)
+	AcceptInvitationWithPasskey(ctx context.Context, request AcceptInvitationWithPasskeyRequestObject) (AcceptInvitationWithPasskeyResponseObject, error)
+	// BeginInvitationPasskey Begin accepting an invitation by creating a passkey
+	// (POST /auth/invitations/{secret}/passkey/options)
+	BeginInvitationPasskey(ctx context.Context, request BeginInvitationPasskeyRequestObject) (BeginInvitationPasskeyResponseObject, error)
 	// GetAuthMethods How members sign in
 	// (GET /auth/methods)
 	GetAuthMethods(ctx context.Context, request GetAuthMethodsRequestObject) (GetAuthMethodsResponseObject, error)
+	// BeginPasskeySignIn Begin signing in with a passkey
+	// (POST /auth/passkey/options)
+	BeginPasskeySignIn(ctx context.Context, request BeginPasskeySignInRequestObject) (BeginPasskeySignInResponseObject, error)
+	// SignInWithPasskey Sign in with a passkey
+	// (POST /auth/passkey/sign-in)
+	SignInWithPasskey(ctx context.Context, request SignInWithPasskeyRequestObject) (SignInWithPasskeyResponseObject, error)
 	// RequestPasswordReset Ask for a password reset by mail
 	// (POST /auth/password-reset)
 	RequestPasswordReset(ctx context.Context, request RequestPasswordResetRequestObject) (RequestPasswordResetResponseObject, error)
@@ -110740,6 +113621,72 @@ func (sh *strictHandler) AcceptInvitation(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// AcceptInvitationWithPasskey operation middleware
+func (sh *strictHandler) AcceptInvitationWithPasskey(w http.ResponseWriter, r *http.Request, secret string) {
+	var request AcceptInvitationWithPasskeyRequestObject
+
+	request.Secret = secret
+
+	var body AcceptInvitationWithPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcceptInvitationWithPasskey(ctx, request.(AcceptInvitationWithPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptInvitationWithPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptInvitationWithPasskeyResponseObject); ok {
+		if err := validResponse.VisitAcceptInvitationWithPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginInvitationPasskey operation middleware
+func (sh *strictHandler) BeginInvitationPasskey(w http.ResponseWriter, r *http.Request, secret string) {
+	var request BeginInvitationPasskeyRequestObject
+
+	request.Secret = secret
+
+	var body BeginInvitationPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginInvitationPasskey(ctx, request.(BeginInvitationPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginInvitationPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginInvitationPasskeyResponseObject); ok {
+		if err := validResponse.VisitBeginInvitationPasskeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAuthMethods operation middleware
 func (sh *strictHandler) GetAuthMethods(w http.ResponseWriter, r *http.Request, params GetAuthMethodsParams) {
 	var request GetAuthMethodsRequestObject
@@ -110759,6 +113706,68 @@ func (sh *strictHandler) GetAuthMethods(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAuthMethodsResponseObject); ok {
 		if err := validResponse.VisitGetAuthMethodsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginPasskeySignIn operation middleware
+func (sh *strictHandler) BeginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
+	var request BeginPasskeySignInRequestObject
+
+	var body BeginPasskeySignInJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BeginPasskeySignIn(ctx, request.(BeginPasskeySignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginPasskeySignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginPasskeySignInResponseObject); ok {
+		if err := validResponse.VisitBeginPasskeySignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SignInWithPasskey operation middleware
+func (sh *strictHandler) SignInWithPasskey(w http.ResponseWriter, r *http.Request) {
+	var request SignInWithPasskeyRequestObject
+
+	var body SignInWithPasskeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SignInWithPasskey(ctx, request.(SignInWithPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SignInWithPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignInWithPasskeyResponseObject); ok {
+		if err := validResponse.VisitSignInWithPasskeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

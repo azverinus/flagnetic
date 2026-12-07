@@ -329,11 +329,15 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       );
     case "identity_required":
       return i18n._(
-        msg`Local login stays on until you hold an identity of your own at an enabled auth provider, so that you cannot lock yourself out. Sign in through a provider or link one, then try again.`,
+        msg`These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again.`,
       );
     case "local_login_disabled":
       return i18n._(
         msg`This instance signs nobody in with a password. Sign in through your identity provider instead.`,
+      );
+    case "passkey_sign_in_disabled":
+      return i18n._(
+        msg`This instance signs nobody in with a passkey alone. Sign in another way instead.`,
       );
     case "sso_required":
       return i18n._(

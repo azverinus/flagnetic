@@ -1,14 +1,12 @@
 package access
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/netip"
-	"slices"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	"github.com/azverinus/flagnetic/internal/domain/governance"
@@ -59,8 +57,10 @@ type PasskeyReauthenticationDeps struct {
 	Logger   *slog.Logger
 }
 
-// passkeyRefusal returns why a passkey does not vouch for email: the domain
-// is enforced to an auth provider, which alone does.
+// passkeyRefusal returns why a passkey does not vouch again for a member who
+// is signed in: the domain of their email is enforced to an auth provider,
+// which alone does. Passkey sign-in being off does not matter: it closes a way
+// in, and a member who holds a passkey re-authenticates with nothing less.
 func passkeyRefusal(settings access.AuthSettings, email string) error {
 	if d, ok := settings.EnforcedFor(email); ok {
 		return access.SSORequired(d.Provider)
@@ -206,19 +206,8 @@ func (h *ReauthenticateWithPasskey) apply(ctx context.Context, cmd Reauthenticat
 	if err = passkeyRefusal(settings, member.Email); err != nil {
 		return err
 	}
-	held, err := h.d.Store.Passkeys(ctx, member.ID)
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(held, func(p access.Passkey) bool { return bytes.Equal(p.CredentialID, assertion.CredentialID) })
-	if i < 0 {
-		return ErrWrongPasskey
-	}
-	used, err := held[i].Used(assertion, now)
-	if errors.Is(err, access.ErrPasskeyCopied) {
-		h.d.Logger.WarnContext(ctx, "passkey refused: its signature count did not grow, so a copy of it may be in use",
-			"member_id", member.ID.String(), "passkey_id", held[i].ID.String(), "stored_count", held[i].SignCount,
-			"count", assertion.SignCount, "request_id", cmd.Request.ID)
+	used, err := usePasskey(ctx, h.d.Store, h.d.Logger, member.ID, assertion, now, cmd.Request.ID)
+	if errors.Is(err, access.ErrPasskeyCopied) || errors.Is(err, ErrPasskeyRefused) {
 		return ErrWrongPasskey.WithCause(err)
 	}
 	if err != nil {

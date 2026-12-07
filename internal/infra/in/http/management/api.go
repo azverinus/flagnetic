@@ -68,6 +68,10 @@ type Handlers struct {
 	RegisterPasskey              *appaccess.RegisterPasskey
 	RenamePasskey                *appaccess.RenamePasskey
 	RemovePasskeys               *appaccess.RemovePasskeys
+	BeginPasskeySignIn           *appaccess.BeginPasskeySignIn
+	SignInWithPasskey            *appaccess.SignInWithPasskey
+	BeginInvitationPasskey       *appaccess.BeginInvitationPasskey
+	AcceptInvitationWithPasskey  *appaccess.AcceptInvitationWithPasskey
 
 	RemoveMyPassword       *appaccess.RemoveMyPassword
 	DeactivateMember       *appaccess.DeactivateMember

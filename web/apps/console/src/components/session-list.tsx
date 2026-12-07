@@ -25,14 +25,16 @@ export function currentFirst(sessions: readonly Session[]): Session[] {
 }
 
 /**
- * How a session was opened: with the member's password, or through an
- * auth provider, named by its slug.
+ * How a session was opened: with the member's password, with a passkey, or
+ * through an auth provider, named by its slug.
  */
 function SessionMethod({ session }: { session: Session }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       {session.method === "local" ? (
         <Trans>Password</Trans>
+      ) : session.method === "passkey" ? (
+        <Trans>Passkey</Trans>
       ) : session.method === "oidc" ? (
         <Trans>OpenID Connect</Trans>
       ) : session.method === "oauth2" ? (

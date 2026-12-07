@@ -458,9 +458,9 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	oidcClient := oidc.NewClient(d.Clock).WithTransport(o.OIDCTransport)
 	oauth2Client := oauth2.NewClient()
 	identities := identityDirectory{store: identityStore}
-	waysIn := appaccess.NewWaysIn(accessStore, identities, settings)
 	// Passkeys are bound to the instance's public address.
 	passkeyProtocol := webauthn.New(o.BaseURL)
+	waysIn := appaccess.NewWaysIn(accessStore, identities, settings, passkeyProtocol)
 	passkeys := appaccess.PasskeyDeps{
 		Tx: tx, Store: accessStore, WebAuthn: passkeyProtocol, Ways: waysIn, Mail: appaccess.NewPasskeyMailer(postman, smtpSettings),
 		Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader,
@@ -469,6 +469,15 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		Random: rand.Reader, Logger: edge.Logger(),
 	}
+	passkeySignIn := appaccess.PasskeySignInDeps{
+		Tx: tx, Store: accessStore, Settings: settings, WebAuthn: passkeyProtocol, Audit: audit, Clock: d.Clock, IDs: d.IDs,
+		Random: rand.Reader, Key: sessionKey, Logger: edge.Logger(),
+	}
+	acceptInvitation := appaccess.AcceptInvitationDeps{
+		Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
+		Random: rand.Reader, Key: sessionKey,
+	}
+	invitationPasskey := appaccess.InvitationPasskeyDeps{Accept: acceptInvitation, Passkeys: passkeys}
 	authenticateSession := appaccess.NewAuthenticateSession(accessStore, settings, d.Clock, sessionKey)
 	signIn := appidentity.SignInDeps{
 		Tx: tx, Providers: identityStore, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
@@ -538,7 +547,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RevokeSessions:  appaccess.NewRevokeSessions(tx, accessStore, settings, audit, d.Clock, d.IDs),
 		GetAuthSettings: appaccess.NewGetAuthSettings(settings),
 		UpdateAuthSettings: appaccess.NewUpdateAuthSettings(appaccess.UpdateAuthSettingsDeps{
-			Tx: tx, Store: accessStore, Cache: settings, Providers: enforcementProviders{store: identityStore}, Identities: identities,
+			Tx: tx, Store: accessStore, Cache: settings, Providers: enforcementProviders{store: identityStore}, Ways: waysIn,
 			Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		}),
 		GetSMTP: appaccess.NewGetSMTP(smtpSettings),
@@ -565,6 +574,10 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RegisterPasskey:              appaccess.NewRegisterPasskey(passkeys),
 		RenamePasskey:                appaccess.NewRenamePasskey(passkeys),
 		RemovePasskeys:               appaccess.NewRemovePasskeys(passkeys),
+		BeginPasskeySignIn:           appaccess.NewBeginPasskeySignIn(passkeySignIn),
+		SignInWithPasskey:            appaccess.NewSignInWithPasskey(passkeySignIn),
+		BeginInvitationPasskey:       appaccess.NewBeginInvitationPasskey(invitationPasskey),
+		AcceptInvitationWithPasskey:  appaccess.NewAcceptInvitationWithPasskey(invitationPasskey),
 
 		DeactivateMember:      appaccess.NewDeactivateMember(tx, accessStore, audit, d.Clock, d.IDs),
 		ReactivateMember:      appaccess.NewReactivateMember(tx, accessStore, waysIn, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
@@ -578,16 +591,13 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 		}),
 		ReissueInvitation: appaccess.NewReissueInvitation(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
-		GetInvitation:     appaccess.NewGetInvitation(accessStore, settings, d.Clock),
-		AcceptInvitation: appaccess.NewAcceptInvitation(appaccess.AcceptInvitationDeps{
-			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
-			Random: rand.Reader, Key: sessionKey,
-		}),
+		GetInvitation:     appaccess.NewGetInvitation(accessStore, settings, passkeyProtocol, d.Clock),
+		AcceptInvitation:  appaccess.NewAcceptInvitation(acceptInvitation),
 		RequestReset: appaccess.NewRequestPasswordReset(appaccess.RequestPasswordResetDeps{
 			Tx: tx, Store: accessStore, Settings: settings, SMTP: smtpSettings, Postman: postman, Background: background,
 			Throttle: appaccess.NewSourceThrottle(tx, accessStore), Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, Logger: edge.Logger(), ConsoleURL: publicURL,
 		}),
-		SignInRules: appaccess.NewGetSignInRules(settings, smtpSettings),
+		SignInRules: appaccess.NewGetSignInRules(settings, smtpSettings, passkeyProtocol),
 		IssueReset:  appaccess.NewIssuePasswordReset(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader),
 		GetReset:    appaccess.NewGetPasswordReset(accessStore, d.Clock),
 		CompleteReset: appaccess.NewCompletePasswordReset(appaccess.CompletePasswordResetDeps{

@@ -185,7 +185,7 @@ func (a *api) SignOut(ctx context.Context, _ SignOutRequestObject) (SignOutRespo
 }
 
 // GetAuthMethods answers how members sign in: with their email and password,
-// and through each enabled auth provider, and, for an email, the provider its
+// with a passkey alone and through each enabled auth provider, and, for an email, the provider its
 // domain is enforced to.
 func (a *api) GetAuthMethods(ctx context.Context, req GetAuthMethodsRequestObject) (GetAuthMethodsResponseObject, error) {
 	list, err := a.h.ListEnabledAuthProviders.Handle(ctx)
@@ -202,8 +202,9 @@ func (a *api) GetAuthMethods(ctx context.Context, req GetAuthMethodsRequestObjec
 	}
 	return GetAuthMethods200JSONResponse{
 		LocalLoginEnabled: rules.LocalLoginEnabled, PasswordResetAvailable: rules.PasswordResetAvailable,
-		Providers:        each(list, authMethodProvider),
-		EnforcedProvider: enforcedProvider(list, rules.EnforcedProvider),
+		PasskeySignInAvailable: rules.PasskeySignInAvailable,
+		Providers:              each(list, authMethodProvider),
+		EnforcedProvider:       enforcedProvider(list, rules.EnforcedProvider),
 	}, nil
 }
 
@@ -239,7 +240,7 @@ func (a *api) GetInvitation(ctx context.Context, req GetInvitationRequestObject)
 		return nil, err
 	}
 	out := GetInvitation200JSONResponse{
-		Email: v.MaskedEmail, DisplayName: v.DisplayName, ExpiresAt: v.ExpiresAt, PasswordAllowed: v.PasswordAllowed,
+		Email: v.MaskedEmail, DisplayName: v.DisplayName, ExpiresAt: v.ExpiresAt, PasswordAllowed: v.PasswordAllowed, PasskeyAllowed: v.PasskeyAllowed,
 		EnforcedProvider: enforcedProvider(enabled, v.EnforcedProvider),
 		Providers:        each(identity.InvitationProviders(enabled, v.Email, v.EnforcedProvider), authMethodProvider),
 	}

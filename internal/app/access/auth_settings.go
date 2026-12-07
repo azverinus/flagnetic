@@ -92,12 +92,12 @@ type UpdateAuthSettingsDeps struct {
 	Cache AuthSettingsCache
 	// Providers tell whether an enforced domain's provider may have it.
 	Providers EnforcementProviders
-	// Identities tell whether the caller holds an identity, as disabling
-	// local login asks.
-	Identities IdentityDirectory
-	Audit      AuditLog
-	Clock      clock.Clock
-	IDs        *id.Source
+	// Ways tell whether the caller can still sign in under the new settings,
+	// as disabling local login asks.
+	Ways  *WaysIn
+	Audit AuditLog
+	Clock clock.Clock
+	IDs   *id.Source
 }
 
 // NewUpdateAuthSettings returns the handler.
@@ -109,8 +109,11 @@ func NewUpdateAuthSettings(d UpdateAuthSettingsDeps) *UpdateAuthSettings {
 // of Caller.
 type UpdateAuthSettingsCommand struct {
 	Settings access.AuthSettings
-	Caller   access.Caller
-	Request  governance.Request
+	// KeepPasskeySignIn leaves passkey sign-in as it is stored, whatever
+	// Settings say: a client written before the setting does not name it.
+	KeepPasskeySignIn bool
+	Caller            access.Caller
+	Request           governance.Request
 }
 
 // Handle checks the settings, stores them and records auth_settings.updated
@@ -118,10 +121,10 @@ type UpdateAuthSettingsCommand struct {
 // change nothing and record nothing. Each enforced domain must name an
 // enabled auth provider that vouches for it (invalid_auth_settings
 // otherwise). Disabling local login is refused identity_required unless the
-// caller holds an identity at an enabled provider that the new settings'
-// enforcement still lets sign them in, so the instance admin who closes the
-// door keeps a way through it. Closing local login, or enforcing a domain,
-// ends the sessions the new settings would not let sign in, the caller's
+// caller holds an identity or a passkey that the new settings still let sign
+// them in, so the instance admin who closes the door keeps a way through it.
+// Closing local login or passkey sign-in, or enforcing a domain, ends the
+// sessions the new settings would not let sign in, the caller's
 // own included, and records how many in sessions_revoked; personal access
 // tokens are not sign-ins and stay. Every replica applies a change
 // once the notification reaches it; this one at once.
@@ -136,20 +139,25 @@ func (h *UpdateAuthSettings) Handle(ctx context.Context, cmd UpdateAuthSettingsC
 		// deleting a provider takes the same lock first, so neither can
 		// slip in between the check and the commit.
 		before, err := h.d.Store.LockAuthSettings(ctx)
-		if err != nil || before.Equal(s) {
+		if err != nil {
 			return err
+		}
+		if cmd.KeepPasskeySignIn {
+			s.PasskeySignInEnabled = before.PasskeySignInEnabled
+		}
+		if before.Equal(s) {
+			return nil
 		}
 		if err = h.checkProviders(ctx, s.SSOEnforcedDomains); err != nil {
 			return err
 		}
-		// Whoever closes local login, or moves enforced domains while it is
-		// closed, must keep a way through what they set: otherwise they
-		// lock themselves out. A change to anything else is not judged by
+		// Whoever closes local login, or closes passkey sign-in or moves
+		// enforced domains while local login is closed, must keep a way
+		// through what they set: otherwise they lock themselves out. A change to anything else is not judged by
 		// the caller's ways in, so an instance admin who signs in with an
 		// API token can still edit the timeouts.
-		closing := before.LocalLoginEnabled || !slices.Equal(before.SSOEnforcedDomains, s.SSOEnforcedDomains)
-		if !s.LocalLoginEnabled && closing {
-			if err = h.requireIdentity(ctx, cmd.Caller, s); err != nil {
+		if !s.LocalLoginEnabled && tightens(before, s) {
+			if err = h.requireWayIn(ctx, cmd.Caller, s); err != nil {
 				return err
 			}
 		}
@@ -216,29 +224,30 @@ func (h *UpdateAuthSettings) checkProviders(ctx context.Context, domains []acces
 	return nil
 }
 
-// requireIdentity refuses identity_required a caller who holds no identity
-// that signs them in under the settings s: one at an enabled auth provider
-// and, when s enforces the caller's email domain, at the provider it is
-// enforced to. An identity at another provider would be refused them the
-// moment s is in force.
-func (h *UpdateAuthSettings) requireIdentity(ctx context.Context, caller access.Caller, s access.AuthSettings) error {
+// requireWayIn refuses identity_required a caller who could not sign in under
+// the settings s, which disable local login: they hold neither a passkey s
+// accepts nor an identity at an enabled auth provider and, when s enforces the
+// caller's email domain, at the provider it is enforced to. An identity at
+// another provider would be refused them the moment s is in force.
+func (h *UpdateAuthSettings) requireWayIn(ctx context.Context, caller access.Caller, s access.AuthSettings) error {
 	if caller.Member == nil {
 		return access.ErrIdentityRequired
 	}
-	held, err := h.d.Identities.MemberIdentities(ctx, caller.Member.ID)
+	methods, err := h.d.Ways.methodsUnder(ctx, *caller.Member, s)
 	if err != nil {
 		return err
 	}
-	if !(access.AuthMethods{Identities: held}).UnderSettings(s, caller.Member.Email).HoldsUsableWayIn() {
+	if !methods.HoldsUsableWayIn() {
 		return access.ErrIdentityRequired
 	}
 	return nil
 }
 
 // tightens reports whether after closes a way in before left open: local
-// login switched off, or the enforced domains changed.
+// login or passkey sign-in switched off, or the enforced domains changed.
 func tightens(before, after access.AuthSettings) bool {
-	return (before.LocalLoginEnabled && !after.LocalLoginEnabled) || !slices.Equal(before.SSOEnforcedDomains, after.SSOEnforcedDomains)
+	return (before.LocalLoginEnabled && !after.LocalLoginEnabled) || (before.PasskeySignInEnabled && !after.PasskeySignInEnabled) ||
+		!slices.Equal(before.SSOEnforcedDomains, after.SSOEnforcedDomains)
 }
 
 // authSettingsRecord is s as audit entries show it, in the API's terms.
@@ -251,6 +260,7 @@ func authSettingsRecord(s access.AuthSettings) map[string]any {
 		"password_min_length":              s.PasswordMinLength,
 		"self_service_password_reset":      s.SelfServicePasswordReset,
 		"local_login_enabled":              s.LocalLoginEnabled,
+		"passkey_sign_in_enabled":          s.PasskeySignInEnabled,
 		"sso_enforced_domains":             enforcedDomainsRecord(s.SSOEnforcedDomains),
 	}
 }

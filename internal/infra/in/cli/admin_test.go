@@ -515,7 +515,7 @@ func lockEveryoneOut(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	s := access.DefaultAuthSettings
-	s.LocalLoginEnabled = false
+	s.LocalLoginEnabled, s.PasskeySignInEnabled = false, false
 	s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "broken"}}
 	if err = pgaccess.NewStore(pool).SaveAuthSettings(t.Context(), s); err != nil {
 		t.Fatal(err)
@@ -562,7 +562,7 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 	if r.code != 0 || r.stdout != "" {
 		t.Fatalf("unlock: exit code = %d, stdout = %q; stderr:\n%s", r.code, r.stdout, r.stderr)
 	}
-	for _, want := range []string{"local login enabled", "1 SSO-enforced domain(s) lifted", "1 lockout(s) cleared"} {
+	for _, want := range []string{"local login enabled", "passkey sign-in enabled", "1 SSO-enforced domain(s) lifted", "1 lockout(s) cleared"} {
 		if !strings.Contains(r.stderr, want) {
 			t.Errorf("stderr does not say %q:\n%s", want, r.stderr)
 		}
@@ -578,12 +578,12 @@ func TestAdminUnlockReopensLocalLoginAndLiftsLockouts(t *testing.T) {
 	if err != nil || settings.JSON200 == nil {
 		t.Fatalf("GET /instance/auth-settings: %v", err)
 	}
-	if !settings.JSON200.LocalLoginEnabled || len(settings.JSON200.SsoEnforcedDomains) != 0 {
-		t.Errorf("settings after the unlock = %+v, want local login on and no enforced domain", settings.JSON200)
+	if passkeys := settings.JSON200.PasskeySignInEnabled; !settings.JSON200.LocalLoginEnabled || passkeys == nil || !*passkeys || len(settings.JSON200.SsoEnforcedDomains) != 0 {
+		t.Errorf("settings after the unlock = %+v, want local login and passkey sign-in on and no enforced domain", settings.JSON200)
 	}
 
 	again := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "unlock")
-	if again.code != 0 || !strings.Contains(again.stderr, "local login was enabled already; 0 SSO-enforced domain(s) lifted; 0 lockout(s) cleared") {
+	if again.code != 0 || !strings.Contains(again.stderr, "local login was enabled already; passkey sign-in was enabled already; 0 SSO-enforced domain(s) lifted; 0 lockout(s) cleared") {
 		t.Errorf("a second unlock: exit code = %d; stderr:\n%s", again.code, again.stderr)
 	}
 	if bad := run(map[string]string{"DATABASE_URL": url}, nil, "admin", "unlock", "--force"); bad.code != 2 {
@@ -610,6 +610,9 @@ func assertUnlockEntry(t *testing.T, b *testkit.Browser) {
 	after, _ := first.After.(map[string]any)
 	if before["local_login_enabled"] != false || after["local_login_enabled"] != true || after["lockouts_cleared"] != float64(1) {
 		t.Errorf("entry before %v, after %v; want local login off then on, one lockout cleared", before, after)
+	}
+	if before["passkey_sign_in_enabled"] != false || after["passkey_sign_in_enabled"] != true {
+		t.Errorf("entry before %v, after %v; want passkey sign-in off then on", before, after)
 	}
 	if domains, _ := before["sso_enforced_domains"].([]any); len(domains) != 1 {
 		t.Errorf("enforced domains before = %v, want one", before["sso_enforced_domains"])

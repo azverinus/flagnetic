@@ -37,9 +37,27 @@ type SignInStore interface {
 	// there is none.
 	LockMemberPassword(ctx context.Context, member access.MemberID) (access.Member, string, error)
 	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
+	sessionOpener
+}
+
+// sessionOpener stores a session just opened and what signing in leaves
+// behind.
+type sessionOpener interface {
 	RecordSignIn(ctx context.Context, member access.MemberID, at time.Time) error
 	knownSourceRecorder
 	CreateSession(ctx context.Context, s access.Session) error
+}
+
+// openSession stores session, its member's sign-in and the source it came
+// from, in the unit of work ctx carries.
+func openSession(ctx context.Context, store sessionOpener, session access.Session) error {
+	if err := store.RecordSignIn(ctx, session.Member, session.CreatedAt); err != nil {
+		return err
+	}
+	if err := recordKnownSource(ctx, store, session.Member, session.ClientIP, session.CreatedAt); err != nil {
+		return err
+	}
+	return store.CreateSession(ctx, session)
 }
 
 // knownSourceRecorder records where members sign in from.
@@ -371,13 +389,7 @@ func (h *SignIn) open(ctx context.Context, session access.Session, rehash string
 			return err
 		}
 	}
-	if err := h.d.Store.RecordSignIn(ctx, session.Member, session.CreatedAt); err != nil {
-		return err
-	}
-	if err := recordKnownSource(ctx, h.d.Store, session.Member, session.ClientIP, session.CreatedAt); err != nil {
-		return err
-	}
-	if err := h.d.Store.CreateSession(ctx, session); err != nil {
+	if err := openSession(ctx, h.d.Store, session); err != nil {
 		return err
 	}
 	return h.d.Audit.Record(ctx, entry)

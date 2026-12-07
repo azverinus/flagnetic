@@ -62,11 +62,11 @@ An environment whose ruleset changes only through a change request, whatever ent
 _Avoid_: locked environment, prod-only; not a GitHub environment with a required reviewer: call that a GitHub environment, never a protected one
 
 **Member**:
-A person who uses the management UI or API, working in each project through the grants they hold there. A member is invited until they set a password or sign in for the first time, active once they have or when they are created with a password, and deactivated when an instance admin offboards them; there is no deletion.
+A person who uses the management UI or API, working in each project through the grants they hold there. A member is invited until they set a password, create a passkey or sign in for the first time, active once they have or when they are created with a password, and deactivated when an instance admin offboards them; there is no deletion.
 _Avoid_: user (reserved for the unit type), account, admin
 
 **Invitation**:
-The one-time link that lets an invited member set their first password; signing in through an auth provider that vouches for their email accepts it too, without a password, even once it has expired. Its secret is mailed to the person invited when the instance has an SMTP server and knows the address its console is served at, else shown once to whoever issued it, and stored only as a hash; it expires, is used once, and is replaced by re-issuing. An invitation to a project also carries a role there, made when it is accepted, in the name of the member who invited; if that member loses the permission to grant it, or is deactivated, first, the role is dropped and the invitation still activates the member.
+The one-time link that lets an invited member set their first password, or create a passkey instead; signing in through an auth provider that vouches for their email accepts it too, without a password, even once it has expired. Its secret is mailed to the person invited when the instance has an SMTP server and knows the address its console is served at, else shown once to whoever issued it, and stored only as a hash; it expires, is used once, and is replaced by re-issuing. An invitation to a project also carries a role there, made when it is accepted, in the name of the member who invited; if that member loses the permission to grant it, or is deactivated, first, the role is dropped and the invitation still activates the member.
 _Avoid_: invite code, activation link, signup link
 
 **Password reset**:
@@ -90,7 +90,7 @@ A member's sign-in to the UI, held server-side and referred to by an httpOnly co
 _Avoid_: JWT, auth cookie, session token
 
 **Passkey**:
-A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It proves who the member is when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
+A credential a member's device or password manager holds for this instance and unlocks with a fingerprint, face or PIN. It signs the member in by itself, and proves who they are when they re-authenticate. It is bound to the instance's host, so moving the instance to another host ends every passkey.
 _Avoid_: security key (one kind of device that holds passkeys), WebAuthn credential, biometric login
 
 **Re-authentication**:
@@ -114,7 +114,7 @@ A group an auth provider demands: with any named, only a person in at least one 
 _Avoid_: allowed group, group filter, group mapping
 
 **SSO enforcement**:
-An email domain an instance admin sends to one auth provider: a password is no way in for an email in it, whether to sign in, to accept an invitation or to complete a password reset, and the sign-in page points it to that provider. Local login may also be disabled for everybody; `flagnetic admin unlock` lifts both.
+An email domain an instance admin sends to one auth provider: neither a password nor a passkey is a way in for an email in it, whether to sign in, to accept an invitation or to complete a password reset, and the sign-in page points it to that provider. Local login may also be disabled for everybody; `flagnetic admin unlock` lifts both.
 _Avoid_: SSO-only domain, domain lock, forced SSO
 
 **Group mapping**:
@@ -138,7 +138,7 @@ One browser's trip through an auth provider, from the start of a sign-in to its 
 _Avoid_: SSO session, login flow, handshake
 
 **Auth method**:
-One way a member can authenticate in a browser: their password or one of their identities. It is usable when local login accepts the password for their email, or the identity's auth provider is enabled; nothing removes a member's last usable one.
+One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkey sign-in is on and their email domain is not enforced, or the identity's auth provider is enabled; nothing removes a member's last usable one.
 _Avoid_: login method, sign-in option, credential (the password alone)
 
 **Assertion**:

@@ -17,6 +17,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
 	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	pgidentity "github.com/azverinus/flagnetic/internal/infra/out/postgres/identity"
+	"github.com/azverinus/flagnetic/internal/infra/out/webauthn"
 	"github.com/azverinus/flagnetic/internal/shared/clock"
 	"github.com/azverinus/flagnetic/internal/shared/id"
 	"github.com/azverinus/flagnetic/internal/shared/secret"
@@ -69,7 +70,7 @@ func updateAuthSettings(t *testing.T, change func(*access.AuthSettings)) error {
 	c := clock.System{}
 	h := appaccess.NewUpdateAuthSettings(appaccess.UpdateAuthSettingsDeps{
 		Tx: postgres.NewTransactor(pool), Store: store, Cache: noCache{}, Providers: vouchingProvider{},
-		Identities: holdsIdentity("corp"), Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c),
+		Ways: appaccess.NewWaysIn(store, holdsIdentity("corp"), store, webauthn.New(nil)), Audit: testkit.Record(pool), Clock: c, IDs: id.NewSource(c),
 	})
 	next := before
 	change(&next)

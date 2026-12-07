@@ -31,6 +31,12 @@ type AuthMethods struct {
 	// Identities are every identity the member holds, whether or not its
 	// provider is enabled.
 	Identities []IdentityMethod
+	// Passkeys is how many passkeys the member holds that this instance can
+	// verify.
+	Passkeys int
+	// PasskeysRefused is whether the auth settings refuse the member's email a
+	// passkey: passkey sign-in is disabled, or their domain is enforced.
+	PasskeysRefused bool
 	// PasswordRefused is whether the auth settings refuse the member's email
 	// a password: local login is disabled, or their domain is enforced.
 	PasswordRefused bool
@@ -41,9 +47,11 @@ type AuthMethods struct {
 }
 
 // UnderSettings returns m with what the settings s say of the member's email
-// applied: whether a password is refused, and the provider it is enforced to.
+// applied: whether a password and a passkey are refused, and the provider it
+// is enforced to.
 func (m AuthMethods) UnderSettings(s AuthSettings, email string) AuthMethods {
 	m.PasswordRefused = s.PasswordRefusal(email) != nil
+	m.PasskeysRefused = s.PasskeyRefusal(email) != nil
 	m.EnforcedProvider = ""
 	if d, ok := s.EnforcedFor(email); ok {
 		m.EnforcedProvider = d.Provider
@@ -58,6 +66,10 @@ func (m AuthMethods) PasswordSet() bool { return m.PasswordSetAt != nil }
 // one and local login accepts it for their email.
 func (m AuthMethods) passwordUsable() bool { return m.PasswordSet() && !m.PasswordRefused }
 
+// passkeyUsable reports whether a passkey is a way in: the member holds one
+// and passkey sign-in accepts it for their email.
+func (m AuthMethods) passkeyUsable() bool { return m.Passkeys > 0 && !m.PasskeysRefused }
+
 // identityUsable reports whether i is a way in: its provider is enabled, and
 // it is the provider the member's domain is enforced to, if any.
 func (m AuthMethods) identityUsable(i IdentityMethod) bool {
@@ -67,12 +79,13 @@ func (m AuthMethods) identityUsable(i IdentityMethod) bool {
 // KeepsWayIn reports whether the member keeps a usable way in when the
 // password is removed (withoutPassword) and the identity named by
 // withoutIdentity ("" for none) is unlinked. A usable way in is a password
-// local login accepts for the member's email, or an identity at an enabled
-// provider that enforcement does not refuse them. A password local login or
-// enforcement refuses today still counts as what the member would lose:
-// `flagnetic admin unlock` makes it a way in again, so removing it while no
-// usable way in remains could strand the member past the break-glass. A
-// deactivated member signs in nowhere, so they need none.
+// local login accepts for the member's email, a passkey passkey sign-in
+// accepts for it, or an identity at an enabled provider that enforcement does
+// not refuse them. A password local login or enforcement refuses today still
+// counts as what the member would lose: `flagnetic admin unlock` makes it a
+// way in again, so removing it while no usable way in remains could strand
+// the member past the break-glass. A deactivated member signs in nowhere, so
+// they need none.
 func (m AuthMethods) KeepsWayIn(withoutPassword bool, withoutIdentity string) bool {
 	if m.Status == MemberDeactivated {
 		return true
@@ -80,11 +93,13 @@ func (m AuthMethods) KeepsWayIn(withoutPassword bool, withoutIdentity string) bo
 	return m.usable(withoutPassword, withoutIdentity)
 }
 
-// KeepsWayInWithPasskeys reports whether the member keeps a way in when one
-// of their passkeys is removed and others passkeys remain: another usable way
-// in, or a passkey. A deactivated member signs in nowhere, so they need none.
-func (m AuthMethods) KeepsWayInWithPasskeys(others int) bool {
-	return others > 0 || m.KeepsWayIn(false, "")
+// KeepsWayInWithPasskeys reports whether the member keeps a usable way in, as
+// KeepsWayIn has it, when some of their passkeys are removed and remaining
+// stay. Passkeys the settings refuse today are no way in, whether they stay
+// or go.
+func (m AuthMethods) KeepsWayInWithPasskeys(remaining int) bool {
+	m.Passkeys = remaining
+	return m.KeepsWayIn(false, "")
 }
 
 // HoldsUsableWayIn reports whether the member holds a usable way in,
@@ -96,6 +111,9 @@ func (m AuthMethods) HoldsUsableWayIn() bool { return m.usable(false, "") }
 // (withoutPassword) and the identity withoutIdentity are left out.
 func (m AuthMethods) usable(withoutPassword bool, withoutIdentity string) bool {
 	if !withoutPassword && m.passwordUsable() {
+		return true
+	}
+	if m.passkeyUsable() {
 		return true
 	}
 	for _, i := range m.Identities {

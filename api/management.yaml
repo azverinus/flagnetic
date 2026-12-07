@@ -132,6 +132,128 @@ paths:
           $ref: "#/components/responses/TooManyAttempts"
         "503":
           $ref: "#/components/responses/Busy"
+  /auth/passkey/options:
+    post:
+      operationId: beginPasskeySignIn
+      summary: Begin signing in with a passkey
+      description: |
+        Answers the WebAuthn request options the browser asks for a passkey
+        with, and sets the cookie that binds them to this browser;
+        `POST /auth/passkey/sign-in` takes the answer within 5 minutes, once.
+        They name no passkey and no member: the device offers those it holds
+        for this instance, so nobody has to type an email first, and the
+        answer is the same whoever asks.
+
+        An `email` the person typed already may be given. When its domain is
+        enforced to an auth provider it is refused `sso_required`, naming the
+        `provider`, before the device asks for anything; that is judged from
+        the domain alone, whoever holds the email, and the email changes
+        nothing else. Refused `passkey_sign_in_disabled` while passkey sign-in
+        is disabled, and 409 `passkeys_unavailable` while the instance has no
+        public address a passkey can be bound to. The body must be sent as
+        `application/json`, at most 8 KiB.
+      x-permission: public
+      x-json-only: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeySignInStart"
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRequestOptions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PasskeyRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /auth/passkey/sign-in:
+    post:
+      operationId: signInWithPasskey
+      summary: Sign in with a passkey
+      description: |
+        Takes the browser's answer to the options of
+        `POST /auth/passkey/options`, in the browser that asked for them,
+        within 5 minutes and once, opens a fresh session of the member the
+        passkey belongs to and sets its cookie. The session's `method` is
+        `passkey`.
+
+        Anything else, such as a passkey the instance does not know, one used
+        without verifying who uses it, or one bound to a device whose count of
+        signatures did not grow, is refused 401 `invalid_credentials`, alike.
+        It counts as a failure of the address alone, never of an email: a
+        hundred failures from one address in fifteen minutes, wrong passwords
+        included, throttle the address (`rate_limited`).
+
+        A passkey that proves who its member is and may not sign them in is
+        refused 403: `sso_required`, naming the `provider`, when the domain of
+        their email is enforced to an auth provider, `member_deactivated` when
+        they are deactivated, and `passkey_sign_in_disabled` while passkey
+        sign-in is disabled, which is judged before anything is read. Refused
+        409 `passkeys_unavailable` while the instance has no public address a
+        passkey can be bound to. The body must be sent as `application/json`,
+        at most 8 KiB.
+      x-permission: public
+      x-opens-session: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeySignIn"
+      responses:
+        "200":
+          description: Signed in. The body is the caller, as `GET /me` answers it.
+          headers:
+            Set-Cookie:
+              description: The session cookie, as sign-in sets it.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PasskeyRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /auth/sign-out:
     post:
       operationId: signOut
@@ -198,7 +320,8 @@ paths:
         was never issued, has been used or replaced, or has expired, is
         `invitation_gone`, alike. The secret never reaches a log line.
         `password_allowed` says whether the invitation can be accepted with
-        a password; when the invited email's domain is enforced to an auth
+        a password, and `passkey_allowed` whether by creating a passkey
+        instead; when the invited email's domain is enforced to an auth
         provider, `enforced_provider` names it, the only way to accept.
         `providers` lists the auth providers signing in through which
         accepts it: those whose domains hold the invited email. Signing in
@@ -276,6 +399,142 @@ paths:
           $ref: "#/components/responses/TooManyAttempts"
         "503":
           $ref: "#/components/responses/Busy"
+  /auth/invitations/{secret}/passkey/options:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        description: The invitation's secret, the last segment of the link its issuer passed on.
+        schema:
+          type: string
+    post:
+      operationId: beginInvitationPasskey
+      summary: Begin accepting an invitation by creating a passkey
+      description: |
+        Answers the WebAuthn creation options the invited person's browser
+        creates a passkey with, and sets the cookie that binds them to this
+        browser; `POST /auth/invitations/{secret}/passkey` takes the answer
+        within 5 minutes, once. They name the invited email masked, as
+        `GET /auth/invitations/{secret}` shows it, and the device labels the
+        passkey with that. Refused as that operation is when the invitation
+        cannot be accepted by passkey. The body is an empty object,
+        sent as `application/json`.
+      x-permission: public
+      x-json-only: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationPasskeyStart"
+      responses:
+        "200":
+          description: The options.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the options to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyCreationOptions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PasskeyRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InvitationGone"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /auth/invitations/{secret}/passkey:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        description: The invitation's secret, the last segment of the link its issuer passed on.
+        schema:
+          type: string
+    post:
+      operationId: acceptInvitationWithPasskey
+      summary: Accept an invitation by creating a passkey
+      description: |
+        Takes the browser's answer to the options of
+        `POST /auth/invitations/{secret}/passkey/options`, in the browser that
+        asked for them, within 5 minutes and once, registers the passkey it
+        created, makes the member active without setting a password, uses up the link,
+        makes the grant the invitation carries and opens a session, setting
+        its cookie. An answer that proves no passkey is refused 422
+        `invalid_passkey` with a violation at `/credential`, and the invitation
+        stays open: start again with new options.
+
+        A passkey accepts an invitation where a password would, while passkey
+        sign-in is on (`passkey_allowed` on the invitation). Otherwise it is
+        refused, and the invitation stays open: `sso_required`, naming the
+        `provider`, when the invited email's domain is enforced to an auth
+        provider, `local_login_disabled` while local login is disabled,
+        `passkey_sign_in_disabled` while passkey sign-in is, and 409
+        `passkeys_unavailable` while the instance has no public address a
+        passkey can be bound to.
+
+        Each attempt counts as a failure of its address before the secret is
+        looked up, and is taken back once the secret opens an invitation, as
+        when accepting with a password. The body must be sent as
+        `application/json`, at most 8 KiB. Recorded as
+        `member.invitation_accepted` and `passkey.registered`; the member is
+        told of the passkey by mail, when the instance sends mail.
+      x-permission: public
+      x-opens-session: true
+      x-max-body-bytes: 8192
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCreate"
+      responses:
+        "200":
+          description: Accepted and signed in. The body is the caller, as `GET /me` answers it.
+          headers:
+            Set-Cookie:
+              description: The session cookie, as sign-in sets it.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PasskeyRefused"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InvitationGone"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /auth/password-reset:
     post:
       operationId: requestPasswordReset
@@ -518,9 +777,12 @@ paths:
       operationId: removeMyPassword
       summary: Remove your password
       description: |
-        Removes the caller's password, so they sign in only through the
-        auth providers they linked. Refused 409 `last_auth_method` when no
-        other usable way in remains: an identity at an enabled auth provider.
+        Removes the caller's password, so they sign in only with their
+        passkeys and through the auth providers they linked. Refused 409
+        `last_auth_method` when no other usable way in remains: a passkey,
+        while passkey sign-in is enabled and the caller's email domain is not
+        enforced, or an identity at an enabled auth provider that SSO
+        enforcement allows.
         A member who holds no password is answered 204 and nothing is
         recorded. Removing a password ends the member's open invitations and
         password resets, as changing it does, so an old link cannot set one
@@ -565,10 +827,10 @@ paths:
         without being checked: they use the passkey. The caller stays signed
         in then too.
 
-        What does not sign the caller in does not re-authenticate them
-        either: 403 `local_login_disabled` for a password while local login is
-        disabled, and 403 `sso_required`, naming the provider, for an email in
-        an enforced domain. A caller who holds an identity may re-authenticate
+        A password is refused 403 `local_login_disabled` while local login is
+        disabled, and a password or a passkey 403 `sso_required`, naming the
+        provider, for an email in an enforced domain. Disabling passkey
+        sign-in does not keep a passkey from re-authenticating. A caller who holds an identity may re-authenticate
         through its auth provider instead, by sending the browser to
         `/sso/{provider}/start?intent=reauthenticate&return_to=`. Recorded as
         `auth.reauthenticated`. Only a session may do this.
@@ -783,7 +1045,9 @@ paths:
       summary: Remove a passkey
       description: |
         Removes a passkey of the caller. Refused 409 `last_auth_method` when
-        neither another passkey nor another usable way in remains. A passkey
+        no usable way in remains: another passkey, while passkey sign-in is
+        enabled and the caller's email domain is not enforced, a password local
+        login accepts, or an identity at an enabled auth provider. A passkey
         that is not the caller's is not found. The caller is told by mail, when
         the instance sends mail. Recorded as `passkey.removed`. Only a session
         may do this, and only one whose member proved who they are in the last
@@ -888,8 +1152,9 @@ paths:
       description: |
         Unlinks an identity of the caller. Refused 409 `last_auth_method`
         when it is the caller's last usable way in: the other ways are a
-        password local login accepts for the caller's email and identities
-        at enabled auth providers that SSO enforcement allows. Unlinking an
+        password local login accepts for the caller's email, a passkey
+        passkey sign-in accepts for it, and identities at enabled auth
+        providers that SSO enforcement allows. Unlinking an
         identity that is no way in, such as one at a disabled auth provider,
         is always allowed. The identity at the auth provider the caller's
         email domain is enforced to is refused 409 `provider_enforced`. An identity of another member, or an identifier that names
@@ -5938,9 +6203,11 @@ paths:
       operationId: reactivateMember
       summary: Bring a deactivated member back
       description: |
-        The member becomes active when they hold a password. One who never
-        set one is invited again, and the answer carries their fresh
-        invitation's one-time link, as on invitation. What their
+        The member becomes active when they hold a usable way in: a password
+        local login accepts for their email, a passkey passkey sign-in accepts
+        for it, or an identity at an enabled auth provider that SSO enforcement
+        allows. One who holds none is invited again, and the answer carries
+        their fresh invitation's one-time link, as on invitation. What their
         deactivation revoked stays revoked: they sign in afresh and create
         new tokens. Reactivating a member who is not deactivated changes
         nothing. Needs a signed-in session: an API token is refused
@@ -6297,7 +6564,9 @@ paths:
       operationId: updateAuthSettings
       summary: Change the instance's auth settings
       description: |
-        Replaces every setting. Every replica applies a change within a
+        Replaces every setting, but for `passkey_sign_in_enabled`, which keeps
+        its stored value when it is left out. Every replica applies a change
+        within a
         second, and live sessions are judged by lowered timeouts at once: a
         session past a lowered idle or absolute timeout ends. A raised
         absolute timeout never lengthens a session that opened under a lower
@@ -6307,11 +6576,13 @@ paths:
         minimum length from 12 to 128, and each enforced domain named once,
         to an enabled auth provider that lists it among its domains.
         `sso_enforced_domains` is the whole list: a domain left out is
-        lifted. Disabling local login, or changing the enforced domains while
-        it is disabled, is refused `identity_required` unless the caller
-        holds an identity that signs them in under the new settings: at an
-        enabled auth provider and, when their own email domain is enforced,
-        at the provider it is enforced to. Whoever closes the door keeps a
+        lifted. Disabling local login, or changing the enforced domains or
+        disabling passkey sign-in while it is disabled, is refused
+        `identity_required` unless the caller can still sign in under the new
+        settings: with an identity at an enabled auth provider and, when their
+        own email domain is enforced, at the provider it is enforced to, or
+        with a passkey while passkey sign-in is on and their domain is not
+        enforced. Disabling a way in ends the sessions opened by it. Whoever closes the door keeps a
         way through it; `flagnetic admin unlock`
         enables it again from the server's side. Audited
         `auth_settings.updated`.
@@ -8999,6 +9270,17 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    PasskeyRefused:
+      description: |
+        A passkey is no way in: the email's domain is enforced to an auth
+        provider (`sso_required`, with the `provider` to sign in through),
+        passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
+        is deactivated (`member_deactivated`). An invitation is refused a
+        passkey while local login is disabled too (`local_login_disabled`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     PasswordRefused:
       description: |
         A password is no way in for this email: its domain is enforced to an
@@ -9602,7 +9884,7 @@ components:
             type: string
     AuthMethods:
       type: object
-      required: [local_login_enabled, password_reset_available, providers]
+      required: [local_login_enabled, password_reset_available, passkey_sign_in_available, providers]
       properties:
         local_login_enabled:
           type: boolean
@@ -9610,6 +9892,9 @@ components:
         password_reset_available:
           type: boolean
           description: "Whether a member can ask for a password reset by mail (`POST /auth/password-reset`): the instance has an SMTP server, self-service password reset is on, local login is enabled and, given an `email`, its domain is not enforced. The sign-in page offers the forgotten-password link only then."
+        passkey_sign_in_available:
+          type: boolean
+          description: "Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same."
         providers:
           type: array
           description: The enabled auth providers a member signs in through, ordered by display name.
@@ -9749,6 +10034,21 @@ components:
         `PublicKeyCredential.toJSON()` writes it.
       # Raw, so the protocol's own parser reads what the browser sent.
       x-go-type: json.RawMessage
+    PasskeySignInStart:
+      type: object
+      properties:
+        email:
+          type: string
+          description: The email the person typed, if any, to learn before the device asks for anything that its domain signs in through an auth provider only. It narrows no choice of passkey.
+    PasskeySignIn:
+      type: object
+      required: [credential]
+      properties:
+        credential:
+          $ref: "#/components/schemas/PasskeyAnswer"
+    InvitationPasskeyStart:
+      type: object
+      description: An empty object.
     PasskeyCreationOptions:
       type: object
       additionalProperties: true
@@ -9927,7 +10227,7 @@ components:
     Invitation:
       type: object
       description: What an invitation's link opens.
-      required: [email, display_name, expires_at, password_allowed, providers]
+      required: [email, display_name, expires_at, password_allowed, passkey_allowed, providers]
       properties:
         email:
           type: string
@@ -9948,6 +10248,9 @@ components:
         password_allowed:
           type: boolean
           description: Whether the invitation can be accepted with a password; false while local login is disabled or when the invited email's domain is enforced to an auth provider.
+        passkey_allowed:
+          type: boolean
+          description: Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
         enforced_provider:
           $ref: "#/components/schemas/AuthMethodProvider"
         providers:
@@ -10299,10 +10602,10 @@ components:
             $ref: "#/components/schemas/Role"
     SessionMethod:
       type: string
-      enum: [local, oidc, saml, oauth2]
+      enum: [local, passkey, oidc, saml, oauth2]
       description: >-
-        How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider,
-        `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+        How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through
+        an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
     Session:
       type: object
       description: One device a member is signed in on.
@@ -10315,7 +10618,7 @@ components:
           $ref: "#/components/schemas/SessionMethod"
         provider:
           type: string
-          description: The slug of the auth provider the session opened through; absent for a local sign-in.
+          description: The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
         client_ip:
           type: string
           nullable: true
@@ -10384,10 +10687,13 @@ components:
           description: Whether a member can ask for a password reset by mail (`POST /auth/password-reset`). It also takes an SMTP server. True on a fresh instance. An instance admin can still issue a password reset whatever this says.
         local_login_enabled:
           type: boolean
-          description: Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers. True on a fresh instance.
+          description: Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
+        passkey_sign_in_enabled:
+          type: boolean
+          description: Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
         sso_enforced_domains:
           type: array
-          description: The email domains whose people sign in only through one auth provider, in the order given. A password is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
+          description: The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
           items:
             $ref: "#/components/schemas/SsoEnforcedDomain"
     SsoEnforcedDomain:

@@ -34,8 +34,8 @@ const (
 	SignInSAML SignInMethod = "saml"
 	// SignInOAuth2 is signing in through an OAuth2 auth provider.
 	SignInOAuth2 SignInMethod = "oauth2"
-	// SignInPasskey is proving who one is with a passkey, which a session is
-	// re-authenticated with.
+	// SignInPasskey is signing in with a passkey alone, or re-authenticating
+	// a session with one.
 	SignInPasskey SignInMethod = "passkey"
 )
 
@@ -68,7 +68,7 @@ type Session struct {
 	Member MemberID
 	Method SignInMethod
 	// Provider is the slug of the auth provider a single sign-on session
-	// opened through; empty for a local one.
+	// opened through; empty for a local one and a passkey's.
 	Provider string
 	// ClientIP and UserAgent describe the device the session opened on, so
 	// a member notices a session they do not recognise.

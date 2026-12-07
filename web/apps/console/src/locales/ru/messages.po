@@ -5813,10 +5813,6 @@ msgstr "Загрузка…"
 msgid "Local login"
 msgstr "Локальный вход"
 
-#: src/lib/problem-messages.ts
-msgid "Local login stays on until you hold an identity of your own at an enabled auth provider, so that you cannot lock yourself out. Sign in through a provider or link one, then try again."
-msgstr "Локальный вход остаётся включённым, пока у вас нет собственной учётной записи у включённого провайдера входа: так вы не заблокируете себя. Войдите через провайдера или привяжите его и повторите."
-
 #: src/lib/audit.ts
 msgid "Locked out after failed sign-ins"
 msgstr "Вход заблокирован после неудачных попыток"
@@ -7302,6 +7298,7 @@ msgid "Part"
 msgstr "Часть"
 
 #. A kind of entity in the audit log.
+#: src/components/session-list.tsx
 #: src/lib/audit.ts
 #: src/lib/passkeys.ts
 msgid "Passkey"
@@ -9547,8 +9544,8 @@ msgid "Switched on."
 msgstr "Включён."
 
 #: src/components/auth-settings-form.tsx
-msgid "Switching it off leaves auth providers as the only way in, so it is refused unless you hold an identity at an enabled provider yourself. If a provider breaks and nobody can sign in, run \"flagnetic admin unlock\" on the server: it switches local login back on and lifts every enforced domain."
-msgstr "Если выключить, единственным способом входа останутся провайдеры входа, поэтому выключить можно, только имея собственную учётную запись у включённого провайдера. Если провайдер сломался и никто не может войти, выполните на сервере «flagnetic admin unlock»: он снова включит локальный вход и снимет обязательный вход для всех доменов."
+msgid "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If a provider breaks and nobody can sign in, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on and lifts every enforced domain."
+msgstr "Если выключить, войти можно будет только через провайдера входа или с passkey, поэтому выключить можно, только если вы сами можете войти одним из этих способов. Если провайдер сломался и никто не может войти, выполните на сервере «flagnetic admin unlock»: он снова включит локальный вход и вход по passkey и снимет обязательный вход для всех доменов."
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Switching off…"
@@ -10932,6 +10929,10 @@ msgstr "По этому адресу ничего нет. Возможно, сс
 msgid "These mappings were changed by someone else after you opened them. Saving would replace their change, so it is refused. Your edits are kept until you take the current mappings, which drops them."
 msgstr "Эти сопоставления изменил кто-то другой после того, как вы их открыли. Сохранение заменило бы его изменение, поэтому оно отклоняется. Ваши правки сохраняются, пока вы не возьмёте текущие сопоставления: тогда они пропадут."
 
+#: src/lib/problem-messages.ts
+msgid "These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again."
+msgstr "С такими настройками вы не сможете войти: без локального входа нужен passkey, по которому вы входите, или собственная учётная запись у включённого провайдера входа. Добавьте passkey или привяжите провайдера и повторите."
+
 #: src/components/invite-form.tsx
 msgid "They can sign in at once. You pass the password on to them yourself."
 msgstr "Участник сможет войти сразу. Пароль вы передадите ему сами."
@@ -11042,6 +11043,10 @@ msgstr "На этом инстансе у каждого токена долже
 #: src/components/invitation-link-dialog.tsx
 msgid "This instance sends no mail, so pass this link to {name} yourself. It works once, until {until}."
 msgstr "Этот инстанс не отправляет почту, поэтому передайте ссылку участнику {name} сами. Она сработает один раз, до {until}."
+
+#: src/lib/problem-messages.ts
+msgid "This instance signs nobody in with a passkey alone. Sign in another way instead."
+msgstr "Вход по одному passkey на этом инстансе отключён. Войдите другим способом."
 
 #: src/components/invite-form.tsx
 msgid "This instance signs nobody in with a password. Send an invitation instead."
