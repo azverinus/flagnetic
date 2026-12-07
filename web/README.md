@@ -50,7 +50,7 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 </Page>
 ```
 
-**`PageHeader`**: title, optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu. `badge` sits beside the title (Archived); `meta` is the line of facts under it, separated by dots, an absent fact left out.
+**`PageHeader`**: title (cut after one line, on a phone after two), optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu. `badge` sits beside the title (Archived); `meta` is the line of facts under it, separated by dots, an absent fact left out.
 
 ```tsx
 <PageHeader
@@ -60,7 +60,7 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 />
 ```
 
-**`Card`, `CardHeader`, `CardContent`** are the only section surface. Do not draw your own bordered box. A list's card (`list`) keeps a minimum height so a short list does not shrink the page to a strip.
+**`Card`, `CardHeader`, `CardContent`** are the only section surface. Do not draw your own bordered box. A list's card (`list`) keeps a minimum height so a short list does not shrink the page to a strip. `badge` sits beside the title.
 
 ```tsx
 <Card>
@@ -260,6 +260,16 @@ const reset = useSearchFacetsReset(["type", "tag"]);
 **`SplitBar`**: one bar of segments in the series colours with a legend of name and share, for a rollout or an experiment's weights.
 
 **`Badge`**: lifecycle words (Draft, Running, Archived) in the secondary role; a semantic colour only where the state asks for action.
+
+**`ExperimentalBadge`** (`components/experimental-badge.tsx`): marks what belongs to an experimental feature, as the `badge` of its card or page or beside its name in a row. While the feature is off, what belongs to it is not shown at all: ask `useExperimentalFeature("passkeys")` (`lib/experimental-features.ts`), and do not read ahead what is not shown.
+
+```tsx
+const on = useExperimentalFeature("passkeys");
+if (!on) return null;
+return <SettingsSection title={<Trans>Passkeys</Trans>} badge={<ExperimentalBadge />} />;
+```
+
+**`IconTile`**: the bordered square an icon stands in at the start of a row, such as a passkey's or a provider's.
 
 **`OneLine`**: a name, key or URL held to one line at a set width (`sm`, `md`, `lg`) and cut with an ellipsis, whole in `title`; `mono` for a key. It is how a table cell or a badge caps a value a person typed.
 

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { SignInMethods } from "@/components/sign-in-methods";
-import { authMethodsQuery, myIdentitiesQuery, myPasskeysQuery } from "@/lib/queries";
+import { authMethodsQuery, meQuery, myIdentitiesQuery, myPasskeysQuery } from "@/lib/queries";
 import { readAhead } from "@/lib/read-ahead";
 import { validatePasskeyResume } from "@/lib/reauthentication";
 import { validateLinkErrorSearch } from "@/lib/signed-in";
@@ -16,7 +16,10 @@ export const Route = createFileRoute("/_signed-in/settings/sign-in-methods")({
   staticData: { crumb: msg`Sign-in methods` },
   loader: ({ context }) =>
     readAhead(context, (read) => [
-      read(myPasskeysQuery),
+      // Not shown while they are switched off.
+      read(meQuery).then(({ experimental_features: on }) =>
+        on.includes("passkeys") ? read(myPasskeysQuery) : undefined,
+      ),
       read(myIdentitiesQuery),
       read(authMethodsQuery),
     ]),

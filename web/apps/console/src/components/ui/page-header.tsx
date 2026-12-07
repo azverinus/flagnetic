@@ -50,7 +50,7 @@ export type PageHeaderProps = {
 
 /**
  * The top of a page: breadcrumb, title and actions. A long title is cut
- * with an ellipsis and stays readable in full on hover and to a screen
+ * with an ellipsis, on a phone after its second line, and stays readable in full on hover and to a screen
  * reader; the actions wrap under the title on a narrow screen, every
  * button at one height, and at most one of them is filled.
  */
@@ -88,7 +88,10 @@ export function PageHeader({
         {/* The title starts 16rem wide, its badge included, so on a phone
             the actions wrap under it rather than squeezing it to a stub. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
-          <PageTitle className="min-w-0 truncate" title={title}>
+          <PageTitle
+            className="min-w-0 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate"
+            title={title}
+          >
             {title}
           </PageTitle>
           {badge ? <span className="shrink-0">{badge}</span> : null}

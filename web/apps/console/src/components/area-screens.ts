@@ -19,6 +19,7 @@ import {
   SettingsIcon,
   ShieldCheckIcon,
   TagsIcon,
+  ToggleRightIcon,
   UserRoundCogIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -173,6 +174,7 @@ export type InstanceScreen = Screen & {
     | "/admin/auth-providers"
     | "/admin/scim-tokens"
     | "/admin/mail"
+    | "/admin/experimental-features"
     | "/admin/audit"
     | "/admin/webhooks";
 };
@@ -190,6 +192,11 @@ export const instanceScreens: InstanceScreen[] = [
   { to: "/admin/scim-tokens", label: msg`SCIM tokens`, icon: UserRoundCogIcon },
   { to: "/admin/mail", label: msg`Mail`, icon: MailIcon },
   { to: "/admin/webhooks", label: msg`Webhooks`, icon: WebhookIcon },
+  {
+    to: "/admin/experimental-features",
+    label: msg`Experimental features`,
+    icon: ToggleRightIcon,
+  },
   { to: "/admin/audit", label: msg`Audit log`, icon: HistoryIcon },
 ];
 

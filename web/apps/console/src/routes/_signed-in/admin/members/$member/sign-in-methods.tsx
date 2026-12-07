@@ -20,7 +20,10 @@ export const Route = createFileRoute("/_signed-in/admin/members/$member/sign-in-
   staticData: { crumb: msg`Sign-in methods` },
   loader: ({ context, params: { member } }) =>
     readAhead(context, (read) => [
-      read(memberPasskeysQuery(member)),
+      // Not shown while they are switched off.
+      read(meQuery).then(({ experimental_features: on }) =>
+        on.includes("passkeys") ? read(memberPasskeysQuery(member)) : undefined,
+      ),
       read(memberIdentitiesQuery(member)),
       // How the member's email signs in follows from the member.
       read(memberQuery(member)).then(({ email }) => read(authMethodsOfQuery(email))),

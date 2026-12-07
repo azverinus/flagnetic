@@ -150,6 +150,11 @@ const signedIn: Route[] = [
     path: () => "/admin/scim-tokens",
   },
   { name: "instance mail", route: "/admin/mail", path: () => "/admin/mail" },
+  {
+    name: "instance experimental features",
+    route: "/admin/experimental-features",
+    path: () => "/admin/experimental-features",
+  },
   { name: "instance audit log", route: "/admin/audit", path: () => "/admin/audit" },
   { name: "instance webhooks", route: "/admin/webhooks", path: () => "/admin/webhooks" },
   ...["settings", "deliveries"].map((tab) => ({

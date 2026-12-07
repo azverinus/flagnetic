@@ -50,6 +50,7 @@ async function show(
   { items = [], methods = nothingElse, signIn, routes }: Holds,
   member: Member = mira,
   self = false,
+  client = signedInClient(),
 ) {
   const server = fakeServer({
     "GET /members/m1/passkeys": () =>
@@ -63,11 +64,7 @@ async function show(
     }),
     ...routes,
   });
-  await renderWithRouter(
-    () => <MemberPasskeys member={member} self={self} />,
-    "/",
-    signedInClient(),
-  );
+  await renderWithRouter(() => <MemberPasskeys member={member} self={self} />, "/", client);
   return { server, user: userEvent.setup() };
 }
 
@@ -78,6 +75,26 @@ const macbook = passkey("p1", "MacBook Pro");
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a member's passkeys, for an instance admin", () => {
+  describe("while they are switched off", () => {
+    const off = () => signedInClient("ada", { experimental_features: [] });
+
+    it("are absent, and are not read", async () => {
+      const password = { password: { set: true }, identities: [] };
+      const { server } = await show({ items: [macbook], methods: password }, mira, false, off());
+      await waitFor(() => expect(server.requests).toHaveLength(2));
+      expect(server.requests.map(({ url }) => url).join()).not.toContain("passkeys");
+      expect(document.body).not.toHaveTextContent(/passkey|experimental/i);
+      expect(screen.queryByText(noWayIn)).not.toBeInTheDocument();
+    });
+
+    it("leave the way back for a member whom nothing else signs in", async () => {
+      await show({ items: [macbook] }, mira, false, off());
+      expect(await screen.findByText(noWayIn)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Issue a password reset link" })).toBeVisible();
+      expect(document.body).not.toHaveTextContent(/passkey/i);
+    });
+  });
+
   it("are the rows the member sees, each with its removal, confirmed first", async () => {
     let items = [macbook, iphone];
     const { user } = await show({
@@ -92,6 +109,7 @@ describe("a member's passkeys, for an instance admin", () => {
     });
     const list = await screen.findByRole("list", { name: "The passkeys of Mira Kovač" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Experimental")).toBeInTheDocument();
 
     await user.click(within(list).getByRole("button", { name: "Remove iPhone" }));
     const dialog = await screen.findByRole("dialog", { name: "Remove “iPhone”" });

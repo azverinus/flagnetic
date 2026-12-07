@@ -23,6 +23,7 @@ import { SettingsSection } from "@/components/ui/settings-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/i18n/format";
 import { unwrap } from "@/lib/errors";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { useListMutation } from "@/lib/mutations";
 import { formRefusal } from "@/lib/problem-messages";
 import { authMethodsQuery, myIdentitiesQuery } from "@/lib/queries";
@@ -52,7 +53,8 @@ export type SignInMethodsProps = {
  * they may change or remove, and the identities they linked at auth providers,
  * which they may unlink, with the providers they may still link. Removing
  * the password or an identity is refused while it is their last usable way
- * in, and the page says why rather than leaving it to a toast.
+ * in, and the page says why rather than leaving it to a toast. Nothing
+ * speaks of passkeys while the instance has them switched off.
  */
 export function SignInMethods({
   error,
@@ -61,6 +63,7 @@ export function SignInMethods({
   navigate = (url) => window.location.assign(url),
 }: SignInMethodsProps) {
   const { i18n, t } = useLingui();
+  const passkeys = useExperimentalFeature("passkeys");
   const methods = useQuery(myIdentitiesQuery);
   const offered = useQuery(authMethodsQuery);
   const refusedBy = offered.data?.providers.find(({ slug }) => slug === errorProvider);
@@ -110,11 +113,19 @@ export function SignInMethods({
           <PasswordSet setAt={password.set_at} />
         ) : (
           <p className="text-sm text-muted-foreground">
-            <Trans>
-              You have no password, so you sign in with a passkey or through a provider you linked.
-              To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin
-              for a reset link.
-            </Trans>
+            {passkeys ? (
+              <Trans>
+                You have no password, so you sign in with a passkey or through a provider you
+                linked. To set one, use “Forgot your password?” on the sign-in page, or ask an
+                instance admin for a reset link.
+              </Trans>
+            ) : (
+              <Trans>
+                You have no password, so you sign in through a provider you linked. To set one, use
+                “Forgot your password?” on the sign-in page, or ask an instance admin for a reset
+                link.
+              </Trans>
+            )}
           </p>
         )}
       </SettingsSection>
@@ -171,6 +182,7 @@ export function SignInMethods({
 /** The password is set: when, how to change it, and how to remove it. */
 function PasswordSet({ setAt }: { setAt?: string }) {
   const { i18n, t } = useLingui();
+  const passkeys = useExperimentalFeature("passkeys");
   const [removing, setRemoving] = useState(false);
   const remove = useListMutation(
     (_: void) => unwrap(removeMyPassword()),
@@ -215,11 +227,19 @@ function PasswordSet({ setAt }: { setAt?: string }) {
         onConfirm={() => remove.mutate()}
       >
         <p>
-          <Trans>
-            You will sign in with your passkeys and through the providers you linked. Any invitation
-            link or password reset link still open for you stops working. This device and your other
-            sessions stay signed in. It is refused while neither would let you in.
-          </Trans>
+          {passkeys ? (
+            <Trans>
+              You will sign in with your passkeys and through the providers you linked. Any
+              invitation link or password reset link still open for you stops working. This device
+              and your other sessions stay signed in. It is refused while neither would let you in.
+            </Trans>
+          ) : (
+            <Trans>
+              You will sign in through the providers you linked. Any invitation link or password
+              reset link still open for you stops working. This device and your other sessions stay
+              signed in. It is refused while none of them would let you in.
+            </Trans>
+          )}
         </p>
       </ConfirmDialog>
     </div>

@@ -165,6 +165,8 @@ An experimental feature is a part of Flagnetic that has not been proven on real 
 | `passkeys` | [Passkeys](access.md#passkeys): signing in with one, confirming a password with one, and requiring them (`passkey_required`). |
 | `github`, `google`, `yandex`, `oauth2` | Nothing yet: they are listed and stored, and the [auth providers](sso.md) they are named after work whether they are on or off. |
 
+In the console, an instance admin switches them under **Experimental features** in the instance navigation. Switching one off asks first, and says how many members use it and how many of them are left without a way in. The passkeys of a member, in their personal settings and on their page, carry the badge *Experimental*, and are not shown while passkeys are off.
+
 `GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it, and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
 
 ```sh
