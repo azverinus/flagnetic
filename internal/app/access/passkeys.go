@@ -20,9 +20,7 @@ import (
 // WebAuthn speaks the protocol browsers and authenticators create and use
 // passkeys by. Every passkey is bound to the instance's public address.
 type WebAuthn interface {
-	// Available refuses, with access.ErrPasskeysUnavailable, an instance whose
-	// public address is not known or is one no passkey can be bound to.
-	Available() error
+	PasskeyAvailability
 	// CreationOptions returns what a browser asks an authenticator with to
 	// create a passkey of m answering challenge, on one that holds none of
 	// held, as the protocol's JSON.
@@ -38,6 +36,22 @@ type WebAuthn interface {
 	// answers challenge; ErrPasskeyRefused when the answer does not prove one,
 	// or the authenticator did not verify who used it.
 	VerifyAssertion(m access.Member, challenge []byte, held []access.Passkey, credential json.RawMessage) (access.PasskeyAssertion, error)
+	// DiscoveryOptions returns what a browser asks for any passkey of the
+	// instance with, whoever holds it, to answer challenge, as the protocol's
+	// JSON.
+	DiscoveryOptions(challenge []byte) (json.RawMessage, error)
+	// DiscoveredCredential returns the identifier of the credential an answer
+	// to DiscoveryOptions says it was given with, which VerifyAssertion then
+	// proves; ErrPasskeyRefused when the answer is none, or does not name the
+	// member it is for, as a passkey found without one must.
+	DiscoveredCredential(credential json.RawMessage) ([]byte, error)
+}
+
+// PasskeyAvailability tells whether the instance can have passkeys at all.
+type PasskeyAvailability interface {
+	// Available refuses, with access.ErrPasskeysUnavailable, an instance whose
+	// public address is not known or is one no passkey can be bound to.
+	Available() error
 }
 
 // ErrPasskeyRefused is what a WebAuthn returns, with the reason, for an
@@ -65,7 +79,8 @@ type PasskeyReader interface {
 // CeremonyStore keeps ceremonies while they last.
 type CeremonyStore interface {
 	CreateCeremony(ctx context.Context, c access.Ceremony) error
-	// TakeCeremony deletes and returns the ceremony of member for purpose that
+	// TakeCeremony deletes and returns the ceremony of member, zero for one
+	// begun before its member was known, for purpose that
 	// the cookie hashing to cookie binds to a browser and that has not expired
 	// at at; ErrNotFound when there is none, which changes nothing.
 	TakeCeremony(ctx context.Context, purpose access.CeremonyPurpose, member access.MemberID, cookie access.CeremonyCookieHash,
@@ -182,17 +197,45 @@ func (h *BeginPasskeyRegistration) Handle(ctx context.Context, caller access.Cal
 	if err := h.d.WebAuthn.Available(); err != nil {
 		return PasskeyCeremony{}, err
 	}
-	held, err := h.d.Store.Passkeys(ctx, caller.Member.ID)
+	return h.d.beginCreation(ctx, access.CeremonyRegister, *caller.Member)
+}
+
+// beginCreation begins a ceremony for purpose in which a browser creates a
+// passkey of m; access.ErrPasskeyLimit when m holds as many as they may.
+func (d PasskeyDeps) beginCreation(ctx context.Context, purpose access.CeremonyPurpose, m access.Member) (PasskeyCeremony, error) {
+	held, err := d.Store.Passkeys(ctx, m.ID)
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
 	if err := access.CheckPasskeyLimit(len(held)); err != nil {
 		return PasskeyCeremony{}, err
 	}
-	return beginCeremony(ctx, h.d.Store, h.d.Clock, h.d.IDs, h.d.Random, access.CeremonyRegister, caller.Member.ID,
-		func(challenge []byte) (json.RawMessage, error) {
-			return h.d.WebAuthn.CreationOptions(*caller.Member, challenge, held)
-		})
+	return beginCeremony(ctx, d.Store, d.Clock, d.IDs, d.Random, purpose, m.ID, func(challenge []byte) (json.RawMessage, error) {
+		return d.WebAuthn.CreationOptions(m, challenge, held)
+	})
+}
+
+// created uses up the ceremony of m for purpose that cookie binds to the
+// caller's browser, and returns the passkey credential proves was created in
+// it, named name and not stored yet; errPasskeyNotCreated when it proves none.
+func (d PasskeyDeps) created(ctx context.Context, purpose access.CeremonyPurpose, m access.Member, cookie string, credential json.RawMessage,
+	name string, now time.Time,
+) (access.Passkey, error) {
+	ceremony, err := takeCeremony(ctx, d.Store, purpose, m.ID, cookie, now)
+	if errors.Is(err, ErrNotFound) {
+		return access.Passkey{}, errPasskeyNotCreated
+	}
+	if err != nil {
+		return access.Passkey{}, err
+	}
+	verified, err := d.WebAuthn.VerifyCreation(m, ceremony.Challenge, credential)
+	if errors.Is(err, ErrPasskeyRefused) {
+		return access.Passkey{}, errPasskeyNotCreated.WithCause(err)
+	}
+	if err != nil {
+		return access.Passkey{}, err
+	}
+	return access.Passkey{PasskeyCredential: verified, ID: id.New[access.Passkey](d.IDs), Member: m.ID, Name: name, CreatedAt: now}, nil
 }
 
 // RegisterPasskey finishes registering a passkey of the caller.
@@ -233,22 +276,9 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 		return access.Passkey{}, err
 	}
 	now := h.d.Clock.Now()
-	ceremony, err := takeCeremony(ctx, h.d.Store, access.CeremonyRegister, cmd.Caller.Member.ID, cmd.Cookie, now)
-	if errors.Is(err, ErrNotFound) {
-		return access.Passkey{}, errPasskeyNotCreated
-	}
+	p, err := h.d.created(ctx, access.CeremonyRegister, *cmd.Caller.Member, cmd.Cookie, cmd.Credential, name, now)
 	if err != nil {
 		return access.Passkey{}, err
-	}
-	credential, err := h.d.WebAuthn.VerifyCreation(*cmd.Caller.Member, ceremony.Challenge, cmd.Credential)
-	if errors.Is(err, ErrPasskeyRefused) {
-		return access.Passkey{}, errPasskeyNotCreated.WithCause(err)
-	}
-	if err != nil {
-		return access.Passkey{}, err
-	}
-	p := access.Passkey{
-		PasskeyCredential: credential, ID: id.New[access.Passkey](h.d.IDs), Member: cmd.Caller.Member.ID, Name: name, CreatedAt: now,
 	}
 	return p, h.d.Tx.Within(ctx, func(ctx context.Context) error {
 		m, _, err := h.d.Store.LockMember(ctx, p.Member)
@@ -259,23 +289,32 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 			// Deactivated since the request was authenticated.
 			return access.ErrSessionExpired
 		}
-		held, err := h.d.Store.Passkeys(ctx, m.ID)
+		record, err := h.d.add(ctx, m, p, cmd.ClientIP, cmd.Request.ID)
 		if err != nil {
 			return err
 		}
-		if err := access.CheckPasskeyLimit(len(held)); err != nil {
-			return err
-		}
-		if err := h.d.Store.CreatePasskey(ctx, p); err != nil {
-			return err
-		}
-		if err := h.d.Mail.added(ctx, m, p, cmd.ClientIP, cmd.Request.ID); err != nil {
-			return err
-		}
-		return recordAll(ctx, h.d.Audit, h.d.IDs, now, cmd.Request, governance.Record{
-			Action: "passkey.registered", Entity: passkeyEntity(p), After: passkeyValues(m, p),
-		})
+		return recordAll(ctx, h.d.Audit, h.d.IDs, now, cmd.Request, record)
 	})
+}
+
+// add stores p, a passkey of m created on a device at address, mails m and
+// returns the passkey.registered to record, in the unit of work ctx carries,
+// which holds m locked.
+func (d PasskeyDeps) add(ctx context.Context, m access.Member, p access.Passkey, address netip.Addr, requestID string) (governance.Record, error) {
+	held, err := d.Store.Passkeys(ctx, m.ID)
+	if err != nil {
+		return governance.Record{}, err
+	}
+	if err := access.CheckPasskeyLimit(len(held)); err != nil {
+		return governance.Record{}, err
+	}
+	if err := d.Store.CreatePasskey(ctx, p); err != nil {
+		return governance.Record{}, err
+	}
+	if err := d.Mail.added(ctx, m, p, address, requestID); err != nil {
+		return governance.Record{}, err
+	}
+	return governance.Record{Action: "passkey.registered", Entity: passkeyEntity(p), After: passkeyValues(m, p)}, nil
 }
 
 // passkeyEntity is p as the entity of an audit entry, keyed by its name.

@@ -13,7 +13,7 @@ func TestAFreshInstanceHasTheDefaultAuthSettings(t *testing.T) {
 	want := access.AuthSettings{
 		SessionIdleTimeout: 24 * time.Hour, SessionAbsoluteTimeout: 30 * 24 * time.Hour,
 		TokenMaxLifetime: 365 * 24 * time.Hour, TokenExpiryRequired: false, PasswordMinLength: 12,
-		SelfServicePasswordReset: true, LocalLoginEnabled: true,
+		SelfServicePasswordReset: true, LocalLoginEnabled: true, PasskeySignInEnabled: true,
 	}
 	if !access.DefaultAuthSettings.Equal(want) {
 		t.Errorf("defaults = %+v, want %+v", access.DefaultAuthSettings, want)
@@ -144,6 +144,29 @@ func TestAPasswordIsRefusedInAnEnforcedDomainAndWhileLocalLoginIsOff(t *testing.
 	}
 }
 
+func TestAPasskeyIsRefusedInAnEnforcedDomainAndWhilePasskeySignInIsOff(t *testing.T) {
+	s := access.DefaultAuthSettings
+	s.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}}
+	assertRefusal(t, s.PasskeyRefusal("ann@example.com"), "", "")
+	assertRefusal(t, s.PasskeyRefusal("Ann@CORP.example"), "sso_required", "corp")
+
+	// Local login is about passwords alone.
+	s.LocalLoginEnabled = false
+	assertRefusal(t, s.PasskeyRefusal("ann@example.com"), "", "")
+	// An invitation is accepted by passkey where a password would do too.
+	assertRefusal(t, s.InvitationPasskeyRefusal("ann@example.com"), "local_login_disabled", "")
+	assertRefusal(t, s.InvitationPasskeyRefusal("ann@corp.example"), "sso_required", "corp")
+
+	s.LocalLoginEnabled, s.PasskeySignInEnabled = true, false
+	assertRefusal(t, s.PasskeyRefusal("ann@example.com"), "passkey_sign_in_disabled", "")
+	assertRefusal(t, s.PasskeyRefusal("ann@corp.example"), "sso_required", "corp")
+	assertRefusal(t, s.InvitationPasskeyRefusal("ann@example.com"), "passkey_sign_in_disabled", "")
+	assertRefusal(t, s.PasswordRefusal("ann@example.com"), "", "")
+	if s.PasskeySignInEnabled = true; s.InvitationPasskeyRefusal("ann@example.com") != nil {
+		t.Error("an invitation is refused a passkey with both ways in on")
+	}
+}
+
 func assertRefusal(t *testing.T, err error, code, provider string) {
 	t.Helper()
 	if code == "" {
@@ -171,6 +194,10 @@ func TestSettingsAreEqualWithTheSameEnforcedDomains(t *testing.T) {
 	if !a.Equal(b) {
 		t.Error("the same settings are not equal")
 	}
+	b.PasskeySignInEnabled = false
+	if a.Equal(b) {
+		t.Error("settings with passkey sign-in on and off are equal")
+	}
 }
 
 func TestASessionIsRefusedByWhatRefusesTheSameSignIn(t *testing.T) {
@@ -183,4 +210,8 @@ func TestASessionIsRefusedByWhatRefusesTheSameSignIn(t *testing.T) {
 	s.LocalLoginEnabled = false
 	assertRefusal(t, s.SessionRefusal(access.SignInLocal, "", "ann@example.com"), "local_login_disabled", "")
 	assertRefusal(t, s.SessionRefusal(access.SignInOIDC, "other", "ann@example.com"), "", "")
+	assertRefusal(t, s.SessionRefusal(access.SignInPasskey, "", "ann@example.com"), "", "")
+	assertRefusal(t, s.SessionRefusal(access.SignInPasskey, "", "ann@corp.example"), "sso_required", "corp")
+	s.PasskeySignInEnabled = false
+	assertRefusal(t, s.SessionRefusal(access.SignInPasskey, "", "ann@example.com"), "passkey_sign_in_disabled", "")
 }

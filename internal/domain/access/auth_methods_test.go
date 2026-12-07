@@ -33,6 +33,15 @@ func TestAMemberKeepsAWayInWhileOneUsableRemains(t *testing.T) {
 		{"an identity at a disabled provider is no way in", access.AuthMethods{
 			Status: access.MemberActive, Identities: []access.IdentityMethod{disabled, enabled},
 		}, false, "enabled", false},
+		{"a passkey beside a password, password removed", access.AuthMethods{
+			Status: access.MemberActive, PasswordSetAt: &set, Passkeys: 1,
+		}, true, "", true},
+		{"a passkey beside an identity, identity unlinked", access.AuthMethods{
+			Status: access.MemberActive, Identities: []access.IdentityMethod{enabled}, Passkeys: 1,
+		}, false, "enabled", true},
+		{"a refused passkey beside a password, password removed", access.AuthMethods{
+			Status: access.MemberActive, PasswordSetAt: &set, Passkeys: 1, PasskeysRefused: true,
+		}, true, "", false},
 		{"nothing at all", access.AuthMethods{Status: access.MemberActive}, false, "", false},
 		{"a deactivated member needs none", access.AuthMethods{Status: access.MemberDeactivated}, true, "", true},
 	}
@@ -88,6 +97,8 @@ func TestEnforcementAndLocalLoginDecideWhichWaysInAreUsable(t *testing.T) {
 	enforced.SSOEnforcedDomains = []access.EnforcedDomain{{Domain: "corp.example", Provider: "corp"}}
 	closed := access.DefaultAuthSettings
 	closed.LocalLoginEnabled = false
+	noPasskeys := access.DefaultAuthSettings
+	noPasskeys.PasskeySignInEnabled = false
 	tests := []struct {
 		name     string
 		settings access.AuthSettings
@@ -106,6 +117,10 @@ func TestEnforcementAndLocalLoginDecideWhichWaysInAreUsable(t *testing.T) {
 			access.AuthMethods{Identities: []access.IdentityMethod{other}}, false},
 		{"any provider's identity with local login off", closed, "ann@corp.example",
 			access.AuthMethods{Identities: []access.IdentityMethod{other}}, true},
+		{"a passkey, local login off", closed, "ann@corp.example", access.AuthMethods{Passkeys: 1}, true},
+		{"a passkey, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
+		{"a passkey in an enforced domain", enforced, "ann@corp.example", access.AuthMethods{Passkeys: 1}, false},
+		{"a password, passkey sign-in off", noPasskeys, "ann@corp.example", access.AuthMethods{PasswordSetAt: &set, Passkeys: 1}, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

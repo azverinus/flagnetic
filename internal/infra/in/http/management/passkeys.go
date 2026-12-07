@@ -11,6 +11,7 @@ import (
 	"github.com/azverinus/flagnetic/internal/domain/access"
 	flaghttp "github.com/azverinus/flagnetic/internal/infra/in/http"
 	"github.com/azverinus/flagnetic/internal/shared/id"
+	"github.com/azverinus/flagnetic/internal/shared/secret"
 )
 
 const (
@@ -50,6 +51,66 @@ func ceremonyCookie(ctx context.Context, c appaccess.PasskeyCeremony) *string {
 	}
 	v := cookie.String()
 	return &v
+}
+
+// BeginPasskeySignIn answers the options to use any passkey of the instance
+// with, and binds them to the browser.
+func (a *api) BeginPasskeySignIn(ctx context.Context, req BeginPasskeySignInRequestObject) (BeginPasskeySignInResponseObject, error) {
+	email := ""
+	if req.Body.Email != nil {
+		email = *req.Body.Email
+	}
+	c, err := a.h.BeginPasskeySignIn.Handle(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	return BeginPasskeySignIn200JSONResponse{
+		Body: c.Options, Headers: BeginPasskeySignIn200ResponseHeaders{SetCookie: ceremonyCookie(ctx, c)},
+	}, nil
+}
+
+// SignInWithPasskey opens a session for the member whose passkey the browser
+// used and sets its cookie.
+func (a *api) SignInWithPasskey(ctx context.Context, req SignInWithPasskeyRequestObject) (SignInWithPasskeyResponseObject, error) {
+	b := browserOf(ctx)
+	res, err := a.h.SignInWithPasskey.Handle(ctx, appaccess.SignInWithPasskeyCommand{
+		Cookie: b.ceremony, Credential: req.Body.Credential,
+		ClientIP: flaghttp.ClientOf(ctx).IP, UserAgent: b.userAgent, RequestID: flaghttp.RequestIDOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	me := a.meAfterWrite(ctx, res.Caller)
+	cookie := sessionCookie(ctx, res.Cookie.Reveal())
+	return SignInWithPasskey200JSONResponse{Body: me, Headers: SignInWithPasskey200ResponseHeaders{SetCookie: &cookie}}, nil
+}
+
+// BeginInvitationPasskey answers the options to create the passkey an
+// invitation is accepted with, and binds them to the browser.
+func (a *api) BeginInvitationPasskey(ctx context.Context, req BeginInvitationPasskeyRequestObject) (BeginInvitationPasskeyResponseObject, error) {
+	c, err := a.h.BeginInvitationPasskey.Handle(ctx, secret.New(req.Secret))
+	if err != nil {
+		return nil, err
+	}
+	return BeginInvitationPasskey200JSONResponse{
+		Body: c.Options, Headers: BeginInvitationPasskey200ResponseHeaders{SetCookie: ceremonyCookie(ctx, c)},
+	}, nil
+}
+
+// AcceptInvitationWithPasskey registers the passkey the invited member's
+// browser created, opens a session and sets its cookie.
+func (a *api) AcceptInvitationWithPasskey(ctx context.Context, req AcceptInvitationWithPasskeyRequestObject) (AcceptInvitationWithPasskeyResponseObject, error) {
+	b := browserOf(ctx)
+	res, err := a.h.AcceptInvitationWithPasskey.Handle(ctx, appaccess.AcceptInvitationWithPasskeyCommand{
+		Secret: secret.New(req.Secret), Cookie: b.ceremony, Credential: req.Body.Credential, Name: req.Body.Name,
+		ClientIP: flaghttp.ClientOf(ctx).IP, UserAgent: b.userAgent, RequestID: flaghttp.RequestIDOf(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	me := a.meAfterWrite(ctx, res.Caller)
+	cookie := sessionCookie(ctx, res.Cookie.Reveal())
+	return AcceptInvitationWithPasskey200JSONResponse{Body: me, Headers: AcceptInvitationWithPasskey200ResponseHeaders{SetCookie: &cookie}}, nil
 }
 
 // ListMyPasskeys answers the caller's passkeys.

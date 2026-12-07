@@ -273,6 +273,7 @@ export const zAuthMethodProvider = z.object({
 export const zAuthMethods = z.object({
   local_login_enabled: z.boolean(),
   password_reset_available: z.boolean(),
+  passkey_sign_in_available: z.boolean(),
   providers: z.array(zAuthMethodProvider),
   enforced_provider: zAuthMethodProvider.optional(),
 });
@@ -328,6 +329,19 @@ export const zReauthentication = z.object({
   credential: zPasskeyAnswer.optional(),
   password: z.string().optional(),
 });
+
+export const zPasskeySignInStart = z.object({
+  email: z.string().optional(),
+});
+
+export const zPasskeySignIn = z.object({
+  credential: zPasskeyAnswer,
+});
+
+/**
+ * An empty object.
+ */
+export const zInvitationPasskeyStart = z.record(z.string(), z.unknown());
 
 /**
  * WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, which
@@ -426,6 +440,7 @@ export const zInvitation = z.object({
   role: z.string().optional(),
   invited_by: z.string().optional(),
   password_allowed: z.boolean(),
+  passkey_allowed: z.boolean(),
   enforced_provider: zAuthMethodProvider.optional(),
   providers: z.array(zAuthMethodProvider),
 });
@@ -647,9 +662,9 @@ export const zRoleList = z.object({
 });
 
 /**
- * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+ * How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
  */
-export const zSessionMethod = z.enum(["local", "oidc", "saml", "oauth2"]);
+export const zSessionMethod = z.enum(["local", "passkey", "oidc", "saml", "oauth2"]);
 
 /**
  * One device a member is signed in on.
@@ -715,6 +730,7 @@ export const zAuthSettings = z.object({
   password_min_length: z.int(),
   self_service_password_reset: z.boolean(),
   local_login_enabled: z.boolean(),
+  passkey_sign_in_enabled: z.boolean().optional(),
   sso_enforced_domains: z.array(zSsoEnforcedDomain),
 });
 
@@ -3505,6 +3521,20 @@ export const zSignInBody = zSignInRequest;
  */
 export const zSignInResponse = zMe;
 
+export const zBeginPasskeySignInBody = zPasskeySignInStart;
+
+/**
+ * The options.
+ */
+export const zBeginPasskeySignInResponse = zPasskeyRequestOptions;
+
+export const zSignInWithPasskeyBody = zPasskeySignIn;
+
+/**
+ * Signed in. The body is the caller, as `GET /me` answers it.
+ */
+export const zSignInWithPasskeyResponse = zMe;
+
 /**
  * Signed out.
  */
@@ -3538,6 +3568,28 @@ export const zAcceptInvitationPath = z.object({
  * Accepted and signed in. The body is the caller, as `GET /me` answers it.
  */
 export const zAcceptInvitationResponse = zMe;
+
+export const zBeginInvitationPasskeyBody = zInvitationPasskeyStart;
+
+export const zBeginInvitationPasskeyPath = z.object({
+  secret: z.string(),
+});
+
+/**
+ * The options.
+ */
+export const zBeginInvitationPasskeyResponse = zPasskeyCreationOptions;
+
+export const zAcceptInvitationWithPasskeyBody = zPasskeyCreate;
+
+export const zAcceptInvitationWithPasskeyPath = z.object({
+  secret: z.string(),
+});
+
+/**
+ * Accepted and signed in. The body is the caller, as `GET /me` answers it.
+ */
+export const zAcceptInvitationWithPasskeyResponse = zMe;
 
 export const zRequestPasswordResetBody = zPasswordResetRequest;
 

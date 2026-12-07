@@ -28,17 +28,20 @@ type AuthSettings struct {
 	// mail. An instance admin can still issue a password reset whatever it says.
 	SelfServicePasswordReset bool
 	// LocalLoginEnabled lets members sign in with a password at all. Off,
-	// every member signs in through an auth provider.
+	// they sign in through an auth provider or with a passkey.
 	LocalLoginEnabled bool
+	// PasskeySignInEnabled lets members sign in with a passkey alone. It says
+	// nothing of passwords, nor of re-authenticating with a passkey.
+	PasskeySignInEnabled bool
 	// SSOEnforcedDomains are the email domains whose people sign in only
 	// through one auth provider, each named once.
 	SSOEnforcedDomains []EnforcedDomain
 }
 
 // EnforcedDomain sends the people of an email domain to one auth provider:
-// a password is no way in for them, whether to sign in, to accept an
-// invitation or to complete a password reset, and no other provider signs
-// them in or links them.
+// neither a password nor a passkey is a way in for them, whether to sign in,
+// to accept an invitation or to complete a password reset, and no other
+// provider signs them in or links them.
 type EnforcedDomain struct {
 	// Domain is lowercase, such as example.com; its subdomains are not
 	// included.
@@ -57,19 +60,24 @@ var DefaultAuthSettings = AuthSettings{
 	// admin as soon as the instance can send mail.
 	SelfServicePasswordReset: true,
 	LocalLoginEnabled:        true,
+	PasskeySignInEnabled:     true,
 }
 
-// Errors refusing a password as a way in.
+// Errors refusing a password or a passkey as a way in.
 var (
 	// ErrLocalLoginDisabled refuses every password while local login is
 	// disabled.
 	ErrLocalLoginDisabled = apperrors.Forbidden("local_login_disabled",
 		"local login is disabled; sign in through an auth provider")
-	// ErrIdentityRequired refuses disabling local login to a caller who holds
-	// no identity at an enabled auth provider: they would lock themself out
-	// along with everybody else.
+	// ErrPasskeySignInDisabled refuses every passkey as a way in while passkey
+	// sign-in is disabled.
+	ErrPasskeySignInDisabled = apperrors.Forbidden("passkey_sign_in_disabled",
+		"signing in with a passkey is disabled; sign in another way")
+	// ErrIdentityRequired refuses settings without local login to a caller they
+	// leave no way in: neither an identity at an enabled auth provider nor a
+	// usable passkey. They would lock themself out along with everybody else.
 	ErrIdentityRequired = apperrors.Invalid("identity_required",
-		"local login can be disabled only by a member who holds an identity at an enabled auth provider")
+		"local login can be disabled only by a member who can still sign in without it: with an identity at an enabled auth provider, or a passkey")
 	errSSORequired = apperrors.Forbidden("sso_required", "this email's domain signs in through an auth provider only")
 )
 
@@ -85,7 +93,7 @@ func (s AuthSettings) Equal(t AuthSettings) bool {
 	return s.SessionIdleTimeout == t.SessionIdleTimeout && s.SessionAbsoluteTimeout == t.SessionAbsoluteTimeout &&
 		s.TokenMaxLifetime == t.TokenMaxLifetime && s.TokenExpiryRequired == t.TokenExpiryRequired &&
 		s.PasswordMinLength == t.PasswordMinLength && s.SelfServicePasswordReset == t.SelfServicePasswordReset &&
-		s.LocalLoginEnabled == t.LocalLoginEnabled && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains)
+		s.LocalLoginEnabled == t.LocalLoginEnabled && s.PasskeySignInEnabled == t.PasskeySignInEnabled && slices.Equal(s.SSOEnforcedDomains, t.SSOEnforcedDomains)
 }
 
 // Normalized returns s with each enforced domain trimmed, lowercased and
@@ -145,6 +153,30 @@ func (s AuthSettings) PasswordRefusal(email string) error {
 	return nil
 }
 
+// PasskeyRefusal returns why a passkey alone does not sign email in:
+// sso_required naming the provider when its domain is enforced,
+// passkey_sign_in_disabled while passkey sign-in is off, nil when it may. The
+// enforcement wins, since it says where to go instead.
+func (s AuthSettings) PasskeyRefusal(email string) error {
+	if d, ok := s.EnforcedFor(email); ok {
+		return SSORequired(d.Provider)
+	}
+	if !s.PasskeySignInEnabled {
+		return ErrPasskeySignInDisabled
+	}
+	return nil
+}
+
+// InvitationPasskeyRefusal returns why email's invitation is not accepted by
+// creating a passkey: what refuses it a password, since a passkey is created
+// in the password's stead, or what refuses it a passkey.
+func (s AuthSettings) InvitationPasskeyRefusal(email string) error {
+	if err := s.PasswordRefusal(email); err != nil {
+		return err
+	}
+	return s.PasskeyRefusal(email)
+}
+
 // ProviderRefusal returns why the auth provider with the slug provider may
 // not sign in or link email: sso_required naming the provider its domain is
 // enforced to, when that is another one; nil otherwise.
@@ -156,15 +188,19 @@ func (s AuthSettings) ProviderRefusal(email, provider string) error {
 }
 
 // SessionRefusal returns why a session opened by method through the auth
-// provider with the slug provider (empty for a local sign-in) no longer
-// signs email in under the settings: what refuses the same sign-in now,
-// PasswordRefusal for a local one and ProviderRefusal for a provider's; nil
-// when the session may go on.
+// provider with the slug provider (empty for a local sign-in or a passkey's)
+// no longer signs email in under the settings: what refuses the same sign-in
+// now, PasswordRefusal for a local one, PasskeyRefusal for a passkey's and
+// ProviderRefusal for a provider's; nil when the session may go on.
 func (s AuthSettings) SessionRefusal(method SignInMethod, provider, email string) error {
-	if method == SignInLocal {
+	switch method {
+	case SignInLocal:
 		return s.PasswordRefusal(email)
+	case SignInPasskey:
+		return s.PasskeyRefusal(email)
+	default:
+		return s.ProviderRefusal(email, provider)
 	}
-	return s.ProviderRefusal(email, provider)
 }
 
 // EnforcedDomainsOf returns the enforced domains sent to provider, a slug.

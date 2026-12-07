@@ -311,7 +311,8 @@ func TestThePublicOperationsAreTheOnesDeclaredPublic(t *testing.T) {
 	slices.Sort(public)
 	want := []string{
 		"GET /auth/invitations/{secret}", "GET /auth/methods", "GET /auth/password-reset/{secret}", "POST /auth/invitations/{secret}",
-		"POST /auth/password-reset", "POST /auth/password-reset/{secret}", "POST /auth/sign-in",
+		"POST /auth/invitations/{secret}/passkey", "POST /auth/invitations/{secret}/passkey/options", "POST /auth/passkey/options",
+		"POST /auth/passkey/sign-in", "POST /auth/password-reset", "POST /auth/password-reset/{secret}", "POST /auth/sign-in",
 	}
 	if !slices.Equal(public, want) {
 		t.Fatalf("public operations = %v, want %v", public, want)

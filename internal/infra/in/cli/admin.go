@@ -43,12 +43,13 @@ Commands:
       Make the member with this email an instance admin.
 
   unlock
-      Let everybody sign in with a password again, for an instance whose
-      members are locked out, for example by a broken auth provider: enable
-      local login, lift every SSO-enforced email domain and clear every
-      lockout of an email and every throttled address. Works on the
-      database alone; running servers apply it within a second. Recorded in
-      the audit log as auth_settings.unlocked by the command line.
+      Let everybody sign in with a password or a passkey again, for an
+      instance whose members are locked out, for example by a broken auth
+      provider: enable local login and passkey sign-in, lift every
+      SSO-enforced email domain and clear every lockout of an email and every
+      throttled address. Works on the database alone; running servers apply
+      it within a second. Recorded in the audit log as auth_settings.unlocked
+      by the command line.
 
 A password given in FLAGNETIC_ADMIN_PASSWORD must pass the password policy:
 12 to 128 characters, not containing the part of the email before the @,
@@ -206,8 +207,12 @@ func adminUnlock(ctx context.Context, cl commandLine, cfg config.Config, log *sl
 	if !res.LocalLoginWasDisabled {
 		localLogin = "local login was enabled already"
 	}
-	fmt.Fprintf(cl.stderr, "Unlocked: %s; %d SSO-enforced domain(s) lifted; %d lockout(s) cleared.\n",
-		localLogin, res.DomainsLifted, res.LockoutsCleared)
+	passkeySignIn := "passkey sign-in enabled"
+	if !res.PasskeySignInWasDisabled {
+		passkeySignIn = "passkey sign-in was enabled already"
+	}
+	fmt.Fprintf(cl.stderr, "Unlocked: %s; %s; %d SSO-enforced domain(s) lifted; %d lockout(s) cleared.\n",
+		localLogin, passkeySignIn, res.DomainsLifted, res.LockoutsCleared)
 	return exitOK
 }
 

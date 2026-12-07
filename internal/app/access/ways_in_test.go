@@ -30,7 +30,7 @@ func TestOnlyASessionRemovesAPassword(t *testing.T) {
 func TestAWayInThatCannotBeToldIsNotRemoved(t *testing.T) {
 	pool := testkit.Pool(t)
 	m := testkit.NewMember(t, pool)
-	ways := appaccess.NewWaysIn(pgaccess.NewStore(pool), nil, nil)
+	ways := appaccess.NewWaysIn(pgaccess.NewStore(pool), nil, pgaccess.NewStore(pool), nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	member := access.Member{ID: m.ID, Email: m.Email, Status: access.MemberActive}

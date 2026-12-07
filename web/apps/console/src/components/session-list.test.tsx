@@ -77,6 +77,7 @@ describe("the session list", () => {
             session("s2", firefox, false),
             { ...session("s3", firefox, false), method: "saml", provider: "globex" },
             { ...session("s4", firefox, false), method: "oauth2", provider: "forge" },
+            { ...session("s5", firefox, false), method: "passkey" },
           ],
         },
       },
@@ -84,7 +85,7 @@ describe("the session list", () => {
     renderWithProviders(<SessionList />);
 
     await screen.findByText("acme");
-    const [oidc, local, saml, oauth2] = rows();
+    const [oidc, local, saml, oauth2, passkey] = rows();
     expect(oidc).toHaveTextContent("OpenID Connect");
     expect(oidc).toHaveTextContent("acme");
     expect(local).toHaveTextContent("Password");
@@ -92,6 +93,7 @@ describe("the session list", () => {
     expect(saml).toHaveTextContent("globex");
     expect(oauth2).toHaveTextContent("OAuth 2.0");
     expect(oauth2).toHaveTextContent("forge");
+    expect(passkey).toHaveTextContent("Passkey");
   });
 
   it("revokes another device after saying what happens to it", async () => {

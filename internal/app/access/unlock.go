@@ -18,8 +18,8 @@ type UnlockStore interface {
 	ClearAllSignInFailures(ctx context.Context, at time.Time) (int, error)
 }
 
-// Unlock opens the instance again to everybody who signs in with a
-// password, from the command line: what an operator does when a broken auth
+// Unlock opens the instance again to everybody who signs in with a password
+// or a passkey, from the command line: what an operator does when a broken auth
 // provider, or settings sending everyone to it, keep every member out.
 type Unlock struct {
 	tx    Transactor
@@ -38,6 +38,8 @@ func NewUnlock(tx Transactor, store UnlockStore, audit AuditLog, c clock.Clock, 
 type Unlocked struct {
 	// LocalLoginWasDisabled is whether local login was off.
 	LocalLoginWasDisabled bool
+	// PasskeySignInWasDisabled is whether passkey sign-in was off.
+	PasskeySignInWasDisabled bool
 	// DomainsLifted counts the enforced domains lifted.
 	DomainsLifted int
 	// LockoutsCleared counts the emails that were locked out, alone or from a
@@ -45,8 +47,8 @@ type Unlocked struct {
 	LockoutsCleared int
 }
 
-// Handle enables local login, lifts every enforced domain and forgets every
-// failed sign-in, of emails and of sources alike, in one unit of work, and
+// Handle enables local login and passkey sign-in, lifts every enforced domain
+// and forgets every failed sign-in, of emails and of sources alike, in one unit of work, and
 // records auth_settings.unlocked with the settings before and after and the
 // lockouts cleared. It records the same when there was nothing to undo, so
 // the trail shows every use of the break-glass. Every replica applies the
@@ -60,7 +62,7 @@ func (h *Unlock) Handle(ctx context.Context, req governance.Request) (Unlocked, 
 			return err
 		}
 		after := before
-		after.LocalLoginEnabled, after.SSOEnforcedDomains = true, nil
+		after.LocalLoginEnabled, after.PasskeySignInEnabled, after.SSOEnforcedDomains = true, true, nil
 		if err = h.store.SaveAuthSettings(ctx, after); err != nil {
 			return err
 		}
@@ -68,7 +70,10 @@ func (h *Unlock) Handle(ctx context.Context, req governance.Request) (Unlocked, 
 		if err != nil {
 			return err
 		}
-		out = Unlocked{LocalLoginWasDisabled: !before.LocalLoginEnabled, DomainsLifted: len(before.SSOEnforcedDomains), LockoutsCleared: cleared}
+		out = Unlocked{
+			LocalLoginWasDisabled: !before.LocalLoginEnabled, PasskeySignInWasDisabled: !before.PasskeySignInEnabled,
+			DomainsLifted: len(before.SSOEnforcedDomains), LockoutsCleared: cleared,
+		}
 		record := authSettingsRecord(after)
 		record["lockouts_cleared"] = cleared
 		return recordAll(ctx, h.audit, h.ids, now, req, governance.Record{

@@ -15,7 +15,7 @@ import (
 const AuthSettingsChannel = "auth_settings"
 
 const authSettingsColumns = `session_idle_timeout_seconds, session_absolute_timeout_seconds, token_max_lifetime_seconds,
-	token_expiry_required, password_min_length, self_service_password_reset, local_login_enabled,
+	token_expiry_required, password_min_length, self_service_password_reset, local_login_enabled, passkey_sign_in_enabled,
 	coalesce((SELECT array_agg(domain ORDER BY position) FROM sso_enforced_domains), '{}'),
 	coalesce((SELECT array_agg(provider ORDER BY position) FROM sso_enforced_domains), '{}')`
 
@@ -47,7 +47,7 @@ func (s *Store) readAuthSettings(ctx context.Context, query string) (access.Auth
 		out                      access.AuthSettings
 	)
 	err := s.db(ctx).QueryRow(ctx, query).Scan(&idle, &absolute, &lifetime, &out.TokenExpiryRequired, &out.PasswordMinLength,
-		&out.SelfServicePasswordReset, &out.LocalLoginEnabled, &domains, &providers)
+		&out.SelfServicePasswordReset, &out.LocalLoginEnabled, &out.PasskeySignInEnabled, &domains, &providers)
 	if err != nil {
 		return access.AuthSettings{}, fmt.Errorf("reading the auth settings: %w", err)
 	}
@@ -83,13 +83,13 @@ func (s *Store) SaveAuthSettings(ctx context.Context, settings access.AuthSettin
 		WITH saved AS (
 			UPDATE auth_settings SET session_idle_timeout_seconds = $1, session_absolute_timeout_seconds = $2,
 				token_max_lifetime_seconds = $3, token_expiry_required = $4, password_min_length = $5,
-				self_service_password_reset = $6, local_login_enabled = $7
+				self_service_password_reset = $6, local_login_enabled = $7, passkey_sign_in_enabled = $8
 			RETURNING 1
 		)
-		SELECT pg_notify($8, '') FROM saved`,
+		SELECT pg_notify($9, '') FROM saved`,
 		int64(settings.SessionIdleTimeout/time.Second), int64(settings.SessionAbsoluteTimeout/time.Second),
 		int64(settings.TokenMaxLifetime/time.Second), settings.TokenExpiryRequired, settings.PasswordMinLength, settings.SelfServicePasswordReset,
-		settings.LocalLoginEnabled, AuthSettingsChannel)
+		settings.LocalLoginEnabled, settings.PasskeySignInEnabled, AuthSettingsChannel)
 	if err != nil {
 		return fmt.Errorf("saving the auth settings: %w", err)
 	}

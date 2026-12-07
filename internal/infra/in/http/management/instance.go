@@ -22,6 +22,7 @@ func (a *api) GetAuthSettings(ctx context.Context, _ GetAuthSettingsRequestObjec
 func (a *api) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsRequestObject) (UpdateAuthSettingsResponseObject, error) {
 	b := req.Body
 	s, err := a.h.UpdateAuthSettings.Handle(ctx, appaccess.UpdateAuthSettingsCommand{
+		KeepPasskeySignIn: b.PasskeySignInEnabled == nil,
 		Settings: access.AuthSettings{
 			SessionIdleTimeout:       seconds(b.SessionIdleTimeoutSeconds),
 			SessionAbsoluteTimeout:   seconds(b.SessionAbsoluteTimeoutSeconds),
@@ -30,6 +31,7 @@ func (a *api) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsRequ
 			PasswordMinLength:        b.PasswordMinLength,
 			SelfServicePasswordReset: b.SelfServicePasswordReset,
 			LocalLoginEnabled:        b.LocalLoginEnabled,
+			PasskeySignInEnabled:     b.PasskeySignInEnabled != nil && *b.PasskeySignInEnabled,
 			SSOEnforcedDomains: each(b.SsoEnforcedDomains, func(d SsoEnforcedDomain) access.EnforcedDomain {
 				return access.EnforcedDomain{Domain: d.Domain, Provider: d.Provider}
 			}),
@@ -65,6 +67,7 @@ func authSettingsOf(s access.AuthSettings) AuthSettings {
 		PasswordMinLength:             s.PasswordMinLength,
 		SelfServicePasswordReset:      s.SelfServicePasswordReset,
 		LocalLoginEnabled:             s.LocalLoginEnabled,
+		PasskeySignInEnabled:          &s.PasskeySignInEnabled,
 		SsoEnforcedDomains: each(s.SSOEnforcedDomains, func(d access.EnforcedDomain) SsoEnforcedDomain {
 			return SsoEnforcedDomain{Domain: d.Domain, Provider: d.Provider}
 		}),

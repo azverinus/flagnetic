@@ -5,6 +5,7 @@ package webauthn
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -165,6 +166,40 @@ func (s *Service) VerifyAssertion(m access.Member, challenge []byte, held []acce
 		CredentialID: c.ID, SignCount: parsed.Response.AuthenticatorData.Counter, BackedUp: c.Flags.BackupState,
 	}, nil
 }
+
+// DiscoveryOptions returns the options to use any passkey of the instance
+// with.
+func (s *Service) DiscoveryOptions(challenge []byte) (json.RawMessage, error) {
+	if err := s.Available(); err != nil {
+		return nil, err
+	}
+	assertion, _, err := s.lib.BeginDiscoverableLogin(webauthn.WithChallenge(challenge))
+	if err != nil {
+		return nil, fmt.Errorf("making the options to find a passkey: %w", err)
+	}
+	return json.Marshal(assertion.Response)
+}
+
+// DiscoveredCredential returns the identifier of the credential an answer to
+// DiscoveryOptions was given with.
+func (s *Service) DiscoveredCredential(credential json.RawMessage) ([]byte, error) {
+	if err := s.Available(); err != nil {
+		return nil, err
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes(credential)
+	if err != nil {
+		return nil, refused(err)
+	}
+	if len(parsed.Response.UserHandle) == 0 {
+		return nil, refused(errNoUserHandle)
+	}
+	return parsed.RawID, nil
+}
+
+// errNoUserHandle refuses an answer that leaves out whose passkey it is. The
+// protocol has a discoverable credential name its user, and VerifyAssertion
+// holds the name against the member who registered it.
+var errNoUserHandle = errors.New("the answer names no user")
 
 // session returns what the library checks an answer to challenge against. It
 // carries no expiry: the ceremony's own, on the application's clock, was

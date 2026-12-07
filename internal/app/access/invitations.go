@@ -270,6 +270,10 @@ type InvitationView struct {
 	// PasswordAllowed is whether the invitation can be accepted with a
 	// password: local login is on and the email's domain is not enforced.
 	PasswordAllowed bool
+	// PasskeyAllowed is whether the invitation can be accepted by creating a
+	// passkey: a password could accept it, passkey sign-in is on, and the
+	// instance can have passkeys.
+	PasskeyAllowed bool
 	// EnforcedProvider is the slug of the auth provider the invited email's
 	// domain is enforced to, the only way to accept; "" when it is not.
 	EnforcedProvider string
@@ -300,13 +304,14 @@ type InvitationDetails struct {
 type GetInvitation struct {
 	store    InvitationReader
 	settings AuthSettingsReader
+	passkeys PasskeyAvailability
 	clock    clock.Clock
 }
 
-// NewGetInvitation returns the query; settings tell whether a password may
-// accept the invitation.
-func NewGetInvitation(store InvitationReader, settings AuthSettingsReader, c clock.Clock) *GetInvitation {
-	return &GetInvitation{store: store, settings: settings, clock: c}
+// NewGetInvitation returns the query; settings and passkeys tell whether a
+// password or a passkey may accept the invitation.
+func NewGetInvitation(store InvitationReader, settings AuthSettingsReader, passkeys PasskeyAvailability, c clock.Clock) *GetInvitation {
+	return &GetInvitation{store: store, settings: settings, passkeys: passkeys, clock: c}
 }
 
 // Handle returns the invitation the secret opens; invitation_gone when it
@@ -334,6 +339,7 @@ func (h *GetInvitation) Handle(ctx context.Context, s secret.String) (Invitation
 		return InvitationView{}, err
 	}
 	view.PasswordAllowed = settings.PasswordRefusal(m.Email) == nil
+	view.PasskeyAllowed = settings.InvitationPasskeyRefusal(m.Email) == nil && h.passkeys.Available() == nil
 	if d, ok := settings.EnforcedFor(m.Email); ok {
 		view.EnforcedProvider = d.Provider
 	}
@@ -373,9 +379,7 @@ type AcceptStore interface {
 	SaveMember(ctx context.Context, m access.Member, at time.Time) error
 	invitationGrantStore
 	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
-	RecordSignIn(ctx context.Context, member access.MemberID, at time.Time) error
-	knownSourceRecorder
-	CreateSession(ctx context.Context, s access.Session) error
+	sessionOpener
 	// ReserveSourceAttempt counts a as a failure of its source alone,
 	// before what it presents is checked, and returns what it found.
 	ReserveSourceAttempt(ctx context.Context, a access.Attempt) (access.Reservation, error)
@@ -432,86 +436,114 @@ type AcceptInvitationCommand struct {
 // provider, and the invitation stays open for that provider. The password
 // policy applies (weak_password), before any hash.
 func (h *AcceptInvitation) Handle(ctx context.Context, cmd AcceptInvitationCommand) (SignInResult, error) {
-	now := h.d.Clock.Now()
-	reserved, err := h.d.Store.ReserveSourceAttempt(ctx, access.NewAttempt("", cmd.ClientIP, now))
+	return h.d.attempt(ctx, cmd.Secret, invitationDevice{ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID},
+		func(invited access.Member) (invitationProof, error) { return h.prove(ctx, cmd, invited) })
+}
+
+// prove checks the password chosen for invited and returns it as what they
+// accept with.
+func (h *AcceptInvitation) prove(ctx context.Context, cmd AcceptInvitationCommand, invited access.Member) (invitationProof, error) {
+	settings, err := h.d.Settings.AuthSettings(ctx)
+	if err != nil {
+		return invitationProof{}, err
+	}
+	if err = settings.PasswordRefusal(invited.Email); err != nil {
+		return invitationProof{}, err
+	}
+	if err = access.CheckPassword(cmd.Password.Reveal(), invited.Email, settings.PasswordMinLength); err != nil {
+		return invitationProof{}, err
+	}
+	hash, err := h.d.Hasher.Hash(ctx, cmd.Password)
+	if err != nil {
+		return invitationProof{}, err
+	}
+	return invitationProof{
+		method: access.SignInLocal, refusal: access.AuthSettings.PasswordRefusal,
+		store: func(ctx context.Context, joined access.Member, now time.Time) ([]governance.Record, error) {
+			return nil, h.d.Store.SetPasswordHash(ctx, joined.ID, hash, now)
+		},
+	}, nil
+}
+
+// invitationDevice is the device an invitation is accepted on, and the
+// request accepting it.
+type invitationDevice struct {
+	ClientIP  netip.Addr
+	UserAgent string
+	RequestID string
+}
+
+// invitationProof is what an invited person accepts their invitation with,
+// checked and ready to be stored as their first way in.
+type invitationProof struct {
+	method access.SignInMethod
+	// refusal returns why the settings refuse an email this way in, judged
+	// again where the session is stored.
+	refusal func(s access.AuthSettings, email string) error
+	// store keeps the way in of the member who joined, in the unit of work ctx
+	// carries, and returns what to record of it.
+	store func(ctx context.Context, joined access.Member, now time.Time) ([]governance.Record, error)
+}
+
+// attempt accepts the invitation s opens with what prove returns for its
+// member, and signs them in. The attempt counts as a failure of its source
+// before the secret is looked up; a secret that opens no invitation keeps it,
+// one that does takes it back, whatever happens next.
+func (d AcceptInvitationDeps) attempt(ctx context.Context, s secret.String, device invitationDevice,
+	prove func(invited access.Member) (invitationProof, error),
+) (SignInResult, error) {
+	now := d.Clock.Now()
+	reserved, err := d.Store.ReserveSourceAttempt(ctx, access.NewAttempt("", device.ClientIP, now))
 	if err != nil {
 		return SignInResult{}, err
 	}
 	if refusal := reserved.Refusal(); refusal != nil {
-		return SignInResult{}, h.release(ctx, reserved, refusal)
+		return SignInResult{}, releaseAttempt(ctx, d.Tx, d.Store, reserved, refusal)
 	}
-	inv, m, err := openInvitation(ctx, h.d.Store, cmd.Secret, now)
+	opened, invited, err := openInvitation(ctx, d.Store, s, now)
 	if errors.Is(err, access.ErrInvitationGone) {
 		return SignInResult{}, err
 	}
 	if err != nil {
-		return SignInResult{}, h.release(ctx, reserved, err)
+		return SignInResult{}, releaseAttempt(ctx, d.Tx, d.Store, reserved, err)
 	}
-	res, err := h.accept(ctx, cmd, inv, m, reserved)
+	proof, err := prove(invited)
 	if err != nil {
-		return SignInResult{}, h.release(ctx, reserved, err)
+		return SignInResult{}, releaseAttempt(ctx, d.Tx, d.Store, reserved, err)
 	}
-	return res, nil
-}
-
-// release takes back the source's failure reserved for an attempt that
-// guessed nothing, and returns err, with any error taking it back.
-func (h *AcceptInvitation) release(ctx context.Context, reserved access.Reservation, err error) error {
-	return releaseAttempt(ctx, h.d.Tx, h.d.Store, reserved, err)
-}
-
-// accept sets the password of m, whose invitation opened checks, and signs
-// them in, taking back the source's failure in the same unit of work.
-func (h *AcceptInvitation) accept(ctx context.Context, cmd AcceptInvitationCommand, opened access.Invitation, invited access.Member,
-	reserved access.Reservation,
-) (SignInResult, error) {
-	settings, err := h.d.Settings.AuthSettings(ctx)
-	if err != nil {
-		return SignInResult{}, err
-	}
-	if err = settings.PasswordRefusal(invited.Email); err != nil {
-		return SignInResult{}, err
-	}
-	if err = access.CheckPassword(cmd.Password.Reveal(), invited.Email, settings.PasswordMinLength); err != nil {
-		return SignInResult{}, err
-	}
-	hash, err := h.d.Hasher.Hash(ctx, cmd.Password)
-	if err != nil {
-		return SignInResult{}, err
-	}
-	now := h.d.Clock.Now()
 	var res SignInResult
-	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		res, err = h.join(ctx, cmd, opened, hash, reserved, now)
+	err = d.Tx.Within(ctx, func(ctx context.Context) error {
+		res, err = d.join(ctx, opened, proof, device, reserved)
 		return err
 	})
 	if err != nil {
-		return SignInResult{}, err
+		return SignInResult{}, releaseAttempt(ctx, d.Tx, d.Store, reserved, err)
 	}
 	return res, nil
 }
 
-// join makes the member of opened active with the password hash stored for
-// them, consumes their invitations and opens their session, in the unit of
-// work ctx carries; invitation_gone when the invitation was accepted,
-// replaced or consumed since it was read. The member is locked before their
-// invitation, the order deactivating them and reissuing their link take, so
-// none of them waits on another in a deadlock.
-func (h *AcceptInvitation) join(ctx context.Context, cmd AcceptInvitationCommand, opened access.Invitation, hash string,
-	reserved access.Reservation, now time.Time,
+// join makes the member of opened active with the way in proof stores for
+// them, consumes their invitations, opens their session and takes back the
+// source's failure, in the unit of work ctx carries; invitation_gone when the
+// invitation was accepted, replaced or consumed since it was read. The member
+// is locked before their invitation, the order deactivating them and reissuing
+// their link take, so none of them waits on another in a deadlock.
+func (d AcceptInvitationDeps) join(ctx context.Context, opened access.Invitation, proof invitationProof, device invitationDevice,
+	reserved access.Reservation,
 ) (SignInResult, error) {
+	now := d.Clock.Now()
 	// The settings are read where the session is stored, held against a
-	// change: one that closed local login or enforced the member's domain
+	// change: one that closed the way in or enforced the member's domain
 	// meanwhile refuses the acceptance, which leaves the invitation open for
 	// its provider.
-	settings, err := h.d.Store.ShareAuthSettings(ctx)
+	settings, err := d.Store.ShareAuthSettings(ctx)
 	if err != nil {
 		return SignInResult{}, err
 	}
-	if _, _, err = h.d.Store.LockMember(ctx, opened.Member); err != nil {
+	if _, _, err = d.Store.LockMember(ctx, opened.Member); err != nil {
 		return SignInResult{}, err
 	}
-	inv, m, err := h.d.Store.LockInvitationByHash(ctx, opened.Hash)
+	inv, m, err := d.Store.LockInvitationByHash(ctx, opened.Hash)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return SignInResult{}, err
 	}
@@ -519,47 +551,45 @@ func (h *AcceptInvitation) join(ctx context.Context, cmd AcceptInvitationCommand
 		// Accepted, replaced or consumed since it was read.
 		return SignInResult{}, access.ErrInvitationGone
 	}
-	if err = settings.PasswordRefusal(m.Email); err != nil {
+	if err = proof.refusal(settings, m.Email); err != nil {
 		return SignInResult{}, err
 	}
 	joined := m.Joined()
-	if err := h.d.Store.SaveMember(ctx, joined, now); err != nil {
+	if err = d.Store.SaveMember(ctx, joined, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := h.d.Store.SetPasswordHash(ctx, m.ID, hash, now); err != nil {
+	stored, err := proof.store(ctx, joined, now)
+	if err != nil {
 		return SignInResult{}, err
 	}
-	if _, err := h.d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
+	if _, err := d.Store.ConsumeInvitations(ctx, m.ID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := grantInvitation(ctx, h.d.Store, h.d.Audit, h.d.IDs, inv, joined, cmd.RequestID, now); err != nil {
+	if err := grantInvitation(ctx, d.Store, d.Audit, d.IDs, inv, joined, device.RequestID, now); err != nil {
 		return SignInResult{}, err
 	}
-	if err := h.d.Store.ReleaseAttempt(ctx, reserved); err != nil {
+	if err := d.Store.ReleaseAttempt(ctx, reserved); err != nil {
 		return SignInResult{}, err
 	}
-	session, cookie := access.NewSession(id.New[access.Session](h.d.IDs), access.NewSessionInput{
-		Member: m.ID, Method: access.SignInLocal, ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent,
+	session, cookie := access.NewSession(id.New[access.Session](d.IDs), access.NewSessionInput{
+		Member: m.ID, Method: proof.method, ClientIP: device.ClientIP, UserAgent: device.UserAgent,
 		Timeouts: settings.SessionTimeouts(), Now: now,
-	}, h.d.Random, h.d.Key)
-	if err := h.d.Store.RecordSignIn(ctx, m.ID, now); err != nil {
-		return SignInResult{}, err
-	}
+	}, d.Random, d.Key)
 	// Accepting signs the member in, so where they accepted from is a
 	// source they sign in from, as after a sign-in.
-	if err := recordKnownSource(ctx, h.d.Store, m.ID, cmd.ClientIP, now); err != nil {
+	if err := openSession(ctx, d.Store, session); err != nil {
 		return SignInResult{}, err
 	}
-	if err := h.d.Store.CreateSession(ctx, session); err != nil {
-		return SignInResult{}, err
+	after := map[string]any{"status": joined.Status}
+	if proof.method != access.SignInLocal {
+		after["method"] = proof.method
 	}
+	records := append([]governance.Record{{
+		Action: "member.invitation_accepted", Entity: memberEntity(joined), Before: map[string]any{"status": m.Status}, After: after,
+	}}, stored...)
 	res := SignInResult{Caller: access.SessionCaller(session, joined), Cookie: cookie}
-	return res, recordAll(ctx, h.d.Audit, h.d.IDs, now, governance.Request{Actor: memberActor(joined), ID: cmd.RequestID},
-		governance.Record{
-			Action: "member.invitation_accepted", Entity: memberEntity(joined),
-			Before: map[string]any{"status": m.Status}, After: map[string]any{"status": joined.Status},
-		},
-		authRecord("auth.signed_in", joined, nil))
+	return res, recordAll(ctx, d.Audit, d.IDs, now, governance.Request{Actor: memberActor(joined), ID: device.RequestID},
+		append(records, authRecord("auth.signed_in", joined, map[string]any{"method": proof.method}))...)
 }
 
 // invitationGrantStore is what making the grant an invitation carries

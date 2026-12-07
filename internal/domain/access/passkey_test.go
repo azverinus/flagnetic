@@ -149,8 +149,9 @@ func TestRemovingAPasskeyKeepsAWayIn(t *testing.T) {
 	}{
 		"a usable password":    {access.AuthMethods{Status: access.MemberActive, PasswordSetAt: &at}, 0, true},
 		"a refused password":   {access.AuthMethods{Status: access.MemberActive, PasswordSetAt: &at, PasswordRefused: true}, 0, false},
-		"another passkey":      {access.AuthMethods{Status: access.MemberActive}, 1, true},
-		"nothing else":         {access.AuthMethods{Status: access.MemberActive}, 0, false},
+		"another passkey":      {access.AuthMethods{Status: access.MemberActive, Passkeys: 2}, 1, true},
+		"a refused passkey":    {access.AuthMethods{Status: access.MemberActive, Passkeys: 2, PasskeysRefused: true}, 1, false},
+		"nothing else":         {access.AuthMethods{Status: access.MemberActive, Passkeys: 1}, 0, false},
 		"a deactivated member": {access.AuthMethods{Status: access.MemberDeactivated}, 0, true},
 	} {
 		t.Run(name, func(t *testing.T) {

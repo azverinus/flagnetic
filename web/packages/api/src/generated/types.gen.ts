@@ -573,6 +573,10 @@ export type AuthMethods = {
    */
   password_reset_available: boolean;
   /**
+   * Whether a member signs in with a passkey alone (`POST /auth/passkey/options`): passkey sign-in is enabled, and the instance has a public address passkeys can be bound to. A member whose domain is enforced is refused one all the same.
+   */
+  passkey_sign_in_available: boolean;
+  /**
    * The enabled auth providers a member signs in through, ordered by display name.
    */
   providers: Array<AuthMethodProvider>;
@@ -688,6 +692,24 @@ export type Reauthentication = {
  *
  */
 export type PasskeyAnswer = {
+  [key: string]: unknown;
+};
+
+export type PasskeySignInStart = {
+  /**
+   * The email the person typed, if any, to learn before the device asks for anything that its domain signs in through an auth provider only. It narrows no choice of passkey.
+   */
+  email?: string;
+};
+
+export type PasskeySignIn = {
+  credential: PasskeyAnswer;
+};
+
+/**
+ * An empty object.
+ */
+export type InvitationPasskeyStart = {
   [key: string]: unknown;
 };
 
@@ -874,6 +896,10 @@ export type Invitation = {
    * Whether the invitation can be accepted with a password; false while local login is disabled or when the invited email's domain is enforced to an auth provider.
    */
   password_allowed: boolean;
+  /**
+   * Whether the invitation can be accepted by creating a passkey instead of a password; false whenever `password_allowed` is, while passkey sign-in is disabled, and while the instance has no public address passkeys can be bound to.
+   */
+  passkey_allowed: boolean;
   enforced_provider?: AuthMethodProvider;
   /**
    * The enabled auth providers signing in through which accepts the invitation, ordered by display name; those whose domains hold the invited email, only `enforced_provider` when the email's domain is enforced to it, and none when no provider vouches for the email.
@@ -1172,9 +1198,9 @@ export type RoleList = {
 };
 
 /**
- * How the member signed in; `local` is with their email and password, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+ * How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
  */
-export type SessionMethod = "local" | "oidc" | "saml" | "oauth2";
+export type SessionMethod = "local" | "passkey" | "oidc" | "saml" | "oauth2";
 
 /**
  * One device a member is signed in on.
@@ -1183,7 +1209,7 @@ export type Session = {
   id: string;
   method: SessionMethod;
   /**
-   * The slug of the auth provider the session opened through; absent for a local sign-in.
+   * The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
    */
   provider?: string;
   /**
@@ -1253,11 +1279,15 @@ export type AuthSettings = {
    */
   self_service_password_reset: boolean;
   /**
-   * Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers. True on a fresh instance.
+   * Whether members may sign in with a password at all. Off, every sign-in, invitation acceptance and password reset by password is refused `local_login_disabled`, and members sign in through auth providers or with a passkey. True on a fresh instance.
    */
   local_login_enabled: boolean;
   /**
-   * The email domains whose people sign in only through one auth provider, in the order given. A password is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
+   * Whether members may sign in with a passkey alone. Off, every sign-in and invitation acceptance by passkey is refused `passkey_sign_in_disabled`; members still re-authenticate with their passkeys. True on a fresh instance. Always answered; a change that leaves it out keeps the stored value.
+   */
+  passkey_sign_in_enabled?: boolean;
+  /**
+   * The email domains whose people sign in only through one auth provider, in the order given. A password or a passkey is no way in for them (`sso_required`, naming the provider), nor is any other provider. Empty on a fresh instance.
    */
   sso_enforced_domains: Array<SsoEnforcedDomain>;
 };
@@ -5226,6 +5256,138 @@ export type SignInResponses = {
 
 export type SignInResponse = SignInResponses[keyof SignInResponses];
 
+export type BeginPasskeySignInData = {
+  body: PasskeySignInStart;
+  path?: never;
+  query?: never;
+  url: "/auth/passkey/options";
+};
+
+export type BeginPasskeySignInErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * A passkey is no way in: the email's domain is enforced to an auth
+   * provider (`sso_required`, with the `provider` to sign in through),
+   * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
+   * is deactivated (`member_deactivated`). An invitation is refused a
+   * passkey while local login is disabled too (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type BeginPasskeySignInError = BeginPasskeySignInErrors[keyof BeginPasskeySignInErrors];
+
+export type BeginPasskeySignInResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyRequestOptions;
+};
+
+export type BeginPasskeySignInResponse =
+  BeginPasskeySignInResponses[keyof BeginPasskeySignInResponses];
+
+export type SignInWithPasskeyData = {
+  body: PasskeySignIn;
+  path?: never;
+  query?: never;
+  url: "/auth/passkey/sign-in";
+};
+
+export type SignInWithPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * A passkey is no way in: the email's domain is enforced to an auth
+   * provider (`sso_required`, with the `provider` to sign in through),
+   * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
+   * is deactivated (`member_deactivated`). An invitation is refused a
+   * passkey while local login is disabled too (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+  /**
+   * Refused before the password is checked: `locked` while the email is
+   * locked by consecutive failures (from an address its member signed in
+   * from within thirty days, by that address's own consecutive failures
+   * on it), `rate_limited` while the address is
+   * throttled. `retry_after` and the `Retry-After` header give the
+   * seconds until the attempt can be made again.
+   *
+   */
+  429: Problem;
+};
+
+export type SignInWithPasskeyError = SignInWithPasskeyErrors[keyof SignInWithPasskeyErrors];
+
+export type SignInWithPasskeyResponses = {
+  /**
+   * Signed in. The body is the caller, as `GET /me` answers it.
+   */
+  200: Me;
+};
+
+export type SignInWithPasskeyResponse =
+  SignInWithPasskeyResponses[keyof SignInWithPasskeyResponses];
+
 export type SignOutData = {
   body?: never;
   path?: never;
@@ -5423,6 +5585,158 @@ export type AcceptInvitationResponses = {
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
+
+export type BeginInvitationPasskeyData = {
+  body: InvitationPasskeyStart;
+  path: {
+    /**
+     * The invitation's secret, the last segment of the link its issuer passed on.
+     */
+    secret: string;
+  };
+  query?: never;
+  url: "/auth/invitations/{secret}/passkey/options";
+};
+
+export type BeginInvitationPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * A passkey is no way in: the email's domain is enforced to an auth
+   * provider (`sso_required`, with the `provider` to sign in through),
+   * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
+   * is deactivated (`member_deactivated`). An invitation is refused a
+   * passkey while local login is disabled too (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `invitation_gone`: the link opens no invitation that can be accepted: it was never issued, has been used or replaced, or has expired.
+   */
+  410: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+};
+
+export type BeginInvitationPasskeyError =
+  BeginInvitationPasskeyErrors[keyof BeginInvitationPasskeyErrors];
+
+export type BeginInvitationPasskeyResponses = {
+  /**
+   * The options.
+   */
+  200: PasskeyCreationOptions;
+};
+
+export type BeginInvitationPasskeyResponse =
+  BeginInvitationPasskeyResponses[keyof BeginInvitationPasskeyResponses];
+
+export type AcceptInvitationWithPasskeyData = {
+  body: PasskeyCreate;
+  path: {
+    /**
+     * The invitation's secret, the last segment of the link its issuer passed on.
+     */
+    secret: string;
+  };
+  query?: never;
+  url: "/auth/invitations/{secret}/passkey";
+};
+
+export type AcceptInvitationWithPasskeyErrors = {
+  /**
+   * `invalid_request`: a parameter that is malformed or out of its range, such as a cursor this API did not return.
+   */
+  400: Problem;
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * A passkey is no way in: the email's domain is enforced to an auth
+   * provider (`sso_required`, with the `provider` to sign in through),
+   * passkey sign-in is disabled (`passkey_sign_in_disabled`), or the member
+   * is deactivated (`member_deactivated`). An invitation is refused a
+   * passkey while local login is disabled too (`local_login_disabled`).
+   *
+   */
+  403: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * `invitation_gone`: the link opens no invitation that can be accepted: it was never issued, has been used or replaced, or has expired.
+   */
+  410: Problem;
+  /**
+   * `request_too_large`: the body is larger than the operation accepts; one that checks a password accepts 8 KiB.
+   */
+  413: Problem;
+  /**
+   * `unsupported_media_type`: the body is not sent as `application/json`, which the operations opening a session require so a form on another site cannot call them.
+   */
+  415: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+  /**
+   * Refused before the password is checked: `locked` while the email is
+   * locked by consecutive failures (from an address its member signed in
+   * from within thirty days, by that address's own consecutive failures
+   * on it), `rate_limited` while the address is
+   * throttled. `retry_after` and the `Retry-After` header give the
+   * seconds until the attempt can be made again.
+   *
+   */
+  429: Problem;
+};
+
+export type AcceptInvitationWithPasskeyError =
+  AcceptInvitationWithPasskeyErrors[keyof AcceptInvitationWithPasskeyErrors];
+
+export type AcceptInvitationWithPasskeyResponses = {
+  /**
+   * Accepted and signed in. The body is the caller, as `GET /me` answers it.
+   */
+  200: Me;
+};
+
+export type AcceptInvitationWithPasskeyResponse =
+  AcceptInvitationWithPasskeyResponses[keyof AcceptInvitationWithPasskeyResponses];
 
 export type RequestPasswordResetData = {
   body: PasswordResetRequest;

@@ -36,15 +36,21 @@ const (
 	// CeremonyReauthenticate has the member signed in prove again who they
 	// are.
 	CeremonyReauthenticate CeremonyPurpose = "reauthenticate"
+	// CeremonySignIn signs in whoever the passkey used belongs to, so it has
+	// no member.
+	CeremonySignIn CeremonyPurpose = "sign_in"
+	// CeremonyInvitation accepts a member's invitation by creating a passkey.
+	CeremonyInvitation CeremonyPurpose = "invitation"
 )
 
 // Ceremony is one exchange with an authenticator, from the options the
 // browser is given to the answer it brings back: the challenge the
 // authenticator signs, bound to the browser by a cookie and used once.
 type Ceremony struct {
-	ID         CeremonyID
-	Challenge  []byte
-	Purpose    CeremonyPurpose
+	ID        CeremonyID
+	Challenge []byte
+	Purpose   CeremonyPurpose
+	// Member is whose ceremony it is, zero while who answers is not known.
 	Member     MemberID
 	CookieHash CeremonyCookieHash
 	CreatedAt  time.Time

@@ -27,6 +27,7 @@ type WaysInStore interface {
 	// PasswordSetAt returns when the member set the password they hold, nil
 	// when they hold none.
 	PasswordSetAt(ctx context.Context, member access.MemberID) (*time.Time, error)
+	PasskeyReader
 }
 
 // WaysIn tells the ways a member holds to sign in. Every change that could
@@ -36,12 +37,14 @@ type WaysIn struct {
 	store      WaysInStore
 	identities IdentityDirectory
 	settings   AuthSettingsReader
+	passkeys   PasskeyAvailability
 }
 
-// NewWaysIn returns the service; settings tell which ways in local login and
-// enforcement leave usable.
-func NewWaysIn(store WaysInStore, identities IdentityDirectory, settings AuthSettingsReader) *WaysIn {
-	return &WaysIn{store: store, identities: identities, settings: settings}
+// NewWaysIn returns the service; settings tell which ways in local login,
+// passkey sign-in and enforcement leave usable, and passkeys whether the
+// instance can verify one at all.
+func NewWaysIn(store WaysInStore, identities IdentityDirectory, settings AuthSettingsReader, passkeys PasskeyAvailability) *WaysIn {
+	return &WaysIn{store: store, identities: identities, settings: settings, passkeys: passkeys}
 }
 
 // Lock locks the member until the unit of work ends and returns them;
@@ -60,6 +63,15 @@ func (w *WaysIn) PasswordSetAt(ctx context.Context, member access.MemberID) (*ti
 // Methods returns the ways m holds to sign in, judged under the auth
 // settings in force for their email.
 func (w *WaysIn) Methods(ctx context.Context, m access.Member) (access.AuthMethods, error) {
+	settings, err := w.settings.AuthSettings(ctx)
+	if err != nil {
+		return access.AuthMethods{}, err
+	}
+	return w.methodsUnder(ctx, m, settings)
+}
+
+// methodsUnder returns the ways m holds to sign in, judged under settings.
+func (w *WaysIn) methodsUnder(ctx context.Context, m access.Member, settings access.AuthSettings) (access.AuthMethods, error) {
 	setAt, err := w.store.PasswordSetAt(ctx, m.ID)
 	if err != nil {
 		return access.AuthMethods{}, err
@@ -68,11 +80,17 @@ func (w *WaysIn) Methods(ctx context.Context, m access.Member) (access.AuthMetho
 	if err != nil {
 		return access.AuthMethods{}, err
 	}
-	settings, err := w.settings.AuthSettings(ctx)
-	if err != nil {
-		return access.AuthMethods{}, err
+	methods := access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}
+	// Passkeys stay stored when the instance loses the address they are bound
+	// to, and sign nobody in until it has one again.
+	if w.passkeys.Available() == nil {
+		held, passkeysErr := w.store.Passkeys(ctx, m.ID)
+		if passkeysErr != nil {
+			return access.AuthMethods{}, passkeysErr
+		}
+		methods.Passkeys = len(held)
 	}
-	return access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}.UnderSettings(settings, m.Email), nil
+	return methods.UnderSettings(settings, m.Email), nil
 }
 
 // EnsureWayIn refuses, with ErrLastAuthMethod, removing the password
@@ -121,8 +139,8 @@ type RemoveMyPasswordCommand struct {
 // Handle removes the caller's password, ends their open invitations and
 // password resets so no old link sets one again, and records
 // password.removed, in one unit of work. It is refused ErrLastAuthMethod when
-// no identity at an enabled auth provider that enforcement allows remains,
-// even while local login or enforcement refuses the password: unlock makes it
+// neither a usable passkey nor an identity at an enabled auth provider that
+// enforcement allows remains, even while local login or enforcement refuses the password: unlock makes it
 // a way in again. A member who holds no password changes nothing. Only a
 // session removes a password, so a leaked token cannot lock its owner out of
 // signing in with it.

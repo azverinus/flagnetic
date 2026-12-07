@@ -498,6 +498,21 @@ func TestPasskeysNeedAnAddressTheyCanBeBoundTo(t *testing.T) {
 			check("options to re-authenticate", reauth.StatusCode(), reauth.Body, reauth.ApplicationproblemJSON409)
 			proof := answerReauthentication(t, b, json.RawMessage(`{}`))
 			check("re-authenticating", proof.StatusCode(), proof.Body, proof.ApplicationproblemJSON409)
+			signIn := do(b.BeginPasskeySignInWithResponse(t.Context(), management.PasskeySignInStart{}))
+			check("options to sign in", signIn.StatusCode(), signIn.Body, signIn.ApplicationproblemJSON409)
+			answer := answerPasskeySignIn(t, b, json.RawMessage(`{}`))
+			check("signing in", answer.StatusCode(), answer.Body, answer.ApplicationproblemJSON409)
+			link := *invite(t, b.ClientWithResponses, "No Passkey").Invitation.Url
+			joining := do(b.BeginInvitationPasskeyWithResponse(t.Context(), secretOf(link), management.InvitationPasskeyStart{}))
+			check("options to accept an invitation", joining.StatusCode(), joining.Body, joining.ApplicationproblemJSON409)
+			joined := acceptWithPasskey(t, b, link, json.RawMessage(`{}`), nil)
+			check("accepting an invitation", joined.StatusCode(), joined.Body, joined.ApplicationproblemJSON409)
+			if got := opened(t, srv, link); got.JSON200 == nil || got.JSON200.PasskeyAllowed {
+				t.Errorf("the invitation = %d %s, want no passkey allowed", got.StatusCode(), got.Body)
+			}
+			if got := do(b.GetAuthMethodsWithResponse(t.Context(), nil)); got.JSON200 == nil || got.JSON200.PasskeySignInAvailable {
+				t.Errorf("GET /auth/methods = %d %s, want no passkey sign-in", got.StatusCode(), got.Body)
+			}
 		})
 	}
 }
