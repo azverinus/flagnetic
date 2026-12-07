@@ -814,6 +814,7 @@ test.describe("the settings areas", () => {
       "SCIM tokens",
       "Mail",
       "Webhooks",
+      "Experimental features",
       "Audit log",
     ]);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Instance");
