@@ -175,6 +175,8 @@ func TestAGitHubAccountWhoseListsCannotBeReadIsRefused(t *testing.T) {
 			"an error":                          testkit.OAuth2Answer(http.StatusNotFound, jsonType, `{"message":"Not Found"}`),
 			"an object":                         testkit.OAuth2Answer(http.StatusOK, jsonType, `{"email":"ada@example.com","verified":true}`),
 			"a verification that is no boolean": testkit.OAuth2Answer(http.StatusOK, jsonType, `[{"email":"ada@example.com","verified":"true"}]`),
+			"one without an email":              testkit.OAuth2Answer(http.StatusOK, jsonType, `[{"primary":true,"verified":true}]`),
+			"one that is null":                  testkit.OAuth2Answer(http.StatusOK, jsonType, `[null]`),
 		},
 		testkit.GitHubOrganizations: {
 			"an error":                    testkit.OAuth2Answer(http.StatusForbidden, jsonType, `{"message":"You need at least read:org scope"}`),

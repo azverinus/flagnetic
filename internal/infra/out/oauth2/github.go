@@ -52,6 +52,9 @@ func (c *Client) gitHubAccount(ctx context.Context, user, authorization string, 
 	}
 	addresses := make([]identity.Address, len(emails))
 	for i, e := range emails {
+		if e.Email == "" {
+			return refuse("addresses", errors.New("one has no email"))
+		}
 		addresses[i] = identity.Address(e)
 	}
 	organizations, err := gitHubList[gitHubOrganization](ctx, c, user+"/orgs", authorization)
