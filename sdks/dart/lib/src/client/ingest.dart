@@ -120,7 +120,10 @@ final class Ingest {
   final void Function(int status, {String? code}) _keyRefused;
   final void Function(LogLevel, String, Map<String, Object?>) _log;
 
-  final List<QueuedEvent> _queue = [];
+  List<QueuedEvent> _events = [];
+  // The batch last offered to the beacon. Once given, the next read of the
+  // queue takes it out.
+  Handover? _handover;
   final Random _jitter = Random();
 
   Future<void> _loaded = Future.value();
@@ -193,6 +196,15 @@ final class Ingest {
   ///
   /// The client key travels as `sdk_key` and the envelope as `text/plain`,
   /// since a beacon can set no header.
+  ///
+  /// The browser may stop this call anywhere: Firefox ends a closing page's
+  /// `pagehide` handler midway, skipping even a `finally`, and then delivers
+  /// `visibilitychange`. It can stop between the beacon's return and the next
+  /// statement, so a batch is marked as given right before the browser gets
+  /// it and the mark is withdrawn if the browser refuses. Whatever reads the
+  /// queue next, another hide or the app's own flush or close, first removes
+  /// what a stopped one had sent but left in it. A lock would not do: the
+  /// stopped call would never release it.
   bool _beacon() {
     if (_closed) return true;
     _materialize();
@@ -220,7 +232,7 @@ final class Ingest {
           .toList();
       final body = jsonEncode(_envelope(batch));
       final size = utf8.encode(body).length;
-      if (size > budget || !_transport.beacon(url, body)) {
+      if (size > budget || !_handOver(url, body, batch)) {
         // Nothing taken (no beacon on this platform, or a first batch the
         // browser refused): the caller sends the queue by a request, which
         // may still land before the page goes.
@@ -232,11 +244,18 @@ final class Ingest {
         return true;
       }
       first = false;
+      // The read of the next round takes the batch out of the queue.
       budget -= size;
-      final sent = {for (final event in batch) event['event_id']};
-      _queue.removeWhere((event) => sent.contains(event['event_id']));
-      _persist();
     }
+  }
+
+  /// Gives [batch], encoded as [body], to the beacon; false when the browser
+  /// refuses it.
+  bool _handOver(Uri url, String body, List<QueuedEvent> batch) {
+    final handover = _handover = Handover({
+      for (final event in batch) event['event_id'],
+    });
+    return _transport.beacon(url, body, handover);
   }
 
   /// Appends one event and sends the queue once a batch has filled.
@@ -287,6 +306,22 @@ final class Ingest {
   Future<void> get writes => _writes;
 
   // The queue.
+
+  /// The events waiting to be sent, without the batch the beacon took.
+  List<QueuedEvent> get _queue {
+    final handover = _handover;
+    if (handover != null && handover.given) {
+      // This may be stopped too, so the list is replaced whole, never left
+      // half shifted, and the mark goes last.
+      _events = [
+        for (final event in _events)
+          if (!handover.eventIds.contains(event['event_id'])) event,
+      ];
+      _persist();
+      _handover = null;
+    }
+    return _events;
+  }
 
   void _append(QueuedEvent event) {
     _queue.add(event);
@@ -391,7 +426,7 @@ final class Ingest {
     final store = _store;
     final keys = _keys;
     if (store == null || keys == null) return;
-    final encoded = _queue.isEmpty ? null : jsonEncode(_queue);
+    final encoded = _events.isEmpty ? null : jsonEncode(_events);
     _writes = _writes.then(
       (_) => _storeCall(
         encoded == null ? 'remove' : 'set',
@@ -447,54 +482,61 @@ final class Ingest {
     // A window still queued when this one closed merges into it and reports
     // under a new event ID: retrying the old one forever would stall the
     // reporter and post intervals hours stale.
-    final held = _takeQueuedSummaries();
+    final held = _queuedSummaries();
     for (final event in held) {
       rows = mergeRows(rows, rowsOf(event));
       final earlier = _intervalStart(event);
       if (earlier != null && earlier.isBefore(start)) start = earlier;
     }
-    final at = DateTime.now().toUtc();
-    for (final event in summaryEvents(
-      at,
+    final merged = summaryEvents(
+      DateTime.now().toUtc(),
       SummaryWindow(start: start, end: window.end, rows: rows),
       _rulesetVersion() ?? 0,
       appVersion: _settings.appVersion(),
-    )) {
-      _append(event);
-    }
+    );
+    final replaced = {for (final event in held) event['event_id']};
+    // A closing page's hide may be stopped anywhere in here, so the held
+    // windows leave the queue in the same step that puts the merged one in.
+    _events = [
+      for (final event in _queue)
+        if (!replaced.contains(event['event_id'])) event,
+      ...merged,
+    ];
+    _trim();
+    _persist();
   }
 
-  /// The queued summaries of earlier windows, removed from the queue. One
-  /// the platform may still be accepting is left where it is: merging it
-  /// forward would report its rows twice.
-  List<QueuedEvent> _takeQueuedSummaries() {
-    final held = [
-      for (final event in _queue)
-        if (event['type'] == EventTypes.evaluationSummary &&
-            !_inFlight.contains(event['event_id']))
-          event,
-    ];
-    if (held.isNotEmpty) {
-      final taken = {for (final event in held) event['event_id']};
-      _queue.removeWhere((e) => taken.contains(e['event_id']));
-    }
-    return held;
-  }
+  /// The queued summaries of earlier windows. One the platform may still be
+  /// accepting is not among them: merging it forward would report its rows
+  /// twice.
+  List<QueuedEvent> _queuedSummaries() => [
+    for (final event in _queue)
+      if (event['type'] == EventTypes.evaluationSummary &&
+          !_inFlight.contains(event['event_id']))
+        event,
+  ];
 
   /// Drops a queued summary whose window began over [maxWindowAge] ago: a
   /// long outage loses counts rather than eventually delivering a report
   /// nobody can place.
   void _dropStaleWindows() {
     final oldest = DateTime.now().toUtc().subtract(maxWindowAge);
-    var dropped = 0;
-    _queue.removeWhere((event) {
+    bool stale(QueuedEvent event) {
       if (event['type'] != EventTypes.evaluationSummary) return false;
       final start = _intervalStart(event);
-      if (start == null || !start.isBefore(oldest)) return false;
-      dropped++;
-      return true;
-    });
+      return start != null && start.isBefore(oldest);
+    }
+
+    final queue = _queue;
+    final kept = [
+      for (final event in queue)
+        if (!stale(event)) event,
+    ];
+    final dropped = queue.length - kept.length;
     if (dropped == 0) return;
+    // Replaced whole: a closing page's hide stopped while the list shifts in
+    // place would lose events that are not stale.
+    _events = kept;
     _persist();
     _log(LogLevel.warn, LogEvents.queueDropped, {
       'cause': 'window_too_old',
