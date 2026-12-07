@@ -131,7 +131,7 @@ In the console, an instance admin edits them under **Auth settings** in the inst
 
 ## Experimental features
 
-An experimental feature is a part of Flagnetic that has not been proven on real deployments yet. It is off until an instance admin switches it on, also after an upgrade from a version that had it on for everybody, and the [compatibility promise](compatibility.md) does not cover it.
+An experimental feature is a part of Flagnetic that has not been proven on real deployments yet. It is off until an instance admin switches it on, after an upgrade too, and the [compatibility promise](compatibility.md) does not cover it.
 
 | Feature | What it switches |
 |---|---|
