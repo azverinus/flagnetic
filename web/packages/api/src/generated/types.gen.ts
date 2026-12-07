@@ -1220,6 +1220,11 @@ export type RoleList = {
 export type SessionMethod = "local" | "passkey" | "oidc" | "saml" | "oauth2";
 
 /**
+ * What confirms a password before a session opens; `passkey` is a passkey of the member.
+ */
+export type SessionSecondFactor = "passkey";
+
+/**
  * One device a member is signed in on.
  */
 export type Session = {
@@ -1230,9 +1235,9 @@ export type Session = {
    */
   provider?: string;
   /**
-   * What confirmed the password the session opened with; absent when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
+   * What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
    */
-  second_factor?: "passkey";
+  second_factor: SessionSecondFactor | null;
   /**
    * The address the session opened from.
    */

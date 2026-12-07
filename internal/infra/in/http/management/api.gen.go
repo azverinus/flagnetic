@@ -897,21 +897,6 @@ func (e SdkKeyStatus) Valid() bool {
 	}
 }
 
-// Defines values for SessionSecondFactor.
-const (
-	SessionSecondFactorPasskey SessionSecondFactor = "passkey"
-)
-
-// Valid indicates whether the value is a known member of the SessionSecondFactor enum.
-func (e SessionSecondFactor) Valid() bool {
-	switch e {
-	case SessionSecondFactorPasskey:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SessionMethod.
 const (
 	SessionMethodLocal   SessionMethod = "local"
@@ -933,6 +918,21 @@ func (e SessionMethod) Valid() bool {
 	case SessionMethodPasskey:
 		return true
 	case SessionMethodSaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionSecondFactor.
+const (
+	SessionSecondFactorPasskey SessionSecondFactor = "passkey"
+)
+
+// Valid indicates whether the value is a known member of the SessionSecondFactor enum.
+func (e SessionSecondFactor) Valid() bool {
+	switch e {
+	case SessionSecondFactorPasskey:
 		return true
 	default:
 		return false
@@ -4949,15 +4949,12 @@ type Session struct {
 	// Provider The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
 	Provider *string `json:"provider,omitempty"`
 
-	// SecondFactor What confirmed the password the session opened with; absent when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
-	SecondFactor *SessionSecondFactor `json:"second_factor,omitempty"`
+	// SecondFactor What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
+	SecondFactor *SessionSecondFactor `json:"second_factor"`
 
 	// UserAgent At most 256 bytes of the browser's User-Agent at sign-in.
 	UserAgent string `json:"user_agent"`
 }
-
-// SessionSecondFactor What confirmed the password the session opened with; absent when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
-type SessionSecondFactor string
 
 // SessionList defines model for SessionList.
 type SessionList struct {
@@ -4972,6 +4969,9 @@ type SessionRevocation struct {
 	// Revoked How many sessions were revoked.
 	Revoked int `json:"revoked"`
 }
+
+// SessionSecondFactor What confirms a password before a session opens; `passkey` is a passkey of the member.
+type SessionSecondFactor string
 
 // SignInRequest defines model for SignInRequest.
 type SignInRequest struct {

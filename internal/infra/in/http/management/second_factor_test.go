@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -131,6 +132,9 @@ func TestAPasswordIsConfirmedWithAPasskeyItsMemberHolds(t *testing.T) {
 	p := registerPasskey(t, owner, device, "YubiKey")
 	if got := currentOf(t, mySessions(t, owner)); got.SecondFactor != nil {
 		t.Errorf("second_factor of a session the password was enough for = %v, want none", *got.SecondFactor)
+	}
+	if res := do(owner.ListMySessionsWithResponse(t.Context())); !strings.Contains(string(res.Body), `"second_factor":null`) {
+		t.Errorf("GET /me/sessions = %s, want second_factor answered as null", res.Body)
 	}
 	before := len(auditOf(t, srv, "auth.signed_in", m.ID.String()))
 	c.Advance(time.Hour)

@@ -682,13 +682,18 @@ export const zRoleList = z.object({
 export const zSessionMethod = z.enum(["local", "passkey", "oidc", "saml", "oauth2"]);
 
 /**
+ * What confirms a password before a session opens; `passkey` is a passkey of the member.
+ */
+export const zSessionSecondFactor = z.enum(["passkey"]);
+
+/**
  * One device a member is signed in on.
  */
 export const zSession = z.object({
   id: z.uuid(),
   method: zSessionMethod,
   provider: z.string().optional(),
-  second_factor: z.enum(["passkey"]).optional(),
+  second_factor: zSessionSecondFactor.nullable(),
   client_ip: z.string().nullable(),
   user_agent: z.string(),
   created_at: z.iso.datetime(),

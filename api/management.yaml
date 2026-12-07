@@ -10895,10 +10895,14 @@ components:
       description: >-
         How the member signed in; `local` is with their email and password, `passkey` with a passkey alone, `oidc` through
         an OIDC auth provider, `saml` through a SAML one and `oauth2` through an OAuth2 one, named by `provider`.
+    SessionSecondFactor:
+      type: string
+      enum: [passkey]
+      description: What confirms a password before a session opens; `passkey` is a passkey of the member.
     Session:
       type: object
       description: One device a member is signed in on.
-      required: [id, method, client_ip, user_agent, created_at, authenticated_at, last_seen_at, expires_at, current]
+      required: [id, method, second_factor, client_ip, user_agent, created_at, authenticated_at, last_seen_at, expires_at, current]
       properties:
         id:
           type: string
@@ -10909,9 +10913,10 @@ components:
           type: string
           description: The slug of the auth provider the session opened through; absent for a sign-in with a password or a passkey.
         second_factor:
-          type: string
-          enum: [passkey]
-          description: What confirmed the password the session opened with; absent when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
+          allOf:
+            - $ref: "#/components/schemas/SessionSecondFactor"
+          nullable: true
+          description: What confirmed the password the session opened with; null when the password was enough, and for a sign-in with a passkey alone or through an auth provider.
         client_ip:
           type: string
           nullable: true

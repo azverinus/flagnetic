@@ -1503,6 +1503,7 @@ export type {
   SessionList,
   SessionMethod,
   SessionRevocation,
+  SessionSecondFactor,
   SetEnvironmentProtectionData,
   SetEnvironmentProtectionError,
   SetEnvironmentProtectionErrors,
