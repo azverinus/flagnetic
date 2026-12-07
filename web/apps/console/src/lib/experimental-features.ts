@@ -37,8 +37,14 @@ export function useExperimentalFeature(feature: ExperimentalFeatureName): boolea
  * every answer about ways to sign in is forgotten rather than marked stale,
  * since a screen opens on what is remembered and would then move.
  */
-export function followSwitch(queryClient: QueryClient, switched: ExperimentalFeature): void {
+export async function followSwitch(
+  queryClient: QueryClient,
+  switched: ExperimentalFeature,
+): Promise<void> {
   const { feature, enabled } = switched;
+  // A read started before the switch would otherwise land after it and show
+  // the feature as it was.
+  await queryClient.cancelQueries({ queryKey: experimentalFeaturesQuery.queryKey });
   queryClient.setQueryData(experimentalFeaturesQuery.queryKey, (features) =>
     features?.map((each) => (each.feature === feature ? switched : each)),
   );

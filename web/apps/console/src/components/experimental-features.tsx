@@ -8,7 +8,7 @@ import { msg, plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserRoundKeyIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ProviderIcon } from "@/components/provider-icon";
@@ -77,6 +77,7 @@ export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeature
   const queryClient = useQueryClient();
   const features = useQuery(experimentalFeaturesQuery);
   const [asking, setAsking] = useState(switchingOff);
+  const counting = useRef(false);
   const { confirmed, dialog } = useReauthentication(
     <Trans>
       With passkeys off a password alone signs members in again, so confirm first that it is you.
@@ -90,15 +91,16 @@ export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeature
         `${page}?switch_off=${feature}`,
       ),
     meta: { toast: false },
-    onSuccess: (switched) => {
+    onSuccess: async (switched) => {
+      await followSwitch(queryClient, switched);
       setAsking(undefined);
-      followSwitch(queryClient, switched);
       toast.success(switchedMessage(i18n, switched));
     },
   });
 
   const onSwitch = async (feature: ExperimentalFeatureName, enabled: boolean) => {
-    if (change.isPending) return;
+    // One at a time: a dialog about to open must not turn into another's.
+    if (change.isPending || counting.current) return;
     setAsking(undefined);
     if (enabled) {
       change.mutate({ feature, enabled });
@@ -107,7 +109,9 @@ export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeature
     change.reset();
     // Who uses it may have changed since the screen opened, and the dialog
     // is there to say it.
+    counting.current = true;
     await readAhead({ queryClient }, () => [features.refetch()]);
+    counting.current = false;
     setAsking(feature);
   };
 
@@ -168,7 +172,13 @@ export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeature
         refusalBanner={switchOffRefusal}
         onConfirm={() => asked && change.mutate({ feature: asked.feature, enabled: false })}
       >
-        {asked ? <Consequences feature={asked} refused={change.error instanceof ApiError} /> : null}
+        {asked ? (
+          <Consequences
+            feature={asked}
+            // A refusal that can be tried again leaves the warning standing.
+            refused={change.error instanceof ApiError && Boolean(switchOffRefusal(change.error))}
+          />
+        ) : null}
       </ConfirmDialog>
       {dialog}
     </Page>

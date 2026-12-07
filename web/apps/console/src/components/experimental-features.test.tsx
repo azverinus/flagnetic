@@ -157,6 +157,62 @@ describe("the experimental features", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("asks about one feature at a time, whatever is clicked while its counts are read", async () => {
+    const on = { ...held, github: { enabled: true } };
+    let slow = false;
+    let answer = () => {};
+    const { client, switched } = instance(on, {
+      "GET /instance/experimental-features": () =>
+        slow
+          ? new Promise((resolve) => (answer = () => resolve(reply({ items: features(on) }))))
+          : reply({ items: features(on) }),
+      "PUT /instance/experimental-features/google": reply({ ...features()[2]!, enabled: true }),
+    });
+    const user = open(client);
+    const passkeys = await theSwitch("Passkeys");
+    slow = true;
+    await user.click(passkeys);
+    await user.click(screen.getByRole("switch", { name: "GitHub" }));
+    await user.click(screen.getByRole("switch", { name: "Google" }));
+    answer();
+    expect(await screen.findByRole("dialog", { name: "Switch passkeys off" })).toBeVisible();
+    expect(switched()).toHaveLength(0);
+  });
+
+  it("keeps what the switch answered when slow counts from before it arrive later", async () => {
+    let slow = false;
+    let answer = () => {};
+    const { client } = instance(held, {
+      "GET /instance/experimental-features": () =>
+        slow
+          ? new Promise((resolve) => (answer = () => resolve(reply({ items: features(held) }))))
+          : reply({ items: features(held) }),
+    });
+    const user = open(client);
+    const passkeys = await theSwitch("Passkeys");
+    slow = true;
+    await user.click(passkeys);
+    const dialog = await screen.findByRole("dialog", {}, { timeout: 3_000 });
+    await user.click(within(dialog).getByRole("button", { name: "Switch off" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Passkeys are off."));
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await theSwitch("Passkeys")).not.toBeChecked();
+  });
+
+  it("still warns of who is left out while a failed switch can be tried again", async () => {
+    const { client } = instance(held, {
+      "PUT /instance/experimental-features/passkeys": problem(500, "internal"),
+    });
+    const user = open(client);
+    await user.click(await theSwitch("Passkeys"));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Switch off" }));
+    expect(await within(dialog).findByRole("alert")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Switch off" })).toBeEnabled();
+    expect(within(dialog).getByText("1 member is left without a way in")).toBeVisible();
+  });
+
   it("names the provider whose sign-in is switched off", async () => {
     const { client } = instance({ github: { enabled: true, members: 1 } });
     const user = open(client);
