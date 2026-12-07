@@ -13,7 +13,8 @@ info:
     life to one auth provider and reaches only that provider's provisioned
     members: another provider's member is not found, and an email one holds
     is a 409 `uniqueness`. A token that is missing, malformed, unknown,
-    revoked, expired or of a disabled provider is refused 401 alike,
+    revoked, expired or of a provider that is disabled or whose experimental
+    feature is off is refused 401 alike,
     with `WWW-Authenticate: Bearer` and no `scimType` (RFC 7644 defines
     none for it), and a refused bearer counts against the
     brute-force throttle of the address it comes from, shared with local
@@ -448,7 +449,8 @@ components:
     Unauthorized:
       description: |
         No usable SCIM bearer: missing, not `fn_scim_…`, unknown, revoked,
-        expired or of a disabled provider, with `WWW-Authenticate: Bearer`
+        expired or of a provider that is disabled or whose experimental
+        feature is off, with `WWW-Authenticate: Bearer`
         and no `scimType` (RFC 7644 defines none for it). A refused bearer counts against the
         address's throttle; an address over it is answered 429.
       headers:

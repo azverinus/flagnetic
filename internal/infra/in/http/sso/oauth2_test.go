@@ -61,7 +61,7 @@ func wantSignedInAs(t *testing.T, b *testkit.Browser, v testkit.Visit, email str
 
 func TestSigningInThroughAnOAuth2ProviderProvisionsAMemberAndOpensASession(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) { b.Scopes = &[]string{"read:user", "read:org"} })
 	email := uniqueEmail()
 
@@ -104,7 +104,7 @@ func TestSigningInThroughAnOAuth2ProviderProvisionsAMemberAndOpensASession(t *te
 
 func TestAnOAuth2ProviderIsOfferedOnTheSignInPage(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, nil)
 	res, err := e.admin.GetAuthMethodsWithResponse(t.Context(), &management.GetAuthMethodsParams{})
 	if err != nil || res.JSON200 == nil {
@@ -126,7 +126,7 @@ func TestAnOAuth2ProviderIsOfferedOnTheSignInPage(t *testing.T) {
 // the link.
 func TestAnUnverifiedOAuth2EmailLinksAndProvisionsNobody(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) { b.LinkByEmail = new(true) })
 	member := e.passwordMember(t)
 	wantSettings(t, e.linkOAuth2(t, idp, member.b, slug, map[string]any{"id": "linked", "email": uniqueEmail(), "email_verified": nil}), "")
@@ -154,7 +154,7 @@ func TestAnUnverifiedOAuth2EmailLinksAndProvisionsNobody(t *testing.T) {
 
 func TestAnOAuth2ProviderMayBeTrustedWithUnverifiedEmails(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) { b.RequireVerifiedEmail = new(false) })
 	email := uniqueEmail()
 	b, v := e.oauth2SignIn(t, idp, slug, map[string]any{"email": email, "email_verified": nil})
@@ -163,7 +163,7 @@ func TestAnOAuth2ProviderMayBeTrustedWithUnverifiedEmails(t *testing.T) {
 
 func TestThePersonIsReadFromTheFieldsTheProviderNames(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) {
 		b.Claims = &management.AuthProviderClaimsPatch{
 			Subject: ptr("uid"), Email: ptr("mail"), EmailVerified: ptr("mail_confirmed"), Name: ptr("full_name"), Groups: ptr("teams"),
@@ -191,7 +191,7 @@ func TestThePersonIsReadFromTheFieldsTheProviderNames(t *testing.T) {
 // set another one themselves, and would otherwise sign in under any address.
 func TestTheDefaultVerificationDoesNotVouchForARenamedOAuth2EmailField(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) {
 		b.LinkByEmail = ptr(true)
 		b.Claims = &management.AuthProviderClaimsPatch{Email: ptr("contact")}
@@ -216,7 +216,7 @@ func TestTheDefaultVerificationDoesNotVouchForARenamedOAuth2EmailField(t *testin
 
 func TestOAuth2GroupsAdmitAndGrantAsAnyProvidersDo(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) { b.RequiredGroups = &[]string{"eng"} })
 	e.mapGroups(t, slug, management.GroupMapping{Group: "admins", InstanceAdmin: new(true)})
 	email := uniqueEmail()
@@ -239,7 +239,7 @@ func TestOAuth2GroupsAdmitAndGrantAsAnyProvidersDo(t *testing.T) {
 func TestAMemberReauthenticatesThroughTheirOAuth2Provider(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
 	c := testkit.Clock()
-	e := start(t, testkit.WithClock(c))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithClock(c))
 	slug := e.createOAuth2(t, idp, nil)
 	m := e.passwordMember(t)
 	wantSettings(t, e.linkOAuth2(t, idp, m.b, slug, map[string]any{"id": "own"}), "")
@@ -270,7 +270,7 @@ func TestAMemberReauthenticatesThroughTheirOAuth2Provider(t *testing.T) {
 func TestAnOAuth2AnswerThatDoesNotSayWhoSignedInFailsTheSignIn(t *testing.T) {
 	const jsonType = "application/json"
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, nil)
 	elsewhere := httptest.NewServer(testkit.OAuth2Answer(http.StatusOK, jsonType, `{"id":"stolen","email":"ada@example.com","email_verified":true}`))
 	t.Cleanup(elsewhere.Close)
@@ -316,7 +316,7 @@ func TestAnOAuth2AnswerThatDoesNotSayWhoSignedInFailsTheSignIn(t *testing.T) {
 // says its status, not what it holds.
 func TestARefusedCodeIsLoggedWithoutTheAnswersBody(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, nil)
 	idp.AnswerNextToken(testkit.OAuth2Answer(http.StatusForbidden, "text/html", "<html>internal page</html>"))
 	b, v := e.oauth2SignIn(t, idp, slug, nil)
@@ -336,7 +336,7 @@ func TestARefusedCodeIsLoggedWithoutTheAnswersBody(t *testing.T) {
 
 func TestAnOAuth2ProvidersAnswerIsTakenOnceAndOnlyForItsOwnAttempt(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	first, second := e.createOAuth2(t, idp, nil), e.createOAuth2(t, idp, nil)
 
 	wrongSecret := e.createOAuth2(t, idp, func(b *management.AuthProviderCreate) { b.ClientSecret = ptr("another-client-secret") })
@@ -370,7 +370,7 @@ func TestAnOAuth2ProvidersAnswerIsTakenOnceAndOnlyForItsOwnAttempt(t *testing.T)
 // linked one would sign in as the member who linked it.
 func TestAnOAuth2ProviderWithIdentitiesKeepsWhereItsSubjectsComeFrom(t *testing.T) {
 	idp := testkit.StartFakeOAuth2(t)
-	e := start(t)
+	e := start(t, testkit.WithProviderFeatures())
 	slug := e.createOAuth2(t, idp, nil)
 	m := e.passwordMember(t)
 	wantSettings(t, e.linkOAuth2(t, idp, m.b, slug, map[string]any{"id": "held"}), "")

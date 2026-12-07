@@ -163,11 +163,14 @@ An experimental feature is a part of Flagnetic that has not been proven on real 
 | Feature | What it switches |
 |---|---|
 | `passkeys` | [Passkeys](access.md#passkeys): signing in with one, confirming a password with one, and requiring them (`passkey_required`). |
-| `github`, `google`, `yandex`, `oauth2` | Nothing yet: they are listed and stored, and the [auth providers](sso.md) they are named after work whether they are on or off. |
+| `github` | Auth providers of the [GitHub](sso.md#example-github) preset. |
+| `google` | Auth providers of the [Google](sso.md#example-google) preset. An OIDC provider set up by hand with Google's issuer is not among them. |
+| `yandex` | Auth providers of the [Yandex ID](sso.md#example-yandex-id) preset. |
+| `oauth2` | Auth providers of the kind [`oauth2`](sso.md#setting-up-an-oauth2-provider) without a preset. |
 
 In the console, an instance admin switches them under **Experimental features** in the instance navigation. Switching one off asks first, and says how many members use it and how many of them are left without a way in. The passkeys of a member, in their personal settings and on their page, carry the badge *Experimental*, and are not shown while passkeys are off.
 
-`GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it, and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
+`GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it (a passkey, or an identity at one of its auth providers), and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
 
 ```sh
 curl -c cookies -H 'Content-Type: application/json' https://flags.example.com/api/v1/auth/sign-in \
@@ -177,9 +180,10 @@ curl -b cookies -X PUT -H 'Content-Type: application/json' \
 rm cookies
 ```
 
+- **Off**, the auth providers of a feature are [treated as disabled](sso.md#providers-that-are-experimental): they sign nobody in and cannot be created, edited, enabled or tested (`403 experimental_feature_disabled`). They can still be read, disabled and deleted, and keep their `enabled` and their members' identities.
 - **Off**, passkeys are neither offered nor accepted. Members who hold one sign in and [re-authenticate](access.md#re-authenticating) with their password alone, and a sign-in waiting for a passkey has expired. The passkeys are kept, as are `passkey_sign_in_enabled` and `passkey_required`, and an instance admin can still list and remove a member's.
-- **Switching off** ends, in the same transaction, the sessions the feature opened, the caller's own included. It is refused `422 identity_required` to an instance admin who would have no usable way in left. Switching `passkeys` off makes a password enough again, so it takes a [recent sign-in](access.md#re-authenticating) (`403 reauthentication_required`). Look at `members_without_other_way_in` first: those members need a [password reset](access.md#resetting-a-members-password).
-- **Switching on** puts what was kept to use again: whoever holds a passkey is asked for it with their password, and so is whoever `passkey_required` covers. When it is not `off`, or any member holds a passkey, the instance needs an address passkeys can be bound to (`422 base_url_required`). Sessions stay open, but those of members who hold a passkey no longer count as a [recent sign-in](access.md#re-authenticating): a password alone may have opened them, so removing a passkey asks for the passkey first.
+- **Switching off** ends, in the same transaction, the sessions the feature opened, the caller's own included. It is refused `422 identity_required` to an instance admin who would have no usable way in left, and `409 provider_in_use` where disabling the feature's auth providers would be: an [enforced domain](sso.md#sso-enforcement-and-local-login) is sent to one of them (`used_by` naming `enforced domains`), or local login is off and no other provider works (`only way in`). Switching `passkeys` off makes a password enough again, so it takes a [recent sign-in](access.md#re-authenticating) (`403 reauthentication_required`). Look at `members_without_other_way_in` first: those members need a [password reset](access.md#resetting-a-members-password).
+- **Switching on** puts what was kept to use again. An enabled auth provider signs its people in as the members they were; one that was disabled stays so. With `passkeys`, whoever holds a passkey is asked for it with their password, and so is whoever `passkey_required` covers. When it is not `off`, or any member holds a passkey, the instance needs an address passkeys can be bound to (`422 base_url_required`). Sessions stay open, but those of members who hold a passkey no longer count as a [recent sign-in](access.md#re-authenticating): a password alone may have opened them, so removing a passkey asks for the passkey first.
 - Every replica applies a switch within a second, as any change to the auth settings. It is recorded in the instance audit log as `experimental_feature.enabled` or `experimental_feature.disabled`, with `sessions_revoked` when it ended any; the value a feature has already changes and records nothing.
 
 ## The console

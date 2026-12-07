@@ -105,57 +105,6 @@ export const zSpCertificate = z.object({
   status: z.enum(["current", "next"]),
 });
 
-export const zAuthProvider = z.object({
-  id: z.uuid(),
-  slug: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
-  kind: zAuthProviderKind,
-  preset: zAuthProviderPreset.optional(),
-  display_name: z.string(),
-  icon: zAuthProviderIcon,
-  enabled: z.boolean(),
-  enabled_at: z.iso.datetime().optional(),
-  complete: z.boolean(),
-  missing: z.array(z.string()),
-  domains: z.array(z.string()),
-  link_by_email: z.boolean(),
-  auto_provision: z.boolean(),
-  required_groups: z.array(z.string()),
-  issuer: z.string().optional(),
-  authorization_url: z.string().optional(),
-  token_url: z.string().optional(),
-  userinfo_url: z.string().optional(),
-  client_id: z.string().optional(),
-  client_secret_set: z.boolean().optional(),
-  scopes: z.array(z.string()).optional(),
-  claims: zAuthProviderClaims.optional(),
-  require_verified_email: z.boolean().optional(),
-  redirect_uri: z.string().optional(),
-  idp_metadata_url: z.string().optional(),
-  idp_entity_id: z.string().optional(),
-  idp_sso_url: z.string().optional(),
-  idp_certificates: z.array(zIdPCertificate).optional(),
-  idp_metadata_refreshed_at: z.iso.datetime().optional(),
-  sign_requests: z.boolean().optional(),
-  name_id_format: zSamlNameIdFormat.optional(),
-  acs_url: z.string().optional(),
-  entity_id: z.string().optional(),
-  metadata_url: z.string().optional(),
-  sp_certificates: z.array(zSpCertificate).optional(),
-  rotation_pending: z.boolean().optional(),
-  member_count: z.int(),
-  last_sign_in_at: z.iso.datetime().optional(),
-  created_at: z.iso.datetime(),
-  updated_at: z.iso.datetime(),
-  version: z.coerce
-    .bigint()
-    .min(BigInt("-9223372036854775808"), {
-      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
-    })
-    .max(BigInt("9223372036854775807"), {
-      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
-    }),
-});
-
 /**
  * What members of a directory group are granted: a role in a project, or
  * instance admin. Or what every member the provider knows is granted: a
@@ -181,10 +130,6 @@ export const zGroupMappingsRun = z.object({
   granted: z.int(),
   revoked: z.int(),
   kept_instance_admin: z.int(),
-});
-
-export const zAuthProviderList = z.object({
-  items: z.array(zAuthProvider),
 });
 
 /**
@@ -698,7 +643,7 @@ export const zSessionRevocation = z.object({
 });
 
 /**
- * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). Only `passkeys` switches anything so far: the others are listed and stored.
+ * A part of Flagnetic that is off until an instance admin switches it on: passkeys, or a way to sign in through an auth provider (the presets `github`, `google` and `yandex`, and `oauth2` for any other OAuth 2.0 provider). While the feature of an auth provider is off, the provider is treated as a disabled one, whatever its `enabled` says.
  */
 export const zExperimentalFeatureName = z.enum([
   "passkeys",
@@ -707,6 +652,62 @@ export const zExperimentalFeatureName = z.enum([
   "yandex",
   "oauth2",
 ]);
+
+export const zAuthProvider = z.object({
+  id: z.uuid(),
+  slug: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
+  kind: zAuthProviderKind,
+  preset: zAuthProviderPreset.optional(),
+  experimental_feature: zExperimentalFeatureName.nullable(),
+  display_name: z.string(),
+  icon: zAuthProviderIcon,
+  enabled: z.boolean(),
+  enabled_at: z.iso.datetime().optional(),
+  complete: z.boolean(),
+  missing: z.array(z.string()),
+  domains: z.array(z.string()),
+  link_by_email: z.boolean(),
+  auto_provision: z.boolean(),
+  required_groups: z.array(z.string()),
+  issuer: z.string().optional(),
+  authorization_url: z.string().optional(),
+  token_url: z.string().optional(),
+  userinfo_url: z.string().optional(),
+  client_id: z.string().optional(),
+  client_secret_set: z.boolean().optional(),
+  scopes: z.array(z.string()).optional(),
+  claims: zAuthProviderClaims.optional(),
+  require_verified_email: z.boolean().optional(),
+  redirect_uri: z.string().optional(),
+  idp_metadata_url: z.string().optional(),
+  idp_entity_id: z.string().optional(),
+  idp_sso_url: z.string().optional(),
+  idp_certificates: z.array(zIdPCertificate).optional(),
+  idp_metadata_refreshed_at: z.iso.datetime().optional(),
+  sign_requests: z.boolean().optional(),
+  name_id_format: zSamlNameIdFormat.optional(),
+  acs_url: z.string().optional(),
+  entity_id: z.string().optional(),
+  metadata_url: z.string().optional(),
+  sp_certificates: z.array(zSpCertificate).optional(),
+  rotation_pending: z.boolean().optional(),
+  member_count: z.int(),
+  last_sign_in_at: z.iso.datetime().optional(),
+  created_at: z.iso.datetime(),
+  updated_at: z.iso.datetime(),
+  version: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+});
+
+export const zAuthProviderList = z.object({
+  items: z.array(zAuthProvider),
+});
 
 export const zMe = z.object({
   member: zMeMember.optional(),

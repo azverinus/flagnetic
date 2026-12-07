@@ -201,8 +201,10 @@ type Members interface {
 	// provider after, so a sign-in that held the provider's row first (by
 	// locking it, or by linking an identity that refers to it) and the
 	// settings only when it opens its session would wait on that change
-	// while the change waits on it.
-	HoldAuthSettings(ctx context.Context) error
+	// while the change waits on it. It returns the experimental features that
+	// are on, as stored: a replica that has not heard of a switch yet judges
+	// by it all the same.
+	HoldAuthSettings(ctx context.Context) (identity.FeaturesOn, error)
 	// OpenSession opens a session of member signed in through provider and
 	// returns the value of its cookie.
 	OpenSession(ctx context.Context, s SessionRequest) (secret.String, error)
@@ -251,9 +253,16 @@ type LinkedIdentity struct {
 	ProviderSlug string
 	ProviderName string
 	Kind         identity.Kind
-	// ProviderEnabled is whether the provider is enabled: an identity at a
-	// disabled one signs nobody in.
+	Preset       identity.Preset
+	// ProviderEnabled is whether the provider is enabled, which does not yet
+	// say that the identity signs anybody in: Works does.
 	ProviderEnabled bool
+}
+
+// Works reports whether the identity's provider signs people in with the
+// features on on.
+func (i LinkedIdentity) Works(on identity.FeaturesOn) bool {
+	return identity.Provider{Kind: i.Kind, Preset: i.Preset, Enabled: i.ProviderEnabled}.Works(on)
 }
 
 // ErrIdentityLinked refuses linking a subject that is linked to a member at
@@ -304,6 +313,7 @@ type Opener interface {
 type SignInDeps struct {
 	Tx         Transactor
 	Providers  ProviderStore
+	Features   Features
 	Attempts   AttemptStore
 	Identities LinkStore
 	Members    Members
@@ -331,14 +341,19 @@ type SignInDeps struct {
 func (d SignInDeps) now() time.Time { return d.Clock.Now().UTC().Truncate(time.Microsecond) }
 
 // enabledProvider returns the enabled provider with slug and one of kinds,
-// every kind when none is named; a disabled one, or one of another kind, is
-// not found, so its endpoints answer as unknown ones do.
+// every kind when none is named; a disabled one, one whose experimental feature
+// is off, or one of another kind, is not found, so its endpoints answer as
+// unknown ones do.
 func (d SignInDeps) enabledProvider(ctx context.Context, slug string, kinds ...identity.Kind) (identity.Provider, error) {
 	p, err := providerOf(ctx, d.Providers, slug)
 	if err != nil {
 		return p, err
 	}
-	if !p.Enabled || (len(kinds) > 0 && !slices.Contains(kinds, p.Kind)) {
+	on, err := d.Features.FeaturesOn(ctx)
+	if err != nil {
+		return p, err
+	}
+	if !p.Works(on) || (len(kinds) > 0 && !slices.Contains(kinds, p.Kind)) {
 		return p, errProviderNotFound
 	}
 	return p, nil
@@ -650,9 +665,13 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 	if cmd.Cookie == "" || !identity.HashSecret(cmd.Cookie).Equal(attempt.CookieHash) {
 		return SignedIn{}, fail(CodeAttemptMismatch, errors.New("the browser did not start the attempt"))
 	}
+	on, err := h.d.Features.FeaturesOn(ctx)
+	if err != nil {
+		return SignedIn{}, err
+	}
 	p, err := h.d.Providers.ProviderByID(ctx, attempt.Provider)
-	if errors.Is(err, ErrNotFound) || (err == nil && !p.Enabled) {
-		return SignedIn{}, fail(CodeSSOFailed, errors.New("the provider is gone or disabled"))
+	if errors.Is(err, ErrNotFound) || (err == nil && !p.Works(on)) {
+		return SignedIn{}, fail(CodeSSOFailed, errors.New("the provider is gone or disabled, or its experimental feature is off"))
 	}
 	if err != nil {
 		return SignedIn{}, err
@@ -730,9 +749,6 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 		linked identity.Identity
 		member MemberRecord
 	)
-	if err := h.d.Members.HoldAuthSettings(ctx); err != nil {
-		return secret.String{}, err
-	}
 	// Every sign-in takes the locks in the one order every change of access
 	// takes: the provider, then the instance admins, then the identity and
 	// the member. Replacing the mappings holds the provider until it has run
@@ -746,7 +762,7 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	// by an instance admin, by SCIM or by unlinking an identity holds them
 	// while it waits for the member or the identity this sign-in already
 	// holds, and a sign-in that gives the member access takes them after.
-	held, err := h.d.Providers.LockProvider(ctx, p.Slug)
+	held, err := h.holdProvider(ctx, p.Slug)
 	if err != nil {
 		return secret.String{}, err
 	}

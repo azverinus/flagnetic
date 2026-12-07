@@ -87,8 +87,54 @@ func (a ssoMembers) ActivateInvited(ctx context.Context, member identity.MemberI
 	return recordOf(m), err
 }
 
-func (a ssoMembers) HoldAuthSettings(ctx context.Context) error {
-	return a.sso.HoldAuthSettings(ctx)
+func (a ssoMembers) HoldAuthSettings(ctx context.Context) (identity.FeaturesOn, error) {
+	on, err := a.sso.HoldAuthSettings(ctx)
+	return featuresOf(on), err
+}
+
+// featuresOf returns the experimental features on as the identity context
+// names them. The two contexts call a feature the same; passkeys, which no
+// auth provider belongs to, mean nothing there.
+func featuresOf(on access.FeaturesOn) identity.FeaturesOn {
+	out := make(identity.FeaturesOn, len(on))
+	for i, f := range on {
+		out[i] = identity.Feature(f)
+	}
+	return out
+}
+
+// features tells the identity context which experimental features are on, from
+// the replica's copy of the auth settings.
+type features struct{ settings appaccess.AuthSettingsReader }
+
+var _ appidentity.Features = features{}
+
+func (f features) FeaturesOn(ctx context.Context) (identity.FeaturesOn, error) {
+	s, err := f.settings.AuthSettings(ctx)
+	return featuresOf(s.Features), err
+}
+
+// featureProviders lets the access context ask about the auth providers that
+// belong to an experimental feature, which the identity context keeps.
+type featureProviders struct{ svc *appidentity.FeatureProviders }
+
+var _ appaccess.FeatureProviders = featureProviders{}
+
+func (p featureProviders) ProvidersOf(ctx context.Context, f access.ExperimentalFeature) ([]string, error) {
+	return p.svc.Slugs(ctx, identity.Feature(f))
+}
+
+func (p featureProviders) MembersAt(ctx context.Context, f access.ExperimentalFeature) ([]access.MemberID, error) {
+	held, err := p.svc.Members(ctx, identity.Feature(f))
+	out := make([]access.MemberID, len(held))
+	for i, m := range held {
+		out[i] = id.FromBytes[access.Member](m.Bytes())
+	}
+	return out, err
+}
+
+func (p featureProviders) CheckSwitchOff(ctx context.Context, f access.ExperimentalFeature, s access.AuthSettings) error {
+	return p.svc.CheckSwitchOff(ctx, identity.Feature(f), func(slug string) appidentity.SettingsOfProvider { return settingsOf(s, slug) })
 }
 
 func (a ssoMembers) OpenSession(ctx context.Context, s appidentity.SessionRequest) (secret.String, error) {
@@ -159,19 +205,19 @@ var (
 	_ appaccess.IdentitiesOfMembers = identityDirectory{}
 )
 
-func (d identityDirectory) MemberIdentities(ctx context.Context, member access.MemberID) ([]access.IdentityMethod, error) {
+func (d identityDirectory) MemberIdentities(ctx context.Context, member access.MemberID, on access.FeaturesOn) ([]access.IdentityMethod, error) {
 	held, err := d.store.MemberIdentities(ctx, id.FromBytes[identity.Member](member.Bytes()))
 	if err != nil {
 		return nil, err
 	}
 	out := make([]access.IdentityMethod, 0, len(held))
 	for _, i := range held {
-		out = append(out, identityMethodOf(i))
+		out = append(out, identityMethodOf(i, on))
 	}
 	return out, nil
 }
 
-func (d identityDirectory) IdentitiesOf(ctx context.Context, members []access.MemberID) (map[access.MemberID][]access.IdentityMethod, error) {
+func (d identityDirectory) IdentitiesOf(ctx context.Context, members []access.MemberID, on access.FeaturesOn) (map[access.MemberID][]access.IdentityMethod, error) {
 	asked := make([]identity.MemberID, len(members))
 	for i, m := range members {
 		asked[i] = id.FromBytes[identity.Member](m.Bytes())
@@ -183,14 +229,14 @@ func (d identityDirectory) IdentitiesOf(ctx context.Context, members []access.Me
 	out := make(map[access.MemberID][]access.IdentityMethod, len(members))
 	for _, i := range held {
 		holder := id.FromBytes[access.Member](i.Member.Bytes())
-		out[holder] = append(out[holder], identityMethodOf(i))
+		out[holder] = append(out[holder], identityMethodOf(i, on))
 	}
 	return out, nil
 }
 
-// identityMethodOf returns i as far as it is a way in.
-func identityMethodOf(i appidentity.LinkedIdentity) access.IdentityMethod {
-	return access.IdentityMethod{ID: i.ID.String(), Provider: i.ProviderSlug, ProviderEnabled: i.ProviderEnabled}
+// identityMethodOf returns i as far as it is a way in with the features on on.
+func identityMethodOf(i appidentity.LinkedIdentity, on access.FeaturesOn) access.IdentityMethod {
+	return access.IdentityMethod{ID: i.ID.String(), Provider: i.ProviderSlug, ProviderEnabled: i.Works(featuresOf(on))}
 }
 
 // sessionResolver tells the identity context who a session cookie signs in.
@@ -220,7 +266,7 @@ type enforcementProviders struct{ store *pgidentity.Store }
 
 var _ appaccess.EnforcementProviders = enforcementProviders{}
 
-func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug, domain string) (appaccess.EnforcementProvider, bool, error) {
+func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug, domain string, on access.FeaturesOn) (appaccess.EnforcementProvider, bool, error) {
 	p, err := e.store.Provider(ctx, slug)
 	if errors.Is(err, appidentity.ErrNotFound) {
 		return appaccess.EnforcementProvider{}, false, nil
@@ -228,7 +274,7 @@ func (e enforcementProviders) EnforcementProvider(ctx context.Context, slug, dom
 	if err != nil {
 		return appaccess.EnforcementProvider{}, false, err
 	}
-	return appaccess.EnforcementProvider{Enabled: p.Enabled, Vouches: p.VouchesForDomain(domain)}, true, nil
+	return appaccess.EnforcementProvider{Enabled: p.Works(featuresOf(on)), Vouches: p.VouchesForDomain(domain)}, true, nil
 }
 
 // providerSettings lets the identity context read what the auth settings,
@@ -242,7 +288,14 @@ func (p providerSettings) LockProviderSettings(ctx context.Context, slug string)
 	if err != nil {
 		return appidentity.SettingsOfProvider{}, err
 	}
-	return appidentity.SettingsOfProvider{LocalLoginEnabled: s.LocalLoginEnabled, EnforcedDomains: s.EnforcedDomainsOf(slug)}, nil
+	return settingsOf(s, slug), nil
+}
+
+// settingsOf returns what s asks of the provider with the slug.
+func settingsOf(s access.AuthSettings, slug string) appidentity.SettingsOfProvider {
+	return appidentity.SettingsOfProvider{
+		LocalLoginEnabled: s.LocalLoginEnabled, EnforcedDomains: s.EnforcedDomainsOf(slug), Features: featuresOf(s.Features),
+	}
 }
 
 func (p providerSettings) RevokeProviderSessions(ctx context.Context, slug string, at time.Time) (int, error) {

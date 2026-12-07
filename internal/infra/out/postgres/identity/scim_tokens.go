@@ -89,7 +89,7 @@ func (s *Store) RevokeSCIMToken(ctx context.Context, token identity.SCIMTokenID,
 // at or after revokedSince, with their sealed hashes.
 func (s *Store) AuthenticableSCIMTokens(ctx context.Context, revokedSince time.Time) ([]appidentity.SealedSCIMToken, error) {
 	rows, err := s.db(ctx).Query(ctx, `
-		SELECT `+scimRowColumns+`, t.token_hash_sealed, p.enabled
+		SELECT `+scimRowColumns+`, t.token_hash_sealed, p.kind, COALESCE(p.preset, ''), p.enabled
 		FROM scim_tokens t JOIN auth_providers p ON p.id = t.provider_id WHERE t.revoked_at IS NULL OR t.revoked_at >= $1`, revokedSince)
 	if err != nil {
 		return nil, fmt.Errorf("reading the live SCIM tokens: %w", err)
@@ -98,7 +98,7 @@ func (s *Store) AuthenticableSCIMTokens(ctx context.Context, revokedSince time.T
 	var out []appidentity.SealedSCIMToken
 	for rows.Next() {
 		var sealed appidentity.SealedSCIMToken
-		r, err := scanSCIMToken(rows, &sealed.SealedHash, &sealed.ProviderEnabled)
+		r, err := scanSCIMToken(rows, &sealed.SealedHash, &sealed.Kind, &sealed.Preset, &sealed.ProviderEnabled)
 		if err != nil {
 			return nil, fmt.Errorf("reading a live SCIM token: %w", err)
 		}

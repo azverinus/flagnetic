@@ -15,6 +15,7 @@ const acme: AuthProvider = {
   icon: "key",
   complete: true,
   missing: [],
+  experimental_feature: null,
   member_count: 0,
   display_name: "Acme SSO",
   enabled: true,

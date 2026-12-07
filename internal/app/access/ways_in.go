@@ -14,8 +14,9 @@ import (
 // about the identities members hold.
 type IdentityDirectory interface {
 	// MemberIdentities returns the identities member holds, whether or not
-	// their auth provider is enabled.
-	MemberIdentities(ctx context.Context, member access.MemberID) ([]access.IdentityMethod, error)
+	// their auth provider is enabled, each judged with the experimental
+	// features on on.
+	MemberIdentities(ctx context.Context, member access.MemberID, on access.FeaturesOn) ([]access.IdentityMethod, error)
 }
 
 // WaysInStore is what telling a member's ways in needs of the stored
@@ -76,7 +77,7 @@ func (w *WaysIn) methodsUnder(ctx context.Context, m access.Member, settings acc
 	if err != nil {
 		return access.AuthMethods{}, err
 	}
-	identities, err := w.identities.MemberIdentities(ctx, m.ID)
+	identities, err := w.identities.MemberIdentities(ctx, m.ID, settings.Features)
 	if err != nil {
 		return access.AuthMethods{}, err
 	}
@@ -88,7 +89,8 @@ func (w *WaysIn) methodsUnder(ctx context.Context, m access.Member, settings acc
 }
 
 // judge returns the ways in m holds, judged under settings: a password set at
-// setAt, nil for none, identities and passkeys of them.
+// setAt, nil for none, identities, judged with the settings' features already,
+// and passkeys of them.
 func (w *WaysIn) judge(m access.Member, setAt *time.Time, identities []access.IdentityMethod, passkeys int, settings access.AuthSettings) access.AuthMethods {
 	methods := access.AuthMethods{Status: m.Status, PasswordSetAt: setAt, Identities: identities}
 	if w.passkeys.Available() == nil {

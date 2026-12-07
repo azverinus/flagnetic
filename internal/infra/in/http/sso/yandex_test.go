@@ -25,7 +25,7 @@ func personalAddress(work string) string {
 
 func TestYandexAdmitsCorporateAddressesAndRefusesPersonalOnes(t *testing.T) {
 	idp := testkit.StartFakeYandex(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetYandex, func(b *management.AuthProviderCreate) { b.RequireVerifiedEmail = new(false) })
 
 	work := uniqueEmail()
@@ -58,7 +58,7 @@ func TestYandexAdmitsCorporateAddressesAndRefusesPersonalOnes(t *testing.T) {
 // nobody becomes a member, or another's, by one.
 func TestYandexAddressesAreUnverified(t *testing.T) {
 	idp := testkit.StartFakeYandex(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetYandex, nil)
 	held, stranger := testkit.NewMember(t, e.pool, testkit.WithEmail(uniqueEmail())), uniqueEmail()
 	secret, invited := e.inviteTo(t, uniqueEmail(), "", "")
@@ -108,7 +108,7 @@ func TestYandexAddressesAreUnverified(t *testing.T) {
 
 func TestYandexSendsNoGroups(t *testing.T) {
 	idp := testkit.StartFakeYandex(t)
-	e := start(t, testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetYandex, func(b *management.AuthProviderCreate) {
 		b.RequireVerifiedEmail, b.RequiredGroups = new(false), &[]string{"acme"}
 	})
@@ -120,7 +120,7 @@ func TestYandexSendsNoGroups(t *testing.T) {
 func TestYandexIsAskedToHaveThePersonConfirmTheirAccountToReauthenticate(t *testing.T) {
 	idp := testkit.StartFakeYandex(t)
 	c := testkit.Clock()
-	e := start(t, testkit.WithClock(c), testkit.WithFakeOAuth2(idp))
+	e := start(t, testkit.WithProviderFeatures(), testkit.WithClock(c), testkit.WithFakeOAuth2(idp))
 	slug := e.createPreset(t, idp, management.AuthProviderPresetYandex, func(b *management.AuthProviderCreate) { b.RequireVerifiedEmail = new(false) })
 	email := uniqueEmail()
 	b, v := e.yandexSignIn(t, idp, slug, "own", email)

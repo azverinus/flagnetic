@@ -77,8 +77,8 @@ func NewSCIMToken(tokenID SCIMTokenID, provider ProviderID, expiresAt *time.Time
 }
 
 // ErrInvalidSCIMToken refuses a bearer value that is no SCIM token,
-// malformed, unknown, expired, revoked or of a disabled provider alike, so a
-// caller cannot tell which.
+// malformed, unknown, expired, revoked or of a provider that does not work
+// alike, so a caller cannot tell which.
 var ErrInvalidSCIMToken = apperrors.Unauthenticated("invalid_scim_token", "the SCIM token is not accepted")
 
 // HashSCIMTokenValue returns the hash of a well-formed SCIM token value; any
@@ -101,9 +101,9 @@ func (t SCIMToken) UseToRecord(now time.Time) bool {
 }
 
 // Usable reports whether the token is accepted at now: it is not revoked,
-// has not expired, and its provider is enabled.
-func (t SCIMToken) Usable(now time.Time, providerEnabled bool) bool {
-	if t.RevokedAt != nil || !providerEnabled {
+// has not expired, and its provider works, as Provider.Works tells.
+func (t SCIMToken) Usable(now time.Time, providerWorks bool) bool {
+	if t.RevokedAt != nil || !providerWorks {
 		return false
 	}
 	return t.ExpiresAt == nil || now.Before(*t.ExpiresAt)

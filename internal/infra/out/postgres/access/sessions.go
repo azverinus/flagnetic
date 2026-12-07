@@ -188,6 +188,27 @@ func (s *Store) RevokeSession(ctx context.Context, session access.SessionID, at 
 // ended. A session its timeouts ended already is left to the retention
 // worker, so the count is of sessions that still signed someone in.
 func (s *Store) RevokeRefusedSessions(ctx context.Context, settings access.AuthSettings, at time.Time) (int, error) {
+	return s.revokeLiveSessions(ctx, settings, at, func(method access.SignInMethod, provider, email string) bool {
+		return settings.SessionRefusal(method, provider, email) != nil
+	})
+}
+
+// RevokeSessionsThrough ends, at at, every session opened through one of the
+// auth providers with the slugs providers and not ended yet, and returns how
+// many it ended. As for RevokeRefusedSessions, one its timeouts ended already
+// is not counted.
+func (s *Store) RevokeSessionsThrough(ctx context.Context, providers []string, settings access.AuthSettings, at time.Time) (int, error) {
+	return s.revokeLiveSessions(ctx, settings, at, func(_ access.SignInMethod, provider, _ string) bool {
+		return slices.Contains(providers, provider)
+	})
+}
+
+// revokeLiveSessions ends, at at, every session neither ended yet nor timed
+// out under settings that refuses tells of, by how it was opened and its
+// member's email, and returns how many it ended.
+func (s *Store) revokeLiveSessions(ctx context.Context, settings access.AuthSettings, at time.Time,
+	refuses func(method access.SignInMethod, provider, email string) bool,
+) (int, error) {
 	cut := access.EndedSessionCutoffs(at, settings.SessionTimeouts())
 	rows, err := s.db(ctx).Query(ctx, `
 		SELECT s.id, s.method, COALESCE(s.provider, ''), m.email
@@ -206,7 +227,7 @@ func (s *Store) RevokeRefusedSessions(ctx context.Context, settings access.AuthS
 		if scanErr := row.Scan(&b, &method, &provider, &email); scanErr != nil {
 			return access.SessionID{}, scanErr
 		}
-		if settings.SessionRefusal(access.SignInMethod(method), provider, email) == nil {
+		if !refuses(access.SignInMethod(method), provider, email) {
 			return access.SessionID{}, nil
 		}
 		return id.FromBytes[access.Session](b), nil
