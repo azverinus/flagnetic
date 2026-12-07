@@ -92,7 +92,7 @@ import {
   type Role,
   type UnitTypeListItem,
 } from "@flagnetic/api";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { type AuditSearch, auditQueryOf } from "./audit";
 import { type ChangeRequestsSearch, listChangeRequestsQueryOf } from "./change-requests";
@@ -121,22 +121,33 @@ export const myIdentitiesQuery = queryOptions<MemberAuthMethods>({
   queryFn: () => unwrap(listMyIdentities()),
 });
 
-/** The refusals that say the instance has no passkeys, as it is set up now. */
-const noPasskeys = ["passkeys_unavailable", "experimental_feature_disabled"];
-
 /**
  * A list of passkeys, or null on an instance where passkeys are
  * unavailable or switched off: that is how the instance is set up and not a
  * failure to retry, so a screen reads it ahead and says so like any other
- * answer.
+ * answer. Switched off, they are also taken from what is known of who is
+ * signed in, which may be a minute old and decides whether they are shown.
  */
 async function passkeysOf(
+  client: QueryClient,
   list: ReturnType<typeof listMyPasskeys> | ReturnType<typeof listMemberPasskeys>,
 ): Promise<Passkey[] | null> {
   try {
     return (await unwrap(list)).items;
   } catch (error) {
-    if (error instanceof ApiError && noPasskeys.includes(error.code)) return null;
+    if (!(error instanceof ApiError)) throw error;
+    if (error.code === "experimental_feature_disabled") {
+      client.setQueryData(
+        meQuery.queryKey,
+        (me) =>
+          me && {
+            ...me,
+            experimental_features: me.experimental_features.filter((on) => on !== "passkeys"),
+          },
+      );
+      return null;
+    }
+    if (error.code === "passkeys_unavailable") return null;
     throw error;
   }
 }
@@ -144,7 +155,7 @@ async function passkeysOf(
 /** The passkeys the caller registered, the oldest first; null where passkeys are unavailable or switched off. */
 export const myPasskeysQuery = queryOptions<Passkey[] | null>({
   queryKey: ["me", "passkeys"],
-  queryFn: () => passkeysOf(listMyPasskeys()),
+  queryFn: ({ client }) => passkeysOf(client, listMyPasskeys()),
 });
 
 /** The caller's personal access tokens, revoked and expired ones included, the newest first. */
@@ -785,7 +796,7 @@ export function memberIdentitiesQuery(member: string) {
 export function memberPasskeysQuery(member: string) {
   return queryOptions<Passkey[] | null>({
     queryKey: ["members", member, "passkeys"],
-    queryFn: () => passkeysOf(listMemberPasskeys({ path: { member } })),
+    queryFn: ({ client }) => passkeysOf(client, listMemberPasskeys({ path: { member } })),
   });
 }
 

@@ -38,6 +38,8 @@ export type CardHeaderProps = {
   title: ReactNode;
   /** The heading's id, for a card that names itself by its title (`aria-labelledby`). */
   titleId?: string;
+  /** Beside the title: one badge naming what sets the section apart, such as Experimental. */
+  badge?: ReactNode;
   description?: ReactNode;
   /** Controls for the section, at the end of its heading. */
   actions?: ReactNode;
@@ -45,7 +47,14 @@ export type CardHeaderProps = {
 };
 
 /** A card's heading: its title, a sentence on what it holds, and its actions. */
-export function CardHeader({ title, titleId, description, actions, className }: CardHeaderProps) {
+export function CardHeader({
+  title,
+  titleId,
+  badge,
+  description,
+  actions,
+  className,
+}: CardHeaderProps) {
   return (
     <div
       className={cn(
@@ -60,9 +69,12 @@ export function CardHeader({ title, titleId, description, actions, className }: 
           description && "max-sm:basis-full",
         )}
       >
-        <h2 id={titleId} className="text-base/6 font-medium">
-          {title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 id={titleId} className="text-base/6 font-medium">
+            {title}
+          </h2>
+          {badge}
+        </div>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

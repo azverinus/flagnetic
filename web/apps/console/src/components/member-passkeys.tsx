@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
+import { ExperimentalBadge } from "@/components/experimental-badge";
 import { useMemberActions } from "@/components/member-actions";
 import { lastWayInBanner } from "@/components/my-passkeys";
 import { PasskeyList, PasskeysUnavailable } from "@/components/passkey-list";
@@ -21,6 +22,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type ApiError, unwrap } from "@/lib/errors";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { memberName } from "@/lib/members";
 import { useListMutation } from "@/lib/mutations";
 import { authMethodsOfQuery, memberIdentitiesQuery, memberPasskeysQuery } from "@/lib/queries";
@@ -38,11 +40,14 @@ export type MemberPasskeysProps = {
  * A member's passkeys for an instance admin, who removes those of a member
  * that lost them, the last way in included: the page then says how to let
  * the member back in. Their own passkeys an instance admin removes as any
- * member does: after a recent sign-in, and never the last way in.
+ * member does: after a recent sign-in, and never the last way in. While
+ * passkeys are switched off the card is absent, and the page still says how
+ * to let in a member whom nothing else signs in.
  */
 export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
   const { t } = useLingui();
-  const passkeys = useQuery(memberPasskeysQuery(member.id));
+  const on = useExperimentalFeature("passkeys");
+  const passkeys = useQuery({ ...memberPasskeysQuery(member.id), enabled: on });
   const passkeysOnly = usePasskeysOnly(member);
   const actions = useMemberActions({ member, self });
   const { confirmed, dialog } = useReauthentication();
@@ -135,7 +140,7 @@ export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
 
   return (
     <>
-      {passkeysOnly && held !== undefined && count === 0 ? (
+      {passkeysOnly && (!on || (held !== undefined && count === 0)) ? (
         <Banner
           tone="warning"
           role="status"
@@ -146,29 +151,39 @@ export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
             </Button>
           }
         >
-          <Trans>
-            They hold no password and no linked account that lets them in. Issue a password reset
-            link and hand it to them: they choose a password with it and can add a new passkey.
-          </Trans>
+          {on ? (
+            <Trans>
+              They hold no password and no linked account that lets them in. Issue a password reset
+              link and hand it to them: they choose a password with it and can add a new passkey.
+            </Trans>
+          ) : (
+            <Trans>
+              They hold no password and no linked account that lets them in. Issue a password reset
+              link and hand it to them: they choose a password with it.
+            </Trans>
+          )}
         </Banner>
       ) : null}
-      <SettingsSection
-        title={<Trans>Passkeys</Trans>}
-        description={
-          held && count > 0 && !self ? (
-            <Trans>When {name} loses a device, remove its passkey here.</Trans>
-          ) : undefined
-        }
-        actions={
-          count > 0 ? (
-            <Button variant="outline" size="sm" onClick={() => setRemoving("all")}>
-              <Trans>Remove all</Trans>
-            </Button>
-          ) : undefined
-        }
-      >
-        {body}
-      </SettingsSection>
+      {on ? (
+        <SettingsSection
+          title={<Trans>Passkeys</Trans>}
+          badge={<ExperimentalBadge />}
+          description={
+            held && count > 0 && !self ? (
+              <Trans>When {name} loses a device, remove its passkey here.</Trans>
+            ) : undefined
+          }
+          actions={
+            count > 0 ? (
+              <Button variant="outline" size="sm" onClick={() => setRemoving("all")}>
+                <Trans>Remove all</Trans>
+              </Button>
+            ) : undefined
+          }
+        >
+          {body}
+        </SettingsSection>
+      ) : null}
       <ConfirmDialog
         {...passkeyDialog}
         open={one !== undefined}

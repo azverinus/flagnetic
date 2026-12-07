@@ -49,9 +49,13 @@ type Asking = {
 /**
  * Re-authentication for a screen whose actions may need it: `confirmed`
  * runs one, and `dialog` is where the member is asked, rendered anywhere
- * on the screen.
+ * on the screen. `reason` says there why this screen asks; without it the
+ * dialog speaks of adding and removing passkeys.
  */
-export function useReauthentication(): { confirmed: Confirmed; dialog: ReactNode } {
+export function useReauthentication(reason?: ReactNode): {
+  confirmed: Confirmed;
+  dialog: ReactNode;
+} {
   const { t } = useLingui();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<Asking>();
@@ -93,10 +97,12 @@ export function useReauthentication(): { confirmed: Confirmed; dialog: ReactNode
       }}
       title={t`Confirm it is you`}
       description={
-        <Trans>
-          You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get
-          into your account, so confirm first.
-        </Trans>
+        reason ?? (
+          <Trans>
+            You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get
+            into your account, so confirm first.
+          </Trans>
+        )
       }
     >
       {asking ? (

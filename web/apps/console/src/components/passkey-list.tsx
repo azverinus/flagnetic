@@ -4,6 +4,7 @@ import { UserRoundKeyIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Moment } from "@/components/moment";
+import { IconTile } from "@/components/ui/icon-tile";
 
 export type PasskeyListProps = {
   passkeys: readonly Passkey[];
@@ -23,12 +24,9 @@ export function PasskeyList({ passkeys, label, actions }: PasskeyListProps) {
     <ul aria-label={label} className="flex flex-col divide-y">
       {passkeys.map((passkey) => (
         <li key={passkey.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-          <span
-            aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-lg border bg-background"
-          >
-            <UserRoundKeyIcon className="size-4" />
-          </span>
+          <IconTile>
+            <UserRoundKeyIcon />
+          </IconTile>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm font-medium wrap-anywhere">{passkey.name}</span>
             <span className="text-xs text-muted-foreground">
@@ -68,18 +66,6 @@ export function PasskeysUnavailable() {
       <Trans>
         Passkeys are unavailable on this instance until its operator gives it a public address with
         a domain name.
-      </Trans>
-    </PasskeyNotice>
-  );
-}
-
-/** What a member's own passkeys card says while passkeys are switched off. */
-export function PasskeysSwitchedOff() {
-  return (
-    <PasskeyNotice>
-      <Trans>
-        Passkeys are an experimental feature, and they are off on this instance. An instance admin
-        can switch them on.
       </Trans>
     </PasskeyNotice>
   );

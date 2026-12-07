@@ -15,12 +15,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import {
-  PasskeyList,
-  PasskeyNotice,
-  PasskeysSwitchedOff,
-  PasskeysUnavailable,
-} from "@/components/passkey-list";
+import { ExperimentalBadge } from "@/components/experimental-badge";
+import { PasskeyList, PasskeyNotice, PasskeysUnavailable } from "@/components/passkey-list";
 import { PasskeyRefusal } from "@/components/passkey-refusal";
 import { QueryError } from "@/components/query-error";
 import { type Confirmed, useReauthentication } from "@/components/reauthentication";
@@ -36,10 +32,11 @@ import { Input } from "@/components/ui/input";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type ApiError, unwrap } from "@/lib/errors";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { useListMutation } from "@/lib/mutations";
 import { passkeyNameLimit, suggestedPasskeyName } from "@/lib/passkeys";
 import { formRefusal } from "@/lib/problem-messages";
-import { meQuery, myPasskeysQuery } from "@/lib/queries";
+import { myPasskeysQuery } from "@/lib/queries";
 import { type PasskeyResume, resumeAddress } from "@/lib/reauthentication";
 import { createPasskey } from "@/lib/webauthn";
 
@@ -54,11 +51,13 @@ export type MyPasskeysProps = {
 /**
  * The member's passkeys: adding one, renaming and removing them. Adding
  * and removing need a recent sign-in, so the member may be asked to
- * confirm who they are first; what they were doing then goes on.
+ * confirm who they are first; what they were doing then goes on. Absent
+ * while the instance has passkeys switched off.
  */
 export function MyPasskeys({ resume }: MyPasskeysProps) {
   const { t } = useLingui();
-  const passkeys = useQuery(myPasskeysQuery);
+  const on = useExperimentalFeature("passkeys");
+  const passkeys = useQuery({ ...myPasskeysQuery, enabled: on });
   const { confirmed, dialog } = useReauthentication();
   const [adding, setAdding] = useState(resume?.add_passkey === true);
   const [renaming, setRenaming] = useState<Passkey>();
@@ -80,6 +79,7 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
     onSuccess: () => setAdding(true),
   });
 
+  if (!on) return null;
   const held = passkeys.data;
   let body: ReactNode;
   if (held === undefined) {
@@ -89,7 +89,7 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
       <Skeleton className="h-12 w-full" aria-busy />
     );
   } else if (held === null) {
-    body = <NoPasskeys />;
+    body = <PasskeysUnavailable />;
   } else if (held.length === 0) {
     body = (
       <PasskeyNotice icon={<UserRoundKeyIcon aria-hidden />}>
@@ -127,6 +127,7 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
   return (
     <SettingsSection
       title={<Trans>Passkeys</Trans>}
+      badge={<ExperimentalBadge />}
       description={
         <Trans>
           Sign in with a fingerprint, a face or a PIN instead of a password. While you hold one,
@@ -180,13 +181,6 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
       {dialog}
     </SettingsSection>
   );
-}
-
-/** Why the instance has no passkeys: they are switched off, or cannot be bound to its address. */
-function NoPasskeys() {
-  const me = useQuery(meQuery);
-  const on = me.data?.experimental_features.includes("passkeys");
-  return on ? <PasskeysUnavailable /> : <PasskeysSwitchedOff />;
 }
 
 /**

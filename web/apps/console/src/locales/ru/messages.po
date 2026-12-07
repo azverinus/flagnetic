@@ -327,6 +327,14 @@ msgstr "{left} и {right} рядом"
 msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr "{live, plural, one {Отозвать # сессию} few {Отозвать # сессии} many {Отозвать # сессий} other {Отозвать # сессии}}"
 
+#: src/components/experimental-features.tsx
+msgid "{members, plural, one {# member holds a passkey.} other {# members hold a passkey.}}"
+msgstr "{members, plural, one {Passkey есть у # участника.} few {Passkey есть у # участников.} many {Passkey есть у # участников.} other {Passkey есть у # участника.}}"
+
+#: src/components/experimental-features.tsx
+msgid "{members, plural, one {# member signs in through {name} and will no longer be able to.} other {# members sign in through {name} and will no longer be able to.}}"
+msgstr "{members, plural, one {# участник входит через {name} и больше не сможет этого делать.} few {# участника входят через {name} и больше не смогут этого делать.} many {# участников входят через {name} и больше не смогут этого делать.} other {# участника входят через {name} и больше не смогут этого делать.}}"
+
 #: src/components/project-cards.tsx
 msgid "{members, plural, one {# member} other {# members}}"
 msgstr "{members, plural, one {# участник} few {# участника} many {# участников} other {# участника}}"
@@ -629,6 +637,10 @@ msgstr "{staleCount, plural, one {# устаревший флаг, возмож�
 #: src/components/experiment-transitions.tsx
 msgid "{started} by {startedBy}"
 msgstr "{started}, запущен: {startedBy}"
+
+#: src/components/experimental-features.tsx
+msgid "{stranded, plural, one {# member is left without a way in} other {# members are left without a way in}}"
+msgstr "{stranded, plural, one {# участник не сможет войти} few {# участника не смогут войти} many {# участников не смогут войти} other {# участника не смогут войти}}"
 
 #: src/components/project-overview.tsx
 msgid "{temporary} temporary · {stale} stale"
@@ -959,6 +971,10 @@ msgstr "Теперь подпись формируется новым секре
 #: src/components/sink-list.tsx
 msgid "A new sink is disabled and delivers nothing until it is enabled. Saving is never held back by its target."
 msgstr "Новый приёмник отключён и ничего не доставляет, пока его не включат. Состояние получателя никогда не мешает сохранению."
+
+#: src/components/experimental-features.tsx
+msgid "A password alone signs members in again, even where a passkey was required."
+msgstr "Для входа снова хватит одного пароля, даже там, где требовался passkey."
 
 #: src/components/mail-settings.tsx
 msgid "A password is stored and never shown again; leave it empty to keep it"
@@ -1506,6 +1522,10 @@ msgstr "Это выдано по сопоставлению групп пров�
 #: src/lib/problem-messages.ts
 msgid "an enforced domain"
 msgstr "домен с обязательным входом"
+
+#: src/components/experimental-features.tsx
+msgid "An enforced domain signs in through one of its providers. Remove the domain in Auth settings first."
+msgstr "Через одного из таких провайдеров входит домен с обязательным входом. Сначала уберите домен в настройках аутентификации."
 
 #: src/components/experiment-transitions.tsx
 msgid "An environment holding {key} is protected, so it cannot be changed directly. Propose the same change for review instead."
@@ -4485,6 +4505,10 @@ msgstr "Эксперимент остановлен"
 msgid "Experiment updated"
 msgstr "Эксперимент изменён"
 
+#: src/components/experimental-badge.tsx
+msgid "Experimental"
+msgstr "Экспериментально"
+
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
 msgid "Experimental feature"
@@ -4497,6 +4521,12 @@ msgstr "Экспериментальная функция выключена"
 #: src/lib/audit.ts
 msgid "Experimental feature switched on"
 msgstr "Экспериментальная функция включена"
+
+#: src/components/area-screens.ts
+#: src/components/experimental-features.tsx
+#: src/routes/_signed-in/admin/experimental-features.tsx
+msgid "Experimental features"
+msgstr "Экспериментальные функции"
 
 #: src/components/area-screens.ts
 #: src/components/import-project.tsx
@@ -4925,6 +4955,10 @@ msgstr "Сгенерировать"
 msgid "Generate next certificate"
 msgstr "Создать следующий сертификат"
 
+#: src/components/experimental-features.tsx
+msgid "GitHub"
+msgstr "GitHub"
+
 #: src/lib/problem-messages.ts
 msgid "Give the metadata as a URL or pasted, not both."
 msgstr "Укажите метаданные одним способом: по URL или вставкой."
@@ -4973,6 +5007,10 @@ msgstr "На стартовую страницу"
 #: src/components/webhook-detail.tsx
 msgid "Go to the webhooks"
 msgstr "К вебхукам"
+
+#: src/components/experimental-features.tsx
+msgid "Google"
+msgstr "Google"
 
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
@@ -5868,6 +5906,10 @@ msgstr "Загрузка…"
 msgid "Local login"
 msgstr "Локальный вход"
 
+#: src/components/experimental-features.tsx
+msgid "Local login is off and no other provider is enabled. Switch local login on in Auth settings, or enable another provider first."
+msgstr "Локальный вход выключен, а других включённых провайдеров нет. Сначала включите локальный вход в настройках аутентификации или другого провайдера."
+
 #: src/lib/audit.ts
 msgid "Locked out after failed sign-ins"
 msgstr "Вход заблокирован после неудачных попыток"
@@ -6587,6 +6629,10 @@ msgstr "Больше не приватный."
 msgid "No member has this identifier. The link may be mistyped or old."
 msgstr "Участника с таким ID нет. Возможно, ссылка набрана с ошибкой или устарела."
 
+#: src/components/experimental-features.tsx
+msgid "No member holds a passkey."
+msgstr "Passkeys ни у кого нет."
+
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "No member matches the search and the status filter."
 msgstr "Нет участников, подходящих под поиск и фильтр по статусу."
@@ -6598,6 +6644,10 @@ msgstr "Нет подходящих участников."
 #: src/lib/sso-errors.ts
 msgid "No member of this instance matches that account. Ask an instance admin to invite you."
 msgstr "В этом инстансе нет участника, соответствующего этому аккаунту. Попросите администратора инстанса пригласить вас."
+
+#: src/components/experimental-features.tsx
+msgid "No member signs in through {name}."
+msgstr "Через {name} никто не входит."
 
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "No members yet."
@@ -6859,6 +6909,18 @@ msgstr "Ещё не сохранено: {changes} в таргетинге {key} 
 msgid "Not scheduled"
 msgstr "Без расписания"
 
+#: src/components/experimental-features.tsx
+msgid "Not switched off: the instance depends on it"
+msgstr "Не выключено: от этого зависит вход в инстанс"
+
+#: src/components/experimental-features.tsx
+msgid "Not switched off: you would be locked out"
+msgstr "Не выключено: вы сами не смогли бы войти"
+
+#: src/components/experimental-features.tsx
+msgid "Not switched on: members hold passkeys or must have one, and this instance has no address a passkey can belong to. Set FLAGNETIC_BASE_URL to an address with a domain name first."
+msgstr "Не включено: у участников есть passkeys или они обязательны, а у инстанса нет адреса, к которому можно привязать passkey. Сначала задайте в FLAGNETIC_BASE_URL адрес с доменным именем."
+
 #: src/components/passkey-list.tsx
 msgid "Not synced yet"
 msgstr "Ещё не синхронизирован"
@@ -6887,6 +6949,14 @@ msgstr "Ничего не меняется."
 #: src/components/sink-screen.tsx
 msgid "Nothing delivered yet"
 msgstr "Ещё ничего не доставлено"
+
+#: src/components/experimental-features.tsx
+msgid "Nothing else they hold signs them in. While local login is on, a password reset link from their page under Members lets them back in."
+msgstr "Других способов войти нет. Пока включён локальный вход, вернуть доступ можно ссылкой для сброса пароля: она выпускается на странице участника."
+
+#: src/components/experimental-features.tsx
+msgid "Nothing else you hold signs you in. First link a provider that stays on in your personal settings, or set a password with a password reset link."
+msgstr "Других способов войти у вас нет. Сначала привяжите в личных настройках провайдера, который останется включён, или задайте пароль по ссылке для сброса."
 
 #: src/components/audit-log.tsx
 msgid "Nothing has been recorded yet."
@@ -6949,6 +7019,7 @@ msgid "Number"
 msgstr "Число"
 
 #: src/components/auth-provider-badges.tsx
+#: src/components/experimental-features.tsx
 msgid "OAuth 2.0"
 msgstr "OAuth 2.0"
 
@@ -7385,14 +7456,19 @@ msgstr "Passkey удалён"
 msgid "Passkey renamed"
 msgstr "Passkey переименован"
 
+#: src/components/experimental-features.tsx
 #: src/components/member-passkeys.tsx
 #: src/components/my-passkeys.tsx
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: src/components/passkey-list.tsx
-msgid "Passkeys are an experimental feature, and they are off on this instance. An instance admin can switch them on."
-msgstr "Passkeys — экспериментальная функция, и в этом инстансе они выключены. Включить их может администратор инстанса."
+#: src/components/experimental-features.tsx
+msgid "Passkeys are off."
+msgstr "Passkeys выключены."
+
+#: src/components/experimental-features.tsx
+msgid "Passkeys are on."
+msgstr "Passkeys включены."
 
 #: src/components/passkey-list.tsx
 msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
@@ -9010,6 +9086,14 @@ msgstr "Тайм-аут бездействия сессии"
 msgid "Sessions"
 msgstr "Сессии"
 
+#: src/components/experimental-features.tsx
+msgid "Sessions opened this way end at once, this one too if you used it. Providers and linked accounts are kept and work again when you switch it back on."
+msgstr "Открытые так сессии завершатся сразу, в том числе эта, если вы вошли так же. Провайдеры и привязанные учётные записи сохранятся и снова заработают, когда вы включите функцию."
+
+#: src/components/experimental-features.tsx
+msgid "Sessions opened with a passkey end at once, this one too if you used one. Passkeys are kept and work again when you switch them back on."
+msgstr "Сессии, открытые с passkey, завершатся сразу, в том числе эта, если вы вошли с ним. Passkeys сохранятся и снова заработают, когда вы включите функцию."
+
 #: src/components/import-project.tsx
 msgid "Set {path} to {value}"
 msgstr "Для {path} задано {value}"
@@ -9096,9 +9180,17 @@ msgstr "Подписывать запросы аутентификации"
 msgid "Sign in"
 msgstr "Войти"
 
+#: src/components/experimental-features.tsx
+msgid "Sign in and confirm a password with a fingerprint, a face or a PIN"
+msgstr "Вход и подтверждение пароля по отпечатку, лицу или PIN-коду"
+
 #: src/components/sign-in-methods.tsx
 msgid "Sign in at the provider once to link the account you choose there, whatever its email. You come back to this page."
 msgstr "Войдите у провайдера один раз, чтобы привязать выбранную там учётную запись, какой бы ни была её почта. Вы вернётесь на эту страницу."
+
+#: src/components/experimental-features.tsx
+msgid "Sign in through a provider that speaks OAuth 2.0, not OpenID Connect"
+msgstr "Вход через провайдера с OAuth 2.0, но без OpenID Connect"
 
 #: src/components/invitation-acceptance.tsx
 #: src/components/sign-in-form.tsx
@@ -9109,6 +9201,10 @@ msgstr "Войти через {name}"
 msgid "Sign in with a fingerprint, a face or a PIN instead of a password. While you hold one, signing in with your password asks for it too."
 msgstr "Вход по отпечатку, лицу или PIN-коду вместо пароля. Пока у вас есть passkey, при входе по паролю понадобится и он."
 
+#: src/components/experimental-features.tsx
+msgid "Sign in with a GitHub account and check its organization or team"
+msgstr "Вход с учётной записью GitHub и проверка организации или команды"
+
 #: src/components/sign-in-form.tsx
 msgid "Sign in with a passkey"
 msgstr "Войти с помощью passkey"
@@ -9116,6 +9212,14 @@ msgstr "Войти с помощью passkey"
 #: src/components/sign-in-form.tsx
 msgid "Sign in with a provider"
 msgstr "Войти через провайдера"
+
+#: src/components/experimental-features.tsx
+msgid "Sign in with a Yandex account, a personal or a work one"
+msgstr "Вход с учётной записью Яндекса, личной или рабочей"
+
+#: src/components/experimental-features.tsx
+msgid "Sign in with an account of your company's Google Workspace"
+msgstr "Вход с учётной записью Google Workspace вашей компании"
 
 #: src/components/personal-menu.tsx
 msgid "Sign out"
@@ -9151,6 +9255,14 @@ msgstr "Блокировка входа снята"
 #: src/routes/_signed-in/settings/sign-in-methods.tsx
 msgid "Sign-in methods"
 msgstr "Способы входа"
+
+#: src/components/experimental-features.tsx
+msgid "Sign-in through {name} is off."
+msgstr "Вход через {name} выключен."
+
+#: src/components/experimental-features.tsx
+msgid "Sign-in through {name} is on."
+msgstr "Вход через {name} включён."
 
 #: src/components/auth-provider-detail.tsx
 #: src/components/saml-provider-detail.tsx
@@ -9601,9 +9713,18 @@ msgstr "Сменить окружение"
 msgid "switch flags off with the kill switch"
 msgstr "выключать флаги через kill switch"
 
+#: src/components/experimental-features.tsx
 #: src/components/kill-switch-dialog.tsx
 msgid "Switch off"
 msgstr "Выключить"
+
+#: src/components/experimental-features.tsx
+msgid "Switch passkeys off"
+msgstr "Выключить passkeys"
+
+#: src/components/experimental-features.tsx
+msgid "Switch sign-in through {name} off"
+msgstr "Выключить вход через {name}"
 
 #: src/lib/audit.ts
 msgid "Switched off"
@@ -11025,6 +11146,10 @@ msgstr "Эти сопоставления изменил кто-то друго�
 msgid "These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again."
 msgstr "С такими настройками вы не сможете войти: без локального входа нужен passkey, по которому вы входите, или собственная учётная запись у включённого провайдера входа. Добавьте passkey или привяжите провайдера и повторите."
 
+#: src/components/experimental-features.tsx
+msgid "They are not proven on real deployments yet and may still change between minor versions. Each is off until you switch it on."
+msgstr "Эти функции ещё не проверены в реальной эксплуатации и могут меняться в минорных версиях. Каждая выключена, пока вы её не включите."
+
 #: src/components/invite-form.tsx
 msgid "They can sign in at once. You pass the password on to them yourself."
 msgstr "Участник сможет войти сразу. Пароль вы передадите ему сами."
@@ -11037,6 +11162,10 @@ msgstr "Доступа у него нет, пока в каком-нибудь �
 #: src/components/member-passkeys.tsx
 msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it and can add a new passkey."
 msgstr "У участника нет ни пароля, ни привязанной учётной записи, через которую можно войти. Выпустите ссылку для сброса пароля и передайте её: по ней участник задаст пароль и сможет добавить новый passkey."
+
+#: src/components/member-passkeys.tsx
+msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it."
+msgstr "У участника нет ни пароля, ни привязанной учётной записи, через которую можно войти. Выпустите ссылку для сброса пароля и передайте её: по ней участник задаст пароль."
 
 #: src/components/invite-form.tsx
 msgid "They set their own password through a link, mailed to them when the instance can send mail and shown to you once otherwise."
@@ -12143,6 +12272,10 @@ msgstr "С"
 msgid "With none, nothing is encrypted, and a username and password are sent only to a server on this machine."
 msgstr "Без шифрования ничего не защищено, а имя пользователя и пароль отправляются только на сервер на этой же машине."
 
+#: src/components/experimental-features.tsx
+msgid "With passkeys off a password alone signs members in again, so confirm first that it is you."
+msgstr "Без passkeys для входа снова хватит одного пароля, поэтому сначала подтвердите, что это вы."
+
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "Without a change request: {touchedNames}"
@@ -12163,6 +12296,10 @@ msgstr "Пишет по файлу на каждый пакет в S3-совме
 #: src/components/environment-protection.tsx
 msgid "Writes that would change what SDKs receive from {name} are refused until they come through an approved change request. SDKs ignore local overrides there."
 msgstr "Операции записи, меняющие то, что SDK получают из окружения {name}, будут отклоняться, пока не пройдут через одобренный запрос на изменение. SDK игнорируют там локальные overrides."
+
+#: src/components/experimental-features.tsx
+msgid "Yandex ID"
+msgstr "Яндекс ID"
 
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
@@ -12260,6 +12397,10 @@ msgid "You have no passkey yet. Adding one takes a few seconds on the device you
 msgstr "У вас пока нет passkey. Добавить его на этом устройстве можно за несколько секунд."
 
 #: src/components/sign-in-methods.tsx
+msgid "You have no password, so you sign in through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
+msgstr "У вас нет пароля, поэтому вы входите через привязанного провайдера. Чтобы задать пароль, нажмите «Забыли пароль?» на странице входа или попросите у администратора инстанса ссылку для сброса."
+
+#: src/components/sign-in-methods.tsx
 msgid "You have no password, so you sign in with a passkey or through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
 msgstr "У вас нет пароля, поэтому вы входите с passkey или через привязанного провайдера. Чтобы задать пароль, нажмите «Забыли пароль?» на странице входа или попросите у администратора инстанса ссылку для сброса."
 
@@ -12326,6 +12467,10 @@ msgstr "Вы использовали адрес <0>{email}</0>. Попробу�
 #: src/components/sign-in-methods.tsx
 msgid "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."
 msgstr "Вы больше не сможете входить через {name} с этой учётной записью. Вы и всё, что у вас здесь есть, сохранитесь. Привязку можно будет восстановить позже."
+
+#: src/components/sign-in-methods.tsx
+msgid "You will sign in through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while none of them would let you in."
+msgstr "Вы будете входить через привязанных провайдеров. Ещё действующие ссылки-приглашения и ссылки для сброса пароля перестанут работать. На этом устройстве и в других сессиях вы останетесь в системе. Если войти без пароля вам будет нечем, в удалении будет отказано."
 
 #: src/components/sign-in-methods.tsx
 msgid "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
