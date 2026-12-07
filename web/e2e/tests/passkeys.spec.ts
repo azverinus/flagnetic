@@ -32,13 +32,30 @@ async function choose(page: Page, passkey: string, action: "Rename" | "Remove"):
   await page.getByRole("menuitem", { name: `${action} ${passkey}` }).click();
 }
 
-/** The dialog or page in front is clean for axe, and nothing on it overlaps or scrolls sideways. */
+/** A toast of the step before lies under a dialog's overlay until it leaves, paler as it fades. */
+async function toastsGone(page: Page): Promise<void> {
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
+}
+
+/** The dialog or page in front is clean for axe in both themes, and nothing on it overlaps or scrolls sideways. */
 async function expectSound(page: Page, name: string, dialog?: Locator): Promise<void> {
   if (dialog) await expect(dialog).toHaveCSS("pointer-events", "auto");
-  // A toast of the step before lies under a dialog's overlay until it leaves,
-  // paler as it fades.
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
-  await expectNoSeriousViolations(page, name);
+  await toastsGone(page);
+  // The theme follows the system's until the member chooses one.
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveClass(colorScheme === "dark" ? /dark/ : /^(?!.*dark)/);
+    // Colours fade from one theme to the other, and halfway they lack contrast.
+    await page.evaluate(() =>
+      Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((transition) => transition.finished),
+      ),
+    );
+    await expectNoSeriousViolations(page, `${name} (${colorScheme})`);
+  }
   const size = page.viewportSize();
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 1024 });
@@ -92,8 +109,11 @@ test.describe("passkeys", () => {
     await expect(myPasskeys(page)).toContainText(["On one device only"]);
     await expect(myPasskeys(page)).toContainText(["Never used"]);
 
+    await expectSound(page, "the passkeys");
+
     await choose(page, "Laptop", "Rename");
     const renaming = dialogNamed(page, "Rename passkey");
+    await expectSound(page, "renaming a passkey", renaming);
     await renaming.getByLabel("Name").fill("Work laptop");
     await renaming.getByRole("button", { name: "Save" }).click();
     await expect(myPasskeys(page)).toContainText(["Work laptop"]);
@@ -252,7 +272,8 @@ test.describe("passkeys", () => {
       await page.goto(signInMethods);
       await startAdding(page);
       await nameAndCreate(page, "Laptop");
-      await expectSound(page, `the passkeys (${theme})`);
+      await toastsGone(page);
+      await expectNoSeriousViolations(page, `the passkeys (${theme})`);
 
       await answerAsOverANetwork(page);
       await page.reload();
@@ -272,6 +293,7 @@ test.describe("passkeys", () => {
       await expectNoSeriousViolations(page, `confirming it is you (${theme})`);
       advanceClock("0s");
 
+      await page.context().clearCookies();
       await signIn(page);
       await page.goto(`/admin/members/${pam.id}/sign-in-methods`);
       await expect(page.getByRole("button", { name: "Remove Laptop" })).toBeVisible();
