@@ -12255,7 +12255,7 @@ msgstr "Вы вошли больше 10 минут назад. Добавлен�
 
 #: src/components/sign-in-form.tsx
 msgid "You used <0>{email}</0>. Try again and choose your work account, or ask an instance admin to invite you."
-msgstr "Вы вошли с адресом <0>{email}</0>. Попробуйте ещё раз и выберите рабочий аккаунт или попросите администратора инстанса пригласить вас."
+msgstr "Вы использовали адрес <0>{email}</0>. Попробуйте ещё раз и выберите рабочий аккаунт или попросите администратора инстанса пригласить вас."
 
 #: src/components/sign-in-methods.tsx
 msgid "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."

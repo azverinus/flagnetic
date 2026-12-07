@@ -33,10 +33,12 @@ function SignInPage() {
   const router = useRouter();
   return (
     <SignedOutLayout>
-      <PageTitle>
-        <Trans>Sign in</Trans>
-      </PageTitle>
-      <SignInLead step={step} />
+      <div className="flex flex-col gap-2">
+        <PageTitle>
+          <Trans>Sign in</Trans>
+        </PageTitle>
+        <SignInLead step={step} />
+      </div>
       <SignInForm
         ended={ended}
         returnTo={returnTo}

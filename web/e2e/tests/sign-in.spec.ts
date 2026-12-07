@@ -6,7 +6,7 @@ import { admin, advanceClock } from "../support/instance";
 async function signIn(page: Page, password = admin.password) {
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 const signInHeading = (page: Page) => page.getByRole("heading", { name: "Sign in" });
@@ -21,8 +21,10 @@ test.describe("signing in and the shell", () => {
     await expect(signInHeading(page)).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password")).toBeVisible();
-    // No identity provider is configured on this instance, so none is offered.
-    await expect(page.getByRole("button")).toHaveCount(1);
+    // A passkey works on every instance served over https or on localhost. No
+    // identity provider is configured on this one, so none is offered.
+    await expect(page.getByRole("button")).toHaveText(["Sign in", "Sign in with a passkey"]);
+    await expect(page.getByRole("list", { name: "Sign in with a provider" })).toHaveCount(0);
   });
 
   test("answers a wrong password with a message that names no member", async ({ page }) => {

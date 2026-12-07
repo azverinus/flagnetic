@@ -1,11 +1,11 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { plugAuthenticator } from "../support/authenticator";
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { seedMember, signIn } from "../support/console";
 import { disableDexProvider, dexUsers, enableDexProvider, signInAtDex } from "../support/dex";
 import { advanceClock } from "../support/instance";
-import { overlappingControls, sidewaysOverflow } from "../support/layout";
+import { expectSound, toastsGone } from "../support/soundness";
 import { answerAsOverANetwork, unsteadiness } from "../support/steadiness";
 
 const signInMethods = "/settings/sign-in-methods";
@@ -30,44 +30,6 @@ async function nameAndCreate(page: Page, name: string): Promise<void> {
 async function choose(page: Page, passkey: string, action: "Rename" | "Remove"): Promise<void> {
   await myPasskeys(page).filter({ hasText: passkey }).getByRole("button").click();
   await page.getByRole("menuitem", { name: `${action} ${passkey}` }).click();
-}
-
-/** A toast of the step before lies under a dialog's overlay until it leaves, paler as it fades. */
-async function toastsGone(page: Page): Promise<void> {
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
-}
-
-/** The dialog or page in front is clean for axe in both themes, and nothing on it overlaps or scrolls sideways. */
-async function expectSound(page: Page, name: string, dialog?: Locator): Promise<void> {
-  if (dialog) await expect(dialog).toHaveCSS("pointer-events", "auto");
-  await toastsGone(page);
-  // The theme follows the system's until the member chooses one.
-  for (const colorScheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(page.locator("html")).toHaveClass(colorScheme === "dark" ? /dark/ : /^(?!.*dark)/);
-    // Colours fade from one theme to the other, and halfway they lack contrast.
-    await page.evaluate(() =>
-      Promise.allSettled(
-        document
-          .getAnimations()
-          .filter((animation) => animation instanceof CSSTransition)
-          .map((transition) => transition.finished),
-      ),
-    );
-    await expectNoSeriousViolations(page, `${name} (${colorScheme})`);
-  }
-  const size = page.viewportSize();
-  for (const width of [768, 390]) {
-    await page.setViewportSize({ width, height: width < 768 ? 844 : 1024 });
-    // Until the sidebar has folded away, the page is narrower than it will be.
-    await expect
-      .poll(() => sidewaysOverflow(page), { message: `${name} at ${width} px` })
-      .toBeLessThanOrEqual(0);
-    await expect
-      .poll(() => overlappingControls(page), { message: `${name} at ${width} px` })
-      .toEqual([]);
-  }
-  if (size) await page.setViewportSize(size);
 }
 
 test.describe("passkeys", () => {
@@ -276,7 +238,7 @@ test.describe("passkeys", () => {
       await useTheme(page, theme);
       const name = `Pam ${theme}`;
       const pam = await seedMember(`pam-${theme}`, name, "harness-violet-anchor-3390");
-      await plugAuthenticator(page);
+      const laptop = await plugAuthenticator(page);
       await signIn(page, pam);
       await page.goto(signInMethods);
       await startAdding(page);
@@ -302,6 +264,8 @@ test.describe("passkeys", () => {
       await expectNoSeriousViolations(page, `confirming it is you (${theme})`);
       advanceClock("0s");
 
+      // With the laptop there, the sign-in page would suggest her passkey.
+      await laptop.remove();
       await page.context().clearCookies();
       await signIn(page);
       await page.goto(`/admin/members/${pam.id}/sign-in-methods`);

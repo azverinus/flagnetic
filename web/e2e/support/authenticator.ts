@@ -2,6 +2,12 @@ import type { CDPSession, Page } from "@playwright/test";
 
 /** A device that keeps passkeys, plugged into a page's browser. */
 export type Authenticator = {
+  /**
+   * Whether the device answers a page by itself; it does until this says
+   * otherwise. One that does also takes the suggestion the sign-in page has
+   * the browser make in the email field, as soon as that page opens.
+   */
+  answer: (byItself: boolean) => Promise<void>;
   /** Takes the device away, with the passkeys on it. */
   remove: () => Promise<void>;
 };
@@ -44,6 +50,12 @@ export async function plugAuthenticator(
     },
   });
   return {
+    answer: async (byItself) => {
+      await session.send("WebAuthn.setAutomaticPresenceSimulation", {
+        authenticatorId,
+        enabled: byItself,
+      });
+    },
     remove: async () => {
       await session.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
     },

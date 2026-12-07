@@ -45,7 +45,7 @@ test.describe("accepting an invitation", () => {
     await other.getByRole("link", { name: "Sign in" }).click();
     await other.getByLabel("Email").fill(invited.email);
     await other.getByLabel("Password").fill(password);
-    await other.getByRole("button", { name: "Sign in" }).click();
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(other.getByRole("button", { name: "Ivy Hollins", exact: true })).toBeVisible();
     await elsewhere.close();
   });

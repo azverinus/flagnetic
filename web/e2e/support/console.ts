@@ -42,7 +42,7 @@ export async function submitSignIn(
   const next = page.getByRole("button", { name: words.next, exact: true });
   if (await next.isVisible()) await next.click();
   await page.getByLabel(words.password).fill(who.password);
-  await page.getByRole("button", { name: words.submit }).click();
+  await page.getByRole("button", { name: words.submit, exact: true }).click();
 }
 
 /** Signs in through the sign-in page and waits until the console has left it. */

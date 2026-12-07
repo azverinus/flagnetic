@@ -292,7 +292,7 @@ Colours are tokens in `apps/console/src/styles.css`; use the token, never a hex 
 | `--destructive`                                   | `#cc2222`                              | `#e85a5e`                              | destructive actions                         |
 | `--series-1` to `--series-4`                      | greys from `0.205` to `0.75` lightness | greys from `0.922` to `0.45` lightness | variations in bars and charts               |
 
-The console has no brand colour. The primary action is black in the light theme and white in the dark one; colour appears only where a state calls for it.
+The console has no brand colour. The primary action is black in the light theme and white in the dark one; colour appears only where a state calls for it. The one exception is the mark of an identity provider: `ProviderIcon` draws it in the vendor's own colours, which are not tokens, because vendors do not let their marks be recoloured. A mark that is black on white by its vendor's rules follows the text colour, so it turns white in the dark theme.
 
 State colours are always paired with a word or an icon. Both themes must pass axe.
 
