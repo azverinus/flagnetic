@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { rememberReauthenticating } from "@/lib/reauthentication";
+import { rememberReauthenticating, wasReauthenticating } from "@/lib/reauthentication";
 import { fakeServer, problem } from "@/test/fake-server";
 import { renderWithProviders } from "@/test/render";
 
@@ -245,9 +245,12 @@ describe("the sign-in methods", () => {
     // The button carries the icon of the provider's kind, its name its text alone.
     const globexButton = within(list).getByRole("button", { name: "Link Globex" });
     expect(globexButton.querySelector('svg[data-kind="saml"]')).not.toBeNull();
+    // A re-authentication given up by going back to the page must not word a failed linking.
+    rememberReauthenticating();
     await user.click(globexButton);
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sso/globex/start?attempt=1"));
+    expect(wasReauthenticating()).toBe(false);
     const post = server.requests.find((request) => request.method === "POST");
     expect(await post!.json()).toEqual({ return_to: "/settings/sign-in-methods" });
   });

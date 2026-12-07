@@ -239,7 +239,12 @@ function LinkableProviders({
         }),
       ),
     meta: { toast: false, readsAuditAgain: false },
-    onSuccess: ({ start_url }) => navigate(start_url),
+    onSuccess: ({ start_url }) => {
+      // Going back from a provider may show this page as it was left, still
+      // remembering a re-authentication that was given up.
+      forgetReauthenticating();
+      navigate(start_url);
+    },
   });
 
   if (methods.isError) {

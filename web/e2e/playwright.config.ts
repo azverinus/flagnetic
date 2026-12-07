@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { readState } from "./support/instance";
+import { addressOf, readState } from "./support/instance";
 
 /**
  * The suite runs against the real binary with the console embedded, on a
@@ -33,6 +33,6 @@ function safeBaseURL(): string {
   try {
     return readState().baseURL;
   } catch {
-    return "http://127.0.0.1:8080";
+    return addressOf(8080);
   }
 }

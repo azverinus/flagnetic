@@ -153,6 +153,15 @@ export function advanceClock(offset: string): void {
 }
 
 /**
+ * The instance's address on a port. By name, not by number: a passkey
+ * belongs to a domain name, and `localhost` is the one a browser trusts
+ * without a certificate.
+ */
+export function addressOf(port: number): string {
+  return `http://localhost:${port}`;
+}
+
+/**
  * Starts the binary and waits until it reports itself ready. `port` is the
  * one the run chose beforehand when something needs the instance's address
  * before it starts, as Dex's redirect URI does.
@@ -162,7 +171,7 @@ export async function serve(
   port?: number,
 ): Promise<{ baseURL: string; child: ChildProcess }> {
   port ??= await freePort();
-  const baseURL = `http://127.0.0.1:${port}`;
+  const baseURL = addressOf(port);
   rmSync(clockPath, { force: true });
   const child = spawn(binary, ["serve"], {
     env: environment({

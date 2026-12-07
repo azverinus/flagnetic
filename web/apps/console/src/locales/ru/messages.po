@@ -129,9 +129,17 @@ msgstr "{count, plural, one {час} few {часа} many {часов} other {ч�
 msgid "{count, plural, one {minute} other {minutes}}"
 msgstr "{count, plural, one {минута} few {минуты} many {минут} other {минуты}}"
 
+#: src/components/member-passkeys.tsx
+msgid "{count, plural, one {Remove # passkey} other {Remove # passkeys}}"
+msgstr "{count, plural, one {Удалить # passkey} few {Удалить # passkeys} many {Удалить # passkeys} other {Удалить # passkeys}}"
+
 #: src/components/duration-input.tsx
 msgid "{count, plural, one {second} other {seconds}}"
 msgstr "{count, plural, one {секунда} few {секунды} many {секунд} other {секунды}}"
+
+#: src/components/member-passkeys.tsx
+msgid "{count, plural, one {Their # passkey stops working at once.} other {Their # passkeys stop working at once.}} They are told by mail when the instance sends mail. Sessions already open stay open."
+msgstr "{count, plural, one {Перестанет работать сразу: # passkey.} few {Перестанут работать сразу: # passkeys.} many {Перестанут работать сразу: # passkeys.} other {Перестанут работать сразу: # passkeys.}} Участник узнает об этом из письма, если инстанс отправляет почту. Уже открытые сессии не закроются."
 
 #: src/components/import-project.tsx
 msgid "{count, plural, one {This import deletes # entity from the project. Deletions cannot be undone.} other {This import deletes # entities from the project. Deletions cannot be undone.}}"
@@ -403,6 +411,10 @@ msgstr "У участника {name} нет привязанных учётны�
 msgid "{name} has no API token."
 msgstr "У участника {name} нет API-токенов."
 
+#: src/components/member-passkeys.tsx
+msgid "{name} has no way to sign in now"
+msgstr "{name}: теперь нет ни одного способа войти"
+
 #: src/components/member-identities.tsx
 msgid "{name} holds a password, set on <0>{setAt}</0>."
 msgstr "У участника {name} есть пароль, установленный <0>{setAt}</0>."
@@ -410,6 +422,10 @@ msgstr "У участника {name} есть пароль, установлен
 #: src/components/member-identities.tsx
 msgid "{name} holds a password."
 msgstr "У участника {name} есть пароль."
+
+#: src/components/member-passkeys.tsx
+msgid "{name} holds no passkey."
+msgstr "У участника {name} нет passkey."
 
 #: src/components/member-identities.tsx
 msgid "{name} holds no password."
@@ -1325,6 +1341,10 @@ msgstr "Добавить сопоставление"
 msgid "Add a mapping to give the members of a directory group a role in a project, or make them instance admins."
 msgstr "Добавьте сопоставление, чтобы участники группы каталога получали роль в проекте или становились администраторами инстанса."
 
+#: src/components/my-passkeys.tsx
+msgid "Add a passkey"
+msgstr "Добавить passkey"
+
 #: src/components/sink-editor.tsx
 msgid "Add a setting"
 msgstr "Добавить настройку"
@@ -1398,6 +1418,10 @@ msgstr "Добавлено — {where}: {value}"
 #: src/components/import-project.tsx
 msgid "Added {path}: {value}"
 msgstr "Добавлено {path}: {value}"
+
+#: src/components/passkey-list.tsx
+msgid "Added <0/>"
+msgstr "Добавлен <0/>"
 
 #: src/components/overrides-card.tsx
 msgid "Added by"
@@ -1778,6 +1802,10 @@ msgstr "Когда"
 msgid "At least 12 characters, or as many as this instance asks for"
 msgstr "Не меньше 12 символов или столько, сколько требует этот инстанс"
 
+#: src/components/my-passkeys.tsx
+msgid "At most {limit} characters."
+msgstr "Не больше {limit} символов."
+
 #: src/lib/experiments.ts
 #: src/lib/problem-messages.ts
 msgid "At most {max} characters."
@@ -2066,6 +2094,7 @@ msgstr "Кто решает"
 #: src/components/download-ruleset.tsx
 #: src/components/experiment-transitions.tsx
 #: src/components/kill-switch-dialog.tsx
+#: src/components/reauthentication.tsx
 #: src/components/scim-tokens.tsx
 #: src/components/ui/confirm-dialog.tsx
 #: src/components/ui/form-page.tsx
@@ -2749,6 +2778,14 @@ msgstr "Конфигурация откачена"
 msgid "Configuration updated"
 msgstr "Конфигурация изменена"
 
+#: src/components/reauthentication.tsx
+msgid "Confirm"
+msgstr "Подтвердить"
+
+#: src/components/reauthentication.tsx
+msgid "Confirm it is you"
+msgstr "Подтвердите, что это вы"
+
 #: src/components/password-form.tsx
 #: src/components/password-reset-completion.tsx
 msgid "Confirm the new password"
@@ -2757,6 +2794,14 @@ msgstr "Повторите новый пароль"
 #: src/components/invitation-acceptance.tsx
 msgid "Confirm the password"
 msgstr "Повторите пароль"
+
+#: src/components/reauthentication.tsx
+msgid "Confirm with a passkey"
+msgstr "Подтвердить с помощью passkey"
+
+#: src/lib/sso-errors.ts
+msgid "Confirming it is you did not work ({code}), so nothing was changed. Try again, or ask your instance admin."
+msgstr "Не удалось подтвердить, что это вы ({code}), поэтому ничего не изменилось. Попробуйте ещё раз или обратитесь к администратору инстанса."
 
 #: src/components/experiment-exposures.tsx
 msgid "Conflicting units, the latest first"
@@ -2788,9 +2833,14 @@ msgid "Contexts are served by the overrides, rules and fallthrough below."
 msgstr "Значения контекстам задают overrides, правила и вариант для остальных ниже."
 
 #: src/components/firebase-wizard.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/sign-in-form.tsx
 msgid "Continue"
 msgstr "Продолжить"
+
+#: src/components/reauthentication.tsx
+msgid "Continue with {name}"
+msgstr "Продолжить через {name}"
 
 #: src/components/import-project.tsx
 msgid "Copied {from} to {path}"
@@ -3724,6 +3774,7 @@ msgstr "Введите имя хоста или адрес не длиннее 2
 msgid "Enter a name of 1 to 200 characters."
 msgstr "Введите название от 1 до 200 символов."
 
+#: src/components/my-passkeys.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/forms.ts
 #: src/lib/problem-messages.ts
@@ -3944,6 +3995,7 @@ msgstr "Введите адрес почты или выберите прова�
 msgid "Enter your email."
 msgstr "Введите адрес почты."
 
+#: src/components/reauthentication.tsx
 #: src/components/sign-in-form.tsx
 msgid "Enter your password."
 msgstr "Введите пароль."
@@ -5301,6 +5353,7 @@ msgid "Issue a new invitation link for {name}"
 msgstr "Выпустить новую ссылку-приглашение для участника {name}"
 
 #: src/components/member-actions.tsx
+#: src/components/member-passkeys.tsx
 msgid "Issue a password reset link"
 msgstr "Выпустить ссылку для сброса пароля"
 
@@ -5384,6 +5437,10 @@ msgstr "Это всё ещё используется."
 #: src/components/new-project-dialog.tsx
 msgid "It starts with the environments development, staging and production, the unit types user and anonymous, and the standard attributes."
 msgstr "Проект создаётся с окружениями development, staging и production, типами юнитов user и anonymous и стандартными атрибутами."
+
+#: src/components/member-passkeys.tsx
+msgid "It stops working for {name} at once. They are told by mail when the instance sends mail. Sessions already open stay open."
+msgstr "{name} сразу не сможет им пользоваться и узнает об этом из письма, если инстанс отправляет почту. Уже открытые сессии не закроются."
 
 #: src/components/schedule-failure-notice.tsx
 msgid "It was superseded afterwards, so it is not applied. Copy it to propose it again."
@@ -5606,6 +5663,10 @@ msgstr "Последний успех <0/>"
 msgid "Last used"
 msgstr "Последнее использование"
 
+#: src/components/passkey-list.tsx
+msgid "Last used <0/>"
+msgstr "Использован <0/>"
+
 #: src/components/kill-switch-dialog.tsx
 msgid "Last used by {who} on {when}, with no reason."
 msgstr "Последнее использование — {who}, {when}, без причины."
@@ -5717,6 +5778,7 @@ msgstr "Привязанная учётная запись"
 msgid "linked identities"
 msgstr "привязанные учётные записи"
 
+#: src/components/member-identities.tsx
 #: src/components/sign-in-methods.tsx
 msgid "Linked identities"
 msgstr "Привязанные учётные записи"
@@ -6117,6 +6179,7 @@ msgstr "Перемещено из {from} в {path}"
 #: src/components/experiment-transitions.tsx
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
@@ -6157,6 +6220,10 @@ msgstr "Claim с именем"
 #: src/components/saml-provider-form.tsx
 msgid "Name identifier format"
 msgstr "Формат NameID"
+
+#: src/components/my-passkeys.tsx
+msgid "Name it after where it lives, so you recognise it later. Your browser then asks where to keep it."
+msgstr "Назовите его по месту хранения, чтобы потом узнать. Затем браузер спросит, где его хранить."
 
 #: src/components/search-field.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
@@ -6213,6 +6280,10 @@ msgstr "Никогда"
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Never signed in"
 msgstr "Входов не было"
+
+#: src/components/passkey-list.tsx
+msgid "Never used"
+msgstr "Не использовался"
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Never used on this flag in {name}."
@@ -6493,6 +6564,18 @@ msgstr "В этом окружении нет overrides."
 msgid "No parameter uses it."
 msgstr "Ни один параметр его не использует."
 
+#: src/lib/passkeys.ts
+msgid "No passkey was added. The browser's window may have been closed, or waited too long. Try again."
+msgstr "Passkey не добавлен. Возможно, окно браузера закрыли или время ожидания истекло. Попробуйте ещё раз."
+
+#: src/components/member-passkeys.tsx
+msgid "No password or linked provider lets them in, so issue a password reset link afterwards."
+msgstr "Войти по паролю или через привязанного провайдера участник не может, поэтому затем выпустите ссылку для сброса пароля."
+
+#: src/components/my-passkeys.tsx
+msgid "No password or linked provider would let you in without it. Add another passkey or link a provider first."
+msgstr "Без него вы не войдёте ни по паролю, ни через привязанного провайдера. Сначала добавьте другой passkey или привяжите провайдера."
+
 #: src/components/enforced-domains-field.tsx
 msgid "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 msgstr "Без пароля и без других провайдеров: страница входа сразу передаёт адрес провайдеру. Домен предлагается, когда включённый провайдер входа указывает его среди своих доменов. Администраторы инстанса не исключение."
@@ -6697,6 +6780,10 @@ msgstr "Ещё не предложено: {changes} в таргетинге {key
 msgid "Not recorded"
 msgstr "Не записано"
 
+#: src/components/my-passkeys.tsx
+msgid "Not removed: it is your last way in"
+msgstr "Не удалён: это ваш последний способ входа"
+
 #: src/components/overrides-card.tsx
 msgid "Not saved yet"
 msgstr "Ещё не сохранено"
@@ -6708,6 +6795,10 @@ msgstr "Ещё не сохранено: {changes} в таргетинге {key} 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Not scheduled"
 msgstr "Без расписания"
+
+#: src/components/passkey-list.tsx
+msgid "Not synced yet"
+msgstr "Ещё не синхронизирован"
 
 #: src/components/experiment-transitions.tsx
 #: src/components/overrides-card.tsx
@@ -6780,6 +6871,10 @@ msgstr "Ничего из того, что редактируют участни
 msgid "Nothing yet"
 msgstr "Пока ничего"
 
+#: src/components/reauthentication.tsx
+msgid "Nothing you hold can confirm it from here. Sign out and sign in again, then repeat this within 10 minutes."
+msgstr "Подтвердить это отсюда вам нечем. Выйдите, войдите снова и повторите действие в течение 10 минут."
+
 #: src/components/experiment-transitions.tsx
 msgid "Now {current} %; it only grows: every unit included so far stays included"
 msgstr "Сейчас {current} %; охват только растёт: все юниты, уже попавшие в эксперимент, в нём остаются"
@@ -6850,6 +6945,10 @@ msgstr "Включён"
 #: src/components/configuration-editor.tsx
 msgid "On in {name}"
 msgstr "Включён в окружении {name}"
+
+#: src/components/passkey-list.tsx
+msgid "On one device only"
+msgstr "Только на одном устройстве"
 
 #: src/components/compare-environments.tsx
 msgid "On or off"
@@ -7037,8 +7136,7 @@ msgstr "Необязательно; его увидит автор, и он по
 msgid "Optional; they hold the role you choose in this project at once"
 msgstr "Необязательно; выбранную роль в этом проекте участник получит сразу"
 
-#: src/components/invitation-acceptance.tsx
-#: src/components/sign-in-form.tsx
+#: src/components/or-divider.tsx
 msgid "or"
 msgstr "или"
 
@@ -7192,8 +7290,13 @@ msgstr "Часть"
 
 #. A kind of entity in the audit log.
 #: src/lib/audit.ts
+#: src/lib/passkeys.ts
 msgid "Passkey"
 msgstr "Passkey"
+
+#: src/lib/passkeys.ts
+msgid "Passkey on {os}"
+msgstr "Passkey на {os}"
 
 #: src/lib/audit.ts
 msgid "Passkey registered"
@@ -7207,6 +7310,15 @@ msgstr "Passkey удалён"
 msgid "Passkey renamed"
 msgstr "Passkey переименован"
 
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "Passkeys"
+msgstr "Passkeys"
+
+#: src/components/passkey-list.tsx
+msgid "Passkeys are unavailable on this instance until its operator sets its public address."
+msgstr "Passkeys недоступны в этом инстансе, пока его оператор не задаст публичный адрес."
+
 #: src/lib/problem-messages.ts
 msgid "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
 msgstr "Passkeys недоступны в этом инстансе: в FLAGNETIC_BASE_URL должен быть задан адрес с доменным именем."
@@ -7214,6 +7326,8 @@ msgstr "Passkeys недоступны в этом инстансе: в FLAGNETIC
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
 #: src/components/mail-settings.tsx
+#: src/components/member-identities.tsx
+#: src/components/reauthentication.tsx
 #: src/components/session-list.tsx
 #: src/components/sign-in-form.tsx
 #: src/components/sign-in-methods.tsx
@@ -7787,16 +7901,42 @@ msgid "Remote evaluations"
 msgstr "Вычисления на сервере"
 
 #: src/components/mail-settings.tsx
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
 msgid "Remove"
 msgstr "Удалить"
+
+#: src/components/my-passkeys.tsx
+msgid "Remove “{name}”"
+msgstr "Удалить «{name}»"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove “{removedName}”"
+msgstr "Удалить «{removedName}»"
 
 #: src/components/condition-row.tsx
 msgid "Remove {entry}"
 msgstr "Удалить {entry}"
 
+#: src/components/my-passkeys.tsx
+msgid "Remove {name}"
+msgstr "Удалить {name}"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove {passkeyName}"
+msgstr "Удалить {passkeyName}"
+
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Remove {role} from {holder}"
 msgstr "Отозвать роль «{role}» у участника {holder}"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove all"
+msgstr "Удалить все"
+
+#: src/components/member-passkeys.tsx
+msgid "Remove all your passkeys"
+msgstr "Удалить все ваши passkeys"
 
 #: src/components/tester-sheet.tsx
 msgid "Remove attribute {n}"
@@ -7810,6 +7950,10 @@ msgstr "Удалить условие {position}"
 msgid "Remove enforced domain {number}"
 msgstr "Убрать домен с обязательным входом {number}"
 
+#: src/components/member-passkeys.tsx
+msgid "Remove every passkey of {name}"
+msgstr "Удалить все passkeys участника {name}"
+
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Remove grant"
 msgstr "Отозвать роль"
@@ -7817,6 +7961,11 @@ msgstr "Отозвать роль"
 #: src/components/group-mappings.tsx
 msgid "Remove mapping {number}"
 msgstr "Удалить сопоставление {number}"
+
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "Remove passkey"
+msgstr "Удалить passkey"
 
 #: src/components/sign-in-methods.tsx
 msgid "Remove password"
@@ -7891,6 +8040,7 @@ msgstr "Удалено, ещё не сохранено"
 msgid "Removed: its rules were deleted."
 msgstr "Убран: его правила удалены."
 
+#: src/components/my-passkeys.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Rename"
 msgstr "Переименовать"
@@ -7898,6 +8048,14 @@ msgstr "Переименовать"
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 msgid "Rename {key}"
 msgstr "Переименовать {key}"
+
+#: src/components/my-passkeys.tsx
+msgid "Rename {name}"
+msgstr "Переименовать {name}"
+
+#: src/components/my-passkeys.tsx
+msgid "Rename passkey"
+msgstr "Переименовать passkey"
 
 #: src/components/import-project.tsx
 msgid "Replace"
@@ -8348,6 +8506,7 @@ msgstr "SRM (доли выборки расходятся с весами)"
 #: src/components/environment-settings.tsx
 #: src/components/mail-settings.tsx
 #: src/components/member-actions.tsx
+#: src/components/my-passkeys.tsx
 #: src/components/profile-form.tsx
 #: src/components/saml-provider-form.tsx
 #: src/components/sdk-keys.tsx
@@ -8859,6 +9018,10 @@ msgstr "Войдите у провайдера один раз, чтобы пр�
 #: src/components/sign-in-form.tsx
 msgid "Sign in with {name}"
 msgstr "Войти через {name}"
+
+#: src/components/my-passkeys.tsx
+msgid "Sign in with a fingerprint, a face or a PIN instead of a password. While you hold one, signing in with your password asks for it too."
+msgstr "Вход по отпечатку, лицу или PIN-коду вместо пароля. Пока у вас есть passkey, при входе по паролю понадобится и он."
 
 #: src/components/sign-in-form.tsx
 msgid "Sign in with a provider"
@@ -9378,6 +9541,10 @@ msgstr "Если выключить, единственным способом �
 msgid "Switching off…"
 msgstr "Выключаем…"
 
+#: src/components/passkey-list.tsx
+msgid "Synced between devices"
+msgstr "Синхронизируется между устройствами"
+
 #. A kind of actor in the audit log.
 #: src/lib/audit.ts
 msgid "System"
@@ -9550,6 +9717,10 @@ msgstr "Атрибут {key} больше не объявлен, и его кл�
 #: src/components/auth-settings-form.tsx
 msgid "The auth settings are saved."
 msgstr "Настройки аутентификации сохранены."
+
+#: src/lib/passkeys.ts
+msgid "The browser could not finish this with a passkey. Try again, or use another browser or device."
+msgstr "Браузер не смог завершить действие с passkey. Попробуйте ещё раз или возьмите другой браузер или устройство."
 
 #: src/components/firebase-wizard.tsx
 msgid "The browser could not read the file."
@@ -9990,6 +10161,10 @@ msgstr "Провайдер идентификации недоступен ил�
 msgid "The identity provider could not be reached or did not answer as expected."
 msgstr "Провайдер идентификации недоступен или ответил не так, как ожидалось."
 
+#: src/lib/sso-errors.ts
+msgid "The identity provider did not confirm it is you, so nothing was changed. Try again; if it keeps failing, ask your instance admin to check the provider."
+msgstr "Провайдер идентификации не подтвердил, что это вы, поэтому ничего не изменилось. Попробуйте ещё раз; если не получается, попросите администратора инстанса проверить провайдера."
+
 #: src/components/scim-groups.tsx
 msgid "The identity provider has pushed no group."
 msgstr "Провайдер идентификации не передал ни одной группы."
@@ -9997,6 +10172,10 @@ msgstr "Провайдер идентификации не передал ни �
 #: src/components/scim-tokens.tsx
 msgid "The identity provider is refused from now on, and stops provisioning until it is given another token. Members and groups it already provisioned are kept. This cannot be undone."
 msgstr "С этого момента провайдеру идентификации будет отказано, и он перестанет заводить участников, пока не получит другой токен. Уже заведённые им участники и группы сохраняются. Это нельзя отменить."
+
+#: src/lib/sso-errors.ts
+msgid "The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin."
+msgstr "Провайдер идентификации больше не относит вас к группе, которая нужна для входа сюда, поэтому ничего не изменилось. Обратитесь к администратору инстанса."
 
 #: src/lib/problem-messages.ts
 msgid "The identity provider offers no single sign-on service with the HTTP-Redirect binding, which the instance signs in through."
@@ -10009,6 +10188,10 @@ msgstr "Провайдер идентификации отклонил запр�
 #: src/lib/sso-errors.ts
 msgid "The identity provider refused the sign-in. Ask whoever runs it, or your instance admin."
 msgstr "Провайдер идентификации отклонил вход. Обратитесь к тем, кто его обслуживает, или к администратору инстанса."
+
+#: src/lib/sso-errors.ts
+msgid "The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin."
+msgstr "Провайдер идентификации отказался подтвердить, что это вы, поэтому ничего не изменилось. Обратитесь к тем, кто им управляет, или к администратору инстанса."
 
 #: src/components/auth-provider-form.tsx
 msgid "The identity provider's issuer URL, from which its discovery document is read"
@@ -10178,6 +10361,31 @@ msgstr "Параметры шаблона"
 #: src/lib/problem-messages.ts
 msgid "The passkey could not be verified. Start again."
 msgstr "Не удалось проверить passkey. Начните заново."
+
+#: src/components/my-passkeys.tsx
+msgid "The passkey is added."
+msgstr "Passkey добавлен."
+
+#: src/components/member-passkeys.tsx
+#: src/components/my-passkeys.tsx
+msgid "The passkey is removed."
+msgstr "Passkey удалён."
+
+#: src/components/my-passkeys.tsx
+msgid "The passkey is renamed."
+msgstr "Passkey переименован."
+
+#: src/lib/passkeys.ts
+msgid "The passkey was not confirmed. The browser's window may have been closed, or this device holds none of your passkeys."
+msgstr "Passkey не подтверждён. Возможно, окно браузера закрыли или на этом устройстве нет ваших passkeys."
+
+#: src/components/member-passkeys.tsx
+msgid "The passkeys are removed."
+msgstr "Passkeys удалены."
+
+#: src/components/member-passkeys.tsx
+msgid "The passkeys of {name}"
+msgstr "Passkeys участника {name}"
 
 #: src/lib/problem-messages.ts
 msgid "The password is too short or too long."
@@ -10720,6 +10928,10 @@ msgstr "Участник сможет войти сразу. Пароль вы �
 msgid "They hold no access until a project grants them a role."
 msgstr "Доступа у него нет, пока в каком-нибудь проекте ему не выдадут роль."
 
+#: src/components/member-passkeys.tsx
+msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it and can add a new passkey."
+msgstr "У участника нет ни пароля, ни привязанной учётной записи, через которую можно войти. Выпустите ссылку для сброса пароля и передайте её: по ней участник задаст пароль и сможет добавить новый passkey."
+
 #: src/components/invite-form.tsx
 msgid "They set their own password through a link, mailed to them when the instance can send mail and shown to you once otherwise."
 msgstr "Участник сам задаст пароль по ссылке: она придёт письмом, если инстанс умеет отправлять почту, а иначе её один раз покажут вам."
@@ -10732,6 +10944,10 @@ msgstr "Это указано дважды."
 msgid "This attribute is in the context already."
 msgstr "Этот атрибут уже есть в контексте."
 
+#: src/lib/passkeys.ts
+msgid "This browser cannot use passkeys here. Use a current browser, and open the console over HTTPS."
+msgstr "Этот браузер не может использовать здесь passkeys. Возьмите современный браузер и откройте консоль по HTTPS."
+
 #: src/lib/flag-detail.ts
 msgid "This cannot be changed here."
 msgstr "Это здесь изменить нельзя."
@@ -10743,6 +10959,10 @@ msgstr "Это сжатие не подходит формату. Файлы Par
 #: src/components/session-list.tsx
 msgid "This device"
 msgstr "Это устройство"
+
+#: src/lib/passkeys.ts
+msgid "This device holds a passkey of yours already. Keep the new one on another device or security key."
+msgstr "На этом устройстве уже есть ваш passkey. Сохраните новый на другом устройстве или ключе безопасности."
 
 #: src/lib/problem-messages.ts
 msgid "This domain is already enforced."
@@ -10818,6 +11038,10 @@ msgstr "В этом инстансе вход по паролю отключён
 msgid "This instance signs nobody in with a password. Sign in through your identity provider instead."
 msgstr "На этом инстансе никто не входит по паролю. Войдите через провайдера идентификации."
 
+#: src/lib/passkeys.ts
+msgid "This instance's passkeys work only at {host}. Open the console there."
+msgstr "Passkeys этого инстанса работают только по адресу {host}. Откройте консоль там."
+
 #: src/lib/problem-messages.ts
 msgid "This invitation link no longer works: it was used, replaced by a newer one, or it expired."
 msgstr "Эта ссылка-приглашение больше не работает: ею уже воспользовались, её заменила более новая или истёк её срок."
@@ -10854,13 +11078,13 @@ msgstr "Это значение показывается только один �
 msgid "This is the project's last environment. A project always keeps one to serve from."
 msgstr "Это последнее окружение проекта. У проекта всегда остаётся хотя бы одно окружение."
 
+#: src/components/member-passkeys.tsx
+msgid "This is their only way in"
+msgstr "Это единственный способ входа участника"
+
 #: src/lib/problem-messages.ts
 msgid "This key is reserved."
 msgstr "Этот ключ зарезервирован."
-
-#: src/lib/problem-messages.ts
-msgid "This needs a recent sign-in. Sign out and sign in again, then repeat it."
-msgstr "Для этого нужен недавний вход. Выйдите и войдите снова, затем повторите действие."
 
 #: src/lib/conditions.ts
 #: src/lib/flag-detail.ts
@@ -11697,6 +11921,10 @@ msgstr "Введённое здесь будет потеряно."
 msgid "Whatever uses the token is refused from now on. This cannot be undone."
 msgstr "Всё, что пользуется токеном, с этого момента получит отказ. Это нельзя отменить."
 
+#: src/components/member-passkeys.tsx
+msgid "When {name} loses a device, remove its passkey here."
+msgstr "Если {name} потеряет устройство, удалите здесь его passkey."
+
 #: src/components/sink-editor.tsx
 msgid "Where ClickHouse's HTTP interface answers, such as https://clickhouse.example.com:8443"
 msgstr "Адрес HTTP-интерфейса ClickHouse, например https://clickhouse.example.com:8443"
@@ -11849,6 +12077,18 @@ msgstr "Вход выполнен только на этом устройств�
 msgid "You can grant further roles to the members of this project; an instance admin grants a first role to anyone else"
 msgstr "Вы можете выдавать дополнительные роли участникам этого проекта; первую роль всем остальным выдаёт администратор инстанса"
 
+#: src/components/member-passkeys.tsx
+msgid "You can no longer sign in with any of them. Open sessions stay open."
+msgstr "Вы больше не сможете входить ни с одним из них. Открытые сессии не закроются."
+
+#: src/components/my-passkeys.tsx
+msgid "You can no longer sign in with it. Also delete it in your phone's or browser's password settings, or it is still offered there."
+msgstr "Вы больше не сможете входить с ним. Удалите его и в настройках паролей телефона или браузера, иначе его продолжат предлагать."
+
+#: src/components/member-passkeys.tsx
+msgid "You can no longer sign in with it. Sessions already open stay open."
+msgstr "Вы больше не сможете входить с ним. Уже открытые сессии не закроются."
+
 #: src/components/change-request-actions.tsx
 #: src/lib/problem-messages.ts
 msgid "You cannot approve or reject your own change request."
@@ -11882,9 +12122,13 @@ msgstr "Вы не привязали ни одной учётной записи
 msgid "You have no API token yet."
 msgstr "У вас пока нет API-токенов."
 
+#: src/components/my-passkeys.tsx
+msgid "You have no passkey yet. Adding one takes a few seconds on the device you are using now."
+msgstr "У вас пока нет passkey. Добавить его на этом устройстве можно за несколько секунд."
+
 #: src/components/sign-in-methods.tsx
-msgid "You have no password, so you sign in through a provider below. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
-msgstr "У вас нет пароля, поэтому вы входите через провайдера ниже. Чтобы задать его, нажмите «Забыли пароль?» на странице входа или попросите администратора инстанса о ссылке для сброса."
+msgid "You have no password, so you sign in with a passkey or through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
+msgstr "У вас нет пароля, поэтому вы входите с passkey или через привязанного провайдера. Чтобы задать пароль, нажмите «Забыли пароль?» на странице входа или попросите у администратора инстанса ссылку для сброса."
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "You have proposed no change request here."
@@ -11893,6 +12137,10 @@ msgstr "Вы здесь ещё не предлагали запросов на �
 #: src/components/ui/unsaved-changes-bar.tsx
 msgid "You have unsaved changes."
 msgstr "У вас есть несохранённые изменения."
+
+#: src/components/reauthentication.tsx
+msgid "You hold a passkey, so your password alone is not enough here."
+msgstr "У вас есть passkey, поэтому одного пароля здесь недостаточно."
 
 #: src/lib/problem-messages.ts
 msgid "You hold a passkey, so your password alone is not enough. Use the passkey."
@@ -11926,13 +12174,25 @@ msgstr "У вас нет права это делать."
 msgid "You need the permission to {name}."
 msgstr "Нужно право {name}."
 
+#: src/lib/problem-messages.ts
+msgid "You proved who you are too long ago for this. Start it again, and confirm it is you."
+msgstr "Для этого действия вы подтверждали, что это вы, слишком давно. Начните его заново и подтвердите ещё раз."
+
+#: src/lib/sso-errors.ts
+msgid "You signed in at the provider as somebody else, or came back in another browser or session, so nothing was changed. Start again, and use your own account there."
+msgstr "Вы вошли у провайдера под другой учётной записью либо вернулись в другом браузере или сессии, поэтому ничего не изменилось. Начните заново и используйте там свою учётную запись."
+
+#: src/components/reauthentication.tsx
+msgid "You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get into your account, so confirm first."
+msgstr "Вы вошли больше 10 минут назад. Добавление и удаление passkey меняет то, кто может войти в ваш аккаунт, поэтому сначала подтвердите, что это вы."
+
 #: src/components/sign-in-methods.tsx
 msgid "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."
 msgstr "Вы больше не сможете входить через {name} с этой учётной записью. Вы и всё, что у вас здесь есть, сохранитесь. Привязку можно будет восстановить позже."
 
 #: src/components/sign-in-methods.tsx
-msgid "You will sign in only through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while no linked provider is left that lets you in."
-msgstr "Вы будете входить только через привязанных провайдеров. Ваши ещё действующие ссылки-приглашения и ссылки для сброса пароля перестанут работать. Это устройство и ваши другие сессии останутся в системе. Удалить пароль нельзя, пока не осталось привязанного провайдера, через которого вы можете войти."
+msgid "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
+msgstr "Вы будете входить с passkeys и через привязанных провайдеров. Ещё действующие ссылки-приглашения и ссылки для сброса пароля перестанут работать. На этом устройстве и в других сессиях вы останетесь в системе. Если войти без пароля вам будет нечем, в удалении будет отказано."
 
 #: src/components/token-list.tsx
 msgid "Your API tokens"
@@ -11941,6 +12201,10 @@ msgstr "Ваши API-токены"
 #: src/components/ui/leave-guard.tsx
 msgid "Your changes on this page will be lost."
 msgstr "Изменения на этой странице будут потеряны."
+
+#: src/lib/sso-errors.ts
+msgid "Your email address signs in only through the auth provider its domain is enforced to, so nothing was changed. Confirm through that one."
+msgstr "С вашим адресом почты можно войти только через провайдера входа, обязательного для его домена, поэтому ничего не изменилось. Подтвердите через него."
 
 #: src/lib/sso-errors.ts
 msgid "Your email address signs in only through the auth provider its domain is enforced to, so nothing was linked."
@@ -11969,6 +12233,10 @@ msgstr "Новый пароль сохранён. Все остальные ва
 #: src/components/scim-tokens.tsx
 msgid "Your new SCIM token"
 msgstr "Ваш новый токен SCIM"
+
+#: src/components/my-passkeys.tsx
+msgid "Your passkeys"
+msgstr "Ваши passkeys"
 
 #: src/components/password-form.tsx
 msgid "Your password is changed. Every other device is signed out."
