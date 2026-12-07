@@ -5440,7 +5440,7 @@ msgstr "Проект создаётся с окружениями development, s
 
 #: src/components/member-passkeys.tsx
 msgid "It stops working for {name} at once. They are told by mail when the instance sends mail. Sessions already open stay open."
-msgstr "{name} сразу не сможет им пользоваться и узнает об этом из письма, если инстанс отправляет почту. Уже открытые сессии не закроются."
+msgstr "Passkey сразу перестанет работать, и {name} узнает об этом из письма, если инстанс отправляет почту. Уже открытые сессии не закроются."
 
 #: src/components/schedule-failure-notice.tsx
 msgid "It was superseded afterwards, so it is not applied. Copy it to propose it again."
@@ -6576,6 +6576,10 @@ msgstr "Войти по паролю или через привязанного 
 msgid "No password or linked provider would let you in without it. Add another passkey or link a provider first."
 msgstr "Без него вы не войдёте ни по паролю, ни через привязанного провайдера. Сначала добавьте другой passkey или привяжите провайдера."
 
+#: src/components/member-passkeys.tsx
+msgid "No password or linked provider would let you in without them. Keep a passkey, or link a provider first."
+msgstr "Без них вы не войдёте ни по паролю, ни через привязанного провайдера. Оставьте один passkey или сначала привяжите провайдера."
+
 #: src/components/enforced-domains-field.tsx
 msgid "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 msgstr "Без пароля и без других провайдеров: страница входа сразу передаёт адрес провайдеру. Домен предлагается, когда включённый провайдер входа указывает его среди своих доменов. Администраторы инстанса не исключение."
@@ -6783,6 +6787,10 @@ msgstr "Не записано"
 #: src/components/my-passkeys.tsx
 msgid "Not removed: it is your last way in"
 msgstr "Не удалён: это ваш последний способ входа"
+
+#: src/components/member-passkeys.tsx
+msgid "Not removed: your passkeys are your last way in"
+msgstr "Не удалены: passkeys — ваш последний способ входа"
 
 #: src/components/overrides-card.tsx
 msgid "Not saved yet"
@@ -7316,8 +7324,8 @@ msgid "Passkeys"
 msgstr "Passkeys"
 
 #: src/components/passkey-list.tsx
-msgid "Passkeys are unavailable on this instance until its operator sets its public address."
-msgstr "Passkeys недоступны в этом инстансе, пока его оператор не задаст публичный адрес."
+msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
+msgstr "Passkeys недоступны в этом инстансе, пока его оператор не задаст публичный адрес с доменным именем."
 
 #: src/lib/problem-messages.ts
 msgid "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."

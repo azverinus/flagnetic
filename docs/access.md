@@ -246,7 +246,7 @@ A member holds at most 10 passkeys (`409 passkey_limit`). Any authenticator will
 
 Each change is recorded, as `passkey.registered`, `passkey.renamed` or `passkey.removed`, with who made it, and the member is [mailed](mail.md#what-is-mailed) when a passkey is registered or removed, so they notice one they did not expect. A security key counts its signatures: when the count does not grow from one use to the next, the key may have been copied, so the use is refused and the server logs `passkey refused` with the member's and the passkey's identifiers.
 
-In the console, each passkey says whether it is synced between the member's devices or is on one device only, when it was added and when it was last used. An instance admin who removes a member's last way in is told so, before and after, and issues the password reset link from the same page.
+In the console, each passkey says whether it is synced between the member's devices, could be but is not yet, or is on one device only, when it was added and when it was last used. An instance admin who removes a member's last way in is told so, before and after, and issues the password reset link from the same page.
 
 ### Re-authenticating
 

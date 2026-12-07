@@ -24,8 +24,13 @@ export function retryWait(i18n: I18n, error: ApiError): string | undefined {
 export function problemMessage(i18n: I18n, error: ApiError): string {
   const retry = retryWait(i18n, error);
   switch (error.code) {
-    case "invalid_credentials":
-      return i18n._(msg`The email or the password is not right.`);
+    case "invalid_credentials": {
+      // Re-authenticating refuses a passkey with the code of a wrong sign-in.
+      const credential = error.violations.find((violation) => violation.pointer === "/credential");
+      return credential
+        ? violationMessage(i18n, credential)
+        : i18n._(msg`The email or the password is not right.`);
+    }
     case "locked":
       return retry
         ? i18n._(msg`Too many failed attempts for this email. Try again in ${retry}.`)

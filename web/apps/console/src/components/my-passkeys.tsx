@@ -166,7 +166,11 @@ export function MyPasskeys({ resume }: MyPasskeysProps) {
       <RemoveMyPasskey
         passkey={held?.find((passkey) => passkey.id === removing)}
         confirmed={confirmed}
-        onClose={() => setRemoving(undefined)}
+        onClose={() => {
+          setRemoving(undefined);
+          // "Remove one first" is no longer true once one is removed.
+          start.reset();
+        }}
       />
       {dialog}
     </SettingsSection>

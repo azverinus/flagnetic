@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { Skeleton } from "@/components/ui/skeleton";
-import { unwrap } from "@/lib/errors";
+import { type ApiError, unwrap } from "@/lib/errors";
 import { memberName } from "@/lib/members";
 import { useListMutation } from "@/lib/mutations";
 import { authMethodsOfQuery, memberIdentitiesQuery, memberPasskeysQuery } from "@/lib/queries";
@@ -189,6 +189,7 @@ export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
       </ConfirmDialog>
       <ConfirmDialog
         {...passkeyDialog}
+        refusalBanner={lastPasskeysBanner}
         open={all}
         title={self ? t`Remove all your passkeys` : t`Remove every passkey of ${name}`}
         confirmLabel={t`${plural(count, { one: "Remove # passkey", other: "Remove # passkeys" })}`}
@@ -209,6 +210,25 @@ export function MemberPasskeys({ member, self, resume }: MemberPasskeysProps) {
       {dialog}
     </>
   );
+}
+
+/**
+ * Why an instance admin's own passkeys stay when removing them all would
+ * leave no way in. Another passkey would not help: it would be removed too.
+ */
+function lastPasskeysBanner(error: ApiError): ReactNode {
+  return error.code === "last_auth_method" ? (
+    <Banner
+      tone="error"
+      role="alert"
+      title={<Trans>Not removed: your passkeys are your last way in</Trans>}
+    >
+      <Trans>
+        No password or linked provider would let you in without them. Keep a passkey, or link a
+        provider first.
+      </Trans>
+    </Banner>
+  ) : undefined;
 }
 
 /**

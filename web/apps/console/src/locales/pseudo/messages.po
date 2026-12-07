@@ -6576,6 +6576,10 @@ msgstr ""
 msgid "No password or linked provider would let you in without it. Add another passkey or link a provider first."
 msgstr ""
 
+#: src/components/member-passkeys.tsx
+msgid "No password or linked provider would let you in without them. Keep a passkey, or link a provider first."
+msgstr ""
+
 #: src/components/enforced-domains-field.tsx
 msgid "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 msgstr ""
@@ -6782,6 +6786,10 @@ msgstr ""
 
 #: src/components/my-passkeys.tsx
 msgid "Not removed: it is your last way in"
+msgstr ""
+
+#: src/components/member-passkeys.tsx
+msgid "Not removed: your passkeys are your last way in"
 msgstr ""
 
 #: src/components/overrides-card.tsx
@@ -7316,7 +7324,7 @@ msgid "Passkeys"
 msgstr ""
 
 #: src/components/passkey-list.tsx
-msgid "Passkeys are unavailable on this instance until its operator sets its public address."
+msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
 msgstr ""
 
 #: src/lib/problem-messages.ts

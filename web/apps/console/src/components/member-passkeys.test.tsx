@@ -217,8 +217,9 @@ describe("a member's passkeys, for an instance admin", () => {
     const confirming = await screen.findByRole("dialog", { name: "Confirm it is you" });
     await user.type(within(confirming).getByLabelText("Password"), "correct horse{Enter}");
 
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "Not removed: it is your last way in",
-    );
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Not removed: your passkeys are your last way in");
+    // It would be removed with the others.
+    expect(alert).not.toHaveTextContent("Add another passkey");
   });
 });

@@ -320,7 +320,7 @@ describe("the sign-in methods", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
   });
 
-  it("words the error of a failed re-authentication as one, once", async () => {
+  it("words the error of a failed re-authentication as one, also after a reload, until the page opens without it", async () => {
     const routes = {
       "GET /me/identities": { status: 200, body: { password: { set: true }, identities: [] } },
       "GET /me/passkeys": noPasskeys,
@@ -334,9 +334,13 @@ describe("the sign-in methods", () => {
     );
     back.unmount();
 
-    fakeServer(routes);
-    renderWithProviders(<SignInMethods error="idp_error" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("nothing was linked");
+    const reloaded = renderWithProviders(<SignInMethods error="idp_error" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("nothing was changed");
+    reloaded.unmount();
+
+    renderWithProviders(<SignInMethods />);
+    expect(await screen.findByText(/You have no passkey yet/)).toBeInTheDocument();
+    expect(wasReauthenticating()).toBe(false);
   });
 
   it("puts removing the password beside changing it, the change last", async () => {

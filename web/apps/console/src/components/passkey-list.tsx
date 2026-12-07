@@ -66,7 +66,8 @@ export function PasskeysUnavailable() {
   return (
     <PasskeyNotice>
       <Trans>
-        Passkeys are unavailable on this instance until its operator sets its public address.
+        Passkeys are unavailable on this instance until its operator gives it a public address with
+        a domain name.
       </Trans>
     </PasskeyNotice>
   );

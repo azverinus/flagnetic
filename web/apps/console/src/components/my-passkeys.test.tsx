@@ -142,10 +142,15 @@ describe("the member's passkeys", () => {
     expect(screen.queryByRole("dialog", { name: "Confirm it is you" })).not.toBeInTheDocument();
   });
 
-  it("explains on the card that the member holds as many as they may", async () => {
+  it("explains on the card that the member holds as many as they may, until they remove one", async () => {
+    let items = [macbook, yubikey];
     fakeServer({
-      "GET /me/passkeys": reply({ items: [macbook] }),
+      "GET /me/passkeys": () => reply({ items }),
       "POST /me/passkeys/options": problem(409, "passkey_limit"),
+      "DELETE /me/passkeys/p2": () => {
+        items = [macbook];
+        return { status: 204 };
+      },
     });
     const user = await open();
 
@@ -153,6 +158,11 @@ describe("the member's passkeys", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("as many passkeys as a member may");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await choose(user, "YubiKey", "Remove");
+    await user.click(await screen.findByRole("button", { name: "Remove passkey" }));
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("explains a device that holds one already, keeping the name typed", async () => {

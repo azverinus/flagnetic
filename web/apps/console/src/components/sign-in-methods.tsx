@@ -60,10 +60,12 @@ export function SignInMethods({
   const { i18n, t } = useLingui();
   const methods = useQuery(myIdentitiesQuery);
   const [unlinking, setUnlinking] = useState<LinkedIdentity>();
-  // Read once and then forgotten, so that a linking that fails later is not
-  // taken for the re-authentication.
+  // Kept while the address still says the error, so that a reload words it
+  // the same; a linking forgets it as it starts.
   const [confirming] = useState(wasReauthenticating);
-  useEffect(forgetReauthenticating, []);
+  useEffect(() => {
+    if (!error) forgetReauthenticating();
+  }, [error]);
 
   if (methods.isError) {
     return <QueryError error={methods.error} onRetry={() => void methods.refetch()} />;

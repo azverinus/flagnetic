@@ -175,6 +175,25 @@ describe("an action that needs a recent sign-in", () => {
     expect(await screen.findByText("success")).toBeInTheDocument();
   });
 
+  it("says that the passkey, not a password, could not be verified", async () => {
+    stubAuthenticator();
+    staleMember({
+      passkeys: [passkey("p1", "MacBook Pro")],
+      routes: {
+        "POST /me/reauthenticate": problem(422, "invalid_credentials", {
+          errors: [{ pointer: "/credential", code: "invalid_credentials", detail: "wrong" }],
+        }),
+      },
+    });
+    const { user, dialog } = await attempt();
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm with a passkey" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "The passkey could not be verified. Start again.",
+    );
+  });
+
   it("offers the providers the member linked, coming back to what they were doing", async () => {
     staleMember({
       identities: [
