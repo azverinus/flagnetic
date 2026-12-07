@@ -7,6 +7,7 @@ import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { UserRoundKeyIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -75,6 +76,7 @@ export type ExperimentalFeaturesScreenProps = {
 export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeaturesScreenProps) {
   const { i18n, t } = useLingui();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const features = useQuery(experimentalFeaturesQuery);
   const [asking, setAsking] = useState(switchingOff);
   const counting = useRef(false);
@@ -93,6 +95,10 @@ export function ExperimentalFeaturesScreen({ switchingOff }: ExperimentalFeature
     meta: { toast: false },
     onSuccess: async (switched) => {
       await followSwitch(queryClient, switched);
+      // The router shows a page it has shown before at once and reads for it
+      // afterwards. What those pages read has just been forgotten, so they
+      // are opened as new ones, once it is read.
+      router.clearCache();
       setAsking(undefined);
       toast.success(switchedMessage(i18n, switched));
     },

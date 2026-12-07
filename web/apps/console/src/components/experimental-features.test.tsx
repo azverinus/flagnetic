@@ -1,12 +1,12 @@
 import type { ExperimentalFeature, Me } from "@flagnetic/api";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { meQuery, myPasskeysQuery } from "@/lib/queries";
 import { fakeServer, problem, reply } from "@/test/fake-server";
-import { activateForTests, renderWithProviders, signedInClient } from "@/test/render";
+import { activateForTests, renderRoute, renderWithRouter, signedInClient } from "@/test/render";
 
 import { ExperimentalFeaturesScreen } from "./experimental-features";
 
@@ -27,7 +27,9 @@ function instance(changes: Changes = {}, routes: Parameters<typeof fakeServer>[0
   let items = features(changes);
   const me = () => items.filter((each) => each.enabled).map((each) => each.feature);
   const client = signedInClient("ada", { experimental_features: me() });
-  const known = client.getQueryData<Me>(meQuery.queryKey)!;
+  const { member, ...rest } = client.getQueryData<Me>(meQuery.queryKey)!;
+  const known = { ...rest, member: { ...member!, instance_admin: true } };
+  client.setQueryData<Me>(meQuery.queryKey, known);
   const put = (name: ExperimentalFeature["feature"]) => async (request: Request) => {
     const { enabled } = (await request.json()) as { enabled: boolean };
     items = items.map((each) => (each.feature === name ? { ...each, enabled } : each));
@@ -48,8 +50,12 @@ function instance(changes: Changes = {}, routes: Parameters<typeof fakeServer>[0
   };
 }
 
-function open(client = signedInClient(), switchingOff?: "passkeys") {
-  renderWithProviders(<ExperimentalFeaturesScreen switchingOff={switchingOff} />, client);
+async function open(client = signedInClient(), switchingOff?: "passkeys") {
+  await renderWithRouter(
+    () => <ExperimentalFeaturesScreen switchingOff={switchingOff} />,
+    "/",
+    client,
+  );
   return userEvent.setup();
 }
 
@@ -65,7 +71,7 @@ describe("the experimental features", () => {
 
   it("lists every feature with what it gives and whether it is on", async () => {
     const { client } = instance({ google: { enabled: true } });
-    open(client);
+    await open(client);
     expect(await theSwitch("Passkeys")).not.toBeChecked();
     const switches = screen.getAllByRole("switch");
     expect(switches.map((each) => each.getAttribute("aria-checked"))).toEqual([
@@ -90,7 +96,7 @@ describe("the experimental features", () => {
     const { client, switched } = instance();
     // Read while they were off, when the instance answered that it has none.
     client.setQueryData(myPasskeysQuery.queryKey, null);
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("Passkeys"));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Passkeys are on."));
@@ -101,12 +107,44 @@ describe("the experimental features", () => {
     expect(client.getQueryData(myPasskeysQuery.queryKey)).toBeUndefined();
   });
 
+  it("opens a page shown before the switch only once what it shows is read again", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((done) => (answer = done));
+    const { client } = instance(
+      {},
+      {
+        "GET /me/passkeys": async () => {
+          await answered;
+          return reply({ items: [] });
+        },
+        "GET /me/identities": () => reply({ items: [] }),
+        "GET /auth/methods": () => reply({ local_login: true, providers: [] }),
+      },
+    );
+    const { router } = await renderRoute("/settings/sign-in-methods", client);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Password" });
+    await act(() => router.navigate({ to: "/admin/experimental-features" }));
+    await user.click(await theSwitch("Passkeys"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    let arrived: Promise<void> | undefined;
+    act(() => {
+      arrived = router.navigate({ to: "/settings/sign-in-methods" });
+    });
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(screen.getByRole("switch", { name: "Passkeys" })).toBeVisible();
+    answer();
+    await act(() => arrived!);
+    expect(await screen.findByRole("heading", { name: /^Passkeys/ })).toBeVisible();
+  });
+
   it("says why passkeys cannot be switched on without an address", async () => {
     const { client } = instance(
       {},
       { "PUT /instance/experimental-features/passkeys": problem(422, "base_url_required") },
     );
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("Passkeys"));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/FLAGNETIC_BASE_URL/);
@@ -116,7 +154,7 @@ describe("the experimental features", () => {
 
   it("asks before switching passkeys off, with who uses them by now", async () => {
     const { client, change, switched } = instance({ passkeys: { enabled: true } });
-    const user = open(client);
+    const user = await open(client);
     const passkeys = await theSwitch("Passkeys");
     change(held);
     await user.click(passkeys);
@@ -136,7 +174,7 @@ describe("the experimental features", () => {
 
   it("leaves a feature on when the member cancels", async () => {
     const { client, switched } = instance({ passkeys: { enabled: true } });
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("Passkeys"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("No member holds a passkey.");
@@ -149,7 +187,7 @@ describe("the experimental features", () => {
 
   it("asks nothing about a feature somebody else has switched off meanwhile", async () => {
     const { client, change } = instance(held);
-    const user = open(client);
+    const user = await open(client);
     const passkeys = await theSwitch("Passkeys");
     change({});
     await user.click(passkeys);
@@ -168,7 +206,7 @@ describe("the experimental features", () => {
           : reply({ items: features(on) }),
       "PUT /instance/experimental-features/google": reply({ ...features()[2]!, enabled: true }),
     });
-    const user = open(client);
+    const user = await open(client);
     const passkeys = await theSwitch("Passkeys");
     slow = true;
     await user.click(passkeys);
@@ -188,7 +226,7 @@ describe("the experimental features", () => {
           ? new Promise((resolve) => (answer = () => resolve(reply({ items: features(held) }))))
           : reply({ items: features(held) }),
     });
-    const user = open(client);
+    const user = await open(client);
     const passkeys = await theSwitch("Passkeys");
     slow = true;
     await user.click(passkeys);
@@ -204,7 +242,7 @@ describe("the experimental features", () => {
     const { client } = instance(held, {
       "PUT /instance/experimental-features/passkeys": problem(500, "internal"),
     });
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("Passkeys"));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Switch off" }));
@@ -215,7 +253,7 @@ describe("the experimental features", () => {
 
   it("names the provider whose sign-in is switched off", async () => {
     const { client } = instance({ github: { enabled: true, members: 1 } });
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("GitHub"));
     const dialog = await screen.findByRole("dialog", {
       name: "Switch sign-in through GitHub off",
@@ -237,7 +275,7 @@ describe("the experimental features", () => {
       { github: { enabled: true, members: 2, members_without_other_way_in: 2 } },
       { "PUT /instance/experimental-features/github": problem(409, code, extra) },
     );
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("GitHub"));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Switch off" }));
@@ -269,7 +307,7 @@ describe("the experimental features", () => {
           ? reply({ ...features()[0]!, members: 3 })
           : problem(403, "reauthentication_required"),
     });
-    const user = open(client);
+    const user = await open(client);
     await user.click(await theSwitch("Passkeys"));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Switch off" }),
@@ -285,7 +323,7 @@ describe("the experimental features", () => {
 
   it("opens the question again after a provider confirmed the member, and answers nothing", async () => {
     const { client, switched } = instance(held);
-    open(client, "passkeys");
+    await open(client, "passkeys");
     expect(await screen.findByRole("dialog", { name: "Switch passkeys off" })).toBeVisible();
     expect(switched()).toHaveLength(0);
   });
@@ -299,7 +337,7 @@ describe("the experimental features", () => {
           up ? reply({ items: features() }) : problem(500, "internal"),
       },
     );
-    const user = open(client);
+    const user = await open(client);
     const again = await screen.findByRole("button", { name: "Try again" });
     up = true;
     await user.click(again);
