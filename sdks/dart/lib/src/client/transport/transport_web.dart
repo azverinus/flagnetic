@@ -65,7 +65,7 @@ extension type _AbortController._(JSObject _) implements JSObject {
 extension type _AbortSignal._(JSObject _) implements JSObject {}
 
 extension type _Navigator._(JSObject _) implements JSObject {
-  external bool sendBeacon(String url, String data);
+  external bool sendBeacon(JSString url, JSString data);
 }
 
 extension type _EventTarget._(JSObject _) implements JSObject {
@@ -282,13 +282,18 @@ final class _WebTransport implements Transport {
   }
 
   @override
-  bool beacon(Uri url, String body) {
+  bool beacon(Uri url, String body, Handover handover) {
     final navigator = _navigator;
     if (navigator == null) return false;
+    // Converted up front: a stop between the mark and the browser's call
+    // would lose the batch, so no function of the SDK runs there.
+    final target = url.toString().toJS;
+    final data = body.toJS;
     try {
       // A string is sent as `text/plain;charset=UTF-8`: no preflight, which
       // a page that is going away would not wait for.
-      return navigator.sendBeacon(url.toString(), body);
+      handover.given = true;
+      return navigator.sendBeacon(target, data);
     } on Object {
       return false;
     }

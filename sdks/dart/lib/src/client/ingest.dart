@@ -120,7 +120,10 @@ final class Ingest {
   final void Function(int status, {String? code}) _keyRefused;
   final void Function(LogLevel, String, Map<String, Object?>) _log;
 
-  final List<QueuedEvent> _queue = [];
+  List<QueuedEvent> _events = [];
+  // The batch last offered to the beacon. Once given, the next read of the
+  // queue takes it out.
+  Handover? _handover;
   final Random _jitter = Random();
 
   Future<void> _loaded = Future.value();
@@ -193,6 +196,15 @@ final class Ingest {
   ///
   /// The client key travels as `sdk_key` and the envelope as `text/plain`,
   /// since a beacon can set no header.
+  ///
+  /// The browser may stop this call anywhere: Firefox ends a closing page's
+  /// `pagehide` handler midway, skipping even a `finally`, and then delivers
+  /// `visibilitychange`. It can stop between the beacon's return and the next
+  /// statement, so a batch is marked as given right before the browser gets
+  /// it and the mark is withdrawn if the browser refuses. Whatever reads the
+  /// queue next, another hide or the app's own flush or close, first removes
+  /// what a stopped one had sent but left in it. A lock would not do: the
+  /// stopped call would never release it.
   bool _beacon() {
     if (_closed) return true;
     _materialize();
@@ -220,7 +232,7 @@ final class Ingest {
           .toList();
       final body = jsonEncode(_envelope(batch));
       final size = utf8.encode(body).length;
-      if (size > budget || !_transport.beacon(url, body)) {
+      if (size > budget || !_handOver(url, body, batch)) {
         // Nothing taken (no beacon on this platform, or a first batch the
         // browser refused): the caller sends the queue by a request, which
         // may still land before the page goes.
@@ -232,11 +244,20 @@ final class Ingest {
         return true;
       }
       first = false;
+      // The read of the next round takes the batch out of the queue.
       budget -= size;
-      final sent = {for (final event in batch) event['event_id']};
-      _queue.removeWhere((event) => sent.contains(event['event_id']));
-      _persist();
     }
+  }
+
+  /// Gives [batch], encoded as [body], to the beacon; false when the browser
+  /// refuses it.
+  bool _handOver(Uri url, String body, List<QueuedEvent> batch) {
+    final handover = _handover = Handover({
+      for (final event in batch) event['event_id'],
+    });
+    final taken = _transport.beacon(url, body, handover);
+    if (!taken) handover.given = false;
+    return taken;
   }
 
   /// Appends one event and sends the queue once a batch has filled.
@@ -287,6 +308,22 @@ final class Ingest {
   Future<void> get writes => _writes;
 
   // The queue.
+
+  /// The events waiting to be sent, without the batch the beacon took.
+  List<QueuedEvent> get _queue {
+    final handover = _handover;
+    if (handover != null && handover.given) {
+      // This may be stopped too, so the list is replaced whole, never left
+      // half shifted, and the mark goes last.
+      _events = [
+        for (final event in _events)
+          if (!handover.eventIds.contains(event['event_id'])) event,
+      ];
+      _persist();
+      _handover = null;
+    }
+    return _events;
+  }
 
   void _append(QueuedEvent event) {
     _queue.add(event);
@@ -391,7 +428,7 @@ final class Ingest {
     final store = _store;
     final keys = _keys;
     if (store == null || keys == null) return;
-    final encoded = _queue.isEmpty ? null : jsonEncode(_queue);
+    final encoded = _events.isEmpty ? null : jsonEncode(_events);
     _writes = _writes.then(
       (_) => _storeCall(
         encoded == null ? 'remove' : 'set',

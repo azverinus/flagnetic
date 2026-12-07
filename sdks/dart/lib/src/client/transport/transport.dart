@@ -48,6 +48,24 @@ typedef TransportStream = ({
   Stream<List<int>> body,
 });
 
+/// One batch on its way to the browser's beacon.
+///
+/// A browser may stop a closing page's script for good as `sendBeacon`
+/// returns, so only a mark made before the call tells that the batch has
+/// gone. The mark is a field and not a callback: Firefox stops a script on
+/// the return from a function too, and a callback stopped there would leave
+/// a batch marked and never sent.
+final class Handover {
+  /// A batch of the events [eventIds], not given to the browser yet.
+  Handover(this.eventIds);
+
+  /// The event IDs of the batch.
+  final Set<Object?> eventIds;
+
+  /// Whether the browser was given the batch.
+  bool given = false;
+}
+
 /// Sends requests and reads answers, decompressing a gzip response.
 abstract interface class Transport {
   /// Posts [json] to [url] with [headers], answering within [timeout] or
@@ -77,7 +95,10 @@ abstract interface class Transport {
   /// `text/plain` after the page has gone, with no answer to read. True
   /// when the browser took it; false when it refused it (over its quota)
   /// or where there is no such browser facility.
-  bool beacon(Uri url, String body);
+  ///
+  /// [handover] is marked as given right before the browser gets the body,
+  /// and stays so when the browser refuses: withdrawing it is the caller's.
+  bool beacon(Uri url, String body, Handover handover);
 
   /// Aborts what is in flight and releases connections.
   void close();

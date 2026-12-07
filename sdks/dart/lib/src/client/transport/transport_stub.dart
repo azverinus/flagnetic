@@ -41,7 +41,7 @@ final class _Unsupported implements Transport {
   );
 
   @override
-  bool beacon(Uri url, String body) => false;
+  bool beacon(Uri url, String body, Handover handover) => false;
 
   @override
   void close() {}

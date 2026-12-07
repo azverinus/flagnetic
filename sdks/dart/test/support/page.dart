@@ -32,6 +32,35 @@ void showPage(String state) {
   _document.dispatchEvent(_Event('visibilitychange'));
 }
 
+@JS('navigator')
+external _Navigator get _navigator;
+
+extension type _Navigator._(JSObject _) implements JSObject {
+  external bool sendBeacon(String url, String data);
+}
+
+@JS('Reflect.deleteProperty')
+external bool _deleteProperty(JSObject target, String name);
+
+/// Runs [during] once, inside the page's next `sendBeacon`, when the browser
+/// has the body and the caller has not been told yet. That is the state a
+/// browser leaves behind when it stops a closing page's script there.
+void duringNextBeacon(void Function() during) {
+  bool send(String url, String data) {
+    // The browser's own function again, on the prototype.
+    _deleteProperty(_navigator, 'sendBeacon');
+    final taken = _navigator.sendBeacon(url, data);
+    during();
+    return taken;
+  }
+
+  _defineProperty(
+    _navigator,
+    'sendBeacon',
+    {'value': send.toJS, 'configurable': true}.jsify()!,
+  );
+}
+
 /// Tells the page it is being unloaded or put in the back-forward cache.
 void firePageHide() => _window.dispatchEvent(_Event('pagehide'));
 
