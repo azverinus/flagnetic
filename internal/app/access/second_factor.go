@@ -108,9 +108,9 @@ type SecondFactorStore interface {
 	AuthSettingsSharer
 	sessionOpener
 	// PendingSignIn returns the pending sign-in for purpose that the cookie
-	// hashing to cookie binds to a browser, and its member; ErrNotFound when
-	// there is none.
-	PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash) (access.PendingSignIn, access.Member, error)
+	// hashing to cookie binds to a browser, and its member with their password
+	// hash ("" for none); ErrNotFound when there is none.
+	PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash) (access.PendingSignIn, access.Member, string, error)
 	// FailPendingSignIn counts one more wrong answer to pending.
 	FailPendingSignIn(ctx context.Context, pending access.PendingSignInID) error
 	// TakePendingSignIn deletes and returns pending; ErrNotFound when there
@@ -137,37 +137,56 @@ type SecondFactorDeps struct {
 	Logger *slog.Logger
 }
 
+// foundSignIn is a pending sign-in with its member and the passkeys they hold.
+type foundSignIn struct {
+	pending access.PendingSignIn
+	member  access.Member
+	held    []access.Passkey
+}
+
 // find returns the pending sign-in for purpose that cookie binds to the
-// caller's browser, and its member; access.ErrSignInExpired when the browser
-// holds none that can be finished. A password the settings refuse by now is
-// refused as a sign-in with it is.
-func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpose, cookie string) (access.PendingSignIn, access.Member, error) {
+// caller's browser; access.ErrSignInExpired when the browser holds none that
+// can be finished. One overtaken by a change of the member's password, status
+// or passkeys is refused here already, so that nobody is asked for a passkey
+// that could not finish it, and no answer to it counts as a wrong one. A
+// password the settings refuse by now is refused as a sign-in with it is.
+func (d SecondFactorDeps) find(ctx context.Context, purpose access.PendingPurpose, cookie string) (foundSignIn, error) {
 	if err := d.Passkeys.WebAuthn.Available(); err != nil {
-		return access.PendingSignIn{}, access.Member{}, err
+		return foundSignIn{}, err
 	}
-	hash, ok := access.ParsePendingCookie(cookie)
+	cookieHash, ok := access.ParsePendingCookie(cookie)
 	if !ok {
-		return access.PendingSignIn{}, access.Member{}, access.ErrSignInExpired
+		return foundSignIn{}, access.ErrSignInExpired
 	}
-	pending, member, err := d.Store.PendingSignIn(ctx, purpose, hash)
+	pending, member, passwordHash, err := d.Store.PendingSignIn(ctx, purpose, cookieHash)
 	if errors.Is(err, ErrNotFound) || (err == nil && !pending.Open(d.Passkeys.Clock.Now())) {
-		return access.PendingSignIn{}, access.Member{}, access.ErrSignInExpired
+		return foundSignIn{}, access.ErrSignInExpired
 	}
 	if err != nil {
-		return access.PendingSignIn{}, access.Member{}, err
+		return foundSignIn{}, err
 	}
 	settings, err := d.Settings.AuthSettings(ctx)
 	if err != nil {
-		return access.PendingSignIn{}, access.Member{}, err
+		return foundSignIn{}, err
 	}
-	return pending, member, settings.PasswordRefusal(member.Email)
+	if err = settings.PasswordRefusal(member.Email); err != nil {
+		return foundSignIn{}, err
+	}
+	held, err := d.Passkeys.Store.Passkeys(ctx, member.ID)
+	if err != nil {
+		return foundSignIn{}, err
+	}
+	if !pending.Stands(member, passwordHash, len(held)) {
+		return foundSignIn{}, access.ErrSignInExpired
+	}
+	return foundSignIn{pending: pending, member: member, held: held}, nil
 }
 
 // take uses up pending and returns the settings in force and its member, in
 // the unit of work ctx carries. The answer was verified outside it, so the
-// settings, the member, their password or the pending sign-in may have changed
-// since: the settings are held and the member locked, and each is judged
-// again.
+// settings, the member, their password, their passkeys or the pending sign-in
+// may have changed since: the settings are held and the member locked, and
+// each is judged again.
 func (d SecondFactorDeps) take(ctx context.Context, pending access.PendingSignIn, now time.Time) (access.AuthSettings, access.Member, error) {
 	settings, err := d.Store.ShareAuthSettings(ctx)
 	if err != nil {
@@ -181,10 +200,20 @@ func (d SecondFactorDeps) take(ctx context.Context, pending access.PendingSignIn
 		return access.AuthSettings{}, access.Member{}, err
 	}
 	taken, err := d.Store.TakePendingSignIn(ctx, pending.ID)
-	if errors.Is(err, ErrNotFound) || (err == nil && (!taken.Open(now) || !taken.ProvedBy(member, hash))) {
+	if errors.Is(err, ErrNotFound) {
 		return access.AuthSettings{}, access.Member{}, access.ErrSignInExpired
 	}
-	return settings, member, err
+	if err != nil {
+		return access.AuthSettings{}, access.Member{}, err
+	}
+	held, err := d.Passkeys.Store.Passkeys(ctx, member.ID)
+	if err != nil {
+		return access.AuthSettings{}, access.Member{}, err
+	}
+	if !taken.Open(now) || !taken.Stands(member, hash, len(held)) {
+		return access.AuthSettings{}, access.Member{}, access.ErrSignInExpired
+	}
+	return settings, member, nil
 }
 
 // open opens the session of member, whose password passkey confirmed, in the
@@ -212,21 +241,14 @@ func NewBeginSecondFactor(d SecondFactorDeps) *BeginSecondFactor { return &Begin
 // since has nothing to confirm with: access.ErrSignInExpired, and giving the
 // password again finds what they owe now.
 func (h *BeginSecondFactor) Handle(ctx context.Context, cookie string) (PasskeyCeremony, error) {
-	pending, member, err := h.d.find(ctx, access.PendingSecondFactor, cookie)
+	found, err := h.d.find(ctx, access.PendingSecondFactor, cookie)
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
 	p := h.d.Passkeys
-	held, err := p.Store.Passkeys(ctx, pending.Member)
-	if err != nil {
-		return PasskeyCeremony{}, err
-	}
-	if len(held) == 0 {
-		return PasskeyCeremony{}, access.ErrSignInExpired
-	}
-	return beginCeremony(ctx, p.Store, p.Clock, p.IDs, p.Random, access.CeremonySecondFactor, member.ID,
+	return beginCeremony(ctx, p.Store, p.Clock, p.IDs, p.Random, access.CeremonySecondFactor, found.member.ID,
 		func(challenge []byte) (json.RawMessage, error) {
-			return p.WebAuthn.RequestOptions(member, challenge, held)
+			return p.WebAuthn.RequestOptions(found.member, challenge, found.held)
 		})
 }
 
@@ -259,7 +281,7 @@ type ConfirmSecondFactorCommand struct {
 // and counted against the source, as at a sign-in with a passkey alone, and
 // against the pending sign-in, which the fifth ends.
 func (h *ConfirmSecondFactor) Handle(ctx context.Context, cmd ConfirmSecondFactorCommand) (SignInResult, error) {
-	pending, member, err := h.d.find(ctx, access.PendingSecondFactor, cmd.Pending)
+	found, err := h.d.find(ctx, access.PendingSecondFactor, cmd.Pending)
 	if err != nil {
 		return SignInResult{}, err
 	}
@@ -271,12 +293,12 @@ func (h *ConfirmSecondFactor) Handle(ctx context.Context, cmd ConfirmSecondFacto
 	if refusal := reserved.Refusal(); refusal != nil {
 		return SignInResult{}, releaseAttempt(ctx, p.Tx, h.d.Store, reserved, refusal)
 	}
-	res, err := h.attempt(ctx, cmd, pending, member, reserved)
+	res, err := h.attempt(ctx, cmd, found, reserved)
 	switch {
 	case errors.Is(err, access.ErrPasskeyCopied):
-		return SignInResult{}, h.fail(ctx, cmd, pending, member, reasonPasskeyCopied, err)
+		return SignInResult{}, h.fail(ctx, cmd, found, reasonPasskeyCopied, err)
 	case errors.Is(err, ErrPasskeyRefused):
-		return SignInResult{}, h.fail(ctx, cmd, pending, member, reasonWrongPasskey, err)
+		return SignInResult{}, h.fail(ctx, cmd, found, reasonWrongPasskey, err)
 	case err != nil:
 		// The answer proved right, or was never judged: no wrong attempt.
 		return SignInResult{}, releaseAttempt(ctx, p.Tx, h.d.Store, reserved, err)
@@ -284,14 +306,13 @@ func (h *ConfirmSecondFactor) Handle(ctx context.Context, cmd ConfirmSecondFacto
 	return res, nil
 }
 
-// attempt verifies the answer and opens the session of member it confirms,
+// attempt verifies the answer and opens the session of the member it confirms,
 // taking back the source's failure; ErrPasskeyRefused or
 // access.ErrPasskeyCopied when it proves nothing.
-func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFactorCommand, pending access.PendingSignIn, member access.Member,
-	reserved access.Reservation,
+func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFactorCommand, found foundSignIn, reserved access.Reservation,
 ) (SignInResult, error) {
 	p := h.d.Passkeys
-	ceremony, err := takeCeremony(ctx, p.Store, access.CeremonySecondFactor, member.ID, cmd.Cookie, p.Clock.Now())
+	ceremony, err := takeCeremony(ctx, p.Store, access.CeremonySecondFactor, found.member.ID, cmd.Cookie, p.Clock.Now())
 	if errors.Is(err, ErrNotFound) {
 		// Late, sent before or begun in another browser.
 		return SignInResult{}, ErrPasskeyRefused
@@ -299,18 +320,14 @@ func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFact
 	if err != nil {
 		return SignInResult{}, err
 	}
-	held, err := p.Store.Passkeys(ctx, member.ID)
-	if err != nil {
-		return SignInResult{}, err
-	}
-	assertion, err := p.WebAuthn.VerifyAssertion(member, ceremony.Challenge, held, cmd.Credential)
+	assertion, err := p.WebAuthn.VerifyAssertion(found.member, ceremony.Challenge, found.held, cmd.Credential)
 	if err != nil {
 		return SignInResult{}, err
 	}
 	var res SignInResult
 	err = p.Tx.Within(ctx, func(ctx context.Context) error {
 		now := p.Clock.Now()
-		settings, holder, err := h.d.take(ctx, pending, now)
+		settings, holder, err := h.d.take(ctx, found.pending, now)
 		if err != nil {
 			return err
 		}
@@ -335,18 +352,17 @@ func (h *ConfirmSecondFactor) attempt(ctx context.Context, cmd ConfirmSecondFact
 	return res, err
 }
 
-// fail counts the wrong answer against pending and records the failed sign-in
-// of member with its true reason, and returns the refusal, caused by cause.
-func (h *ConfirmSecondFactor) fail(ctx context.Context, cmd ConfirmSecondFactorCommand, pending access.PendingSignIn, member access.Member,
-	reason string, cause error,
-) error {
+// fail counts the wrong answer against the pending sign-in found and records
+// the failed sign-in of its member with its true reason, and returns the
+// refusal, caused by cause.
+func (h *ConfirmSecondFactor) fail(ctx context.Context, cmd ConfirmSecondFactorCommand, found foundSignIn, reason string, cause error) error {
 	p := h.d.Passkeys
 	if err := p.Tx.Within(ctx, func(ctx context.Context) error {
-		if err := h.d.Store.FailPendingSignIn(ctx, pending.ID); err != nil {
+		if err := h.d.Store.FailPendingSignIn(ctx, found.pending.ID); err != nil {
 			return err
 		}
-		return recordAll(ctx, p.Audit, p.IDs, p.Clock.Now(), governance.Request{Actor: memberActor(member), ID: cmd.RequestID},
-			authRecord("auth.sign_in_failed", member, map[string]any{"second_factor": access.SecondFactorPasskey, "reason": reason}))
+		return recordAll(ctx, p.Audit, p.IDs, p.Clock.Now(), governance.Request{Actor: memberActor(found.member), ID: cmd.RequestID},
+			authRecord("auth.sign_in_failed", found.member, map[string]any{"second_factor": access.SecondFactorPasskey, "reason": reason}))
 	}); err != nil {
 		return err
 	}
@@ -365,11 +381,11 @@ func NewBeginPasskeyEnrolment(d SecondFactorDeps) *BeginPasskeyEnrolment {
 // Handle begins a ceremony the browser holding the pending sign-in of cookie
 // creates a passkey in.
 func (h *BeginPasskeyEnrolment) Handle(ctx context.Context, cookie string) (PasskeyCeremony, error) {
-	_, member, err := h.d.find(ctx, access.PendingEnrol, cookie)
+	found, err := h.d.find(ctx, access.PendingEnrol, cookie)
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
-	return h.d.Passkeys.beginCreation(ctx, access.CeremonyEnrol, member)
+	return h.d.Passkeys.beginCreation(ctx, access.CeremonyEnrol, found.member)
 }
 
 // EnrolPasskey finishes a pending sign-in by registering the first passkey of
@@ -406,7 +422,7 @@ type EnrolPasskeyCommand struct {
 // member who registered one since is asked for that one instead, and whoever
 // else holds their password adds none beside it.
 func (h *EnrolPasskey) Handle(ctx context.Context, cmd EnrolPasskeyCommand) (SignInResult, error) {
-	pending, member, err := h.d.find(ctx, access.PendingEnrol, cmd.Pending)
+	found, err := h.d.find(ctx, access.PendingEnrol, cmd.Pending)
 	if err != nil {
 		return SignInResult{}, err
 	}
@@ -416,22 +432,15 @@ func (h *EnrolPasskey) Handle(ctx context.Context, cmd EnrolPasskeyCommand) (Sig
 	}
 	p := h.d.Passkeys
 	now := p.Clock.Now()
-	passkey, err := p.created(ctx, access.CeremonyEnrol, member, cmd.Cookie, cmd.Credential, name, now)
+	passkey, err := p.created(ctx, access.CeremonyEnrol, found.member, cmd.Cookie, cmd.Credential, name, now)
 	if err != nil {
 		return SignInResult{}, err
 	}
 	var res SignInResult
 	err = p.Tx.Within(ctx, func(ctx context.Context) error {
-		settings, holder, err := h.d.take(ctx, pending, now)
+		settings, holder, err := h.d.take(ctx, found.pending, now)
 		if err != nil {
 			return err
-		}
-		held, err := p.Store.Passkeys(ctx, holder.ID)
-		if err != nil {
-			return err
-		}
-		if len(held) > 0 {
-			return access.ErrSignInExpired
 		}
 		registered, err := p.add(ctx, holder, passkey, cmd.ClientIP, cmd.RequestID)
 		if err != nil {

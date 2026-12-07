@@ -80,21 +80,27 @@ func TestAPendingSignInEndsAfterFiveMinutesOrFiveWrongAnswers(t *testing.T) {
 	}
 }
 
-func TestAPendingSignInHoldsWhileItsPasswordAndMemberDo(t *testing.T) {
+func TestAPendingSignInStandsWhileItsPasswordMemberAndPasskeysDo(t *testing.T) {
 	p, _ := pendingSignIn(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), "argon")
 	for name, tt := range map[string]struct {
-		status access.MemberStatus
-		hash   string
-		holds  bool
+		purpose  access.PendingPurpose
+		status   access.MemberStatus
+		hash     string
+		passkeys int
+		stands   bool
 	}{
-		"as they were":          {access.MemberActive, "argon", true},
-		"another password":      {access.MemberActive, "other", false},
-		"no password":           {access.MemberActive, "", false},
-		"a deactivated member":  {access.MemberDeactivated, "argon", false},
-		"a member invited anew": {access.MemberInvited, "argon", false},
+		"to enrol, as they were":            {access.PendingEnrol, access.MemberActive, "argon", 0, true},
+		"to enrol, one registered since":    {access.PendingEnrol, access.MemberActive, "argon", 1, false},
+		"to confirm, as they were":          {access.PendingSecondFactor, access.MemberActive, "argon", 2, true},
+		"to confirm, all removed since":     {access.PendingSecondFactor, access.MemberActive, "argon", 0, false},
+		"to confirm, another password":      {access.PendingSecondFactor, access.MemberActive, "other", 1, false},
+		"to enrol, no password":             {access.PendingEnrol, access.MemberActive, "", 0, false},
+		"to enrol, a deactivated member":    {access.PendingEnrol, access.MemberDeactivated, "argon", 0, false},
+		"to confirm, a member invited anew": {access.PendingSecondFactor, access.MemberInvited, "argon", 1, false},
 	} {
-		if got := p.ProvedBy(access.Member{Status: tt.status}, tt.hash); got != tt.holds {
-			t.Errorf("%s: proved = %t, want %t", name, got, tt.holds)
+		p.Purpose = tt.purpose
+		if got := p.Stands(access.Member{Status: tt.status}, tt.hash, tt.passkeys); got != tt.stands {
+			t.Errorf("%s: stands = %t, want %t", name, got, tt.stands)
 		}
 	}
 }

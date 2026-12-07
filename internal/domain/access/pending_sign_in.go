@@ -114,15 +114,19 @@ func (p PendingSignIn) Open(now time.Time) bool {
 	return now.Before(p.ExpiresAt) && p.Failures < MaxPendingSignInFailures
 }
 
-// ProvedBy reports whether what p proved still holds of holder, its member,
-// whose stored password hash is passwordHash: they are active, and the
-// password is the one given.
-func (p PendingSignIn) ProvedBy(holder Member, passwordHash string) bool {
-	return holder.Status == MemberActive && sha256.Sum256([]byte(passwordHash)) == p.PasswordDigest
+// Stands reports whether what p proved and what it waits for still hold of
+// holder, its member, whose stored password hash is passwordHash and who holds
+// passkeys of them: they are active, the password is the one given, and they
+// hold a passkey to confirm it with, or none yet when p registers their first.
+// Enrolment trusts the password alone, so it never adds one beside another.
+func (p PendingSignIn) Stands(holder Member, passwordHash string, passkeys int) bool {
+	return holder.Status == MemberActive && sha256.Sum256([]byte(passwordHash)) == p.PasswordDigest &&
+		(p.Purpose == PendingEnrol) == (passkeys == 0)
 }
 
 // ErrSignInExpired refuses finishing a sign-in the browser holds none of,
 // whatever the reason: it was finished, took too long or too many wrong
-// answers, or was begun in another browser or with a password changed since.
+// answers, was begun in another browser, or the member's password, status or
+// passkeys changed since.
 // What to do is the same.
 var ErrSignInExpired = apperrors.Unauthenticated("sign_in_expired", "the sign-in has ended; start again with the password")

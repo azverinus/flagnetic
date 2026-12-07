@@ -351,6 +351,8 @@ func TestEnrolmentAddsNoPasskeyBesideOneTheMemberHolds(t *testing.T) {
 
 	res := answerEnrolment(t, stranger, created, nil)
 	refusedWith(t, "enrolling after the member did", res.StatusCode(), res.Body, res.ApplicationproblemJSON401, "sign_in_expired", "", "")
+	begin := do(stranger.BeginPasskeyEnrolmentWithResponse(t.Context(), management.PendingSignInStart{}))
+	refusedWith(t, "the options after the member did", begin.StatusCode(), begin.Body, begin.ApplicationproblemJSON401, "sign_in_expired", "", "")
 	if got := passkeyNames(myPasskeys(t, owner)); !slices.Equal(got, []string{"Laptop"}) {
 		t.Errorf("passkeys = %q, want the member's own alone", got)
 	}
@@ -529,6 +531,11 @@ func TestAPendingSignInEndsWithWhatItProved(t *testing.T) {
 				t.Fatalf("deactivating = %d %s", res.StatusCode(), res.Body)
 			}
 		},
+		"the passkeys were removed": func(t *testing.T, _ smtpInstance, admin, _ *testkit.Browser, m testkit.Member) {
+			if res := do(admin.RemoveMemberPasskeysWithResponse(t.Context(), m.ID.String())); res.StatusCode() != http.StatusNoContent {
+				t.Fatalf("removing the passkeys = %d %s", res.StatusCode(), res.Body)
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := startSMTPInstance(t, nil)
@@ -542,6 +549,11 @@ func TestAPendingSignInEndsWithWhatItProved(t *testing.T) {
 			change(t, in, admin, owner, m)
 			res := answerSecondFactor(t, b, answer)
 			refusedWith(t, name, res.StatusCode(), res.Body, res.ApplicationproblemJSON401, "sign_in_expired", "", "")
+			// Nor is anybody asked for a passkey, or told which the member holds.
+			wantExpired(t, name, b)
+			if entries := smtpAudit(t, in.admin, "auth.sign_in_failed"); len(entries) != 0 {
+				t.Errorf("%d auth.sign_in_failed entries, want none: no passkey was wrong", len(entries))
+			}
 		})
 	}
 }

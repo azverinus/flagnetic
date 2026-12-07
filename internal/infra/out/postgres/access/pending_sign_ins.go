@@ -48,22 +48,24 @@ func (s *Store) CreatePendingSignIn(ctx context.Context, p access.PendingSignIn)
 }
 
 // PendingSignIn returns the pending sign-in for purpose that the cookie
-// hashing to cookie binds to a browser, and its member; ErrNotFound when there
-// is none.
-func (s *Store) PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash) (access.PendingSignIn, access.Member, error) {
+// hashing to cookie binds to a browser, and its member with their password
+// hash ("" for none); ErrNotFound when there is none.
+func (s *Store) PendingSignIn(ctx context.Context, purpose access.PendingPurpose, cookie access.PendingCookieHash,
+) (access.PendingSignIn, access.Member, string, error) {
 	pendingDest, pending := scanPendingSignIn()
 	memberDest, member := scanMember()
+	var hash string
 	err := s.db(ctx).QueryRow(ctx, `
-		SELECT `+pendingSignInColumns+`, `+memberColumns+`
+		SELECT `+pendingSignInColumns+`, `+memberColumns+`, COALESCE(m.password_hash, '')
 		FROM pending_sign_ins p JOIN members m ON m.id = p.member_id
-		WHERE p.cookie_hash = $1 AND p.purpose = $2`, cookie[:], string(purpose)).Scan(append(pendingDest, memberDest...)...)
+		WHERE p.cookie_hash = $1 AND p.purpose = $2`, cookie[:], string(purpose)).Scan(append(append(pendingDest, memberDest...), &hash)...)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return access.PendingSignIn{}, access.Member{}, appaccess.ErrNotFound
+		return access.PendingSignIn{}, access.Member{}, "", appaccess.ErrNotFound
 	}
 	if err != nil {
-		return access.PendingSignIn{}, access.Member{}, fmt.Errorf("reading a pending sign-in: %w", err)
+		return access.PendingSignIn{}, access.Member{}, "", fmt.Errorf("reading a pending sign-in: %w", err)
 	}
-	return pending(), member(), nil
+	return pending(), member(), hash, nil
 }
 
 // FailPendingSignIn counts one more wrong answer to pending; one finished

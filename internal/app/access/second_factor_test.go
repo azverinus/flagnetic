@@ -44,7 +44,7 @@ func TestASecondFactorHeldWhileWhatItConfirmsChangesOpensNoSession(t *testing.T)
 			if err := store(t).DeletePasskey(t.Context(), p.ID); err != nil {
 				t.Fatal(err)
 			}
-		}, "invalid_credentials"},
+		}, "sign_in_expired"},
 		"local login is switched off": {func(t *testing.T, _ passkeyHolder, _ access.Passkey) {
 			t.Helper()
 			closeLocalLogin(t)
@@ -84,6 +84,68 @@ func TestASecondFactorHeldWhileWhatItConfirmsChangesOpensNoSession(t *testing.T)
 			}
 			if opened := len(liveSessionsOf(t, access.Member{ID: h.member.ID, Status: access.MemberActive})) - before; tt.want != "" && opened > 0 {
 				t.Errorf("%d sessions opened, want none", opened)
+			}
+		})
+	}
+}
+
+func TestAnEnrolmentHeldWhileWhatItTrustsChangesRegistersNothing(t *testing.T) {
+	for name, tt := range map[string]struct {
+		// meanwhile returns how many passkeys the member then holds.
+		meanwhile func(t *testing.T, h passkeyHolder) int
+		want      string
+	}{
+		"nothing changes": {func(*testing.T, passkeyHolder) int { return 1 }, ""},
+		"the member registers a passkey": {func(t *testing.T, h passkeyHolder) int {
+			t.Helper()
+			if _, err := h.register(t, func() {}); err != nil {
+				t.Fatal(err)
+			}
+			return 1
+		}, "sign_in_expired"},
+		"the password is removed": {func(t *testing.T, h passkeyHolder) int {
+			t.Helper()
+			if err := pgaccess.NewStore(testkit.Pool(t)).ClearPasswordHash(t.Context(), h.member.ID, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			return 0
+		}, "sign_in_expired"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, pool, c := newPasskeyHolder(t), testkit.Pool(t), clock.System{}
+			store, ids := pgaccess.NewStore(pool), id.NewSource(c)
+			_, hash, err := store.MemberByEmail(t.Context(), h.member.Email)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pending, cookie := access.NewPendingSignIn(id.New[access.PendingSignIn](ids), access.NewPendingSignInInput{
+				Member: h.member.ID, Purpose: access.PendingEnrol, Source: access.PendingFromSignIn, PasswordHash: hash, Now: c.Now(),
+			}, rand.Reader)
+			testkit.RecordSecret(cookie.Reveal())
+			if err = store.CreatePendingSignIn(t.Context(), pending); err != nil {
+				t.Fatal(err)
+			}
+			holds := 0
+			d := appaccess.SecondFactorDeps{
+				Passkeys: appaccess.PasskeyDeps{
+					Tx: postgres.NewTransactor(pool), Store: store, WebAuthn: protocolHeld(t, func() { holds = tt.meanwhile(t, h) }),
+					Mail: appaccess.NewPasskeyMailer(nil, store), Audit: testkit.Record(pool), Clock: c, IDs: ids, Random: rand.Reader,
+				},
+				Store: store, Settings: store, Key: make([]byte, 32), Logger: testkit.NewLogSink().Logger(),
+			}
+			begun, err := appaccess.NewBeginPasskeyEnrolment(d).Handle(t.Context(), cookie.Reveal())
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := appaccess.NewEnrolPasskey(d).Handle(t.Context(), appaccess.EnrolPasskeyCommand{
+				Pending: cookie.Reveal(), Cookie: begun.Cookie.Reveal(), ClientIP: anAddress(),
+				Credential: testkit.NewSyncedAuthenticator(passkeyOrigin).Create(t, begun.Options),
+			})
+			if codeOf(err) != tt.want || (res.Caller.Session != nil) != (tt.want == "") {
+				t.Errorf("the enrolment held meanwhile = %+v, %v; want %q", res.Caller, err, tt.want)
+			}
+			if held, err := store.Passkeys(t.Context(), h.member.ID); err != nil || len(held) != holds {
+				t.Errorf("%d passkeys held, %v; want %d", len(held), err, holds)
 			}
 		})
 	}
