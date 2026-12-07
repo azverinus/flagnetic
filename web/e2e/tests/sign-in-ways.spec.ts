@@ -143,7 +143,8 @@ test.describe("a provider that refuses the person", () => {
     const context = await browser.newContext({ locale: "ru-RU" });
     const page = await context.newPage();
     try {
-      github.account = personal;
+      // An account linked to nobody: one linked to a member is let in by the link.
+      github.account = { ...personal, id: 7002 };
       await page.goto("/sign-in");
       await expect(page.getByRole("button", { name: "Войти с помощью passkey" })).toBeVisible();
       await page.getByRole("link", { name: "Войти через GitHub" }).click();
