@@ -671,7 +671,7 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 	}
 	p, err := h.d.Providers.ProviderByID(ctx, attempt.Provider)
 	if errors.Is(err, ErrNotFound) || (err == nil && !p.Works(on)) {
-		return SignedIn{}, fail(CodeSSOFailed, errors.New("the provider is gone or disabled"))
+		return SignedIn{}, fail(CodeSSOFailed, errors.New("the provider is gone or disabled, or its experimental feature is off"))
 	}
 	if err != nil {
 		return SignedIn{}, err

@@ -2,7 +2,6 @@ package identity_test
 
 import (
 	"errors"
-
 	"testing"
 
 	"github.com/azverinus/flagnetic/internal/domain/identity"

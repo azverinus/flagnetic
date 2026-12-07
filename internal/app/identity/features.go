@@ -24,9 +24,10 @@ type IdentityHolders interface {
 
 // FeatureProviders answers what switching an experimental feature asks about
 // the auth providers that belong to it. It reads in the unit of work its
-// context carries: every change of a provider takes the auth settings' lock
-// first, so whoever holds it sees the providers as they stay until they are
-// done.
+// context carries: creating, editing, enabling, disabling and deleting a
+// provider take the auth settings' lock first, so whoever holds it knows that
+// no provider of a feature comes, goes, or is enabled or disabled until they
+// are done.
 type FeatureProviders struct {
 	store   ProviderStore
 	holders IdentityHolders

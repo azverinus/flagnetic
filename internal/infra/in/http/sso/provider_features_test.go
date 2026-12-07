@@ -466,23 +466,46 @@ func TestAProviderWhoseMappingsGrantedIsStillDeletedWhileItsFeatureIsOff(t *test
 func TestOIDCAndSAMLProvidersWithoutAPresetBelongToNoFeature(t *testing.T) {
 	google, saml := testkit.StartForgingGoogle(t), testkit.StartForgingSAMLIDP(t)
 	plain := testkit.StartForgingIDP(t)
-	e := startOn(t, testkit.FreshPool(t), testkit.WithForgedGoogle(google))
-	for name, idp := range map[string]*testkit.ForgingIDP{"an OIDC provider": plain, "an OIDC provider whose issuer is Google": google} {
+	e := startOn(t, testkit.FreshPool(t), testkit.WithForgedGoogle(google), testkit.WithProviderFeatures())
+	providers := map[string]management.AuthProvider{
+		"an OIDC provider":                        e.provider(t, e.forged(t, plain, nil)),
+		"an OIDC provider whose issuer is Google": e.provider(t, e.forged(t, google, nil)),
+		"a SAML provider":                         e.createSAML(t, saml, nil),
+	}
+	// signIn signs a person not seen before in through the provider name.
+	signIn := func(t *testing.T, name string) *testkit.Browser {
+		t.Helper()
+		p, email := providers[name], uniqueEmail()
+		if p.Kind == management.AuthProviderKindSaml {
+			b, v := e.samlSignIn(t, saml, p.Slug, "", samlPerson(email))
+			wantSignedInAs(t, b, v, email)
+			return b
+		}
+		idp := plain
+		if *p.Issuer == google.Issuer {
+			idp = google
+		}
+		_, b := e.provisionedMember(t, idp, p.Slug, "sub-"+email)
+		return b
+	}
+	open := map[string]*testkit.Browser{}
+	for name, p := range providers {
+		if p.ExperimentalFeature != nil {
+			t.Errorf("%s belongs to %s", name, *p.ExperimentalFeature)
+		}
+		open[name] = signIn(t, name)
+	}
+	for f := range providerFeatures {
+		if res := e.putFeature(t, e.session(t), f, false); res.JSON200 == nil {
+			t.Fatalf("switching %s off = %d: %s", f, res.StatusCode(), res.Body)
+		}
+	}
+	for name := range providers {
 		t.Run(name, func(t *testing.T) {
-			slug := e.forged(t, idp, nil)
-			if p := e.provider(t, slug); p.ExperimentalFeature != nil {
-				t.Errorf("it belongs to %s", *p.ExperimentalFeature)
+			if got := meStatus(t, open[name]); got != http.StatusOK {
+				t.Errorf("the session it opened = %d once every feature is off, want 200", got)
 			}
-			e.provisionedMember(t, idp, slug, "sub-"+slug)
+			signIn(t, name)
 		})
 	}
-	t.Run("a SAML provider", func(t *testing.T) {
-		p := e.createSAML(t, saml, nil)
-		if p.ExperimentalFeature != nil {
-			t.Errorf("it belongs to %s", *p.ExperimentalFeature)
-		}
-		email := uniqueEmail()
-		b, v := e.samlSignIn(t, saml, p.Slug, "", samlPerson(email))
-		wantSignedInAs(t, b, v, email)
-	})
 }

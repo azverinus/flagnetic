@@ -6614,8 +6614,8 @@ export const listScimTokens = <ThrowOnError extends boolean = false>(
  * answers its value, shown this once and never again. The token is bound
  * for life to the auth provider named by `provider`: it reaches that
  * provider's provisioned members and groups and nothing else, and it is
- * refused while the provider is disabled. An unknown provider and an expiry
- * that is not in the future are refused 422 `invalid_scim_token`, naming
+ * refused while the provider is disabled or its experimental feature is
+ * off. An unknown provider and an expiry that is not in the future are refused 422 `invalid_scim_token`, naming
  * the field. Only a session creates a token, so a leaked
  * credential can never multiply itself. Audited `scim_token.created`.
  *
