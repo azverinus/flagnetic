@@ -1776,6 +1776,10 @@ msgstr "В архиве"
 msgid "Archived."
 msgstr "Отправлен в архив."
 
+#: src/components/sign-in-form.tsx
+msgid "Ask an instance admin which group you need to be in, then sign in again."
+msgstr "Узнайте у администратора инстанса, в какой группе нужно состоять, и войдите снова."
+
 #: src/components/password-reset-completion.tsx
 msgid "Ask for a new link"
 msgstr "Запросить новую ссылку"
@@ -2922,6 +2926,10 @@ msgstr "Скопировать запрос на изменение"
 msgid "Could not be read"
 msgstr "Не удалось прочитать"
 
+#: src/components/invitation-acceptance.tsx
+msgid "Create a passkey"
+msgstr "Создать passkey"
+
 #: src/components/saml-provider-form.tsx
 msgid "Create an active member on a first sign-in from the domains above"
 msgstr "Создавать активного участника при первом входе с этих доменов"
@@ -3983,12 +3991,16 @@ msgid "Enter your current password."
 msgstr "Введите текущий пароль."
 
 #: src/components/sign-in-form.tsx
+msgid "Enter your email and password, or use a passkey."
+msgstr "Введите адрес почты и пароль или используйте passkey."
+
+#: src/components/sign-in-form.tsx
 msgid "Enter your email and password."
 msgstr "Введите адрес почты и пароль."
 
 #: src/components/sign-in-form.tsx
-msgid "Enter your email, or choose your identity provider."
-msgstr "Введите адрес почты или выберите провайдера идентификации."
+msgid "Enter your email, or choose another way."
+msgstr "Введите адрес почты или выберите другой способ."
 
 #: src/components/password-reset-request.tsx
 #: src/components/sign-in-form.tsx
@@ -7051,6 +7063,10 @@ msgstr "Заменить приглашение можно только у пр�
 msgid "Only the change request's author may do this."
 msgstr "Это может только автор запроса на изменение."
 
+#: src/components/sign-in-form.tsx
+msgid "Only work addresses can sign in this way"
+msgstr "Так можно войти только с рабочим адресом"
+
 #: src/lib/change-requests.ts
 msgid "Open"
 msgstr "Открыт"
@@ -7152,6 +7168,10 @@ msgstr "Необязательно; выбранную роль в этом пр
 #: src/components/or-divider.tsx
 msgid "or"
 msgstr "или"
+
+#: src/components/invitation-acceptance.tsx
+msgid "or join without a password"
+msgstr "или без пароля"
 
 #: src/components/environment-experiments.tsx
 #: src/components/experiment-transitions.tsx
@@ -9042,6 +9062,10 @@ msgid "Sign in with a fingerprint, a face or a PIN instead of a password. While 
 msgstr "Вход по отпечатку, лицу или PIN-коду вместо пароля. Пока у вас есть passkey, при входе по паролю понадобится и он."
 
 #: src/components/sign-in-form.tsx
+msgid "Sign in with a passkey"
+msgstr "Войти с помощью passkey"
+
+#: src/components/sign-in-form.tsx
 msgid "Sign in with a provider"
 msgstr "Войти через провайдера"
 
@@ -9671,6 +9695,10 @@ msgstr "Проверяем…"
 msgid "That account at the identity provider is already linked to another member, so nothing was linked. Sign in to the provider as the account you want to link."
 msgstr "Эта учётная запись у провайдера идентификации уже привязана к другому участнику, поэтому ничего не привязано. Войдите у провайдера под той учётной записью, которую хотите привязать."
 
+#: src/lib/sso-errors.ts
+msgid "That account is not in a group that may sign in here, so nothing was linked. Ask an instance admin which group you need to be in."
+msgstr "Этот аккаунт не состоит в группе, которой разрешён вход сюда, поэтому ничего не привязано. Узнайте у администратора инстанса, в какой группе нужно состоять."
+
 #: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "That device is signed out at its next request and must sign in again."
@@ -9691,6 +9719,10 @@ msgstr "Это последний рабочий способ входа, поэ
 #: src/lib/sso-errors.ts
 msgid "That linking was started in another browser, window or session, so nothing was linked. Start it again from here."
 msgstr "Эта привязка начата в другом браузере, окне или сессии, поэтому ничего не привязано. Начните её заново отсюда."
+
+#: src/components/sign-in-form.tsx
+msgid "That passkey was not accepted. It may have been removed from your account, or this page waited too long. Try again, or sign in another way."
+msgstr "Этот passkey не принят. Возможно, его удалили из вашего аккаунта или страница была открыта слишком долго. Попробуйте ещё раз или войдите другим способом."
 
 #: src/lib/sso-errors.ts
 msgid "That sign-in was started in another browser or window, so it was not completed. Start it again from here."
@@ -10192,24 +10224,24 @@ msgid "The identity provider is refused from now on, and stops provisioning unti
 msgstr "С этого момента провайдеру идентификации будет отказано, и он перестанет заводить участников, пока не получит другой токен. Уже заведённые им участники и группы сохраняются. Это нельзя отменить."
 
 #: src/lib/sso-errors.ts
-msgid "The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin."
-msgstr "Провайдер идентификации больше не относит вас к группе, которая нужна для входа сюда, поэтому ничего не изменилось. Обратитесь к администратору инстанса."
+msgid "The identity provider no longer lists you in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in."
+msgstr "Провайдер идентификации больше не относит вас к группе, которой разрешён вход сюда, поэтому ничего не изменилось. Узнайте у администратора инстанса, в какой группе нужно состоять."
 
 #: src/lib/problem-messages.ts
 msgid "The identity provider offers no single sign-on service with the HTTP-Redirect binding, which the instance signs in through."
 msgstr "Провайдер идентификации не предлагает службу единого входа с привязкой HTTP-Redirect, которую инстанс использует для входа."
 
 #: src/lib/sso-errors.ts
-msgid "The identity provider refused the request, so nothing was linked. Ask whoever runs it, or your instance admin."
-msgstr "Провайдер идентификации отклонил запрос, ничего не привязано. Обратитесь к тем, кто его обслуживает, или к администратору инстанса."
+msgid "The identity provider refused the request or did not answer in full, so nothing was linked. Try again; if it keeps failing, ask your instance admin."
+msgstr "Провайдер идентификации отклонил запрос или ответил не полностью, поэтому ничего не привязано. Попробуйте ещё раз; если не поможет, обратитесь к администратору инстанса."
 
 #: src/lib/sso-errors.ts
-msgid "The identity provider refused the sign-in. Ask whoever runs it, or your instance admin."
-msgstr "Провайдер идентификации отклонил вход. Обратитесь к тем, кто его обслуживает, или к администратору инстанса."
+msgid "The identity provider refused the sign-in or did not answer in full. Try again; if it keeps failing, ask your instance admin."
+msgstr "Провайдер идентификации отклонил вход или ответил не полностью. Попробуйте ещё раз; если не поможет, обратитесь к администратору инстанса."
 
 #: src/lib/sso-errors.ts
-msgid "The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin."
-msgstr "Провайдер идентификации отказался подтвердить, что это вы, поэтому ничего не изменилось. Обратитесь к тем, кто им управляет, или к администратору инстанса."
+msgid "The identity provider refused to confirm it is you or did not answer in full, so nothing was changed. Try again; if it keeps failing, ask your instance admin."
+msgstr "Провайдер идентификации отказался подтвердить, что это вы, или ответил не полностью, поэтому ничего не изменилось. Попробуйте ещё раз; если не поможет, обратитесь к администратору инстанса."
 
 #: src/components/auth-provider-form.tsx
 msgid "The identity provider's issuer URL, from which its discovery document is read"
@@ -11052,6 +11084,7 @@ msgstr "На этом инстансе у каждого токена долже
 msgid "This instance sends no mail, so pass this link to {name} yourself. It works once, until {until}."
 msgstr "Этот инстанс не отправляет почту, поэтому передайте ссылку участнику {name} сами. Она сработает один раз, до {until}."
 
+#: src/components/sign-in-form.tsx
 #: src/lib/problem-messages.ts
 msgid "This instance signs nobody in with a passkey alone. Sign in another way instead."
 msgstr "Вход по одному passkey на этом инстансе отключён. Войдите другим способом."
@@ -11353,6 +11386,10 @@ msgstr "Временный: новый при каждом входе, поэт�
 msgid "Try again"
 msgstr "Попробовать ещё раз"
 
+#: src/components/sign-in-form.tsx
+msgid "Try again and choose your work account, or ask an instance admin to invite you."
+msgstr "Попробуйте ещё раз и выберите рабочий аккаунт или попросите администратора инстанса пригласить вас."
+
 #: src/components/auth-provider-form.tsx
 msgid "Turn it off only for a provider that does not send the claim and checks addresses itself."
 msgstr "Выключайте только для провайдера, который не присылает этот claim и сам проверяет адреса."
@@ -11597,6 +11634,14 @@ msgstr "URL"
 #: src/lib/problem-messages.ts
 msgid "Use {min} to {max} characters."
 msgstr "Используйте от {min} до {max} символов."
+
+#: src/components/sign-in-form.tsx
+msgid "Use a passkey you added to your account."
+msgstr "Используйте passkey, добавленный в ваш аккаунт."
+
+#: src/components/sign-in-form.tsx
+msgid "Use a passkey, or choose your identity provider."
+msgstr "Используйте passkey или выберите провайдера идентификации."
 
 #: src/lib/problem-messages.ts
 msgid "Use an https URL. Plain http is accepted only on a loopback address such as localhost."
@@ -12084,8 +12129,8 @@ msgid "You are invited to this Flagnetic instance as {name} ({email}). Choose a 
 msgstr "Вас пригласили на этот инстанс Flagnetic как {name} ({email}). Чтобы присоединиться, задайте пароль; ссылка действует до {until}."
 
 #: src/components/invitation-acceptance.tsx
-msgid "You are invited to this Flagnetic instance as {name} ({email}). Choose a password, or sign in through an identity provider, to join; the link works until {until}."
-msgstr "Вас пригласили на этот инстанс Flagnetic как {name} ({email}). Чтобы присоединиться, задайте пароль или войдите через провайдера идентификации; ссылка действует до {until}."
+msgid "You are invited to this Flagnetic instance as {name} ({email}). Choose a password, or join without one; the link works until {until}."
+msgstr "Вас пригласили на этот инстанс Flagnetic как {name} ({email}). Задайте пароль или присоединитесь без него; ссылка действует до {until}."
 
 #: src/components/invitation-acceptance.tsx
 msgid "You are invited to this Flagnetic instance as {name} ({email}). Sign in through your identity provider to join; the link works until {until}."
@@ -12212,6 +12257,10 @@ msgstr "Вы вошли у провайдера под другой учётно
 msgid "You signed in more than 10 minutes ago. Adding or removing a passkey changes who can get into your account, so confirm first."
 msgstr "Вы вошли больше 10 минут назад. Добавление и удаление passkey меняет то, кто может войти в ваш аккаунт, поэтому сначала подтвердите, что это вы."
 
+#: src/components/sign-in-form.tsx
+msgid "You used <0>{email}</0>. Try again and choose your work account, or ask an instance admin to invite you."
+msgstr "Вы использовали адрес <0>{email}</0>. Попробуйте ещё раз и выберите рабочий аккаунт или попросите администратора инстанса пригласить вас."
+
 #: src/components/sign-in-methods.tsx
 msgid "You will no longer be able to sign in through {name} with this account. You, and everything you hold here, stay. You can link it again later."
 msgstr "Вы больше не сможете входить через {name} с этой учётной записью. Вы и всё, что у вас здесь есть, сохранитесь. Привязку можно будет восстановить позже."
@@ -12219,6 +12268,22 @@ msgstr "Вы больше не сможете входить через {name} �
 #: src/components/sign-in-methods.tsx
 msgid "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
 msgstr "Вы будете входить с passkeys и через привязанных провайдеров. Ещё действующие ссылки-приглашения и ссылки для сброса пароля перестанут работать. На этом устройстве и в других сессиях вы останетесь в системе. Если войти без пароля вам будет нечем, в удалении будет отказано."
+
+#: src/components/sign-in-form.tsx
+msgid "Your {provider} account is not in a group that may sign in here"
+msgstr "Ваш аккаунт {provider} не состоит в группе, которой разрешён вход сюда"
+
+#: src/lib/sso-errors.ts
+msgid "Your {providerName} account is no longer in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in."
+msgstr "Ваш аккаунт {providerName} больше не состоит в группе, которой разрешён вход сюда, поэтому ничего не изменилось. Узнайте у администратора инстанса, в какой группе нужно состоять."
+
+#: src/lib/sso-errors.ts
+msgid "Your {providerName} account is not in a group that may sign in here, so nothing was linked. Ask an instance admin which group you need to be in."
+msgstr "Ваш аккаунт {providerName} не состоит в группе, которой разрешён вход сюда, поэтому ничего не привязано. Узнайте у администратора инстанса, в какой группе нужно состоять."
+
+#: src/components/sign-in-form.tsx
+msgid "Your account is not in a group that may sign in here"
+msgstr "Ваш аккаунт не состоит в группе, которой разрешён вход сюда"
 
 #: src/components/token-list.tsx
 msgid "Your API tokens"

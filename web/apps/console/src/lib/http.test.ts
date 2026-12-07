@@ -24,14 +24,17 @@ describe("the fetch the generated client runs on", () => {
     expect(onUnauthenticated).toHaveBeenCalledOnce();
   });
 
-  it("does not report a refused sign-in as an ended session", async () => {
+  it.each([
+    "http://console.test/api/v1/auth/sign-in",
+    "http://console.test/api/v1/auth/passkey/sign-in",
+  ])("does not report a sign-in refused at %s as an ended session", async (address) => {
     const onUnauthenticated = vi.fn();
     const send = managementFetch({
       fetch: async () => answer(401, { code: "invalid_credentials" }),
       onUnauthenticated,
     });
 
-    await send("http://console.test/api/v1/auth/sign-in", { method: "POST" });
+    await send(address, { method: "POST" });
 
     expect(onUnauthenticated).not.toHaveBeenCalled();
   });

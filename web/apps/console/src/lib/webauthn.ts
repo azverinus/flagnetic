@@ -72,11 +72,20 @@ export async function createPasskey(options: Json): Promise<Json> {
  * Asks the person for a passkey with the options of the management API,
  * and returns the browser's answer as the API takes it. Throws a
  * {@link PasskeyPromptError} when none was given.
+ *
+ * With `autofill` the browser opens no window: it offers the passkeys among
+ * the suggestions of the field whose `autocomplete` ends in `webauthn`, and
+ * this waits, until `signal` aborts it, for the person to choose one.
  */
-export async function askForPasskey(options: Json): Promise<Json> {
+export async function askForPasskey(
+  options: Json,
+  { autofill = false, signal }: { autofill?: boolean; signal?: AbortSignal } = {},
+): Promise<Json> {
   const { challenge, allowCredentials, ...rest } = options;
   const credential = await prompt(hostOf({ id: options.rpId }), () =>
     navigator.credentials.get({
+      ...(autofill ? { mediation: "conditional" } : {}),
+      ...(signal ? { signal } : {}),
       publicKey: {
         ...rest,
         challenge: toBytes(challenge),
@@ -91,6 +100,15 @@ export async function askForPasskey(options: Json): Promise<Json> {
     signature: toBase64url(response.signature),
     ...(response.userHandle ? { userHandle: toBase64url(response.userHandle) } : {}),
   });
+}
+
+/** Whether the browser can offer passkeys among a field's suggestions. */
+export async function canAutofillPasskeys(): Promise<boolean> {
+  try {
+    return (await globalThis.PublicKeyCredential?.isConditionalMediationAvailable?.()) === true;
+  } catch {
+    return false;
+  }
 }
 
 async function prompt(

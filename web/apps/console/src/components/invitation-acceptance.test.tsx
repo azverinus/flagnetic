@@ -1,9 +1,10 @@
 import type { Me } from "@flagnetic/api";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeServer, problem } from "@/test/fake-server";
+import { creationOptions, stubAuthenticator } from "@/test/passkeys";
 import { activateForTests, renderWithRouter } from "@/test/render";
 
 import { InvitationAcceptance } from "./invitation-acceptance";
@@ -15,6 +16,7 @@ const invitation = {
     display_name: "Grace Hopper",
     expires_at: "2026-10-28T10:00:00Z",
     password_allowed: true,
+    passkey_allowed: false,
     providers: [],
   },
 };
@@ -149,8 +151,8 @@ describe("accepting an invitation", () => {
         body: {
           ...invitation.body,
           providers: [
-            { slug: "acme", display_name: "Acme SSO", kind: "oidc" },
-            { slug: "globex", display_name: "Globex", kind: "saml" },
+            { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" },
+            { slug: "globex", display_name: "Globex", kind: "saml", icon: "building" },
           ],
         },
       },
@@ -169,7 +171,7 @@ describe("accepting an invitation", () => {
     );
     expect(
       within(list).getByRole("link", { name: "Sign in with Globex" }).querySelector("svg"),
-    ).toHaveAttribute("data-kind", "saml");
+    ).toHaveAttribute("data-icon", "building");
   });
 
   it("offers the provider alone, with no password form, when a password is not allowed", async () => {
@@ -179,8 +181,8 @@ describe("accepting an invitation", () => {
         body: {
           ...invitation.body,
           password_allowed: false,
-          enforced_provider: { slug: "acme", display_name: "Acme SSO", kind: "oidc" },
-          providers: [{ slug: "acme", display_name: "Acme SSO", kind: "oidc" }],
+          enforced_provider: { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" },
+          providers: [{ slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" }],
         },
       },
     });
@@ -260,5 +262,115 @@ describe("accepting an invitation", () => {
     } finally {
       activateForTests("en");
     }
+  });
+});
+
+describe("accepting an invitation by creating a passkey", () => {
+  const withPasskey = (extra: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: { ...invitation.body, passkey_allowed: true, ...extra },
+  });
+  const create = () => screen.findByRole("button", { name: "Create a passkey" });
+  const open = (onAccepted = vi.fn()) =>
+    renderWithRouter(() => <InvitationAcceptance secret="s3cret" onAccepted={onAccepted} />);
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("joins with the passkey the device created and no password", async () => {
+    stubAuthenticator();
+    const server = fakeServer({
+      "GET /auth/invitations/s3cret": withPasskey(),
+      "POST /auth/invitations/s3cret/passkey/options": { status: 200, body: creationOptions },
+      "POST /auth/invitations/s3cret/passkey": {
+        status: 200,
+        body: { member: { email: "grace@flagnetic.test" } },
+      },
+    });
+    const onAccepted = vi.fn<(me: Me) => void>();
+    await open(onAccepted);
+
+    expect(await screen.findByText(/Choose a password, or join without one/)).toBeVisible();
+    await userEvent.setup().click(await create());
+
+    await waitFor(() => expect(onAccepted).toHaveBeenCalled());
+    const sent = server.requests.find((r) => r.url.endsWith("/s3cret/passkey"))!;
+    expect(await sent.json()).toMatchObject({
+      credential: { id: "AQID" },
+      name: expect.stringMatching(/^Passkey/),
+    });
+  });
+
+  it("stands between the password and the providers", async () => {
+    fakeServer({
+      "GET /auth/invitations/s3cret": withPasskey({
+        providers: [{ slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" }],
+      }),
+    });
+    await open();
+
+    const passkey = await create();
+    const provider = screen.getByRole("link", { name: "Sign in with Acme SSO" });
+    expect(
+      passkey.compareDocumentPosition(provider) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/Choose a password, or join without one/)).toBeVisible();
+    expect(screen.getByText("or join without a password")).toBeVisible();
+  });
+
+  it("is not offered where the instance takes none", async () => {
+    fakeServer({ "GET /auth/invitations/s3cret": invitation });
+    await open();
+
+    expect(await screen.findByLabelText("Password")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Create a passkey" })).toBeNull();
+    expect(screen.queryByText("or join without a password")).toBeNull();
+  });
+
+  it("says that none was added when the browser's window was closed, and can be tried again", async () => {
+    const device = stubAuthenticator();
+    device.create.mockRejectedValueOnce(new DOMException("closed", "NotAllowedError"));
+    fakeServer({
+      "GET /auth/invitations/s3cret": withPasskey(),
+      "POST /auth/invitations/s3cret/passkey/options": { status: 200, body: creationOptions },
+    });
+    await open();
+
+    await userEvent.setup().click(await create());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No passkey was added.");
+    expect(await create()).toBeEnabled();
+  });
+
+  it("says so when the link was used meanwhile", async () => {
+    fakeServer({
+      "GET /auth/invitations/s3cret": withPasskey(),
+      "POST /auth/invitations/s3cret/passkey/options": problem(410, "invitation_gone"),
+    });
+    await open();
+
+    await userEvent.setup().click(await create());
+
+    expect(
+      await screen.findByRole("heading", { name: "This invitation no longer works" }),
+    ).toBeVisible();
+  });
+
+  it("gives way to what the instance allows once it stopped taking one, saying why", async () => {
+    let allowed = true;
+    fakeServer({
+      "GET /auth/invitations/s3cret": () => withPasskey({ passkey_allowed: allowed }),
+      "POST /auth/invitations/s3cret/passkey/options": () => {
+        allowed = false;
+        return problem(403, "passkey_sign_in_disabled");
+      },
+    });
+    await open();
+
+    const passkey = await create();
+    await userEvent.setup().click(passkey);
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    await waitFor(() => expect(passkey).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Password")).toBeVisible();
   });
 });

@@ -1,15 +1,23 @@
-import { acceptInvitation, type Invitation, type Me } from "@flagnetic/api";
+import {
+  acceptInvitation,
+  acceptInvitationWithPasskey,
+  beginInvitationPasskey,
+  type Invitation,
+  type Me,
+} from "@flagnetic/api";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { UserRoundKeyIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { QueryError } from "@/components/query-error";
 import { OrDivider } from "@/components/or-divider";
+import { PasskeyRefusal } from "@/components/passkey-refusal";
 import { ProviderButton } from "@/components/provider-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -20,9 +28,11 @@ import { formatDateTime } from "@/i18n/format";
 import { signInStartPath } from "@/lib/auth-providers";
 import { roleName } from "@/lib/access-names";
 import { ApiError, unwrap } from "@/lib/errors";
+import { suggestedPasskeyName } from "@/lib/passkeys";
 import { formRefusal } from "@/lib/problem-messages";
 import { invitationQuery } from "@/lib/queries";
 import { forgetsSecret } from "@/lib/mutations";
+import { createPasskey } from "@/lib/webauthn";
 import { PageTitle } from "@/components/ui/page-header";
 
 export type InvitationAcceptanceProps = {
@@ -38,10 +48,11 @@ function isGone(error: unknown): boolean {
 
 /**
  * What an invitation's link opens: whose invitation it is, and the ways to
- * join it: the member's first password, which signs them in, where the
- * instance allows one, and signing in through an identity provider that
- * vouches for their email. A link that opens nothing
- * any more says why, whether it was used, replaced or expired, alike.
+ * join it: the member's first password, which signs them in, or a passkey
+ * created in its stead, where the instance allows one, and signing in
+ * through an identity provider that vouches for their email. A link that
+ * opens nothing any more says why, whether it was used, replaced or expired,
+ * alike.
  */
 export function InvitationAcceptance({ secret, onAccepted }: InvitationAcceptanceProps) {
   const invitation = useQuery(invitationQuery(secret));
@@ -60,6 +71,14 @@ export function InvitationAcceptance({ secret, onAccepted }: InvitationAcceptanc
   return <AcceptForm secret={secret} invitation={invitation.data} onAccepted={onAccepted} />;
 }
 
+/** The refusals that say the instance's rules changed since the page was read. */
+const notAllowedNow = [
+  "local_login_disabled",
+  "passkey_sign_in_disabled",
+  "passkeys_unavailable",
+  "sso_required",
+];
+
 /** The fields whose refusals are shown under them. */
 const fieldPointers = ["/password"];
 
@@ -72,16 +91,38 @@ function AcceptForm({
   invitation: Invitation;
 } & Pick<InvitationAcceptanceProps, "onAccepted">) {
   const { i18n } = useLingui();
+  const queryClient = useQueryClient();
   // Accepting found the link no longer works: the page says so in place of the form.
   const [gone, setGone] = useState(false);
   const { display_name: name, email, password_allowed: passwordAllowed, providers } = invitation;
+  const passkey = useMutation({
+    mutationFn: async () => {
+      const options = await unwrap(beginInvitationPasskey({ path: { secret }, body: {} }));
+      const credential = await createPasskey(options);
+      const body = { credential, name: suggestedPasskeyName(i18n, navigator.userAgent) };
+      return unwrap(acceptInvitationWithPasskey({ path: { secret }, body }));
+    },
+    meta: { toast: false, readsAuditAgain: false },
+    onSuccess: (me) => onAccepted(me),
+    onError: (error) => {
+      if (isGone(error)) {
+        setGone(true);
+      } else if (error instanceof ApiError && notAllowedNow.includes(error.code)) {
+        // The page then offers the ways to join there are now.
+        void queryClient.invalidateQueries({ queryKey: invitationQuery(secret).queryKey });
+      }
+    },
+  });
   const until = formatDateTime(i18n, invitation.expires_at);
   if (gone) return <InvitationGone />;
+  const passkeyAllowed = invitation.passkey_allowed;
+  const throughProvider = providers.length > 0;
+  const withoutPassword = passkeyAllowed || throughProvider;
   const choices = passwordAllowed
-    ? providers.length > 0
+    ? withoutPassword
       ? "both"
       : "password"
-    : providers.length > 0
+    : throughProvider
       ? "providers"
       : "none";
 
@@ -105,7 +146,7 @@ function AcceptForm({
         ) : choices === "both" ? (
           <Trans>
             You are invited to this Flagnetic instance as {name} ({email}). Choose a password, or
-            sign in through an identity provider, to join; the link works until {until}.
+            join without one; the link works until {until}.
           </Trans>
         ) : (
           <Trans>
@@ -118,8 +159,28 @@ function AcceptForm({
       {passwordAllowed ? (
         <PasswordForm secret={secret} onAccepted={onAccepted} onGone={() => setGone(true)} />
       ) : null}
-      {passwordAllowed && providers.length > 0 ? <OrDivider /> : null}
-      {providers.length > 0 ? <ProviderButtons providers={providers} /> : null}
+      {passwordAllowed && withoutPassword ? (
+        <OrDivider>
+          <Trans>or join without a password</Trans>
+        </OrDivider>
+      ) : null}
+      <PasskeyRefusal error={passkey.error} doing="creating" />
+      {withoutPassword ? (
+        <div className="flex flex-col gap-2">
+          {passkeyAllowed ? (
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={passkey.isPending}
+              onClick={() => passkey.mutate()}
+            >
+              <UserRoundKeyIcon aria-hidden />
+              <Trans>Create a passkey</Trans>
+            </Button>
+          ) : null}
+          {throughProvider ? <ProviderButtons providers={providers} /> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -137,7 +198,7 @@ function ProviderButtons({ providers }: { providers: Invitation["providers"] }) 
         const name = provider.display_name;
         return (
           <li key={provider.slug}>
-            <ProviderButton kind={provider.kind} href={signInStartPath(provider.slug)}>
+            <ProviderButton icon={provider.icon} href={signInStartPath(provider.slug)}>
               <Trans>Sign in with {name}</Trans>
             </ProviderButton>
           </li>

@@ -1,8 +1,9 @@
 import { Trans } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, isRedirect, redirect, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 
-import { SignInForm, SignInLead } from "@/components/sign-in-form";
+import { SignInForm, SignInLead, type SignInStep } from "@/components/sign-in-form";
 import { SignedOutLayout } from "@/components/signed-out-layout";
 import { meQuery, authMethodsQuery } from "@/lib/queries";
 import { readAhead } from "@/lib/read-ahead";
@@ -26,20 +27,25 @@ export const Route = createFileRoute("/sign-in")({
 });
 
 function SignInPage() {
-  const { returnTo, ended, error, provider } = Route.useSearch();
+  const { returnTo, ended, error, provider, email } = Route.useSearch();
+  const [step, setStep] = useState<SignInStep>("email");
   const queryClient = useQueryClient();
   const router = useRouter();
   return (
     <SignedOutLayout>
-      <PageTitle>
-        <Trans>Sign in</Trans>
-      </PageTitle>
-      <SignInLead />
+      <div className="flex flex-col gap-2">
+        <PageTitle>
+          <Trans>Sign in</Trans>
+        </PageTitle>
+        <SignInLead step={step} />
+      </div>
       <SignInForm
         ended={ended}
         returnTo={returnTo}
         error={error}
         errorProvider={provider}
+        errorEmail={email}
+        onStep={setStep}
         onSignedIn={(me) => {
           queryClient.setQueryData(meQuery.queryKey, me);
           announceSessionChange("signed-in");

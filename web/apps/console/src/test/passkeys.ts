@@ -34,14 +34,16 @@ const credential = {
 
 /**
  * A browser whose device creates and gives passkeys at once; jsdom has
- * none. A test makes one of the two fail with `mockRejectedValueOnce`.
+ * none. A test makes one of the two fail with `mockRejectedValueOnce`. With
+ * `autofill` the browser also suggests passkeys in a field: `choose` is the
+ * person choosing one, and until then the request waits.
  */
-export function stubAuthenticator() {
+export function stubAuthenticator({ autofill = false }: { autofill?: boolean } = {}) {
   const create = vi.fn(async () => ({
     ...credential,
     response: { clientDataJSON: buffer, attestationObject: buffer, getTransports: () => [] },
   }));
-  const get = vi.fn(async () => ({
+  const assertion = {
     ...credential,
     response: {
       clientDataJSON: buffer,
@@ -49,8 +51,34 @@ export function stubAuthenticator() {
       signature: buffer,
       userHandle: null,
     },
-  }));
-  vi.stubGlobal("PublicKeyCredential", class {});
+  };
+  // The one request a browser suggests passkeys for, if any waits.
+  let waiting: { choose: () => void; close: () => void } | undefined;
+  const get = vi.fn(async (options?: CredentialRequestOptions) => {
+    if (options?.mediation !== "conditional") return assertion;
+    return new Promise<typeof assertion>((resolve, reject) => {
+      const own = {
+        choose: () => resolve(assertion),
+        close: () => reject(new DOMException("closed", "NotAllowedError")),
+      };
+      waiting = own;
+      options.signal?.addEventListener("abort", () => {
+        if (waiting === own) waiting = undefined;
+        reject(new DOMException("aborted", "AbortError"));
+      });
+    });
+  });
+  vi.stubGlobal(
+    "PublicKeyCredential",
+    autofill ? { isConditionalMediationAvailable: async () => true } : class {},
+  );
   Object.defineProperty(navigator, "credentials", { configurable: true, value: { create, get } });
-  return { create, get };
+  return {
+    create,
+    get,
+    suggests: () => waiting !== undefined,
+    choose: () => waiting?.choose(),
+    /** The person closes the device's window after choosing. */
+    close: () => waiting?.close(),
+  };
 }

@@ -22,8 +22,8 @@ function identity(slug: string, name: string, extra: Partial<LinkedIdentity> = {
   };
 }
 
-const acme = { slug: "acme", display_name: "Acme SSO", kind: "oidc" };
-const globex = { slug: "globex", display_name: "Globex", kind: "saml" };
+const acme = { slug: "acme", display_name: "Acme SSO", kind: "oidc", icon: "okta" };
+const globex = { slug: "globex", display_name: "Globex", kind: "saml", icon: "building" };
 
 const authMethods = {
   status: 200,
@@ -242,9 +242,9 @@ describe("the sign-in methods", () => {
 
     const list = await screen.findByRole("list", { name: "Providers you can link" });
     expect(within(list).queryByRole("button", { name: "Link Acme SSO" })).toBeNull();
-    // The button carries the icon of the provider's kind, its name its text alone.
+    // The button carries the icon chosen for the provider, its name its text alone.
     const globexButton = within(list).getByRole("button", { name: "Link Globex" });
-    expect(globexButton.querySelector('svg[data-kind="saml"]')).not.toBeNull();
+    expect(globexButton.querySelector('svg[data-icon="building"]')).not.toBeNull();
     // A re-authentication given up by going back to the page must not word a failed linking.
     rememberReauthenticating();
     await user.click(globexButton);
@@ -330,7 +330,7 @@ describe("the sign-in methods", () => {
     rememberReauthenticating();
     const back = renderWithProviders(<SignInMethods error="idp_error" />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The identity provider refused to confirm it is you, so nothing was changed",
+      "The identity provider refused to confirm it is you or did not answer in full, so nothing was changed",
     );
     back.unmount();
 
@@ -341,6 +341,21 @@ describe("the sign-in methods", () => {
     renderWithProviders(<SignInMethods />);
     expect(await screen.findByText(/You have no passkey yet/)).toBeInTheDocument();
     expect(wasReauthenticating()).toBe(false);
+  });
+
+  it("names the provider whose required groups refused a linking", async () => {
+    fakeServer({
+      "GET /me/identities": { status: 200, body: { password: { set: true }, identities: [] } },
+      "GET /me/passkeys": noPasskeys,
+      "GET /auth/methods": authMethods,
+    });
+    renderWithProviders(<SignInMethods error="group_not_allowed" errorProvider="acme" />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Your Acme SSO account is not in a group",
+      ),
+    );
   });
 
   it("puts removing the password beside changing it, the change last", async () => {

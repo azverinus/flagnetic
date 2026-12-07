@@ -16,7 +16,7 @@ export function ssoErrorMessage(i18n: I18n, code: string, providerName?: string)
       );
     case "idp_error":
       return i18n._(
-        msg`The identity provider refused the sign-in. Ask whoever runs it, or your instance admin.`,
+        msg`The identity provider refused the sign-in or did not answer in full. Try again; if it keeps failing, ask your instance admin.`,
       );
     case "member_not_found":
       return i18n._(
@@ -46,7 +46,7 @@ export function ssoErrorMessage(i18n: I18n, code: string, providerName?: string)
  * whose email domain is enforced to one provider is refused linking any
  * other with `sso_required`.
  */
-export function linkErrorMessage(i18n: I18n, code: string): string {
+export function linkErrorMessage(i18n: I18n, code: string, providerName?: string): string {
   switch (code) {
     case "identity_linked":
       return i18n._(
@@ -62,12 +62,20 @@ export function linkErrorMessage(i18n: I18n, code: string): string {
       );
     case "idp_error":
       return i18n._(
-        msg`The identity provider refused the request, so nothing was linked. Ask whoever runs it, or your instance admin.`,
+        msg`The identity provider refused the request or did not answer in full, so nothing was linked. Try again; if it keeps failing, ask your instance admin.`,
       );
     case "sso_required":
       return i18n._(
         msg`Your email address signs in only through the auth provider its domain is enforced to, so nothing was linked.`,
       );
+    case "group_not_allowed":
+      return providerName
+        ? i18n._(
+            msg`Your ${providerName} account is not in a group that may sign in here, so nothing was linked. Ask an instance admin which group you need to be in.`,
+          )
+        : i18n._(
+            msg`That account is not in a group that may sign in here, so nothing was linked. Ask an instance admin which group you need to be in.`,
+          );
     default:
       return i18n._(msg`Linking did not work (${code}). Try again, or ask your instance admin.`);
   }
@@ -79,7 +87,11 @@ export function linkErrorMessage(i18n: I18n, code: string): string {
  * address are those of a failed linking, but nothing was being linked: what
  * the member was about to change is as it was.
  */
-export function reauthenticationErrorMessage(i18n: I18n, code: string): string {
+export function reauthenticationErrorMessage(
+  i18n: I18n,
+  code: string,
+  providerName?: string,
+): string {
   switch (code) {
     case "attempt_mismatch":
       return i18n._(
@@ -91,12 +103,16 @@ export function reauthenticationErrorMessage(i18n: I18n, code: string): string {
       );
     case "idp_error":
       return i18n._(
-        msg`The identity provider refused to confirm it is you, so nothing was changed. Ask whoever runs it, or your instance admin.`,
+        msg`The identity provider refused to confirm it is you or did not answer in full, so nothing was changed. Try again; if it keeps failing, ask your instance admin.`,
       );
     case "group_not_allowed":
-      return i18n._(
-        msg`The identity provider no longer lists you in a group it must for signing in here, so nothing was changed. Ask your instance admin.`,
-      );
+      return providerName
+        ? i18n._(
+            msg`Your ${providerName} account is no longer in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in.`,
+          )
+        : i18n._(
+            msg`The identity provider no longer lists you in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in.`,
+          );
     case "sso_required":
       return i18n._(
         msg`Your email address signs in only through the auth provider its domain is enforced to, so nothing was changed. Confirm through that one.`,

@@ -1,33 +1,31 @@
-import type { AuthProviderKind } from "@flagnetic/api";
-import { KeyRoundIcon, ShieldCheckIcon } from "lucide-react";
+import type { AuthProviderIcon } from "@flagnetic/api";
 import type { ReactNode } from "react";
 
+import { ProviderIcon } from "@/components/provider-icon";
 import { Button } from "@/components/ui/button";
 
 /**
  * A way in through an auth provider: a full-width outlined link to the
- * provider's sign-in, with an icon of the provider's kind (a key for OpenID
- * Connect, a shield for SAML) so a member who knows which their organization
- * uses finds it at a glance. The icon is decoration: the button's name is
- * its text alone.
+ * provider's sign-in, with the provider's mark, so a member finds the one
+ * their organization uses at a glance. The mark is decoration: the button's
+ * name is its text alone.
  */
 export function ProviderButton({
-  kind,
+  icon,
   href,
   onClick,
   children,
 }: {
-  kind: AuthProviderKind;
+  icon: AuthProviderIcon;
   href: string;
   /** Called as the link is followed, before the browser leaves for the provider. */
   onClick?: () => void;
   children: ReactNode;
 }) {
-  const Icon = kind === "saml" ? ShieldCheckIcon : KeyRoundIcon;
   return (
     <Button variant="outline" className="w-full" asChild>
       <a href={href} onClick={onClick}>
-        <Icon aria-hidden data-kind={kind} />
+        <ProviderIcon icon={icon} />
         {children}
       </a>
     </Button>

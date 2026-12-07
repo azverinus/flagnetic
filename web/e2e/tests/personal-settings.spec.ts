@@ -78,7 +78,7 @@ test.describe("personal settings", () => {
     expect(new URL(other.url()).searchParams.get("returnTo")).toBe("/settings/profile");
     await other.getByLabel("Email").fill(grace.email);
     await other.getByLabel("Password").fill(grace.password);
-    await other.getByRole("button", { name: "Sign in" }).click();
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(other).toHaveURL(/\/settings\/profile$/);
     await otherContext.close();
   });
@@ -215,7 +215,7 @@ test.describe("personal settings", () => {
     await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
     await page.getByLabel("Email").fill(grace.email);
     await page.getByLabel("Password").fill(grace.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveText("The email or the password is not right.");
     grace.password = changed;
     await signIn(page, grace);
