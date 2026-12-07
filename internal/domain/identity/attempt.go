@@ -48,6 +48,17 @@ func FreshSignInPrompt(issuer string) string {
 	return "login"
 }
 
+// FreshSignInParams returns what is sent with the authorization request to ask
+// p, an OAuth2 provider, to authenticate the person anew. OAuth2 defines no
+// such request: prompt=login is OpenID Connect's, which a provider that does
+// not know it ignores, so a preset sends what its provider documents.
+func (p Provider) FreshSignInParams() map[string]string {
+	if params := presets[p.Preset].freshSignIn; params != nil {
+		return params
+	}
+	return map[string]string{"prompt": "login"}
+}
+
 // ErrStaleAuthentication refuses a re-authentication the provider answered
 // from a sign-in made before it was asked.
 var ErrStaleAuthentication = errors.New("identity: the provider authenticated the person before it was asked to")

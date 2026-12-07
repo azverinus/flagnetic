@@ -16,6 +16,9 @@ type VisitOptions struct {
 	// http://localhost:8080; addresses on its origin are fetched from the
 	// in-process server instead, as a reverse proxy would send them.
 	PublicURL string
+	// OAuth2 is the provider that answers for GitHub's or Yandex ID's
+	// addresses; nil when none does.
+	OAuth2 *FakeOAuth2
 	// Login answers an identity provider's login page: the address to post to,
 	// relative to the page's, and the form fields. A nil Login, or one
 	// answering ok false, ends the visit at the page.
@@ -109,7 +112,8 @@ func (b *Browser) visit(t testing.TB, method, rawURL string, form url.Values, op
 }
 
 // resolve returns ref relative to base, an address on the instance's public
-// origin moved to the in-process server.
+// origin moved to the in-process server, and one opts.OAuth2 answers for to
+// it.
 func (b *Browser) resolve(t testing.TB, ref string, base *url.URL, opts VisitOptions) *url.URL {
 	t.Helper()
 	u, err := url.Parse(ref)
@@ -129,7 +133,7 @@ func (b *Browser) resolve(t testing.TB, ref string, base *url.URL, opts VisitOpt
 			u.Scheme, u.Host = own.Scheme, own.Host
 		}
 	}
-	return u
+	return opts.OAuth2.local(u)
 }
 
 var loginForm = regexp.MustCompile(`<form[^>]*\saction="([^"]+)"`)

@@ -59,14 +59,22 @@ type presetRules struct {
 	// workspaceOnly links an active member by email, and provisions, only for an
 	// account whose hosted domain is one of the provider's domains.
 	workspaceOnly bool
+	// addresses is how the email is chosen of the addresses an account has.
+	addresses addressRule
+	// freshSignIn is what an OAuth2 preset sends with the authorization request
+	// to have the person asked again who they are. Neither provider documents a
+	// way to have the password asked for: the person chooses or confirms the
+	// account, the most they offer.
+	freshSignIn map[string]string
 }
 
 var presets = map[Preset]presetRules{
 	PresetGitHub: {
 		kind: KindOAuth2, icon: IconGitHub, authorizationURL: "https://github.com/login/oauth/authorize",
 		tokenURL: "https://github.com/login/oauth/access_token", userInfoURL: "https://api.github.com/user",
-		scopes: []string{"read:user", "user:email", "read:org"},
-		claims: Claims{Subject: "id", Email: "email", EmailVerified: "verified", Name: "name", Groups: "groups"},
+		scopes:    []string{"read:user", "user:email", "read:org"},
+		claims:    Claims{Subject: "id", Email: "email", EmailVerified: "verified", Name: "name", Groups: "groups"},
+		addresses: verifiedAddress, freshSignIn: map[string]string{"prompt": "select_account"},
 	},
 	PresetGoogle: {
 		kind: KindOIDC, icon: IconGoogle, issuer: googleIssuer, scopes: defaultScopes, claims: defaultClaims,
@@ -78,7 +86,8 @@ var presets = map[Preset]presetRules{
 		scopes: []string{"login:email", "login:info"},
 		// Yandex ID says of no address whether it was confirmed: the field named
 		// for it is one it does not send.
-		claims: Claims{Subject: "id", Email: "default_email", EmailVerified: "email_verified", Name: "real_name", Groups: "groups"},
+		claims:    Claims{Subject: "id", Email: "default_email", EmailVerified: "email_verified", Name: "real_name", Groups: "groups"},
+		addresses: listedAddress, freshSignIn: map[string]string{"force_confirm": "yes"},
 	},
 }
 

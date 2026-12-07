@@ -27,7 +27,8 @@ const (
 	// CodeSSOFailed: the sign-in could not be verified (protocol, signature,
 	// state, an attempt gone) or the instance could not carry it out.
 	CodeSSOFailed FailureCode = "sso_failed"
-	// CodeIDPError: the identity provider refused the sign-in itself.
+	// CodeIDPError: the identity provider refused the sign-in itself, or let the
+	// person in and did not say what its preset must know of them.
 	CodeIDPError FailureCode = "idp_error"
 	// CodeMemberNotFound: no member matches the person, and their address is
 	// not what refuses them.
@@ -462,7 +463,7 @@ func (d SignInDeps) authorizationURL(ctx context.Context, p identity.Provider, a
 			return "", err
 		}
 		if fresh {
-			cfg.Prompt = identity.FreshSignInPrompt("")
+			cfg.AuthorizationParams = p.FreshSignInParams()
 		}
 		return d.OAuth2.AuthorizationURL(cfg, state, attempt.CodeVerifier), nil
 	}
@@ -486,7 +487,11 @@ func (d SignInDeps) exchange(ctx context.Context, p identity.Provider, attempt i
 		if err != nil {
 			return identity.VerifiedClaims{}, err
 		}
-		return d.OAuth2.Exchange(ctx, cfg, code, attempt.CodeVerifier)
+		claims, addresses, err := d.OAuth2.Exchange(ctx, cfg, code, attempt.CodeVerifier)
+		if err != nil {
+			return identity.VerifiedClaims{}, err
+		}
+		return p.WithAddress(claims, addresses), nil
 	}
 	cfg, err := d.oidcConfig(p)
 	if err != nil {
@@ -536,6 +541,9 @@ func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (tok
 		return "", h.end(ctx, attempt, fail(CodeIDPError, errors.New("the identity provider answered "+clip(cmd.IDPError, 100))))
 	}
 	claims, err := h.d.exchange(ctx, p, attempt, cmd.Code)
+	if errors.Is(err, ErrIDPFailed) {
+		return "", h.end(ctx, attempt, fail(CodeIDPError, err))
+	}
 	if err != nil {
 		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}

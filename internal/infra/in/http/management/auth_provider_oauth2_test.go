@@ -234,3 +234,21 @@ func TestTestingAnOAuth2ProviderReportsEachAddress(t *testing.T) {
 		t.Errorf("the refusal reports %s", res.Body)
 	}
 }
+
+func TestTestingAProviderOfAnOAuth2PresetAsksThePresetsAddresses(t *testing.T) {
+	for preset, startIDP := range map[management.AuthProviderPreset]func(testing.TB) *testkit.FakeOAuth2{
+		management.AuthProviderPresetGithub: testkit.StartFakeGitHub, management.AuthProviderPresetYandex: testkit.StartFakeYandex,
+	} {
+		t.Run(string(preset), func(t *testing.T) {
+			srv := testkit.StartServer(t, testkit.WithBaseURL(providerBaseURL), testkit.WithFakeOAuth2(startIDP(t)))
+			admin := testkit.InstanceAdminSession(t, srv)
+			slug := providerSlug()
+			createProvider(t, admin, management.AuthProviderCreate{Slug: slug, Preset: &preset, DisplayName: "Corporate"})
+			res := do(admin.TestAuthProviderWithResponse(t.Context(), slug))
+			if res.JSON200 == nil || !res.JSON200.AuthorizationUrl.Reachable || !res.JSON200.TokenUrl.Reachable ||
+				*res.JSON200.UserinfoUrl.Status != http.StatusUnauthorized {
+				t.Errorf("POST .../test of the draft = %d: %s", res.StatusCode(), res.Body)
+			}
+		})
+	}
+}

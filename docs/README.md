@@ -18,7 +18,7 @@ description: "Documentation of Flagnetic, self-hosted feature flags and experime
 - [Governance](governance.md): protected environments, which writes they refuse, and the kill switch exception.
 - [Change requests](change-requests.md): proposing a flag's configuration for review, its diff and its states.
 - [Mail](mail.md): the SMTP server and setting up common relays, its TLS modes, the test mail, what is mailed and in which language, and troubleshooting by failure class.
-- [Single sign-on](sso.md): OIDC, OAuth2 and SAML auth providers and setting them up with Keycloak, Entra ID, Okta and Google, their domains, group mappings, SSO enforcement, how a sign-in matches a member, and what each sign-in error means.
+- [Single sign-on](sso.md): OIDC, OAuth2 and SAML auth providers and setting them up with Keycloak, Entra ID, Okta, Google, GitHub and Yandex ID, their domains, group mappings, SSO enforcement, how a sign-in matches a member, and what each sign-in error means.
 - [Provisioning members with SCIM](scim.md): SCIM tokens, setting up Entra ID and Okta, how Users are created, adopted, updated and deprovisioned, and what a provisioned member's directory decides.
 - [Webhooks](webhooks.md): subscribing a receiver to a project's events, its secret, the targets the platform calls, and the event catalogue.
 - [Sinks](sinks.md): a project's copy of its raw events in ClickHouse, object storage or a signed webhook: configuring, guarding, testing and enabling a sink, health, failure classes, dead letters, replay, at risk and gaps, the console's screens, metrics.
