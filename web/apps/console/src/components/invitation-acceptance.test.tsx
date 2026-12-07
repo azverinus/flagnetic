@@ -355,22 +355,25 @@ describe("accepting an invitation by creating a passkey", () => {
     ).toBeVisible();
   });
 
-  it("gives way to what the instance allows once it stopped taking one, saying why", async () => {
-    let allowed = true;
-    fakeServer({
-      "GET /auth/invitations/s3cret": () => withPasskey({ passkey_allowed: allowed }),
-      "POST /auth/invitations/s3cret/passkey/options": () => {
-        allowed = false;
-        return problem(403, "passkey_sign_in_disabled");
-      },
-    });
-    await open();
+  it.each(["experimental_feature_disabled", "passkey_sign_in_disabled"])(
+    "gives way to what the instance allows once it stopped taking one, saying why: %s",
+    async (code) => {
+      let allowed = true;
+      fakeServer({
+        "GET /auth/invitations/s3cret": () => withPasskey({ passkey_allowed: allowed }),
+        "POST /auth/invitations/s3cret/passkey/options": () => {
+          allowed = false;
+          return problem(403, code);
+        },
+      });
+      await open();
 
-    const passkey = await create();
-    await userEvent.setup().click(passkey);
+      const passkey = await create();
+      await userEvent.setup().click(passkey);
 
-    expect(await screen.findByRole("alert")).toBeVisible();
-    await waitFor(() => expect(passkey).not.toBeInTheDocument());
-    expect(screen.getByLabelText("Password")).toBeVisible();
-  });
+      expect(await screen.findByRole("alert")).toBeVisible();
+      await waitFor(() => expect(passkey).not.toBeInTheDocument());
+      expect(screen.getByLabelText("Password")).toBeVisible();
+    },
+  );
 });

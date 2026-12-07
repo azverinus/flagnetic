@@ -478,6 +478,7 @@ function signInRefusalMessage(
     case "member_deactivated":
       if (by === "passkey") return ssoErrorMessage(i18n, "member_deactivated");
       break;
+    case "experimental_feature_disabled":
     case "passkeys_unavailable":
       return i18n._(
         msg`This instance signs nobody in with a passkey alone. Sign in another way instead.`,

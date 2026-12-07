@@ -15,7 +15,7 @@ import (
 
 // beforeExperimentalFeatures is the last migration before passkeys had to be
 // switched on.
-const beforeExperimentalFeatures = 81
+const beforeExperimentalFeatures = 82
 
 // An instance that had passkeys before the upgrade has them switched off
 // after it, and keeps those its members registered.

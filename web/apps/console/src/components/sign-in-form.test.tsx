@@ -510,29 +510,30 @@ describe("signing in with a passkey", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 
-  it.each([problem(403, "passkey_sign_in_disabled"), problem(409, "passkeys_unavailable")])(
-    "is no longer offered once the instance stopped taking one %#",
-    async (answer) => {
-      let available = true;
-      stubAuthenticator();
-      fakeServer({
-        "GET /auth/methods": () => offered({ passkey_sign_in_available: available }),
-        "POST /auth/passkey/options": () => {
-          available = false;
-          return answer;
-        },
-      });
-      renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
+  it.each([
+    problem(403, "experimental_feature_disabled"),
+    problem(403, "passkey_sign_in_disabled"),
+    problem(409, "passkeys_unavailable"),
+  ])("is no longer offered once the instance stopped taking one %#", async (answer) => {
+    let available = true;
+    stubAuthenticator();
+    fakeServer({
+      "GET /auth/methods": () => offered({ passkey_sign_in_available: available }),
+      "POST /auth/passkey/options": () => {
+        available = false;
+        return answer;
+      },
+    });
+    renderWithProviders(<SignInForm onSignedIn={vi.fn()} />);
 
-      const passkey = await button();
-      await userEvent.setup().click(passkey);
+    const passkey = await button();
+    await userEvent.setup().click(passkey);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "This instance signs nobody in with a passkey alone. Sign in another way instead.",
-      );
-      await waitFor(() => expect(passkey).not.toBeInTheDocument());
-    },
-  );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This instance signs nobody in with a passkey alone. Sign in another way instead.",
+    );
+    await waitFor(() => expect(passkey).not.toBeInTheDocument());
+  });
 
   it("forgets how it ended once another way in is tried", async () => {
     stubAuthenticator();

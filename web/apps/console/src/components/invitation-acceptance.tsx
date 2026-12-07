@@ -73,6 +73,7 @@ export function InvitationAcceptance({ secret, onAccepted }: InvitationAcceptanc
 
 /** The refusals that say the instance's rules changed since the page was read. */
 const notAllowedNow = [
+  "experimental_feature_disabled",
   "local_login_disabled",
   "passkey_sign_in_disabled",
   "passkeys_unavailable",

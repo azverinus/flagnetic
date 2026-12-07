@@ -8,7 +8,11 @@ import { authMethodsQuery, domainOnly } from "./queries";
 import { askForPasskey, PasskeyPromptError } from "./webauthn";
 
 /** The refusals that say the instance signs nobody in with a passkey any more. */
-const noLongerOffered = ["passkey_sign_in_disabled", "passkeys_unavailable"];
+const noLongerOffered = [
+  "experimental_feature_disabled",
+  "passkey_sign_in_disabled",
+  "passkeys_unavailable",
+];
 
 export type PasskeySignIn = {
   /**
