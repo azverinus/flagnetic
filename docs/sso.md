@@ -522,14 +522,6 @@ Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link]
 
 When several of them refuse a sign-in, `sso_required` is told before `group_not_allowed`, and that before `member_deactivated`, `email_not_allowed` and `member_not_found`: a person outside the required groups learns nothing about the members.
 
-## Audit and metrics
-
-A first sign-in records `member.provisioned` or `identity.linked` (or both), and `member.invitation_accepted` for an invited member, unlinking an identity `identity.unlinked`, the access the member's groups gave or took away as [group mappings](#group-mappings) record it, and every sign-in `auth.signed_in` with its `method` (`oidc`, `oauth2` or `saml`) and `provider`; a refused sign-in of a known member (one the subject is linked to, or one holding an email the provider vouches for) records `auth.sign_in_failed` with the `reason`: the member's status when it refuses them (`deactivated`, `invited`), `not_linked` for an active member when the provider does not link by email, or `group_not_allowed` for a member, whatever their status, in none of the provider's required groups.
-
-`flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc`, `oauth2` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, `reauthenticated` for a re-authentication that did, or the code above.
-
-A [test sign-in](#trying-a-sign-in-that-changes-nothing) is neither audited nor counted. The server's log has a record of each: `test sign-in completed`, with the `provider`, the `outcome` and the `code` of a refusal, or `test sign-in failed`.
-
 The console's sign-in page also shows three codes that no identity provider caused. They end a sign-in whose password was right while the page waited for the [passkey that confirms it](passkeys.md#confirming-a-password-with-a-passkey):
 
 | Code | Meaning | What to do |
@@ -537,3 +529,11 @@ The console's sign-in page also shows three codes that no identity provider caus
 | `sign_in_expired` | The passkey did not follow within 5 minutes or five tries, or the member's password, status or passkeys changed, or passkeys were switched off meanwhile. | Start again with the password. |
 | `local_login_disabled` | Local login was switched off meanwhile. | Sign in with a passkey alone or through an auth provider. |
 | `sso_required` | The email's domain was enforced to an auth provider meanwhile, whose slug is in `provider`. | Sign in through that provider. |
+
+## Audit and metrics
+
+A first sign-in records `member.provisioned` or `identity.linked` (or both), and `member.invitation_accepted` for an invited member, unlinking an identity `identity.unlinked`, the access the member's groups gave or took away as [group mappings](#group-mappings) record it, and every sign-in `auth.signed_in` with its `method` (`oidc`, `oauth2` or `saml`) and `provider`; a refused sign-in of a known member (one the subject is linked to, or one holding an email the provider vouches for) records `auth.sign_in_failed` with the `reason`: the member's status when it refuses them (`deactivated`, `invited`), `not_linked` for an active member when the provider does not link by email, or `group_not_allowed` for a member, whatever their status, in none of the provider's required groups.
+
+`flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc`, `oauth2` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, `reauthenticated` for a re-authentication that did, or the code above.
+
+A [test sign-in](#trying-a-sign-in-that-changes-nothing) is neither audited nor counted. The server's log has a record of each: `test sign-in completed`, with the `provider`, the `outcome` and the `code` of a refusal, or `test sign-in failed`.

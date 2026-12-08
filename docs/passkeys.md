@@ -29,9 +29,9 @@ An instance admin opens **Experimental features** in the instance navigation and
 
 Switching them off asks first, and says how many members hold a passkey and how many are left without a way in. It also asks you to confirm it is you when you signed in more than 10 minutes ago.
 
-- A password alone is enough again for everybody, also where a passkey was required.
+- A password alone is enough again, also where a passkey was required. While [local login](sso.md#sso-enforcement-and-local-login) is off a password signs nobody in, so switch that on first unless everybody has a linked account at an auth provider.
 - Sessions opened with a passkey alone end at once, yours too if you signed in that way. Sessions opened with a password and a passkey stay.
-- A member who has neither a password nor a linked account at a working auth provider cannot sign in. Give them a [password reset link](access.md#resetting-a-members-password).
+- A member who has neither a password nor a linked account at a working auth provider cannot sign in. While local login is on, a [password reset link](access.md#resetting-a-members-password) lets them back in.
 - You cannot switch passkeys off while one is your own only way in.
 - The passkeys and the [requirement](#requiring-passkeys) are kept, and apply again when passkeys are back on.
 
@@ -51,11 +51,11 @@ Add a second one on another device, or on a security key, so that losing one doe
 | *Not synced yet* | It can be synced but has no copy so far. Losing the device now loses it. |
 | *On one device only* | It never leaves the device it was made on, such as a security key. |
 
-You rename and remove a passkey from the menu of its row. Removing one also asks for a recent sign-in, and your last way in cannot be removed: add another passkey, set a password or link an auth provider first. The instance mails you whenever a passkey of yours is added or removed, if it [sends mail](mail.md#what-is-mailed). If you did not do it, tell an instance admin.
+You rename and remove a passkey from the menu of its row. Removing one also asks for a recent sign-in, and your last way in cannot be removed: add another passkey, set a password or link an auth provider first. The instance mails you when a passkey of yours is added or removed, if it [sends mail](mail.md#what-is-mailed). If you did not do it, tell an instance admin.
 
-**When you are invited.** The invitation page offers **Create a passkey** beside the password form, wherever a password would be accepted too. You then join without a password.
+**When you are invited.** While **Passkey sign-in** is on, the invitation page offers **Create a passkey** beside the password form, wherever a password would be accepted too. You then join without a password.
 
-**Without a password.** Once you hold a passkey you can remove your password under **Sign-in methods**. To have one again, ask an instance admin for a password reset link: **Forgot your password?** mails nothing to a member who has no password.
+**Without a password.** Once you can sign in with a passkey alone, you can remove your password under **Sign-in methods**. To have one again, ask an instance admin for a password reset link: **Forgot your password?** mails nothing to a member who has no password.
 
 ## Signing in with a passkey
 
@@ -97,7 +97,7 @@ Before you switch it on:
 
 **Passkey sign-in**, on the same card, decides whether a passkey alone signs members in. Switched off, it ends the sessions opened that way, and passkeys still confirm passwords.
 
-To run the instance without passwords altogether, switch **Local login** off too, on the card **Sign-in**. You need a passkey or a linked account at an enabled auth provider yourself, and passwords stop working for everybody, so check first that every member has another way in. While local login is off a passkey accepts no invitation: new members join through an auth provider.
+To run the instance without passwords altogether, switch **Local login** off too, on the card **Sign-in**. You need a passkey or a linked account at an enabled auth provider yourself, and passwords stop working for everybody, so check first that every member has another way in. While local login is off a passkey accepts no invitation: new members join through an auth provider. A password reset link does not work either, so to let in a member who lost their only passkey, switch local login on until they have set a password and added a new one.
 
 ## When a passkey is lost
 
@@ -108,7 +108,7 @@ A member who still has another passkey, or an auth provider linked, signs in wit
 1. Make sure it is really the member who asks: removing their passkeys makes their password enough again.
 2. Open **Members**, the member's page and its tab **Sign-in methods**.
 3. Press **Remove** beside the lost passkey, or **Remove all**. It stops working at once. If a device was stolen, also revoke the member's sessions in the tab **Sessions**: those already open stay open.
-4. If the passkey was their only way in, the page says so and offers **Issue a password reset link**. Hand the link to the member, who sets a password with it.
+4. If the passkey was their only way in, the page says so and offers **Issue a password reset link**. Hand the link to the member, who sets a password with it. While local login is off neither a password nor the link signs them in: switch **Local login** on first, under **Auth settings**.
 
 The member then signs in with their password, and adds a new passkey on the spot if one is required of them.
 
@@ -120,7 +120,7 @@ When no instance admin can sign in, somebody with the database's credentials run
 flagnetic admin reset-passkeys ada@example.com
 ```
 
-It removes every passkey of that member and prints how many there were. Their password signs them in again. If they have none, let [another instance admin](operations.md#the-first-instance-admin) issue them a password reset link; `flagnetic admin create` makes one when there is nobody else.
+It removes every passkey of that member and prints how many there were; the member is not mailed. Their password signs them in again, once `flagnetic admin unlock` has switched local login back on if it was off. If they have none, let [another instance admin](operations.md#the-first-instance-admin) issue them a password reset link; `flagnetic admin create` makes one when there is nobody else.
 
 [`flagnetic admin unlock`](operations.md#break-glass-flagnetic-admin-unlock) is the other emergency command: it stops requiring passkeys, switches passkey sign-in and local login back on and lifts every enforced domain. It removes no passkey, so a member who lost theirs needs `reset-passkeys` as well.
 
@@ -128,7 +128,7 @@ It removes every passkey of that member and prints how many there were. Their pa
 
 Moving the instance to another host ends every passkey, as [above](#the-instances-address). The instance does not know that the old ones are dead: it goes on asking for them after a password, and counts them as a way in. Plan for it:
 
-1. **Before the move**, have every member who signs in with a passkey alone get a password or link an auth provider. At least one instance admin needs a password they know.
+1. **Before the move**, have every member who signs in with a passkey alone get a password or link an auth provider. At least one instance admin needs a password they know, and **Local login** has to be on for it to work.
 2. **Change `FLAGNETIC_BASE_URL`** and restart every replica. The addresses registered at your [auth providers](sso.md) are built from it too, so register the new ones there.
 3. **Let an instance admin in**: run `flagnetic admin reset-passkeys` with their email. They sign in at the new address with their password, and add a new passkey.
 4. **Remove everybody else's old passkeys**, on each member's page with **Remove all** or with the same command. From then on a member's password signs them in, and they add a new passkey.
