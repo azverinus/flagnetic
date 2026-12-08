@@ -5698,6 +5698,10 @@ msgstr ""
 msgid "If this email belongs to a member who can reset their password, a link to reset it is on its way. It works for an hour."
 msgstr ""
 
+#: src/components/password-reset-completion.tsx
+msgid "If you have no password, ask an instance admin for a new password reset link."
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Import"
 msgstr ""

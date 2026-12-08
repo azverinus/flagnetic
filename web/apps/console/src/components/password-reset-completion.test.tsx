@@ -128,6 +128,12 @@ describe("completing a password reset", () => {
       await screen.findByRole("heading", { name: "This password reset link no longer works" }),
     ).toBeVisible();
     expect(screen.getByText(/works once, for an hour/)).toBeInTheDocument();
+    // The forgotten-password page mails nothing to a member who holds no password.
+    expect(
+      screen.getByText(
+        "If you have no password, ask an instance admin for a new password reset link.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute(
       "href",
       "/forgot-password",
