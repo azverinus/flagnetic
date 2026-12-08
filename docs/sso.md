@@ -24,7 +24,7 @@ While its feature is off, a provider is treated as a disabled one wherever this 
 
 Switching a feature off is refused where disabling its providers would be (`409 provider_in_use`), and ends the sessions they opened. It keeps the providers, their `enabled` and their members' identities, so once it is on again people sign in as before.
 
-In the console, **New provider** offers only the providers whose feature is on, and marks them *Experimental*, as it does their rows and pages. A provider whose feature is off stays in the list as *Feature off*, with a link to the switch; its page keeps its group mappings and **Delete**.
+In the console, **New provider** offers only the providers whose feature is on, and marks them *Experimental*, as it does their rows and pages. A provider whose feature is off stays in the list as *Feature off*, with a link to the switch; its page keeps its group mappings, **Disable** and **Delete provider**.
 
 ## Setting up a provider in the console
 
@@ -53,6 +53,8 @@ The sections below say what each kind needs, and how to set it up through the AP
 Once it is enabled, the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in. A provider added in the console starts as a draft, and is enabled in the last step of its guide. Through the API, `enabled` defaults to true for a provider that has everything it needs. One added without its issuer, client or domains is a [draft](access.md#auth-providers): it stays disabled, answers its `redirect_uri` and names in `missing` what to fill in before it can be enabled, so step 3 can come before step 2.
 
 The issuer, and every endpoint its discovery document names, must be `https`, except on a loopback address. Private networks are allowed.
+
+If the ID token carries no email, the instance asks the provider's UserInfo endpoint for it, and trusts the answer only when its `sub` is the token's; its `email_verified` is judged on its own.
 
 ### Domains, linking and provisioning
 
@@ -91,8 +93,6 @@ An invited person never needs a password when a provider vouches for their email
 
 `GET /auth/invitations/{secret}` answers in `providers` the enabled providers that accept the invitation (`{slug, display_name, kind, icon}`, ordered by display name): those whose domains hold the invited email, only the enforced one when its domain is enforced, none when no provider vouches for it. A provider of the [Yandex preset](#example-yandex-id) is left out while its `require_verified_email` is on, since it would refuse the person.
 
-If the ID token carries no email, the instance asks the provider's UserInfo endpoint for it, and trusts the answer only when its `sub` is the token's; its `email_verified` is judged on its own.
-
 ### Example: Dex
 
 ```yaml
@@ -128,7 +128,7 @@ For group mappings, add a *Group Membership* mapper to the client's dedicated sc
 
 ### Example: Google
 
-> **Experimental.** Providers of the preset `google` are off until an instance admin switches the feature `google` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+> **Experimental.** Providers of the preset `google` are off until an instance admin switches the feature `google` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental). Switching the feature off later signs out whoever signed in through them, and keeps the providers and the linked accounts for when it is on again.
 
 The preset `google` knows Google's issuer, scopes and claims, so a provider made from it needs only the OAuth client and your domains. It links and provisions by email the accounts of your Google Workspace, not personal Google accounts.
 
@@ -149,6 +149,7 @@ The preset `google` knows Google's issuer, scopes and claims, so a provider made
 
 3. Set `domains` to the domains of your Workspace. Linking by email and provisioning need two things in them, masks included: the person's email, and the organization of their account, which Google names in the ID token's `hd` claim. If your Workspace has several domains, list every one its addresses use and the one Google sends as `hd`.
 4. Google sends no groups. A group mapping has no group to read at a Google provider, so give everybody a role with a [mapping of every member](#every-member-of-the-provider) or grant roles by hand, and leave `required_groups` empty: with a group required, nobody signs in.
+5. Run a [test sign-in](#trying-a-sign-in-that-changes-nothing) with an account of your Workspace. The result shows the `hd` Google sent as the *Workspace domain*, which has to be in the `domains`.
 
 **Why a personal account is refused.** Anyone can open a personal Google account on an address such as `ada@example.com` while they receive its mail. Google then calls the address verified, and the account stays theirs after they leave. Such an account carries no `hd`, so it is refused `email_not_allowed` though its address is in the domains, and so is an account of another organization's Workspace. `gmail.com` among the domains links and provisions nobody by email, for the same reason.
 
@@ -158,7 +159,7 @@ The preset `google` knows Google's issuer, scopes and claims, so a provider made
 
 ## Setting up an OAuth2 provider
 
-> **Experimental.** Providers of the kind `oauth2` without a preset are off until an instance admin switches the feature `oauth2` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+> **Experimental.** Providers of the kind `oauth2` without a preset are off until an instance admin switches the feature `oauth2` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental). Switching the feature off later signs out whoever signed in through them, and keeps the providers and the linked accounts for when it is on again.
 
 Use the kind `oauth2` for an identity provider that offers OAuth 2.0 and no OpenID Connect: it has no discovery document and issues no ID token, so the instance is told its three addresses and asks one of them who signed in. Where the identity provider offers OpenID Connect, prefer that: an ID token is signed, and says whom it was issued for and when.
 
@@ -196,7 +197,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 
 ### Example: GitHub
 
-> **Experimental.** Providers of the preset `github` are off until an instance admin switches the feature `github` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+> **Experimental.** Providers of the preset `github` are off until an instance admin switches the feature `github` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental). Switching the feature off later signs out whoever signed in through them, and keeps the providers and the linked accounts for when it is on again.
 
 1. On GitHub, register an *OAuth app* (not a GitHub App) under *Settings → Developer settings*, of your organization or of an account you keep, with the authorization callback URL `https://flags.example.com/sso/github/callback`, where `github` is the slug you give the provider. Generate a client secret.
 2. Add the provider [in the console](#setting-up-a-provider-in-the-console) as **GitHub**, or with `POST /instance/auth-providers`, signed in as an instance admin:
@@ -215,6 +216,17 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
    ```
 
 3. Have an owner of each organization you name approve the app, under the organization's *Third-party access* settings. New organizations restrict OAuth apps by default, and GitHub does not document whether one that has not approved the app is among those it answers for a member. If somebody in the organization is refused `group_not_allowed`, check the approval first.
+4. Run a [test sign-in](#trying-a-sign-in-that-changes-nothing) with your own GitHub account. The result lists the organizations and teams GitHub sent, spelled as the settings need them.
+5. Give people a role: map a team, or [every member](#every-member-of-the-provider), in the step **Access** or through the [API](#group-mappings):
+
+   ```json
+   {
+     "items": [
+       { "group": "acme/backend", "project": "checkout", "role": "developer" },
+       { "all_members": true, "project": "checkout", "role": "viewer" }
+     ]
+   }
+   ```
 
 **The email** is the verified address of the person's account that is in the provider's `domains` (the primary one when several are), else the primary address when it is verified, else none. An unverified address is never taken, whether `require_verified_email` is on or off.
 
@@ -224,7 +236,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 
 ### Example: Yandex ID
 
-> **Experimental.** Providers of the preset `yandex` are off until an instance admin switches the feature `yandex` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
+> **Experimental.** Providers of the preset `yandex` are off until an instance admin switches the feature `yandex` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental). Switching the feature off later signs out whoever signed in through them, and keeps the providers and the linked accounts for when it is on again.
 
 1. At [oauth.yandex.ru](https://oauth.yandex.ru/), create an app for signing people in (*Для авторизации пользователей*) on the web platform, with the redirect URI `https://flags.example.com/sso/yandex/callback`, where `yandex` is the slug you give the provider. Give it access to the email address (`login:email`) and to the login and name (`login:info`): the instance asks for both, and Yandex ID grants only what the app was registered with.
 2. Add the provider [in the console](#setting-up-a-provider-in-the-console) as **Yandex**, or with `POST /instance/auth-providers`, signed in as an instance admin:
@@ -242,6 +254,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
    ```
 
 3. Decide whether to trust its addresses, as below. Until then a person signs in through it only once their account is [linked](#linking-and-unlinking-identities).
+4. Run a [test sign-in](#trying-a-sign-in-that-changes-nothing) with a Yandex account. It shows which address Yandex ID sent, and whether a sign-in would let the person in.
 
 **The email** is the address of the person's account that is in the provider's `domains`, else the account's default address.
 
@@ -448,7 +461,7 @@ The provider's [experimental feature](#providers-that-are-experimental) switched
 
 ## Linking and unlinking identities
 
-A member signed in with a password links a provider to their account, so they can sign in through it next time, from the console's personal settings (**Sign-in methods**) or with the API below. A member's ways in are their password and their identities, the subjects providers know them by.
+A signed-in member links a provider to their account, so they can sign in through it next time, from the console's personal settings (**Sign-in methods**) or with the API below. A member's ways in are their password, their [passkeys](passkeys.md) and their identities, the subjects providers know them by.
 
 - `GET /me/identities` answers `{password: {set, set_at}, identities}`: each identity with its provider (`provider`, `provider_name`, `kind`, `provider_enabled`), the `subject` and when it was `linked_at` and last used (`last_sign_in_at`). An API token may read it.
 - `POST /me/identities/<slug>/link` (a session only) starts linking. It takes an optional `return_to`, honoured under the rules of a sign-in's but falling back to `/settings`, answers `{start_url}`, the address to send the browser to, and sets the attempt cookie. The attempt is bound to the browser and to the session that started it: finishing it in another browser, in a session opened afterwards or after signing out links nothing. When the provider answers, the subject is linked to the member **whatever its email**, with no check against the provider's domains, and the browser lands on `return_to`; only a member whose email domain is enforced to another provider is refused, landing on `/settings?error=sso_required`, and a person in none of the provider's [required groups](#required-groups), landing on `/settings?error=group_not_allowed`. Linking a subject that is already linked to the same member changes nothing. A disabled or unknown provider is `404`, and one the instance cannot reach `502 provider_unreachable`. Recorded as `identity.linked`. Starting needs a session that signed in in the last 15 minutes: an older one is refused `403 recent_sign_in_required` and the member signs in again first, so a session someone borrowed for an afternoon cannot add a way in of their own. A way in linked in a session that was recent when it was hijacked still outlives the member's password change: after a suspected takeover, review the member's identities (`GET /members/<member>/identities`) and unlink any that are not theirs.
@@ -499,7 +512,7 @@ Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link]
 |---|---|---|
 | `sso_failed` | The sign-in could not be verified: the state was unknown, used or expired, the token's signature, issuer, audience, expiry or nonce was wrong, the code exchange was refused (check the client secret), an OAuth2 provider's user info could not be read or held no subject, a SAML response failed one of the [checks above](#what-the-instance-checks-of-a-response) (not signed by the provider's certificate, another audience or destination, not an answer to the request, expired, replayed, wrapped), the provider could not be reached, it was disabled or its [experimental feature](#providers-that-are-experimental) switched off before the sign-in completed, or the attempt was gone when it was completed. | Try again. If it repeats, `POST …/test` the provider and read the server's log: a record `single sign-on failed` carries the cause. |
 | `idp_error` | The identity provider refused the sign-in itself, for example the person denied access. At a provider of the [GitHub preset](#example-github), also: GitHub did not answer the person's addresses, organizations or teams. | Ask the identity provider's administrator. For GitHub, try again; if it repeats, read the server's log: a record `single sign-on failed` says which list failed and how. |
-| `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. At a provider of the [Google preset](#example-google), also an address inside them whose Google account is personal or of another organization. The domains are not named, since anyone can open the page. | Sign in with a work account, or ask an instance admin, who may add the domain or let the person in another way. |
+| `email_not_allowed` | The person is linked to no member and their email, which is in `email`, is outside the provider's domains: a personal address where the provider admits work ones. At a provider of the [Google preset](#example-google), also an address inside them whose Google account is personal or of another organization. The domains are not named, since anyone can open the page. | Sign in with a work account. Otherwise an instance admin adds the domain to the provider, or invites the person, who then joins with a password or a passkey: an invitation does not open this provider to an address outside its domains. |
 | `group_not_allowed` | The provider, whose slug is in `provider`, [requires a group](#required-groups), and the person's groups claim names none of them, is missing or is not a list of strings. For a known member the failed sign-in is audited as `auth.sign_in_failed`. | Join one of the groups at the identity provider. If everybody is refused, check that it sends the groups claim. |
 | `member_not_found` | No member matches the person: their email is in the provider's domains but (OIDC, OAuth2) unverified (at a provider of the Google preset, only for an account of a Workspace of its domains), linking by email is off, or provisioning is off; or the provider sent no email (at GitHub, the account has no verified address to take). At a provider of the [Yandex ID preset](#example-yandex-id) every email is unverified. | Verify the email at the provider, switch `link_by_email` or `auto_provision` on, or invite the person. |
 | `member_deactivated` | The member was deactivated. The failure is audited as `auth.sign_in_failed`. | An instance admin may reactivate them. |
@@ -516,3 +529,11 @@ A first sign-in records `member.provisioned` or `identity.linked` (or both), and
 `flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc`, `oauth2` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, `reauthenticated` for a re-authentication that did, or the code above.
 
 A [test sign-in](#trying-a-sign-in-that-changes-nothing) is neither audited nor counted. The server's log has a record of each: `test sign-in completed`, with the `provider`, the `outcome` and the `code` of a refusal, or `test sign-in failed`.
+
+The console's sign-in page also shows three codes that no identity provider caused. They end a sign-in whose password was right while the page waited for the [passkey that confirms it](passkeys.md#confirming-a-password-with-a-passkey):
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `sign_in_expired` | The passkey did not follow within 5 minutes or five tries, or the member's password, status or passkeys changed, or passkeys were switched off meanwhile. | Start again with the password. |
+| `local_login_disabled` | Local login was switched off meanwhile. | Sign in with a passkey alone or through an auth provider. |
+| `sso_required` | The email's domain was enforced to an auth provider meanwhile, whose slug is in `provider`. | Sign in through that provider. |

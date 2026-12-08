@@ -11,7 +11,8 @@ description: "Documentation of Flagnetic, self-hosted feature flags and experime
 - [Upgrading Flagnetic](upgrades.md): from 0.x to 1.0, rolling upgrades between 1.x releases with the chart, Compose or systemd, what adjacent minors means, and going back.
 - [Verifying a release](verify.md): checking the image, the chart and each SDK package's attestation, downloading the SBOM, and what protects Go modules.
 - [Glossary](glossary.md): the vocabulary the code, the API, the docs and the console use.
-- [Access](access.md): permissions, roles, grants, scopes and API tokens.
+- [Access](access.md): permissions, roles, grants, scopes and API tokens, auth providers, and how members sign in and prove who they are.
+- [Passkeys](passkeys.md), experimental: signing in with a fingerprint, a face or a PIN, confirming a password with one, requiring them, recovering from a lost one, and moving the instance to another address.
 - [Flags](flags.md): flag definitions, configurations per environment, rules, rollouts, overrides, prerequisites, the kill switch, revert, copy and compare.
 - [Experiments](experiments.md): an experiment's lifecycle, the rules serving it, salts and assignment, exposures, aliases across sign-up, alerts, and what a client key learns.
 - [The sample-ratio check](sample-ratio-check.md): the statistic, when it is skipped, its two thresholds, a worked example and the warehouse SQL reproducing it.

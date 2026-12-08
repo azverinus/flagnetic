@@ -106,7 +106,7 @@ A sign-in whose password was right and whose second factor is still owed. It bel
 _Avoid_: partial session, half session, sign-in attempt (a trip through an auth provider)
 
 **Re-authentication**:
-A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with a passkey, with the password by a member who holds no passkey, or through an auth provider, and opens no new session.
+A signed-in member proving again who they are, because an action needs it and their last proof is not recent. It is done with a passkey, with the password by a member who holds no passkey or while passkeys are switched off, or through an auth provider, and opens no new session.
 _Avoid_: step-up, sudo mode, elevation
 
 **Auth provider**:
