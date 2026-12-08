@@ -1,4 +1,10 @@
-import type { AuthProvider, AuthSettings, SsoEnforcedDomain, Violation } from "@flagnetic/api";
+import type {
+  AuthProvider,
+  AuthSettings,
+  PasskeyRequirement,
+  SsoEnforcedDomain,
+  Violation,
+} from "@flagnetic/api";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { z } from "zod";
@@ -53,12 +59,21 @@ export function secondsOf(duration: Duration): number | undefined {
   return value * unitSeconds[duration.unit];
 }
 
+/** Of whom a passkey can be required with their password, the fewest first. */
+export const passkeyRequirements = [
+  "off",
+  "instance_admins",
+  "everyone",
+] as const satisfies readonly PasskeyRequirement[];
+
 /** The auth settings as their form holds them. */
 export type AuthSettingsValues = Record<DurationField, Duration> & {
   token_expiry_required: boolean;
   password_min_length: string;
   self_service_password_reset: boolean;
   local_login_enabled: boolean;
+  passkey_sign_in_enabled: boolean;
+  passkey_required: PasskeyRequirement;
   sso_enforced_domains: SsoEnforcedDomain[];
 };
 
@@ -79,6 +94,8 @@ export const pointerOf: Record<keyof AuthSettingsValues, string> = {
   password_min_length: "/password_min_length",
   self_service_password_reset: "/self_service_password_reset",
   local_login_enabled: "/local_login_enabled",
+  passkey_sign_in_enabled: "/passkey_sign_in_enabled",
+  passkey_required: "/passkey_required",
   sso_enforced_domains: "/sso_enforced_domains",
 };
 
@@ -91,12 +108,19 @@ export function formOf(settings: AuthSettings): AuthSettingsValues {
     password_min_length: String(settings.password_min_length),
     self_service_password_reset: settings.self_service_password_reset,
     local_login_enabled: settings.local_login_enabled,
+    // Optional only in what is sent: the server always answers both.
+    passkey_sign_in_enabled: settings.passkey_sign_in_enabled ?? true,
+    passkey_required: settings.passkey_required ?? "off",
     sso_enforced_domains: settings.sso_enforced_domains,
   };
 }
 
-/** The settings a valid form holds, as the server takes them. */
-export function settingsOf(values: AuthSettingsValues): AuthSettings {
+/**
+ * The settings a valid form holds, as the server takes them. Without
+ * passkeys theirs are left out, and the server keeps them as stored: the
+ * form does not show them then, so what it holds of them is nobody's choice.
+ */
+export function settingsOf(values: AuthSettingsValues, passkeys: boolean): AuthSettings {
   return {
     session_idle_timeout_seconds: secondsOf(values.session_idle_timeout) ?? 0,
     session_absolute_timeout_seconds: secondsOf(values.session_absolute_timeout) ?? 0,
@@ -105,6 +129,10 @@ export function settingsOf(values: AuthSettingsValues): AuthSettings {
     password_min_length: Number(values.password_min_length.trim()),
     self_service_password_reset: values.self_service_password_reset,
     local_login_enabled: values.local_login_enabled,
+    ...(passkeys && {
+      passkey_sign_in_enabled: values.passkey_sign_in_enabled,
+      passkey_required: values.passkey_required,
+    }),
     sso_enforced_domains: values.sso_enforced_domains,
   };
 }
@@ -152,6 +180,8 @@ export function authSettingsSchema(i18n: I18n) {
       password_min_length: z.string(),
       self_service_password_reset: z.boolean(),
       local_login_enabled: z.boolean(),
+      passkey_sign_in_enabled: z.boolean(),
+      passkey_required: z.enum(passkeyRequirements),
       sso_enforced_domains: z.array(z.object({ domain: z.string(), provider: z.string() })),
     })
     .superRefine((values, context) => {

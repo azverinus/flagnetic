@@ -23,6 +23,8 @@ const fresh = {
   password_min_length: 12,
   self_service_password_reset: true,
   local_login_enabled: true,
+  passkey_sign_in_enabled: true,
+  passkey_required: "off" as const,
   sso_enforced_domains: [],
 };
 
@@ -49,7 +51,14 @@ describe("a duration of the auth settings", () => {
   });
 
   it("goes back to the server as the seconds it came as", () => {
-    expect(settingsOf(formOf(fresh))).toEqual(fresh);
+    expect(settingsOf(formOf(fresh), true)).toEqual(fresh);
+  });
+});
+
+describe("the passkey settings", () => {
+  it("are left out of what is sent while passkeys are switched off", () => {
+    const { passkey_sign_in_enabled: _, passkey_required: __, ...others } = fresh;
+    expect(settingsOf(formOf({ ...fresh, passkey_required: "everyone" }), false)).toEqual(others);
   });
 });
 

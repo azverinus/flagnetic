@@ -8,8 +8,10 @@ import { toast } from "sonner";
 
 import { DurationInput } from "@/components/duration-input";
 import { EnforcedDomainsField, type EnforcedRowErrors } from "@/components/enforced-domains-field";
+import { ExperimentalBadge } from "@/components/experimental-badge";
+import { passkeySettingsRefusal, PasskeySettings } from "@/components/passkey-settings";
 import { QueryError } from "@/components/query-error";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, type CardHeaderProps } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { FormPage } from "@/components/ui/form-page";
 import { Input } from "@/components/ui/input";
@@ -28,13 +30,14 @@ import {
 } from "@/lib/auth-settings";
 import { authProvidersQuery } from "@/lib/auth-providers";
 import { ApiError, unwrap } from "@/lib/errors";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { formRefusal } from "@/lib/problem-messages";
 import { authMethodsQuery, authSettingsQuery, meQuery } from "@/lib/queries";
 
 /**
  * The instance's rules for sessions, API tokens, passwords, their
- * self-service reset, local login and the email domains that sign in
- * through one auth provider only. Every replica applies a change within a
+ * self-service reset, passkeys while they are switched on, local login and
+ * the email domains that sign in through one auth provider only. Every replica applies a change within a
  * second; a lowered timeout ends the sessions already past it.
  */
 export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
@@ -42,6 +45,7 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
   const queryClient = useQueryClient();
   const values = useMemo(() => formOf(settings), [settings]);
   const providers = useQuery(authProvidersQuery);
+  const passkeys = useExperimentalFeature("passkeys");
   const form = useForm<AuthSettingsValues>({
     resolver: zodResolver(authSettingsSchema(i18n)),
     values,
@@ -50,6 +54,12 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
   const save = useMutation({
     mutationFn: (body: AuthSettings) => unwrap(updateAuthSettings({ body })),
     meta: { toast: false },
+    onError: (error) => {
+      // Switched off since this tab last asked: the card goes too.
+      if (error instanceof ApiError && error.code === "experimental_feature_disabled") {
+        void queryClient.invalidateQueries({ queryKey: meQuery.queryKey, exact: true });
+      }
+    },
     onSuccess: async (saved) => {
       queryClient.setQueryData(authSettingsQuery.queryKey, saved);
       // An explicit reset replaces the edits, which the form otherwise
@@ -75,6 +85,13 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
       }),
     [form, forgetRefusal],
   );
+  // With the card gone, an edit made on it could be neither seen nor undone.
+  const { resetField } = form;
+  useEffect(() => {
+    if (passkeys) return;
+    resetField("passkey_sign_in_enabled");
+    resetField("passkey_required");
+  }, [passkeys, resetField]);
   const { errors, isDirty } = form.formState;
   const refusal = save.error instanceof ApiError ? save.error : undefined;
   // The server's violation of a field, said under it.
@@ -82,6 +99,8 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
     const violation = refusal?.violations.find((v) => v.pointer === pointerOf[field]);
     return violation ? authSettingsViolation(i18n, violation) : undefined;
   };
+
+  const passkeyRefusal = refusal && passkeySettingsRefusal(refusal);
 
   // A violation of a row of the enforced domains is said under that row.
   const enforcedRows = useWatch({ control: form.control, name: "sso_enforced_domains" });
@@ -135,10 +154,14 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
   return (
     <>
       <FormPage
-        onSubmit={form.handleSubmit((valid) => save.mutate(settingsOf(valid)))}
+        onSubmit={form.handleSubmit((valid) => save.mutate(settingsOf(valid, passkeys)))}
         submitLabel={<Trans>Save</Trans>}
         pending={save.isPending}
-        refusal={formRefusal(save.error, [...Object.values(pointerOf), ...rowPointers])}
+        refusal={
+          passkeyRefusal
+            ? undefined
+            : formRefusal(save.error, [...Object.values(pointerOf), ...rowPointers])
+        }
       >
         <Section title={<Trans>Sessions</Trans>}>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -221,6 +244,26 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
             )}
           />
         </Section>
+        {passkeys ? (
+          <Section
+            title={<Trans>Passkeys</Trans>}
+            badge={<ExperimentalBadge />}
+            description={
+              <Trans>
+                A passkey is a sign-in kept by a phone, a computer or a security key and opened with
+                a fingerprint, a face or a PIN. Members add theirs in their personal settings.
+              </Trans>
+            }
+          >
+            <PasskeySettings
+              control={form.control}
+              stored={values.passkey_required}
+              refusal={passkeyRefusal}
+            />
+          </Section>
+        ) : (
+          passkeyRefusal
+        )}
         <Section title={<Trans>Sign-in</Trans>}>
           <Controller
             control={form.control}
@@ -230,12 +273,22 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
                 label={<Trans>Local login</Trans>}
                 hint={<Trans>Members sign in with their email and password</Trans>}
                 details={
-                  <Trans>
-                    Switching it off leaves auth providers and passkeys as the only ways in, so it
-                    is refused unless you can sign in with one yourself. If a provider breaks and
-                    nobody can sign in, run "flagnetic admin unlock" on the server: it switches
-                    local login and passkey sign-in back on and lifts every enforced domain.
-                  </Trans>
+                  passkeys ? (
+                    <Trans>
+                      Switching it off leaves auth providers and passkeys as the only ways in, so it
+                      is refused unless you can sign in with one yourself. If nobody can sign in any
+                      more, run "flagnetic admin unlock" on the server: it switches local login and
+                      passkey sign-in back on, stops requiring a passkey and lifts every enforced
+                      domain.
+                    </Trans>
+                  ) : (
+                    <Trans>
+                      Switching it off leaves auth providers as the only way in, so it is refused
+                      unless you can sign in through one yourself. If nobody can sign in any more,
+                      run "flagnetic admin unlock" on the server: it switches local login back on
+                      and lifts every enforced domain.
+                    </Trans>
+                  )
                 }
                 checked={field.value}
                 onCheckedChange={field.onChange}
@@ -271,12 +324,16 @@ export function AuthSettingsForm({ settings }: { settings: AuthSettings }) {
   );
 }
 
+type SectionProps = Pick<CardHeaderProps, "title" | "badge" | "description"> & {
+  children: ReactNode;
+};
+
 /** One card of the settings, named by its title so it reads as a region of the page. */
-function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
+function Section({ title, badge, description, children }: SectionProps) {
   const titleId = useId();
   return (
     <Card aria-labelledby={titleId}>
-      <CardHeader titleId={titleId} title={title} />
+      <CardHeader titleId={titleId} title={title} badge={badge} description={description} />
       <CardContent className="pt-4">{children}</CardContent>
     </Card>
   );

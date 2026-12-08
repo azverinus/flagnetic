@@ -8,6 +8,7 @@ import { Details } from "@/components/ui/details";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { enforceableDomains, providersVouchingFor } from "@/lib/auth-settings";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 
 /** What is wrong with one row, in the member's language. */
 export type EnforcedRowErrors = { domain?: string; provider?: string };
@@ -34,6 +35,7 @@ export function EnforcedDomainsField({
 }: EnforcedDomainsFieldProps) {
   const { t } = useLingui();
   const id = useId();
+  const passkeys = useExperimentalFeature("passkeys");
   const domains = enforceableDomains(providers, value);
   const nameOf = (slug: string) =>
     providers.find((provider) => provider.slug === slug)?.display_name ?? slug;
@@ -53,11 +55,19 @@ export function EnforcedDomainsField({
           </Trans>
         </p>
         <Details>
-          <Trans>
-            No password, no other provider, and the sign-in page sends the address to the provider.
-            A domain is offered once an enabled auth provider lists it among its domains. Instance
-            admins are not exempt.
-          </Trans>
+          {passkeys ? (
+            <Trans>
+              No password, no passkey, no other provider, and the sign-in page sends the address to
+              the provider. A domain is offered once an enabled auth provider lists it among its
+              domains. Instance admins are not exempt.
+            </Trans>
+          ) : (
+            <Trans>
+              No password, no other provider, and the sign-in page sends the address to the
+              provider. A domain is offered once an enabled auth provider lists it among its
+              domains. Instance admins are not exempt.
+            </Trans>
+          )}
         </Details>
       </div>
       {value.length === 0 ? (

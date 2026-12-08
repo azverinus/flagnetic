@@ -12,8 +12,9 @@ import { SignInForm } from "@/components/sign-in-form";
 import { TokenList } from "@/components/token-list";
 import { languageName } from "@/i18n/format";
 import { locales } from "@/i18n/locale";
+import { meQuery } from "@/lib/queries";
 import { fakeServer, type FakeAnswer, problem, type Route } from "@/test/fake-server";
-import { activateForTests, renderWithRouter } from "@/test/render";
+import { activateForTests, renderWithRouter, signedInClient } from "@/test/render";
 
 /**
  * Every text node and every accessible name of what renders, which in the
@@ -95,7 +96,11 @@ const screens: {
   },
   {
     name: "the auth settings form",
-    routes: { "GET /instance/auth-providers": none },
+    routes: {
+      "GET /instance/auth-providers": none,
+      "GET /me": { status: 200, body: signedInClient().getQueryData(meQuery.queryKey) },
+      "GET /me/passkeys": none,
+    },
     ui: () => (
       <AuthSettingsForm
         settings={{

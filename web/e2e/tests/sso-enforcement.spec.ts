@@ -179,7 +179,7 @@ test.describe("SSO enforcement", () => {
     await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
     await expect(page.getByRole("alert")).toContainText(
-      "an identity of your own at an enabled auth provider",
+      "without local login you need another way to sign in that they leave open",
     );
     await page.reload();
     await expect(page.getByRole("switch", { name: "Local login" })).toBeChecked();
