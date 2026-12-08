@@ -1,12 +1,15 @@
 import {
   type AuthProvider,
   type AuthProviderCreateWritable,
+  type AuthProviderKind,
   type AuthProviderPatchWritable,
+  type AuthProviderPreset,
   completeAuthProviderCertificateRotation,
   createAuthProvider,
   deleteAuthProvider,
   disableAuthProvider,
   enableAuthProvider,
+  type ExperimentalFeatureName,
   getAuthProvider,
   listAuthProviders,
   rotateAuthProviderCertificate,
@@ -63,91 +66,201 @@ export const authProviderApi = {
     unwrap(completeAuthProviderCertificateRotation({ path: { provider: slug } })),
 };
 
-/** The scopes and claim names a provider is created with unless told otherwise. */
-const defaultScopes = ["openid", "email", "profile"] as const;
-export const defaultClaims = { email: "email", name: "name", groups: "groups" } as const;
+/** What an instance admin chooses a provider to be: a preset, or the protocol it speaks. */
+export type ProviderType = AuthProviderPreset | AuthProviderKind;
+
+/** The presets, in the order they are offered. */
+export const presetTypes = ["github", "google", "yandex"] as const satisfies ProviderType[];
+
+/** The protocols a provider without a preset speaks, in the order they are offered. */
+export const protocolTypes = ["oidc", "oauth2", "saml"] as const satisfies ProviderType[];
+
+/** What the provider was created as. */
+export function providerType(provider: Pick<AuthProvider, "kind" | "preset">): ProviderType {
+  return provider.preset ?? provider.kind;
+}
+
+/** Whether the type is a preset, whose addresses, scopes and field names the server holds. */
+export function isPreset(type: ProviderType): type is AuthProviderPreset {
+  return (presetTypes as readonly ProviderType[]).includes(type);
+}
+
+/** The experimental feature a type belongs to, which must be on to offer it; none for the others. */
+export function featureOfType(type: ProviderType): ExperimentalFeatureName | null {
+  return type === "oidc" || type === "saml" ? null : type;
+}
+
+/**
+ * Whether the identity provider can say which groups a person is in. Google
+ * and Yandex ID never do, so a required group there would refuse everybody.
+ */
+export function sendsGroups(type: ProviderType): boolean {
+  return type !== "google" && type !== "yandex";
+}
+
+/**
+ * Whether requiring a verified email is the admin's to decide: GitHub and
+ * Google are asked for verified addresses alone, and SAML has no such notion.
+ */
+export function choosesVerifiedEmail(type: ProviderType): boolean {
+  return type === "oidc" || type === "oauth2" || type === "yandex";
+}
+
+/**
+ * Whether no address the provider sends can count as verified. Yandex ID
+ * never says that one is; elsewhere the standard verification speaks of the
+ * standard email claim alone, so it says nothing of an address read from
+ * another claim, which people may be able to set themselves. Only plain
+ * OAuth2 can name a verification of its own for that one.
+ */
+export function neverVerifiesEmail(
+  provider: Pick<AuthProvider, "kind" | "preset" | "claims">,
+): boolean {
+  const type = providerType(provider);
+  if (type === "yandex") return true;
+  if (type !== "oidc" && type !== "oauth2") return false;
+  const { email = "email", email_verified: verification = "email_verified" } =
+    provider.claims ?? {};
+  return email !== "email" && (type === "oidc" || verification === "email_verified");
+}
+
+/**
+ * Whether the provider, complete as it is, lets nobody new in: it requires a
+ * group or a verified email that it never sends.
+ */
+export function admitsNobodyNew(provider: AuthProvider): boolean {
+  return (
+    (provider.required_groups.length > 0 && !sendsGroups(providerType(provider))) ||
+    (provider.require_verified_email !== false && neverVerifiesEmail(provider))
+  );
+}
+
+/** Where a provider is in its life, as its row and its page say it. */
+export type ProviderState = "draft" | "enabled" | "disabled" | "feature_off";
+
+/**
+ * Where the provider is in its life. The server does not say whether a
+ * disabled provider was ever enabled, so it is a draft while it lacks
+ * something or nobody has signed in through it.
+ */
+export function providerState(
+  provider: AuthProvider,
+  features: readonly ExperimentalFeatureName[],
+): ProviderState {
+  const feature = provider.experimental_feature;
+  if (feature !== null && !features.includes(feature)) return "feature_off";
+  if (provider.enabled) return "enabled";
+  const used = provider.member_count > 0 || provider.last_sign_in_at !== undefined;
+  return provider.complete && used ? "disabled" : "draft";
+}
+
+/** The steps of a provider's setup, as its page numbers them. */
+export type GuideStepNumber = 1 | 2 | 3 | 4 | 5;
+
+/** What each type needs before it can be enabled, by the names the server gives what is missing. */
+export function neededFields(type: ProviderType): string[] {
+  const client = ["client_id", "client_secret"];
+  switch (type) {
+    case "oidc":
+      return ["issuer", ...client, "domains"];
+    case "oauth2":
+      return ["authorization_url", "token_url", "userinfo_url", ...client, "domains"];
+    case "saml":
+      return ["idp_metadata", "domains"];
+    default:
+      return [...client, "domains"];
+  }
+}
+
+/** The step a missing field is filled in at: the domains say who may sign in, the rest is the connection. */
+export function stepOfField(field: string): GuideStepNumber {
+  return field === "domains" ? 3 : 2;
+}
+
+/** Whether nothing of the connection is missing, so the identity provider can be asked. */
+export function connected(provider: AuthProvider): boolean {
+  return provider.missing.every((field) => stepOfField(field) !== 2);
+}
+
+/**
+ * The step a provider's page opens on: for a draft the first with something
+ * left, the registration until anything of the connection is known; none for
+ * one that is or was in use, which is mostly read.
+ */
+export function firstStep(provider: AuthProvider, state: ProviderState): GuideStepNumber | null {
+  if (state !== "draft") return null;
+  if (!connected(provider)) {
+    const needed = neededFields(providerType(provider)).filter((field) => stepOfField(field) === 2);
+    return needed.every((field) => provider.missing.includes(field)) ? 1 : 2;
+  }
+  return provider.complete ? 5 : 3;
+}
 
 /** The slug that cannot name a provider: `/sso/complete/…` finishes a sign-in. */
 const reservedSlug = "complete";
 const slugPattern = /^[a-z][a-z0-9_-]{0,63}$/;
-const domainPattern = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const domainPattern =
+  /^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+/** A whole domain name is at most this long, as the DNS has it. */
+const maxDomainLength = 253;
+
+/**
+ * The slug a provider's name suggests; empty when nothing of it can stand in
+ * one, as a name in Cyrillic, or when the slug is taken by the sign-in itself.
+ */
+export function slugOf(name: string): string {
+  const slug = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/, "");
+  return slug === reservedSlug ? "" : slug;
+}
 
 /** What a list typed into one field holds: its words, once each, in the order typed. */
 export function wordsOf(text: string): string[] {
   return [...new Set(text.split(/[\s,]+/).filter((word) => word !== ""))];
 }
 
-/** A domain as the server stores it: lowercase, without a trailing dot. */
-function domainOf(word: string): string {
-  return word.toLowerCase().replace(/\.$/, "");
-}
-
-/** The domains a field holds, in the form the server stores them. */
+/** The domains a text holds, in the form the server stores them: lowercase, without a trailing dot. */
 export function domainsOf(text: string): string[] {
-  return [...new Set(wordsOf(text).map(domainOf))];
+  return [...new Set(wordsOf(text).map((word) => word.toLowerCase().replace(/\.$/, "")))];
 }
 
-/** An OIDC provider as its form holds it; lists are the text a member types. */
-export type OidcProviderForm = {
-  slug: string;
-  display_name: string;
-  issuer: string;
-  client_id: string;
-  /** Write-only: empty keeps the stored secret. */
-  client_secret: string;
-  scopes: string;
-  claim_email: string;
-  claim_name: string;
-  claim_groups: string;
-  domains: string;
-  link_by_email: boolean;
-  auto_provision: boolean;
-  require_verified_email: boolean;
-  /** Only a new provider chooses; an existing one is enabled and disabled apart. */
-  enabled: boolean;
-};
-
-/** A new provider's form, or an existing one's, never carrying its secret. */
-export function formOf(provider?: AuthProvider): OidcProviderForm {
-  return {
-    slug: provider?.slug ?? "",
-    display_name: provider?.display_name ?? "",
-    issuer: provider?.issuer ?? "",
-    client_id: provider?.client_id ?? "",
-    client_secret: "",
-    scopes: provider?.scopes?.join(" ") ?? defaultScopes.join(" "),
-    claim_email: provider?.claims?.email ?? defaultClaims.email,
-    claim_name: provider?.claims?.name ?? defaultClaims.name,
-    claim_groups: provider?.claims?.groups ?? defaultClaims.groups,
-    domains: provider?.domains.join(" ") ?? "",
-    link_by_email: provider?.link_by_email ?? false,
-    auto_provision: provider?.auto_provision ?? false,
-    require_verified_email: provider?.require_verified_email ?? true,
-    enabled: provider?.enabled ?? false,
-  };
+/** What is wrong with a domain or a mask of one, in the words the server's violation is shown in. */
+export function domainProblem(i18n: I18n, domain: string): string | undefined {
+  if (domain.length <= maxDomainLength && domainPattern.test(domain)) return undefined;
+  return domain.startsWith("*")
+    ? i18n._(msg`Write a star only in front of a whole domain, such as *.example.com.`)
+    : violationMessage(i18n, { pointer: "/domains/0", code: "invalid_domain", detail: "" });
 }
 
-/** The request that creates the provider a form describes. */
-export function bodyOf(values: OidcProviderForm): AuthProviderCreateWritable {
-  return {
-    slug: values.slug.trim(),
-    kind: "oidc",
-    display_name: values.display_name.trim(),
-    enabled: values.enabled,
-    domains: domainsOf(values.domains),
-    link_by_email: values.link_by_email,
-    auto_provision: values.auto_provision,
-    issuer: values.issuer.trim(),
-    client_id: values.client_id.trim(),
-    client_secret: values.client_secret,
-    scopes: wordsOf(values.scopes),
-    claims: {
-      email: values.claim_email.trim(),
-      name: values.claim_name.trim(),
-      groups: values.claim_groups.trim(),
-    },
-    require_verified_email: values.require_verified_email,
-  };
+/** The groups a text holds: one a line, since a group's name may have spaces and commas. */
+export function groupsOf(text: string): string[] {
+  return [...new Set(text.split(/\r?\n/).map((line) => line.trim()))].filter((line) => line !== "");
+}
+
+/** Whether the pointer is the field's or inside it, as `/domains/2` is inside `/domains`. */
+export function within(pointer: string, field: string): boolean {
+  return pointer === field || pointer.startsWith(`${field}/`);
+}
+
+/** The sentence for the server's violation of the field at a pointer, or inside it. */
+export function violationWithin(i18n: I18n, refusal: unknown, pointer: string): string | undefined {
+  if (!(refusal instanceof ApiError)) return undefined;
+  const violation = refusal.violations.find((v) => within(v.pointer, pointer));
+  return violation && violationMessage(i18n, violation);
+}
+
+/**
+ * Whether every violation of the refusal is of a field the form shows, which
+ * then says it under itself.
+ */
+export function shownAtFields(refusal: unknown, pointers: readonly string[]): boolean {
+  if (!(refusal instanceof ApiError) || refusal.violations.length === 0) return false;
+  return refusal.violations.every((v) => pointers.some((field) => within(v.pointer, field)));
 }
 
 /** The names of the fields that differ between two versions of a provider, for the conflict banner. */
@@ -156,19 +269,25 @@ export function changedFieldNames(i18n: I18n, before: AuthProvider, after: AuthP
     JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
   const fields: [boolean, string][] = [
     [differs(before.display_name, after.display_name), i18n._(msg`Name`)],
+    [differs(before.icon, after.icon), i18n._(msg`Icon`)],
     [differs(before.issuer, after.issuer), i18n._(msg`Issuer`)],
+    [differs(before.authorization_url, after.authorization_url), i18n._(msg`Authorization URL`)],
+    [differs(before.token_url, after.token_url), i18n._(msg`Token URL`)],
+    [differs(before.userinfo_url, after.userinfo_url), i18n._(msg`User info URL`)],
     [differs(before.client_id, after.client_id), i18n._(msg`Client ID`)],
     [before.client_secret_set !== after.client_secret_set, i18n._(msg`Client secret`)],
     [differs(before.scopes, after.scopes), i18n._(msg`Scopes`)],
     [differs(before.claims, after.claims), i18n._(msg`Claims`)],
     [
       differs(before.idp_metadata_url, after.idp_metadata_url) ||
+        differs(before.idp_entity_id, after.idp_entity_id) ||
         differs(before.sign_requests, after.sign_requests) ||
         differs(before.name_id_format, after.name_id_format),
       i18n._(msg`Metadata and requests`),
     ],
     [differs(before.domains, after.domains), i18n._(msg`Email domains`)],
-    [before.link_by_email !== after.link_by_email, i18n._(msg`Link members by email`)],
+    [differs(before.required_groups, after.required_groups), i18n._(msg`Required groups`)],
+    [before.link_by_email !== after.link_by_email, i18n._(msg`Link existing members by email`)],
     [before.auto_provision !== after.auto_provision, i18n._(msg`Create members on first sign-in`)],
     [
       before.require_verified_email !== after.require_verified_email,
@@ -183,86 +302,6 @@ export function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
-/**
- * The request that changes provider into what a form describes: only the
- * properties that differ, so a save never overwrites what someone else
- * set, and a secret only when a new one was typed.
- */
-export function patchOf(
-  provider: AuthProvider,
-  values: OidcProviderForm,
-): AuthProviderPatchWritable {
-  const patch: AuthProviderPatchWritable = {};
-  const displayName = values.display_name.trim();
-  if (displayName !== provider.display_name) patch.display_name = displayName;
-  const domains = domainsOf(values.domains);
-  if (!sameList(domains, provider.domains)) patch.domains = domains;
-  if (values.link_by_email !== provider.link_by_email) patch.link_by_email = values.link_by_email;
-  if (values.auto_provision !== provider.auto_provision) {
-    patch.auto_provision = values.auto_provision;
-  }
-  const issuer = values.issuer.trim();
-  if (issuer !== provider.issuer) patch.issuer = issuer;
-  const clientId = values.client_id.trim();
-  if (clientId !== provider.client_id) patch.client_id = clientId;
-  if (values.client_secret !== "") patch.client_secret = values.client_secret;
-  const scopes = wordsOf(values.scopes);
-  if (!sameList(scopes, provider.scopes ?? [])) patch.scopes = scopes;
-  const claims: NonNullable<AuthProviderPatchWritable["claims"]> = {};
-  for (const [field, key] of [
-    ["claim_email", "email"],
-    ["claim_name", "name"],
-    ["claim_groups", "groups"],
-  ] as const) {
-    const claim = values[field].trim();
-    if (claim !== provider.claims?.[key]) claims[key] = claim;
-  }
-  if (Object.keys(claims).length > 0) patch.claims = claims;
-  if (values.require_verified_email !== provider.require_verified_email) {
-    patch.require_verified_email = values.require_verified_email;
-  }
-  return patch;
-}
-
-/** The JSON Pointer of each field of the form in the request body. */
-export const pointerOf = {
-  slug: "/slug",
-  display_name: "/display_name",
-  issuer: "/issuer",
-  client_id: "/client_id",
-  client_secret: "/client_secret",
-  scopes: "/scopes",
-  claim_email: "/claims/email",
-  claim_name: "/claims/name",
-  claim_groups: "/claims/groups",
-  domains: "/domains",
-} as const satisfies Partial<Record<keyof OidcProviderForm, string>>;
-
-type PointedField = keyof typeof pointerOf;
-
-/** Whether pointer is the field's or inside it, as `/domains/2` is inside `/domains`. */
-export function within(pointer: string, field: string): boolean {
-  return pointer === field || pointer.startsWith(`${field}/`);
-}
-
-/** The sentence for the server's violation of a field of the form, if it found one. */
-export function fieldViolation(
-  i18n: I18n,
-  refusal: unknown,
-  field: PointedField,
-): string | undefined {
-  if (!(refusal instanceof ApiError)) return undefined;
-  const violation = refusal.violations.find((v) => within(v.pointer, pointerOf[field]));
-  return violation ? violationMessage(i18n, violation) : undefined;
-}
-
-/** Whether the refusal's violations all sit on fields of the form, which then say it themselves. */
-export function fieldsExplain(refusal: unknown): boolean {
-  if (!(refusal instanceof ApiError) || refusal.violations.length === 0) return false;
-  const fields = Object.values(pointerOf);
-  return refusal.violations.every((v) => fields.some((field) => within(v.pointer, field)));
-}
-
 /** Whether value is an absolute http or https URL. */
 function isHttpURL(value: string): boolean {
   try {
@@ -273,112 +312,60 @@ function isHttpURL(value: string): boolean {
   }
 }
 
-/** A field holding an absolute http or https URL, asked for with required. */
-export function httpURLField(i18n: I18n, required: string) {
+/** What is wrong with an address typed into a field; nothing for an empty one. */
+export function urlProblem(i18n: I18n, value: string): string | undefined {
+  return value === "" || isHttpURL(value)
+    ? undefined
+    : i18n._(msg`Enter an absolute URL, such as https://login.example.com.`);
+}
+
+/** The name a sign-in button shows, checked as the server checks it. */
+export function displayNameSchema(i18n: I18n) {
   return z
     .string()
     .trim()
-    .min(1, required)
-    .refine(isHttpURL, i18n._(msg`Enter an absolute URL, such as https://login.example.com.`));
+    .min(1, i18n._(msg`Enter a name.`))
+    .refine(
+      (value) => withinCodePoints(value, 200),
+      violationMessage(i18n, {
+        pointer: "/display_name",
+        code: "invalid_display_name",
+        detail: "",
+      }),
+    );
 }
 
-/**
- * The checks every kind of provider shares: its slug while it is new, its
- * name and its domains, in the words the server's violations are shown in.
- */
-export function providerFields(i18n: I18n, { creating }: { creating: boolean }) {
-  const violation = (pointer: string, code: string) =>
-    violationMessage(i18n, { pointer, code, detail: "" });
-  return {
-    slug: creating
-      ? z
-          .string()
-          .trim()
-          .min(1, i18n._(msg`Enter a slug.`))
-          .superRefine((value, ctx) => {
-            if (value === reservedSlug) {
-              ctx.addIssue({ code: "custom", message: violation("/slug", "reserved_slug") });
-            } else if (!slugPattern.test(value)) {
-              ctx.addIssue({ code: "custom", message: violation("/slug", "invalid_slug") });
-            }
-          })
-      : z.string(),
-    display_name: z
+/** What the New provider dialog asks: everything else is filled in on the draft's page. */
+export type NewProviderForm = { display_name: string; slug: string };
+
+/** The dialog's checks before it asks the server. */
+export function newProviderSchema(i18n: I18n) {
+  const violation = (code: string) =>
+    violationMessage(i18n, { pointer: "/slug", code, detail: "" });
+  return z.object({
+    display_name: displayNameSchema(i18n),
+    slug: z
       .string()
       .trim()
-      .min(1, i18n._(msg`Enter a name.`))
-      .refine(
-        (value) => withinCodePoints(value, 200),
-        violation("/display_name", "invalid_display_name"),
-      ),
-    domains: z.string().superRefine((value, ctx) => {
-      const domains = domainsOf(value);
-      if (domains.length === 0) {
-        ctx.addIssue({ code: "custom", message: i18n._(msg`Enter at least one email domain.`) });
-      } else if (domains.some((domain) => !domainPattern.test(domain))) {
-        ctx.addIssue({ code: "custom", message: violation("/domains/0", "invalid_domain") });
-      }
-    }),
-    link_by_email: z.boolean(),
-    auto_provision: z.boolean(),
-    enabled: z.boolean(),
-  };
+      .min(1, i18n._(msg`Enter a slug.`))
+      .superRefine((value, ctx) => {
+        if (value === reservedSlug) {
+          ctx.addIssue({ code: "custom", message: violation("reserved_slug") });
+        } else if (value !== "" && !slugPattern.test(value)) {
+          ctx.addIssue({ code: "custom", message: violation("invalid_slug") });
+        }
+      }),
+  });
 }
 
-/**
- * The form's checks before it asks the server, in the words the server's
- * violations are shown in. A provider that exists has its slug and keeps
- * its secret, so neither is asked for again, unless the issuer or the client
- * ID changes: the secret does not follow them.
- */
-export function oidcFormSchema(
-  i18n: I18n,
-  { creating, stored }: { creating: boolean; stored?: AuthProvider },
-) {
-  return z
-    .object({
-      ...providerFields(i18n, { creating }),
-      issuer: httpURLField(i18n, i18n._(msg`Enter the issuer's URL.`)),
-      client_id: z
-        .string()
-        .trim()
-        .min(1, i18n._(msg`Enter the client ID.`)),
-      // Kept as typed on create and on edit alike, as the server stores it.
-      client_secret: creating
-        ? z.string().refine((value) => value.trim() !== "", i18n._(msg`Enter the client secret.`))
-        : z.string(),
-      scopes: z.string(),
-      claim_email: z
-        .string()
-        .trim()
-        .min(1, i18n._(msg`Enter a claim name.`)),
-      claim_name: z
-        .string()
-        .trim()
-        .min(1, i18n._(msg`Enter a claim name.`)),
-      claim_groups: z
-        .string()
-        .trim()
-        .min(1, i18n._(msg`Enter a claim name.`)),
-      require_verified_email: z.boolean(),
-    })
-    .superRefine((values, context) => {
-      // The stored secret was given for one issuer and client: it is not
-      // sent to another, so the form asks for it again.
-      if (
-        stored !== undefined &&
-        values.client_secret === "" &&
-        (values.issuer.trim() !== stored.issuer || values.client_id.trim() !== stored.client_id)
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["client_secret"],
-          message: i18n._(
-            msg`Enter the client secret again: it is stored for the current issuer and client ID only.`,
-          ),
-        });
-      }
-    });
+/** The request that creates the draft: what it is, its name and its slug. */
+export function draftBody(type: ProviderType, values: NewProviderForm): AuthProviderCreateWritable {
+  return {
+    ...(isPreset(type) ? { preset: type } : { kind: type }),
+    display_name: values.display_name.trim(),
+    slug: values.slug.trim(),
+    enabled: false,
+  };
 }
 
 /** The address that starts a sign-in through a provider, keeping where the member was going. */

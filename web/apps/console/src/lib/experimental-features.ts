@@ -27,8 +27,15 @@ export const experimentalFeaturesQuery = queryOptions<ExperimentalFeature[]>({
  * off until that is known. What belongs to one is not shown while it is off.
  */
 export function useExperimentalFeature(feature: ExperimentalFeatureName): boolean {
+  return useExperimentalFeatures().includes(feature);
+}
+
+const none: readonly ExperimentalFeatureName[] = [];
+
+/** The experimental features that are on, for a screen that asks about several. */
+export function useExperimentalFeatures(): readonly ExperimentalFeatureName[] {
   const { data: me } = useQuery(meQuery);
-  return me?.experimental_features.includes(feature) ?? false;
+  return me?.experimental_features ?? none;
 }
 
 /**

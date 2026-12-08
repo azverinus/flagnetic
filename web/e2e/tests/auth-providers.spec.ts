@@ -10,6 +10,7 @@ import { expectNoSeriousViolations, useTheme } from "../support/axe";
 import { managementClient, must, signIn } from "../support/console";
 import { dexSlug, dexUsers, readDex, signInAtDex } from "../support/dex";
 import { readState } from "../support/instance";
+import { createDraft, guideStep, openStep } from "../support/providers";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const personalMenu = (page: Page, name: string) => page.getByRole("button", { name });
@@ -36,41 +37,48 @@ test.describe("auth providers", () => {
     await page.getByRole("button", { name: "New provider" }).click();
     const dialog = page.getByRole("dialog", { name: "New auth provider" });
     await dialog.getByLabel("Slug").fill("complete");
-    await dialog.getByRole("button", { name: "Add provider" }).click();
+    await dialog.getByRole("button", { name: "Create draft" }).click();
 
+    await expect(dialog.getByText("Enter a name.")).toBeVisible();
     await expect(dialog.getByText("This slug is reserved.")).toBeVisible();
-    await expect(dialog.getByText("Enter the issuer's URL.")).toBeVisible();
-    await expect(dialog.getByText("Enter the client secret.")).toBeVisible();
-    await expect(dialog.getByText("Enter at least one email domain.")).toBeVisible();
     await expectNoSeriousViolations(page, "the new auth provider dialog with its errors");
   });
 
-  test("adds an OIDC provider and shows the redirect URI to register at Dex", async ({ page }) => {
+  test("sets an OIDC provider up step by step and enables it", async ({ page }) => {
     const dex = readDex();
     await signIn(page);
-    await page.goto("/admin/auth-providers");
+    await createDraft(page, { type: "OpenID Connect", name: "Dex", slug: dexSlug });
 
-    await page.getByRole("button", { name: "New provider" }).click();
-    const dialog = page.getByRole("dialog", { name: "New auth provider" });
-    await dialog.getByLabel("Name", { exact: true }).fill("Dex");
-    await dialog.getByLabel("Slug").fill(dexSlug);
-    await dialog.getByLabel("Issuer", { exact: true }).fill(dex.issuer);
-    await dialog.getByLabel("Client ID", { exact: true }).fill(dex.clientId);
-    await dialog.getByLabel("Client secret", { exact: true }).fill(dex.clientSecret);
-    await dialog.getByLabel("Domains").fill(domain);
+    const register = await openStep(page, "Register this instance at the identity provider");
+    await expect(
+      register.getByText(`${readState().baseURL}/sso/${dexSlug}/callback`),
+    ).toBeVisible();
+    await register.getByRole("button", { name: "I have the client ID and secret" }).click();
+
+    const connection = guideStep(page, "Connection");
+    await connection.getByLabel("Issuer").fill(dex.issuer);
+    await connection.getByLabel("Client ID").fill(dex.clientId);
+    await connection.getByLabel("Client secret").fill(dex.clientSecret);
+    await connection.getByRole("button", { name: "Save and continue" }).click();
+
+    const admission = guideStep(page, "Who may sign in");
+    await admission.getByLabel("Email domains").fill(domain);
     // Linking is what lets Vera, who exists, sign in as herself.
-    await dialog.getByRole("switch", { name: "Link members by email" }).click();
-    // A new provider starts off the sign-in page; Vera signs in through it below.
-    await expect(dialog.getByRole("switch", { name: "Enabled" })).not.toBeChecked();
-    await dialog.getByRole("switch", { name: "Enabled" }).click();
-    await dialog.getByRole("button", { name: "Add provider" }).click();
+    await admission.getByRole("switch", { name: "Link existing members by email" }).click();
+    await admission.getByRole("button", { name: "Save and continue" }).click();
 
-    await expect(heading(page, "Dex")).toBeVisible();
-    await expect(page.getByText(`${readState().baseURL}/sso/${dexSlug}/callback`)).toBeVisible();
+    // Nobody needs a role through it: Vera has hers.
+    await guideStep(page, "Access").getByRole("button", { name: "Save and continue" }).click();
+    await guideStep(page, "Test and enable")
+      .getByRole("button", { name: "Enable", exact: true })
+      .click();
+    await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
+
     // The secret is write-only: the form says one is stored, and shows none.
-    await expect(page.getByLabel("Client secret")).toHaveValue("");
-    await expect(page.getByText(/A secret is stored and never shown again/)).toBeVisible();
-    await expect(page.getByLabel("Slug")).toHaveAttribute("readonly", "");
+    await page.reload();
+    await expect(guideStep(page, "Connection")).toContainText("secret stored");
+    const saved = await openStep(page, "Connection");
+    await expect(saved.getByLabel("Client secret")).toHaveValue("");
     await expect(page.getByText(dex.clientSecret)).toHaveCount(0);
   });
 
@@ -79,10 +87,11 @@ test.describe("auth providers", () => {
     await signIn(page);
     await page.goto(`/admin/auth-providers/${dexSlug}`);
 
-    await page.getByRole("button", { name: "Test" }).click();
+    const step = await openStep(page, "Test");
+    await step.getByRole("button", { name: "Test connection" }).click();
 
-    await expect(page.getByText("The identity provider answered")).toBeVisible();
-    await expect(page.getByText(`${dex.issuer}/auth`, { exact: true })).toBeVisible();
+    await expect(step.getByText("Dex answered")).toBeVisible();
+    await expect(step.getByText(`${dex.issuer}/auth`, { exact: true })).toBeVisible();
     await expect(page.getByText(/does not list the S256/)).toHaveCount(0);
   });
 
@@ -108,7 +117,8 @@ test.describe("auth providers", () => {
     await signIn(page);
     await page.goto("/admin/auth-providers/nowhere");
 
-    await page.getByRole("button", { name: "Test" }).click();
+    const step = await openStep(page, "Test and enable");
+    await step.getByRole("button", { name: "Test connection" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "could not be reached" })).toBeVisible();
 
     // Nothing depends on it, so it goes.
@@ -144,18 +154,25 @@ test.describe("auth providers", () => {
       }),
     );
 
-    await page.getByLabel("Name", { exact: true }).fill("Dex (mine)");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const admission = await openStep(page, "Who may sign in");
+    const create = admission.getByRole("switch", { name: "Create members on first sign-in" });
+    const before = await create.isChecked();
+    await create.click();
+    await admission.getByRole("button", { name: "Save", exact: true }).click();
 
-    await expect(page.getByRole("alert")).toContainText("Someone saved a change");
-    await page.getByRole("button", { name: "Reload and lose my edits" }).click();
+    await expect(admission.getByRole("alert")).toContainText("Someone saved a change");
+    await admission.getByRole("button", { name: "Reload and lose my edits" }).click();
     await expect(heading(page, "Dex (theirs)")).toBeVisible();
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Dex (theirs)");
+    await expect(create).toBeChecked({ checked: before });
 
     // Saving from their version works, and names the provider as it is now.
-    await page.getByLabel("Name", { exact: true }).fill("Dex");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(heading(page, "Dex")).toBeVisible();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Name and icon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Name and icon" });
+    await dialog.getByLabel("Name", { exact: true }).fill("Dex");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1, name: "Dex", exact: true })).toBeVisible();
   });
 
   test("signs a member in through Dex and lands on the page asked", async ({ page }) => {
@@ -215,11 +232,11 @@ test.describe("auth providers", () => {
     await page.goto("/admin/auth-providers");
 
     // Vera signed in, so the provider has an identity: it cannot be deleted.
-    await rowAction(page, "Dex", "Delete Dex");
-    const dialog = page.getByRole("dialog", { name: "Delete Dex" });
-    await dialog.getByRole("button", { name: "Delete provider" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("still used by linked identities");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Actions for Dex" }).click();
+    const remove = page.getByRole("menuitem", { name: "Delete Dex" });
+    await expect(remove).toBeDisabled();
+    await expect(page.getByRole("menu")).toContainText("Members have signed in through it");
+    await page.keyboard.press("Escape");
 
     await rowAction(page, "Dex", "Disable Dex");
     await expect(page.getByRole("row", { name: /Dex/ })).toContainText("Disabled");
@@ -251,8 +268,9 @@ test.describe("auth providers", () => {
       await expectNoSeriousViolations(page, `the auth providers (${theme})`);
 
       await page.goto(`/admin/auth-providers/${dexSlug}`);
-      await page.getByRole("button", { name: "Test" }).click();
-      await expect(page.getByText("The identity provider answered")).toBeVisible();
+      const step = await openStep(page, "Test");
+      await step.getByRole("button", { name: "Test connection" }).click();
+      await expect(step.getByText("Dex answered")).toBeVisible();
       await expectNoSeriousViolations(page, `an auth provider's page (${theme})`);
     });
   }

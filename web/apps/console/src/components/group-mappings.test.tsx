@@ -1,282 +1,279 @@
-import type { GroupMappings, Me, Project, Role } from "@flagnetic/api";
-import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import type { AuthProvider, GroupMapping } from "@flagnetic/api";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { meQuery } from "@/lib/queries";
-import { fakeServer, problem } from "@/test/fake-server";
-import { renderWithProviders } from "@/test/render";
+import { oidcDraft, oidcProvider, presetReady } from "@/test/auth-providers";
+import { problem } from "@/test/fake-server";
+import { openProviderPage, step, stepHeading } from "@/test/provider-page";
 
-import { GroupMappingsSection } from "./group-mappings";
+const at = "/instance/auth-providers/acme/group-mappings" as const;
 
-const roles: Role[] = [
-  { name: "owner", permissions: ["project.read", "grant.manage"] },
-  { name: "developer", permissions: ["project.read"] },
-  { name: "viewer", permissions: ["project.read"] },
+const saved: GroupMapping[] = [
+  { group: "engineering", project: "checkout", role: "developer" },
+  { group: "admins", instance_admin: true },
 ];
-const projects = [
-  {
-    id: "p1",
-    key: "checkout",
-    name: "Checkout",
-    description: "",
-    member_count: 2,
-    flag_count: 0,
-    environment_count: 3,
-    version: 1,
-  },
-  {
-    id: "p2",
-    key: "search",
-    name: "Search",
-    description: "",
-    member_count: 1,
-    flag_count: 0,
-    environment_count: 3,
-    version: 1,
-  },
-] satisfies Project[];
 
-const saved: GroupMappings = {
-  items: [
-    { group: "engineering", project: "checkout", role: "developer" },
-    { group: "admins", instance_admin: true },
-  ],
-};
-
-function routes(extra: Parameters<typeof fakeServer>[0] = {}) {
-  return fakeServer({
-    "GET /instance/auth-providers/acme/group-mappings": {
-      status: 200,
-      body: saved,
-      headers: { ETag: '"1"' },
-    },
-    "GET /projects": { status: 200, body: { items: projects } },
-    "GET /roles": { status: 200, body: { items: roles } },
-    ...extra,
-  });
+async function openAccess(
+  provider: AuthProvider = oidcProvider(),
+  { mappings = saved, ...options }: Parameters<typeof openProviderPage>[1] = {},
+) {
+  const page = await openProviderPage(provider, { mappings, ...options });
+  await page.user.click(stepHeading("Access"));
+  const access = within(step(/^Access/));
+  await access.findByRole("button", { name: "Add a role for every member" });
+  const choose = async (row: HTMLElement, field: string, option: string) => {
+    await page.user.click(within(row).getByRole("combobox", { name: field }));
+    await page.user.click(await screen.findByRole("option", { name: option }));
+  };
+  return {
+    ...page,
+    access,
+    choose,
+    row: (n: number) => access.getByRole("listitem", { name: `Row ${n}` }),
+    save: () => access.getByRole("button", { name: /^Save/ }),
+  };
 }
 
-const group = (n: number) => screen.getAllByLabelText("Directory group")[n - 1]!;
+const done = { granted: 0, revoked: 0, kept_instance_admin: 0 };
 
-async function render() {
-  renderWithProviders(<GroupMappingsSection provider="acme" />);
-  expect(await screen.findByRole("group", { name: "Mapping 1" })).toBeVisible();
-}
+describe("what people may do once the provider let them in", () => {
+  it("lists who gets which role in which project, and instance admin for no project", async () => {
+    const { row } = await openAccess();
 
-describe("a provider's group mappings", () => {
-  it("lists them in order, a role in a project or instance admin", async () => {
-    routes();
-    await render();
-
-    expect(group(1)).toHaveValue("engineering");
-    expect(group(2)).toHaveValue("admins");
-    const first = within(screen.getByRole("group", { name: "Mapping 1" }));
-    expect(first.getByRole("combobox", { name: "Maps to" })).toHaveTextContent(
-      "A role in a project",
-    );
-    expect(first.getByRole("combobox", { name: "Project" })).toHaveTextContent(
-      "Checkout (checkout)",
-    );
+    const first = within(row(1));
+    expect(first.getByLabelText("Group")).toHaveValue("engineering");
     expect(first.getByRole("combobox", { name: "Role" })).toHaveTextContent("Developer");
-    const second = within(screen.getByRole("group", { name: "Mapping 2" }));
-    expect(second.getByRole("combobox", { name: "Maps to" })).toHaveTextContent("Instance admin");
-    expect(second.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
+    expect(first.getByRole("combobox", { name: "Project" })).toHaveTextContent("Checkout");
+    const second = within(row(2));
+    expect(second.getByLabelText("Group")).toHaveValue("admins");
+    expect(second.getByRole("combobox", { name: "Role" })).toHaveTextContent("Instance admin");
+    expect(second.queryByRole("combobox", { name: "Project" })).toBeNull();
+    expect(second.getByText("The whole instance")).toBeVisible();
   });
 
-  it("shows a mapping of every member, whose match and target are not edited", async () => {
-    routes({
-      "GET /instance/auth-providers/acme/group-mappings": {
-        status: 200,
-        body: { items: [{ all_members: true, project: "checkout", role: "viewer" }] },
-        headers: { ETag: '"1"' },
+  it("gives every member a role, but never instance admin", async () => {
+    let sent: unknown;
+    const { access, choose, row, save, user } = await openAccess(undefined, {
+      mappings: [],
+      routes: {
+        [`PUT ${at}`]: async (request: Request) => {
+          sent = await request.json();
+          return { status: 200, body: done };
+        },
       },
     });
-    await render();
 
-    expect(group(1)).toHaveValue("Every member the provider knows");
-    expect(group(1)).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Maps to" })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Role" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Save mappings" })).toBeDisabled();
+    expect(access.getByText(/Nobody gets a role through Acme yet/)).toBeVisible();
+    await user.click(access.getByRole("button", { name: "Add a role for every member" }));
+    expect(within(row(1)).getByText("Every member")).toBeVisible();
+    expect(within(row(1)).queryByLabelText("Group")).toBeNull();
+
+    await user.click(within(row(1)).getByRole("combobox", { name: "Role" }));
+    expect(await screen.findByRole("option", { name: "Viewer" })).toBeVisible();
+    expect(screen.queryByRole("option", { name: "Instance admin" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Viewer" }));
+    await choose(row(1), "Project", "Checkout");
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(sent).toEqual({
+        items: [{ all_members: true, project: "checkout", role: "viewer" }],
+      }),
+    );
+  });
+
+  it("makes a group instance admin, which takes no project", async () => {
+    let sent: unknown;
+    const { choose, row, save, user } = await openAccess(undefined, {
+      mappings: [saved[0]!],
+      routes: {
+        [`PUT ${at}`]: async (request: Request) => {
+          sent = await request.json();
+          return { status: 200, body: { granted: 3, revoked: 1, kept_instance_admin: 1 } };
+        },
+      },
+    });
+
+    await choose(row(1), "Role", "Instance admin");
+    expect(within(row(1)).queryByRole("combobox", { name: "Project" })).toBeNull();
+    await user.click(save());
+
+    expect(
+      await screen.findByText(
+        "Granted 3, removed 1. 1 member stays instance admin, being the last active one.",
+      ),
+    ).toBeVisible();
+    expect(sent).toEqual({ items: [{ group: "engineering", instance_admin: true }] });
+    // Saved: there is nothing left to save.
+    expect(save()).toBeDisabled();
+  });
+
+  it("calls GitHub's groups what they are, and offers none where the provider sends none", async () => {
+    const { access, unmount } = await openAccess(presetReady("github"), { mappings: [] });
+    expect(access.getByRole("button", { name: "Add an organization or team" })).toBeVisible();
+    unmount();
+
+    const google = await openAccess(presetReady("google"), { mappings: [] });
+    expect(
+      google.access.queryByRole("button", { name: /Add a(n organization| group)/ }),
+    ).toBeNull();
+    expect(google.access.getByText(/Google sends no groups/)).toBeVisible();
+  });
+
+  it("offers a group of Google once the directory pushed some", async () => {
+    const { access } = await openAccess(presetReady("google"), {
+      mappings: [],
+      routes: {
+        "GET /instance/auth-providers/google/scim-groups": {
+          status: 200,
+          body: {
+            items: [{ id: "g1", display_name: "platform", external_id: "dir-7", member_count: 3 }],
+          },
+        },
+      },
+    });
+
+    expect(await access.findByRole("button", { name: "Add a group" })).toBeVisible();
+    const pushed = await access.findByRole("row", { name: /platform/ });
+    expect(pushed).toHaveTextContent("dir-7");
   });
 
   it("offers nothing to save until something changes", async () => {
-    routes();
-    await render();
+    const { row, save, user } = await openAccess();
 
-    expect(screen.getByRole("button", { name: "Save mappings" })).toBeDisabled();
-    await userEvent.setup().type(group(1), "-leads");
-    expect(screen.getByRole("button", { name: "Save mappings" })).toBeEnabled();
+    expect(save()).toBeDisabled();
+    await user.type(within(row(1)).getByLabelText("Group"), "-leads");
+    expect(save()).toBeEnabled();
   });
 
-  it("asks for what a mapping lacks before sending anything", async () => {
-    const server = routes();
-    await render();
-    const user = userEvent.setup();
+  it("asks for what a row lacks before sending anything", async () => {
+    const { access, row, save, server, user } = await openAccess();
 
-    await user.click(screen.getByRole("button", { name: "Add a mapping" }));
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    await user.click(access.getByRole("button", { name: "Add a group" }));
+    await user.click(save());
 
-    const added = within(screen.getByRole("group", { name: "Mapping 3" }));
-    expect(added.getByText("Enter the directory group.")).toBeVisible();
+    const added = within(row(3));
+    expect(added.getByLabelText("Group")).toBeInvalid();
     expect(added.getByText("Choose a project.")).toBeVisible();
     expect(added.getByText("Choose a role.")).toBeVisible();
     expect(server.requests.some((request) => request.method === "PUT")).toBe(false);
   });
 
-  it("replaces the mappings in the order shown and says what running them did", async () => {
-    let sent: unknown;
-    routes({
-      "PUT /instance/auth-providers/acme/group-mappings": async (request) => {
-        sent = await request.json();
-        return { status: 200, body: { granted: 3, revoked: 1, kept_instance_admin: 1 } };
-      },
-    });
-    await render();
-    const user = userEvent.setup();
+  it("goes on from a draft's step with nothing to save, which is optional", async () => {
+    const { save, server, user } = await openAccess(oidcDraft(), { mappings: [] });
 
-    await user.click(screen.getByRole("button", { name: "Move mapping 2 up" }));
-    await user.click(screen.getByRole("button", { name: "Remove mapping 2" }));
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    expect(save()).toHaveTextContent("Save and continue");
+    await user.click(save());
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Granted 3, removed 1. 1 member stays instance admin, being the last active one.",
-    );
-    expect(sent).toEqual({ items: [{ group: "admins", instance_admin: true }] });
-    // Saved: there is nothing left to save.
-    expect(screen.getByRole("button", { name: "Save mappings" })).toBeDisabled();
+    expect(stepHeading("Test and enable")).toHaveAttribute("aria-expanded", "true");
+    expect(server.requests.some((request) => request.method === "PUT")).toBe(false);
   });
 
   it("names the version the rows were read at, and takes the new one from the answer", async () => {
     const sent: (string | null)[] = [];
-    routes({
-      "PUT /instance/auth-providers/acme/group-mappings": (request) => {
-        sent.push(request.headers.get("If-Match"));
-        return {
-          status: 200,
-          body: { granted: 0, revoked: 0, kept_instance_admin: 0 },
-          headers: { ETag: '"2"' },
-        };
+    const { row, save, user } = await openAccess(undefined, {
+      routes: {
+        [`PUT ${at}`]: (request: Request) => {
+          sent.push(request.headers.get("If-Match"));
+          return { status: 200, body: done, headers: { ETag: '"2"' } };
+        },
       },
     });
-    await render();
-    const user = userEvent.setup();
 
-    await user.type(group(1), "-leads");
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
-    await screen.findByRole("status");
-    await user.type(group(1), "-two");
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    await user.type(within(row(1)).getByLabelText("Group"), "-leads");
+    await user.click(save());
+    await waitFor(() => expect(save()).toBeDisabled());
+    await user.type(within(row(1)).getByLabelText("Group"), "-two");
+    await user.click(save());
 
     await waitFor(() => expect(sent).toEqual(['"1"', '"2"']));
   });
 
-  it("takes the mappings as they are now when someone changed them and the member has not edited", async () => {
-    let current: GroupMappings = saved;
-    let etag = '"1"';
-    routes({
-      "GET /instance/auth-providers/acme/group-mappings": () => ({
-        status: 200,
-        body: current,
-        headers: { ETag: etag },
-      }),
-    });
-    const { queryClient } = renderWithProviders(<GroupMappingsSection provider="acme" />);
-    expect(await screen.findByRole("group", { name: "Mapping 2" })).toBeVisible();
-
-    current = { items: [{ group: "admins", instance_admin: true }] };
-    etag = '"2"';
-    await queryClient.invalidateQueries();
-
-    await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Mapping 2" })).not.toBeInTheDocument(),
-    );
-    expect(group(1)).toHaveValue("admins");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("keeps the member's edits and says so when someone changed the mappings meanwhile", async () => {
-    let current: GroupMappings = saved;
-    let etag = '"1"';
-    routes({
-      "GET /instance/auth-providers/acme/group-mappings": () => ({
-        status: 200,
-        body: current,
-        headers: { ETag: etag },
-      }),
-    });
-    const { queryClient } = renderWithProviders(<GroupMappingsSection provider="acme" />);
-    expect(await screen.findByRole("group", { name: "Mapping 2" })).toBeVisible();
-    const user = userEvent.setup();
-    await user.type(group(1), "-leads");
-
-    current = { items: [{ group: "admins", instance_admin: true }] };
-    etag = '"2"';
-    await queryClient.invalidateQueries();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "These mappings were changed by someone else after you opened them.",
-    );
-    expect(group(1)).toHaveValue("engineering-leads");
-    expect(screen.getByRole("button", { name: "Save mappings" })).toBeDisabled();
-
-    await user.click(screen.getByRole("button", { name: "Show the current mappings" }));
-    expect(group(1)).toHaveValue("admins");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("reads the caller again after a save, as a mapping may have made or unmade them instance admin", async () => {
-    routes({
-      "PUT /instance/auth-providers/acme/group-mappings": {
-        status: 200,
-        body: { granted: 0, revoked: 1, kept_instance_admin: 0 },
+  it("takes the rows as they are now when someone changed them and the member has not edited", async () => {
+    const current = { items: saved, etag: '"1"' };
+    const { access, row, queryClient } = await openAccess(undefined, {
+      routes: {
+        [`GET ${at}`]: () => ({
+          status: 200,
+          body: { items: current.items },
+          headers: { ETag: current.etag },
+        }),
       },
     });
-    const { queryClient } = renderWithProviders(<GroupMappingsSection provider="acme" />);
-    queryClient.setQueryData(meQuery.queryKey, {} as Me);
-    expect(await screen.findByRole("group", { name: "Mapping 2" })).toBeVisible();
-    const user = userEvent.setup();
+    expect(row(2)).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Remove mapping 2" }));
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    Object.assign(current, { items: [saved[1]!], etag: '"2"' });
+    await act(() => queryClient.refetchQueries({ queryKey: ["instance", "auth-providers"] }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Granted 0, removed 1.");
-    expect(queryClient.getQueryState(meQuery.queryKey)?.isInvalidated).toBe(true);
+    await waitFor(() => expect(access.queryByRole("listitem", { name: "Row 2" })).toBeNull());
+    expect(within(row(1)).getByLabelText("Group")).toHaveValue("admins");
+    expect(access.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the member's edits and says so when someone changed the rows meanwhile", async () => {
+    const current = { items: saved, etag: '"1"' };
+    const { access, row, save, queryClient, user } = await openAccess(undefined, {
+      routes: {
+        [`GET ${at}`]: () => ({
+          status: 200,
+          body: { items: current.items },
+          headers: { ETag: current.etag },
+        }),
+      },
+    });
+    await user.type(within(row(1)).getByLabelText("Group"), "-leads");
+
+    Object.assign(current, { items: [saved[1]!], etag: '"2"' });
+    await act(() => queryClient.refetchQueries({ queryKey: ["instance", "auth-providers"] }));
+
+    expect(await access.findByRole("alert")).toHaveTextContent(
+      "Someone else changed these roles after you opened them.",
+    );
+    expect(within(row(1)).getByLabelText("Group")).toHaveValue("engineering-leads");
+    expect(save()).toBeDisabled();
+
+    await user.click(access.getByRole("button", { name: "Show the current roles" }));
+    expect(within(row(1)).getByLabelText("Group")).toHaveValue("admins");
+    expect(access.queryByRole("alert")).toBeNull();
+  });
+
+  it("reads the caller again after a save, as a row may have made or unmade them instance admin", async () => {
+    const { access, queryClient, save, user } = await openAccess(undefined, {
+      routes: {
+        [`PUT ${at}`]: { status: 200, body: { ...done, revoked: 1 } },
+      },
+    });
+    const before = queryClient.getQueryState(meQuery.queryKey)!.dataUpdateCount;
+
+    await user.click(access.getByRole("button", { name: "Remove row 2" }));
+    await user.click(save());
+
+    expect(await access.findByText("Granted 0, removed 1.")).toBeVisible();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(meQuery.queryKey)!.dataUpdateCount).toBeGreaterThan(before),
+    );
   });
 
   it("shows the server's refusal of a field under it, keeping the rows", async () => {
-    routes({
-      "PUT /instance/auth-providers/acme/group-mappings": problem(422, "invalid_group_mappings", {
-        errors: [
-          {
-            pointer: "/items/0/project",
-            code: "unknown_project",
-            detail: "no project has this key",
-          },
-        ],
-      }),
+    const { row, save, user } = await openAccess(undefined, {
+      routes: {
+        [`PUT ${at}`]: problem(422, "invalid_group_mappings", {
+          errors: [
+            {
+              pointer: "/items/0/project",
+              code: "unknown_project",
+              detail: "no project has this key",
+            },
+          ],
+        }),
+      },
     });
-    await render();
-    const user = userEvent.setup();
 
-    await user.type(group(1), "-leads");
-    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    await user.type(within(row(1)).getByLabelText("Group"), "-leads");
+    await user.click(save());
 
-    const first = within(await screen.findByRole("group", { name: "Mapping 1" }));
-    expect(await first.findByText("Choose one of the offered projects.")).toBeVisible();
-    expect(group(1)).toHaveValue("engineering-leads");
-  });
-
-  it("has an empty list say how to add the first mapping", async () => {
-    routes({
-      "GET /instance/auth-providers/acme/group-mappings": { status: 200, body: { items: [] } },
-    });
-    renderWithProviders(<GroupMappingsSection provider="acme" />);
-
-    expect(await screen.findByText("This provider's groups grant nothing yet.")).toBeVisible();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Add a mapping" })).toBeVisible(),
-    );
+    expect(await within(row(1)).findByText("Choose one of the offered projects.")).toBeVisible();
+    expect(within(row(1)).getByLabelText("Group")).toHaveValue("engineering-leads");
   });
 });

@@ -259,7 +259,11 @@ export function enforceableDomains(
 ): string[] {
   const domains = new Set<string>();
   for (const provider of providers) {
-    if (provider.enabled) for (const domain of provider.domains) domains.add(domain.toLowerCase());
+    if (!provider.enabled) continue;
+    // A mask covers domains nobody has named, and only a domain is enforced.
+    for (const domain of provider.domains) {
+      if (!domain.startsWith("*.")) domains.add(domain.toLowerCase());
+    }
   }
   for (const { domain } of enforced) if (domain !== "") domains.add(domain.toLowerCase());
   return [...domains].sort();
@@ -275,8 +279,14 @@ export function providersVouchingFor(
 ): AuthProvider[] {
   const wanted = domain.toLowerCase();
   return providers.filter(
-    (provider) => provider.enabled && provider.domains.some((d) => d.toLowerCase() === wanted),
+    (provider) => provider.enabled && provider.domains.some((domain) => covers(domain, wanted)),
   );
+}
+
+/** Whether a provider's domain, or the mask of one, is or covers the domain wanted. */
+function covers(listed: string, wanted: string): boolean {
+  const domain = listed.toLowerCase();
+  return domain.startsWith("*.") ? wanted.endsWith(domain.slice(1)) : domain === wanted;
 }
 
 /** The index a violation of the enforced domains points at, with the part of the row it names. */

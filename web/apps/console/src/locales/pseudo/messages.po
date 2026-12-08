@@ -11,6 +11,14 @@ msgstr ""
 msgid " and "
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid ", missing"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid ", set"
+msgstr ""
+
 #: src/components/sdk-keys.tsx
 msgid "“{bad}” is not an origin. Use a scheme, a host and an optional port, such as https://app.example.com."
 msgstr ""
@@ -34,9 +42,19 @@ msgstr ""
 msgid "{0, plural, one {# member stays instance admin, being the last active one.} other {# members stay instance admins, being the last active ones.}}"
 msgstr ""
 
+#. placeholder {0}: provider.member_count
+#: src/components/auth-provider-detail.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr ""
+
 #. placeholder {0}: attention.length
 #: src/components/sink-banner.tsx
 msgid "{0, plural, one {# sink needs your attention} other {# sinks need your attention}}"
+msgstr ""
+
+#. placeholder {0}: missing.length
+#: src/components/auth-provider-detail.tsx
+msgid "{0, plural, one {# thing left before you can enable it} other {# things left before you can enable it}}"
 msgstr ""
 
 #. placeholder {0}: sink.gaps
@@ -327,6 +345,10 @@ msgstr ""
 msgid "{left} and {right} side by side"
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "{listed} · only <0/>"
+msgstr ""
+
 #: src/components/member-credentials.tsx
 msgid "{live, plural, one {Revoke # session} other {Revoke # sessions}}"
 msgstr ""
@@ -341,6 +363,10 @@ msgstr ""
 
 #: src/components/project-cards.tsx
 msgid "{members, plural, one {# member} other {# members}}"
+msgstr ""
+
+#: src/components/ui/guide-step.tsx
+msgid "{missing, plural, one {# missing} other {# missing}}"
 msgstr ""
 
 #: src/components/flag-tags.tsx
@@ -401,6 +427,10 @@ msgstr ""
 
 #: src/components/condition-row.tsx
 msgid "{name} (unit ID)"
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "{name} answered"
 msgstr ""
 
 #: src/components/invitation-link-dialog.tsx
@@ -470,11 +500,14 @@ msgstr ""
 msgid "{name} is disabled."
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-list.tsx
 msgid "{name} is enabled."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "{name} is enabled. Its button is on the sign-in page."
 msgstr ""
 
 #: src/components/invitation-link-dialog.tsx
@@ -520,6 +553,10 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 msgid "{name} is resumed."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "{name} is saved."
 msgstr ""
 
 #: src/components/member-actions.tsx
@@ -601,6 +638,10 @@ msgstr ""
 #: src/components/member-credentials.tsx
 #: src/components/session-list.tsx
 msgid "{revoked, plural, one {Revoked # session.} other {Revoked # sessions.}}"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "{role} in {project}"
 msgstr ""
 
 #: src/components/project-overview.tsx
@@ -715,6 +756,14 @@ msgstr ""
 msgid "{who} saved this configuration on {when}, after this draft was loaded."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "{who}: {role} in {project}"
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "{who}: Instance admin"
+msgstr ""
+
 #: src/lib/experiment-alerts.ts
 msgid "< {bound}"
 msgstr ""
@@ -723,8 +772,20 @@ msgstr ""
 msgid "<0/> by {creator}"
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "<0/> sends no groups, so a role here is for every member of the provider."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "<0/> sends no groups, so everybody is refused until you remove these"
+msgstr ""
+
 #: src/components/firebase-wizard.tsx
 msgid "<0>{name}</0> is skipped for {parameters}."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "<0>{place}</0>, client {client}, secret stored"
 msgstr ""
 
 #: src/components/experiment-assignment.tsx
@@ -737,6 +798,10 @@ msgstr ""
 
 #: src/components/structural-diff-view.tsx
 msgid "<0>{variation}</0> (note: {note})"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "<0>company.com</0> covers that domain alone, <1>*.company.com</1> every subdomain of it."
 msgstr ""
 
 #: src/lib/sdk-keys.ts
@@ -892,6 +957,10 @@ msgstr ""
 msgid "A folder in the bucket the files are written under, without slashes at either end"
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "A group is matched exactly as the provider spells it, case included."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "A header has a name of letters, digits and symbols without spaces, and a value on one line."
 msgstr ""
@@ -906,6 +975,10 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "A key never changes once it is set."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "A list of names"
 msgstr ""
 
 #: src/lib/webhooks.ts
@@ -964,8 +1037,28 @@ msgstr ""
 msgid "A new invitation link is issued."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "A new key pair is generated beside the current one, valid for three years. The SP metadata lists both certificates, and assertions encrypted to either are accepted, so sign-ins keep working while the identity provider imports the new metadata."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "A new member gets {roles}, and the roles that step 4 gives their groups."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "A new member gets {roles}."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "A new member gets the roles that step 4 gives their groups."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "A new member is created. If a member already has that address, they are refused, and link the account themself in Personal settings."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "A new member sees no project until somebody gives them a role."
 msgstr ""
 
 #: src/components/sink-screen.tsx
@@ -1049,8 +1142,7 @@ msgstr ""
 msgid "A protected environment never takes a new salt: it would move units to other variations without a review."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/new-auth-provider.tsx
 msgid "A provider with this slug already exists."
 msgstr ""
 
@@ -1067,11 +1159,7 @@ msgstr ""
 msgid "A revoked device is signed out at its next request."
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "A role in a project"
-msgstr ""
-
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "A rotation is pending. Import the SP metadata at the identity provider again, so that it knows the next certificate, then complete the rotation. Until then nothing changes for the identity provider."
 msgstr ""
 
@@ -1131,10 +1219,6 @@ msgstr ""
 msgid "A scope is a word without spaces."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "A secret is stored and never shown again; leave it empty to keep it"
-msgstr ""
-
 #: src/lib/webhooks.ts
 msgid "A segment changed."
 msgstr ""
@@ -1167,6 +1251,10 @@ msgstr ""
 msgid "A server key lets a backend SDK download this environment’s ruleset. A client key lets a browser or app ask for the values served to one context, and can be limited to the origins it is used from. A key’s value is shown once, when it is created."
 msgstr ""
 
+#: src/components/new-auth-provider.tsx
+msgid "A service with a sign-in but no OpenID Connect. You enter three addresses"
+msgstr ""
+
 #: src/components/auth-settings-form.tsx
 msgid "A session ends this long after it opened, however much it is used"
 msgstr ""
@@ -1189,14 +1277,6 @@ msgstr ""
 
 #: src/lib/webhooks.ts
 msgid "A sink's oldest undelivered row came within the loss warning of the edge of retention."
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
-msgid "A subdomain is not included. An email counts as verified, and linking and creating members apply, only inside these domains."
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-msgid "A subdomain is not included. Linking and creating members apply to these emails only."
 msgstr ""
 
 #: src/lib/experiments.ts
@@ -1282,12 +1362,21 @@ msgstr ""
 msgid "Accept your invitation"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgctxt "auth provider"
+msgid "Access"
+msgstr ""
+
 #: src/components/sink-editor.tsx
 msgid "Access key ID"
 msgstr ""
 
 #: src/components/identity-list.tsx
 msgid "Account"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Account ID"
 msgstr ""
 
 #: src/lib/audit.ts
@@ -1298,6 +1387,10 @@ msgstr ""
 msgid "Account unlinked"
 msgstr ""
 
+#: src/components/new-auth-provider.tsx
+msgid "Accounts of your GitHub organizations and teams"
+msgstr ""
+
 #: src/components/experiment-alerts.tsx
 msgid "Acknowledge"
 msgstr ""
@@ -1306,8 +1399,16 @@ msgstr ""
 msgid "Acknowledged"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "ACS URL"
+#: src/components/provider-admission.tsx
+msgid "acme or acme/backend"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "ACS URL (reply URL)"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "ACS URL and entity ID"
 msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
@@ -1361,16 +1462,12 @@ msgstr ""
 msgid "Actor kind"
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "Add a group"
+msgstr ""
+
 #: src/components/sink-editor.tsx
 msgid "Add a header"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Add a mapping"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Add a mapping to give the members of a directory group a role in a project, or make them instance admins."
 msgstr ""
 
 #: src/components/my-passkeys.tsx
@@ -1383,8 +1480,16 @@ msgstr ""
 msgid "Add a passkey to continue"
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "Add a role for every member"
+msgstr ""
+
 #: src/components/sink-editor.tsx
 msgid "Add a setting"
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Add an organization or team"
 msgstr ""
 
 #: src/lib/conditions.ts
@@ -1408,7 +1513,11 @@ msgid "Add enforced domain"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
-msgid "Add one to let members sign in through your company's identity provider. Members keep signing in with their password until you do."
+msgid "Add one to let members sign in with an account they already have, such as your company's. Members sign in with a password or a passkey until you do."
+msgstr ""
+
+#: src/components/auth-provider-list.tsx
+msgid "Add one to let members sign in with an account they already have, such as your company's. Members sign in with a password until you do."
 msgstr ""
 
 #: src/components/overrides-card.tsx
@@ -1423,21 +1532,12 @@ msgstr ""
 msgid "Add prerequisite condition"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "Add provider"
-msgstr ""
-
 #: src/components/rule-editor.tsx
 msgid "Add rule"
 msgstr ""
 
 #: src/components/rule-editor.tsx
 msgid "Add segment condition"
-msgstr ""
-
-#: src/components/auth-provider-detail.tsx
-msgid "Add this as an allowed redirect (callback) URI of the client, with the client ID and secret below."
 msgstr ""
 
 #: src/components/tester-sheet.tsx
@@ -1467,6 +1567,10 @@ msgstr ""
 
 #: src/components/sink-editor.tsx
 msgid "Address the bucket in the path rather than the host name, which most S3-compatible services other than AWS need"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Addresses, the client ID and the client secret"
 msgstr ""
 
 #: src/lib/personal-tokens.ts
@@ -1521,6 +1625,10 @@ msgstr ""
 
 #: src/components/audit-log.tsx
 msgid "All time"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Allow this redirect address, also called a callback or reply URL."
 msgstr ""
 
 #: src/components/sdk-keys.tsx
@@ -1604,6 +1712,14 @@ msgstr ""
 msgid "An invitation link works once, for seven days, and only until a newer one replaces it. Ask an instance admin for a new link, or sign in if you have already joined."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "An organization is written <0>acme</0>, a team <1>acme/backend</1>."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "An organization is written <0>acme</0>, a team <1>acme/backend</1>. An organization that restricts OAuth apps hides its members until one of its owners approves this one."
+msgstr ""
+
 #: src/components/tester-sheet.tsx
 msgid "An override of a required flag decided this result."
 msgstr ""
@@ -1649,6 +1765,14 @@ msgstr ""
 msgid "Another variation has this key."
 msgstr ""
 
+#: src/components/provider-test.tsx
+msgid "Answers"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Answers who signed in, as JSON; often /user, /me or /userinfo"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 msgid "Any member who may approve change requests in this project. The author cannot decide their own."
 msgstr ""
@@ -1657,20 +1781,20 @@ msgstr ""
 msgid "Any origin"
 msgstr ""
 
+#: src/components/new-auth-provider.tsx
+msgid "Any other, by the protocol it speaks"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "any subdomain of {parent}"
+msgstr ""
+
 #: src/lib/webhooks.ts
 msgid "Any time"
 msgstr ""
 
 #: src/components/environment-protection.tsx
 msgid "Anyone allowed to edit flags can change what SDKs receive from {name} directly, with no review. SDKs honour local overrides there again."
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
-msgid "Anyone who controls such an address at the identity provider then signs in as that member, so turn it on only for a provider you trust with these domains."
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-msgid "Anyone who controls such an address at the provider then signs in as that member, so turn it on only for a provider you trust with these domains."
 msgstr ""
 
 #. A kind of actor in the audit log.
@@ -1701,6 +1825,10 @@ msgstr ""
 
 #: src/routes/_signed-in/settings/profile.tsx
 msgid "Appearance"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Application name"
 msgstr ""
 
 #: src/components/change-request-timeline.tsx
@@ -1818,6 +1946,10 @@ msgstr ""
 msgid "Archived."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "As set now"
+msgstr ""
+
 #: src/components/sign-in-form.tsx
 msgid "Ask an instance admin which group you need to be in, then sign in again."
 msgstr ""
@@ -1826,7 +1958,7 @@ msgstr ""
 msgid "Ask for a new link"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-test.tsx
 msgid "Asking the identity provider…"
 msgstr ""
 
@@ -1940,7 +2072,6 @@ msgstr ""
 
 #: src/components/area-screens.ts
 #: src/components/import-project.tsx
-#: src/components/saml-provider-form.tsx
 #: src/components/tester-sheet.tsx
 #: src/routes/_signed-in/projects/$project/attributes/declared.tsx
 #: src/routes/_signed-in/projects/$project/attributes/route.tsx
@@ -2025,12 +2156,31 @@ msgstr ""
 msgid "Authentication settings updated"
 msgstr ""
 
+#: src/components/provider-appearance.tsx
+msgid "Authentik"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Author"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-registration.tsx
+msgid "Authorization callback URL"
+msgstr ""
+
+#: src/components/provider-test.tsx
 msgid "Authorization endpoint"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
+#: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
+msgid "Authorization URL"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Authorized redirect URIs"
 msgstr ""
 
 #: src/components/change-request-diff.tsx
@@ -2119,6 +2269,15 @@ msgstr ""
 msgid "Bucket"
 msgstr ""
 
+#: src/components/provider-appearance.tsx
+msgctxt "icon"
+msgid "Building"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "But as set in <0>step 3</0>, nobody new gets in."
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "By hand"
@@ -2168,7 +2327,7 @@ msgstr ""
 msgid "Certificate rotation started"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Certificates"
 msgstr ""
 
@@ -2337,6 +2496,14 @@ msgstr ""
 msgid "Check again to see what the import would change now."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Check that the identity provider answers"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Check that the identity provider answers, then enable"
+msgstr ""
+
 #: src/components/import-project.tsx
 msgid "Check what it would change"
 msgstr ""
@@ -2356,6 +2523,10 @@ msgstr ""
 #: src/components/firebase-wizard.tsx
 #: src/components/import-project.tsx
 msgid "Checking what the import would change…"
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "Checks that the provider's three addresses answer. Nobody has to sign in."
 msgstr ""
 
 #: src/components/create-from-document.tsx
@@ -2442,6 +2613,7 @@ msgstr ""
 msgid "Choose a provider."
 msgstr ""
 
+#: src/components/group-mappings.tsx
 #: src/components/role-field.tsx
 msgid "Choose a role"
 msgstr ""
@@ -2610,8 +2782,8 @@ msgstr ""
 msgid "Choose the event types this subscription is sent."
 msgstr ""
 
-#: src/components/auth-provider-list.tsx
-msgid "Choose the protocol and fill in the connection. The provider stays off the sign-in page until you enable it, here or on its page."
+#: src/components/provider-registration.tsx
+msgid "Choose the platform <0>Web services</0> (Веб-сервисы) and enter these values."
 msgstr ""
 
 #: src/lib/experiment-transitions.ts
@@ -2644,7 +2816,6 @@ msgstr ""
 msgid "Chosen: <0>{name}</0>"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
 msgid "Claims"
 msgstr ""
@@ -2666,6 +2837,10 @@ msgstr ""
 msgid "Cleared"
 msgstr ""
 
+#: src/components/provider-registration.tsx
+msgid "Click by click for Okta, Entra ID, Keycloak and Dex: <0>Single sign-on guide</0>"
+msgstr ""
+
 #: src/lib/sinks.ts
 msgid "ClickHouse"
 msgstr ""
@@ -2682,16 +2857,24 @@ msgstr ""
 msgid "Client"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
+msgid "Client {client}, secret stored"
+msgstr ""
+
+#: src/components/provider-connection.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/problem-messages.ts
 msgid "Client ID"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/problem-messages.ts
 msgid "Client secret"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Clients in Google Cloud"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -2760,11 +2943,11 @@ msgstr ""
 msgid "Compare with another environment"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Complete certificate rotation"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Complete rotation"
 msgstr ""
 
@@ -2866,6 +3049,7 @@ msgstr ""
 msgid "Conflicts"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
 #: src/components/sink-editor.tsx
 #: src/lib/sinks.ts
 msgid "Connection"
@@ -2893,8 +3077,20 @@ msgstr ""
 msgid "Continue"
 msgstr ""
 
+#: src/components/auth-provider-list.tsx
+msgid "Continue setup"
+msgstr ""
+
+#: src/components/auth-provider-list.tsx
+msgid "Continue setup of {name}"
+msgstr ""
+
 #: src/components/reauthentication.tsx
 msgid "Continue with {name}"
+msgstr ""
+
+#: src/components/copy-list.tsx
+msgid "Copied"
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -2902,6 +3098,7 @@ msgid "Copied {from} to {path}"
 msgstr ""
 
 #: src/components/copy-key.tsx
+#: src/components/copy-list.tsx
 #: src/components/copyable-value.tsx
 #: src/components/experiment-assignment.tsx
 #: src/components/ui/reveal-secret.tsx
@@ -2910,12 +3107,14 @@ msgid "Copied to the clipboard."
 msgstr ""
 
 #: src/components/change-request-actions.tsx
+#: src/components/copy-list.tsx
 #: src/components/copyable-value.tsx
 #: src/components/ui/reveal-secret.tsx
 #: src/components/webhook-delivery-sheet.tsx
 msgid "Copy"
 msgstr ""
 
+#: src/components/copy-list.tsx
 #: src/components/copyable-value.tsx
 msgid "Copy {label}"
 msgstr ""
@@ -2969,28 +3168,64 @@ msgstr ""
 msgid "Copy targeting into {name}"
 msgstr ""
 
+#: src/components/provider-registration.tsx
+msgid "Copy the address of the identity provider's own metadata into step 2."
+msgstr ""
+
 #: src/components/change-request-actions.tsx
 msgid "Copy the change request"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Copy the client ID and the client secret into step 2. Keep the service's OAuth documentation open: step 2 asks for three addresses from it."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Copy the client ID, the client secret and the issuer URL into step 2."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 msgid "Could not be read"
 msgstr ""
 
+#: src/components/provider-registration.tsx
+msgid "Create a client (often called an application) for this instance at your identity provider. Its administrator can do it if you cannot."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Create a client of the type <0>web application</0> that uses the <1>authorization code</1> flow."
+msgstr ""
+
 #: src/components/invitation-acceptance.tsx
 msgid "Create a passkey"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Create an active member on a first sign-in from the domains above"
+#: src/components/provider-registration.tsx
+msgid "Create a SAML 2.0 application. In Entra ID it is an enterprise application, in Okta an app integration."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Create an active member on a first sign-in with a verified email from the domains above"
+#: src/components/provider-registration.tsx
+msgid "Create a SAML application for this instance at your identity provider."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Create an app at Yandex OAuth, under an account of your company rather than a personal one."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Create an OAuth app at GitHub. It tells GitHub that this instance may ask who somebody is."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Create an OAuth client in the Google Cloud console, in a project of your Workspace organization."
 msgstr ""
 
 #: src/components/attribute-form.tsx
 msgid "Create attribute"
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "Create draft"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
@@ -3022,8 +3257,7 @@ msgstr ""
 msgid "Create member"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-admission.tsx
 #: src/lib/auth-providers.ts
 msgid "Create members on first sign-in"
 msgstr ""
@@ -3099,7 +3333,7 @@ msgstr ""
 msgid "Creates the project <0>{createdKey}</0> holding:"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Current"
 msgstr ""
 
@@ -3333,6 +3567,10 @@ msgstr ""
 msgid "Delete this project"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Delete this provider"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
 msgid "Delete unit type"
 msgstr ""
@@ -3432,10 +3670,6 @@ msgstr ""
 msgid "Differs from"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Directory group"
-msgstr ""
-
 #: src/components/auth-provider-detail.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/sink-screen.tsx
@@ -3454,7 +3688,7 @@ msgstr ""
 msgid "Disable sink"
 msgstr ""
 
-#: src/components/auth-provider-badges.tsx
+#: src/components/provider-facts.tsx
 #: src/components/webhook-status.tsx
 #: src/lib/sinks.ts
 msgid "Disabled"
@@ -3547,6 +3781,10 @@ msgstr ""
 msgid "Document: <0>{name}</0>"
 msgstr ""
 
+#: src/components/provider-test.tsx
+msgid "Does not answer"
+msgstr ""
+
 #: src/lib/conditions.ts
 msgid "does not contain"
 msgstr ""
@@ -3559,10 +3797,7 @@ msgstr ""
 msgid "Domain {number}"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
-#: src/components/saml-provider-form.tsx
-#: src/lib/problem-messages.ts
 msgid "Domains"
 msgstr ""
 
@@ -3590,7 +3825,7 @@ msgstr ""
 msgid "Download ruleset"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-registration.tsx
 msgid "Download SP metadata"
 msgstr ""
 
@@ -3608,6 +3843,11 @@ msgstr ""
 
 #: src/lib/change-requests.ts
 #: src/lib/experiments.ts
+msgid "Draft"
+msgstr ""
+
+#: src/components/provider-facts.tsx
+msgctxt "auth provider"
 msgid "Draft"
 msgstr ""
 
@@ -3715,24 +3955,35 @@ msgstr ""
 #: src/components/member-form.tsx
 #: src/components/password-reset-request.tsx
 #: src/components/profile-form.tsx
+#: src/components/provider-connection.tsx
 #: src/components/sign-in-form.tsx
 msgid "Email"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Email address"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Email attribute"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Email claim"
 msgstr ""
 
+#: src/components/provider-admission.tsx
 #: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
 msgid "Email domains"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Email domains, and what happens on a first sign-in"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Email verified"
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -3762,9 +4013,7 @@ msgstr ""
 msgid "Enable sink"
 msgstr ""
 
-#: src/components/auth-provider-badges.tsx
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-facts.tsx
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 #: src/components/webhook-editor.tsx
@@ -3795,7 +4044,7 @@ msgstr ""
 msgid "Enter a claim name of 1 to 256 characters."
 msgstr ""
 
-#: src/lib/auth-providers.ts
+#: src/lib/provider-settings.ts
 msgid "Enter a claim name."
 msgstr ""
 
@@ -3818,6 +4067,10 @@ msgstr ""
 
 #: src/lib/auth-settings.ts
 msgid "Enter a duration from {from} to {to}."
+msgstr ""
+
+#: src/lib/provider-settings.ts
+msgid "Enter a field name."
 msgstr ""
 
 #: src/lib/conditions.ts
@@ -3935,11 +4188,7 @@ msgstr ""
 msgid "Enter an absolute URL, such as https://login.example.com."
 msgstr ""
 
-#: src/lib/saml-providers.ts
-msgid "Enter an attribute name of 1 to 256 characters."
-msgstr ""
-
-#: src/lib/saml-providers.ts
+#: src/lib/provider-settings.ts
 msgid "Enter an attribute name."
 msgstr ""
 
@@ -3947,13 +4196,17 @@ msgstr ""
 msgid "Enter an email address."
 msgstr ""
 
-#: src/lib/auth-providers.ts
 #: src/lib/problem-messages.ts
+#: src/lib/provider-settings.ts
 msgid "Enter at least one email domain."
 msgstr ""
 
 #: src/lib/experiments.ts
 msgid "Enter every weight to see the total."
+msgstr ""
+
+#: src/lib/problem-messages.ts
+msgid "Enter host names such as example.com, or *.example.com for its subdomains, without an at sign or a scheme."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -3976,15 +4229,27 @@ msgstr ""
 msgid "Enter one address, optionally with a name, such as Flagnetic <flags@example.com>."
 msgstr ""
 
-#: src/lib/auth-providers.ts
+#: src/lib/provider-settings.ts
+msgid "Enter the authorization URL."
+msgstr ""
+
+#: src/lib/provider-settings.ts
 msgid "Enter the client ID."
 msgstr ""
 
-#: src/lib/auth-providers.ts
+#: src/lib/provider-settings.ts
+msgid "Enter the client secret again: it is stored for the current client ID only."
+msgstr ""
+
+#: src/lib/provider-settings.ts
 msgid "Enter the client secret again: it is stored for the current issuer and client ID only."
 msgstr ""
 
-#: src/lib/auth-providers.ts
+#: src/lib/provider-settings.ts
+msgid "Enter the client secret again: it is stored for the current token URL and client ID only."
+msgstr ""
+
+#: src/lib/provider-settings.ts
 msgid "Enter the client secret."
 msgstr ""
 
@@ -4005,7 +4270,7 @@ msgstr ""
 msgid "Enter the http or https URL of the metadata, without credentials or a fragment."
 msgstr ""
 
-#: src/lib/auth-providers.ts
+#: src/lib/provider-settings.ts
 msgid "Enter the issuer's URL."
 msgstr ""
 
@@ -4017,6 +4282,10 @@ msgstr ""
 msgid "Enter the SMTP server's host name or address."
 msgstr ""
 
+#: src/lib/provider-settings.ts
+msgid "Enter the token URL."
+msgstr ""
+
 #: src/lib/flag-detail.ts
 msgid "Enter the unit's ID."
 msgstr ""
@@ -4025,7 +4294,7 @@ msgstr ""
 msgid "Enter the URL of the identity provider's metadata, or paste it."
 msgstr ""
 
-#: src/lib/saml-providers.ts
+#: src/lib/provider-settings.ts
 msgid "Enter the URL of the identity provider's metadata."
 msgstr ""
 
@@ -4033,8 +4302,24 @@ msgstr ""
 msgid "Enter the URL the events are posted to."
 msgstr ""
 
+#: src/lib/provider-settings.ts
+msgid "Enter the user info URL."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Enter these values and press <0>Register application</0>."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Enter these values."
+msgstr ""
+
 #: src/components/scim-tokens.tsx
 msgid "Enter this as the tenant or connector base URL, with a token as the secret or bearer token."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Enter this redirect address, also called a callback URL."
 msgstr ""
 
 #: src/components/password-form.tsx
@@ -4068,9 +4353,21 @@ msgstr ""
 msgid "Entity"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
 msgid "Entity ID"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Entity ID (audience)"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Entra ID calls it App Federation Metadata Url, Okta calls it Metadata URL"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Entra ID: <0>https://login.microsoftonline.com/<tenant>/v2.0</0>"
 msgstr ""
 
 #. A kind of entity in the audit log.
@@ -4357,7 +4654,7 @@ msgid "Every flag's configuration here and the environment's SDK keys are delete
 msgstr ""
 
 #: src/components/group-mappings.tsx
-msgid "Every member the provider knows"
+msgid "Every member"
 msgstr ""
 
 #: src/components/passkey-settings.tsx
@@ -4394,6 +4691,14 @@ msgstr ""
 
 #: src/components/configuration-editor.tsx
 msgid "Every unit is bucketed afresh: units now in the rollout may fall out of it and others come in. The new salt is saved at once, apart from the rest of the draft."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Everybody else, with the reason on the sign-in page. An account already linked to a member keeps working whatever its address."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Everybody else, with the reason on the sign-in page. Leaving {inGroups} stops the next sign-in, even of a linked account."
 msgstr ""
 
 #: src/components/passkey-settings.tsx
@@ -4549,6 +4854,7 @@ msgid "Experimental feature switched on"
 msgstr ""
 
 #: src/components/area-screens.ts
+#: src/components/auth-provider-detail.tsx
 #: src/components/experimental-features.tsx
 #: src/routes/_signed-in/admin/experimental-features.tsx
 msgid "Experimental features"
@@ -4682,12 +4988,20 @@ msgstr ""
 msgid "Feature flags and experiments on your own server. One binary, and PostgreSQL is the only dependency."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-facts.tsx
+msgid "Feature off"
+msgstr ""
+
+#: src/components/provider-connection.tsx
 msgid "Fetch from a URL"
 msgstr ""
 
 #: src/components/audit-entry-sheet.tsx
 msgid "Field"
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "Fill in the addresses in step 2 first."
 msgstr ""
 
 #. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
@@ -4722,6 +5036,14 @@ msgstr ""
 
 #: src/components/flag-switcher.tsx
 msgid "Find flag"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Find where the service registers OAuth applications, usually under developer or integration settings."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Finish, and open the app's page: the client ID and the client secret there go into step 2."
 msgstr ""
 
 #: src/lib/stale-flags.ts
@@ -4887,12 +5209,8 @@ msgstr ""
 msgid "For a browser or an app. It learns only the values served to a context."
 msgstr ""
 
-#: src/components/new-auth-provider.tsx
-msgid "For an identity provider or a policy that asks for SAML 2.0. You exchange metadata documents."
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
-msgid "For an identity provider that checks them against the certificate in the SP metadata."
+#: src/components/provider-connection.tsx
+msgid "For an identity provider that checks them against the certificate in the SP metadata"
 msgstr ""
 
 #: src/lib/sdk-keys.ts
@@ -4977,12 +5295,27 @@ msgstr ""
 msgid "Generate"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Generate next certificate"
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Gets in"
+msgstr ""
+
 #: src/components/experimental-features.tsx
+#: src/components/new-auth-provider.tsx
+#: src/components/provider-appearance.tsx
+#: src/components/provider-facts.tsx
 msgid "GitHub"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "GitHub accounts often carry a personal address. The address that counts is a verified one in these domains, if the account has one."
+msgstr ""
+
+#: src/components/provider-appearance.tsx
+msgid "GitLab"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -5035,7 +5368,14 @@ msgid "Go to the webhooks"
 msgstr ""
 
 #: src/components/experimental-features.tsx
+#: src/components/new-auth-provider.tsx
+#: src/components/provider-appearance.tsx
+#: src/components/provider-facts.tsx
 msgid "Google"
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "Google Workspace accounts of your company"
 msgstr ""
 
 #. A kind of entity in the audit log.
@@ -5073,23 +5413,28 @@ msgstr ""
 msgid "grants made by its group mappings"
 msgstr ""
 
+#: src/components/group-mappings.tsx
 #: src/components/scim-groups.tsx
 msgid "Group"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Group mappings"
 msgstr ""
 
 #: src/lib/audit.ts
 msgid "Group mappings updated"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/group-mappings.tsx
+msgid "group name"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Groups"
+msgstr ""
+
+#: src/components/provider-connection.tsx
 msgid "Groups attribute"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Groups claim"
 msgstr ""
 
@@ -5170,6 +5515,10 @@ msgstr ""
 msgid "Holding environments"
 msgstr ""
 
+#: src/components/provider-registration.tsx
+msgid "Homepage URL"
+msgstr ""
+
 #: src/components/mail-settings.tsx
 msgid "Host"
 msgstr ""
@@ -5195,6 +5544,10 @@ msgstr ""
 msgid "How the instance knows you; an instance admin can change it"
 msgstr ""
 
+#: src/components/provider-appearance.tsx
+msgid "How the provider looks on the sign-in page, on invitations and in Personal settings."
+msgstr ""
+
 #: src/components/invite-form.tsx
 msgid "How they join"
 msgstr ""
@@ -5213,12 +5566,38 @@ msgstr ""
 msgid "I have stored it somewhere safe"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "Identity provider"
+#: src/components/auth-provider-detail.tsx
+msgid "I have the client ID and secret"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/auth-provider-detail.tsx
+msgid "I have the metadata"
+msgstr ""
+
+#: src/components/provider-appearance.tsx
+#: src/lib/auth-providers.ts
+msgid "Icon"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+#: src/lib/problem-messages.ts
 msgid "Identity provider metadata"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "If a member already has that address, they are signed in as that member. Anybody who is not a member or invited is refused."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "If a member already has that address, they are signed in as that member. Otherwise a new member is created."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "If Google asks you to set up the Google Auth platform first, choose the audience <0>Internal</0>, so only accounts of your organization can sign in."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "If the service documents an issuer or an address ending in <0>/.well-known/openid-configuration</0>, it speaks OpenID Connect: delete this draft and choose that instead. It needs less to set up."
 msgstr ""
 
 #: src/components/password-reset-request.tsx
@@ -5253,8 +5632,8 @@ msgstr ""
 msgid "Import from Firebase"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "Import the SP metadata at the identity provider, or enter the ACS URL and the entity ID by hand."
+#: src/components/provider-registration.tsx
+msgid "Import the SP metadata there, or enter the ACS URL and the entity ID by hand."
 msgstr ""
 
 #: src/components/firebase-wizard.tsx
@@ -5484,8 +5863,8 @@ msgstr ""
 msgid "Issue link"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/problem-messages.ts
 msgid "Issuer"
@@ -5517,6 +5896,10 @@ msgstr ""
 msgid "It does not exist, or it was deleted."
 msgstr ""
 
+#: src/components/provider-test.tsx
+msgid "It does not list the S256 PKCE method, which sign-in needs."
+msgstr ""
+
 #: src/lib/experiment-transitions.ts
 msgid "It has no expected end date."
 msgstr ""
@@ -5543,6 +5926,10 @@ msgstr ""
 
 #: src/components/pending-sign-in-step.tsx
 msgid "It is kept by your computer, phone or security key, and opened with a fingerprint, a face or a PIN."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "It is not on the sign-in page and its sign-ins are refused. Its members, linked accounts and roles are kept."
 msgstr ""
 
 #: src/components/propose-dialog.tsx
@@ -5584,6 +5971,10 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 msgid "Its rows are not sent to the target. They can still reach it by a replay while retention holds them. This cannot be undone."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Its settings and its button are gone for good."
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -5645,6 +6036,11 @@ msgstr ""
 msgid "Key"
 msgstr ""
 
+#: src/components/provider-appearance.tsx
+msgctxt "icon"
+msgid "Key"
+msgstr ""
+
 #: src/routes/_signed-in/projects/$project/index.tsx
 msgid "Key <0>{key}</0>"
 msgstr ""
@@ -5660,7 +6056,15 @@ msgstr ""
 msgid "Key or name"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-appearance.tsx
+msgid "Keycloak"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Keycloak: <0>https://<host>/realms/<realm></0>"
+msgstr ""
+
+#: src/components/provider-test.tsx
 msgid "Keys"
 msgstr ""
 
@@ -5748,7 +6152,7 @@ msgstr ""
 msgid "Last failure on the {stream} stream: {lastFailure}"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-connection.tsx
 msgid "Last read"
 msgstr ""
 
@@ -5767,6 +6171,7 @@ msgstr ""
 msgid "Last sign-in"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Last sign-in <0/>"
 msgstr ""
@@ -5814,6 +6219,10 @@ msgstr ""
 msgid "Leave empty when the server takes mail without signing in"
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "Leave it empty to keep the stored one"
+msgstr ""
+
 #: src/components/ui/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr ""
@@ -5832,7 +6241,7 @@ msgid "Legend"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
-msgid "Let members sign in through your company's identity provider. Each enabled provider is a button on the sign-in page."
+msgid "Let members sign in with an account they already have. Each enabled provider is a button on the sign-in page."
 msgstr ""
 
 #: src/lib/project-members.ts
@@ -5869,22 +6278,13 @@ msgstr ""
 msgid "Link {name}"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Link a first sign-in from the domains above to the existing member with that email"
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-msgid "Link a first sign-in with a verified email from the domains above to the existing member with that email"
-msgstr ""
-
 #: src/components/sign-in-methods.tsx
 msgid "Link a provider"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-admission.tsx
 #: src/lib/auth-providers.ts
-msgid "Link members by email"
+msgid "Link existing members by email"
 msgstr ""
 
 #: src/components/identity-list.tsx
@@ -6065,18 +6465,6 @@ msgstr ""
 msgid "Manual, granted on {when} by a member without a grant here"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Mapping {number}"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Maps to"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Matched exactly as the provider claims it, case included"
-msgstr ""
-
 #: src/components/tester-sheet.tsx
 msgid "Matched rule"
 msgstr ""
@@ -6142,6 +6530,7 @@ msgid "Member updated"
 msgstr ""
 
 #: src/components/area-screens.ts
+#: src/components/auth-provider-list.tsx
 #: src/components/projects-table.tsx
 #: src/components/scim-groups.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
@@ -6159,7 +6548,12 @@ msgid "Members can no longer sign in through it. A provider that members have si
 msgstr ""
 
 #: src/lib/problem-messages.ts
-msgid "Members have identities linked at this provider. Changing its issuer or entity ID could let another person sign in as one of them. Unlink those identities first, or create a new provider."
+msgid "Members have identities linked at this provider. Changing where it reads who a person is (its issuer, entity ID, user info URL or account ID field) could let another person sign in as one of them. Unlink those identities first, or create a new provider."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+#: src/components/auth-provider-list.tsx
+msgid "Members have signed in through it, so it cannot be deleted. Disable it instead."
 msgstr ""
 
 #: src/components/project-invitations.tsx
@@ -6167,11 +6561,11 @@ msgid "Members invited to the project"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
-msgid "Members keep signing in with their password as well, unless local login is switched off or their domain is enforced in Auth settings."
+msgid "Members keep signing in with their password as well, unless it is switched off or their domain is enforced in Auth settings."
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Members of a directory group hold the role in the project, or are instance admins, that the group maps to. A sign-in through the provider grants what the member's groups map to and removes what they no longer map to. A grant made this way can be removed only here."
+#: src/components/auth-provider-list.tsx
+msgid "Members keep signing in with their password or passkey as well, unless those are switched off or their domain is enforced in Auth settings."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/members.tsx
@@ -6206,9 +6600,7 @@ msgstr ""
 msgid "Merges a project document into this project, or replaces the project's configuration with it. You see everything it would create, update and delete before you apply it."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-#: src/components/saml-provider-form.tsx
-#: src/lib/problem-messages.ts
+#: src/components/provider-connection.tsx
 msgid "Metadata"
 msgstr ""
 
@@ -6216,12 +6608,16 @@ msgstr ""
 msgid "Metadata and requests"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "Metadata from a URL is read again every day."
+#: src/components/provider-connection.tsx
+msgid "Metadata read from {place}"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Metadata URL"
+msgstr ""
+
+#: src/components/provider-appearance.tsx
+msgid "Microsoft"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
@@ -6234,6 +6630,10 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "Missing to start"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Missing: {missingNames}"
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -6273,14 +6673,6 @@ msgstr ""
 msgid "Move down"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Move mapping {number} down"
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "Move mapping {number} up"
-msgstr ""
-
 #: src/components/rule-editor.tsx
 msgid "Move rule {position} down"
 msgstr ""
@@ -6302,7 +6694,6 @@ msgid "Moved {from} to {path}"
 msgstr ""
 
 #: src/components/attribute-form.tsx
-#: src/components/auth-provider-form.tsx
 #: src/components/auth-provider-list.tsx
 #: src/components/create-from-document.tsx
 #: src/components/environment-settings.tsx
@@ -6311,10 +6702,13 @@ msgstr ""
 #: src/components/flag-create-dialog.tsx
 #: src/components/flag-definition-card.tsx
 #: src/components/my-passkeys.tsx
+#: src/components/new-auth-provider.tsx
 #: src/components/new-project-dialog.tsx
 #: src/components/project-token-list.tsx
 #: src/components/projects-table.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-appearance.tsx
+#: src/components/provider-connection.tsx
+#: src/components/provider-registration.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/segment-create-dialog.tsx
 #: src/components/segment-fields.tsx
@@ -6336,7 +6730,12 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/auth-provider-detail.tsx
+#: src/components/provider-appearance.tsx
+msgid "Name and icon"
+msgstr ""
+
+#: src/components/provider-connection.tsx
 msgid "Name attribute"
 msgstr ""
 
@@ -6344,12 +6743,16 @@ msgstr ""
 msgid "Name changed from “{before}” to “{after}”."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Name claim"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Name identifier format"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Name identifier, attributes and signing"
 msgstr ""
 
 #: src/components/my-passkeys.tsx
@@ -6369,12 +6772,8 @@ msgstr ""
 msgid "Names the experiment in rules and in the exposures SDKs report: letters, digits, ., - and _; it never changes"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Names the provider in sign-in addresses and in the redirect URI; it never changes"
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
-msgid "Names the provider in sign-in addresses, in the ACS URL and in the entity ID; it never changes"
+#: src/components/provider-connection.tsx
+msgid "needed to enable"
 msgstr ""
 
 #: src/components/environment-experiments.tsx
@@ -6408,6 +6807,14 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "Never changes for a person"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Never read again. Paste a new one to change it"
+msgstr ""
+
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "Never signed in"
 msgstr ""
@@ -6422,6 +6829,10 @@ msgstr ""
 
 #: src/components/token-list.tsx
 msgid "New API token"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "New app at Yandex OAuth"
 msgstr ""
 
 #: src/components/attribute-form.tsx
@@ -6449,6 +6860,10 @@ msgstr ""
 
 #: src/components/webhook-list.tsx
 msgid "New instance webhook"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "New OAuth app at GitHub"
 msgstr ""
 
 #: src/components/password-form.tsx
@@ -6511,7 +6926,7 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgctxt "certificate"
 msgid "Next"
 msgstr ""
@@ -6859,6 +7274,38 @@ msgstr ""
 msgid "No webhook yet."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Nobody can sign in through this provider, and its setup cannot be changed, until the feature is switched on. Its members, linked accounts and roles are kept."
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Nobody gets a role through {name} yet. A new member would see no project."
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Nobody gets a role through it yet"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Nobody has signed in yet"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Nobody is recognised by their address, because {verification} says nothing about an address read from {claim}."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Nobody is recognised by their address, because Yandex does not say that it is confirmed."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Nobody new yet. Add a domain above."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Nobody: {name} sends no groups, and one is required above."
+msgstr ""
+
 #. An audit entry's value before a creation or after a deletion.
 #: src/components/audit-entry-sheet.tsx
 #: src/components/structural-diff-view.tsx
@@ -6880,6 +7327,11 @@ msgid "None ticked means every kind the sink exports."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
+msgid "None yet"
+msgstr ""
+
+#: src/components/auth-provider-list.tsx
+msgctxt "domains"
 msgid "None yet"
 msgstr ""
 
@@ -6905,6 +7357,10 @@ msgstr ""
 
 #: src/lib/stale-flags.ts
 msgid "Not evaluated"
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "Not every address of {name} answered"
 msgstr ""
 
 #: src/routes/_signed-in/$.tsx
@@ -6933,6 +7389,10 @@ msgstr ""
 
 #: src/components/member-passkeys.tsx
 msgid "Not removed: your passkeys are your last way in"
+msgstr ""
+
+#: src/components/ui/guide-step.tsx
+msgid "Not saved"
 msgstr ""
 
 #: src/components/overrides-card.tsx
@@ -7036,6 +7496,10 @@ msgstr ""
 msgid "Nothing is mailed, so pass this password to {name} yourself. They sign in with {email} and can change it in their settings."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Nothing is missing"
+msgstr ""
+
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
 msgid "Nothing more is delivered to it, and its place in the event stream is forgotten. This cannot be undone."
@@ -7068,8 +7532,8 @@ msgstr ""
 msgid "Number"
 msgstr ""
 
-#: src/components/auth-provider-badges.tsx
 #: src/components/experimental-features.tsx
+#: src/components/provider-facts.tsx
 msgid "OAuth 2.0"
 msgstr ""
 
@@ -7114,13 +7578,16 @@ msgstr ""
 msgid "Off variation changed from <0>{before}</0> to <1>{after}</1>."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "Offer the provider on the sign-in page at once; leave it off to set it up and test it first"
+#: src/components/provider-appearance.tsx
+msgid "Okta"
 msgstr ""
 
 #: src/components/new-auth-provider.tsx
-msgid "Okta, Entra ID, Google Workspace, Keycloak and most others. You enter an issuer URL, a client ID and a secret."
+msgid "Okta, Entra ID, Keycloak, GitLab and most company sign-ins. Try this first"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Okta: <0>https://<company>.okta.com</0>"
 msgstr ""
 
 #: src/components/audit-log.tsx
@@ -7145,6 +7612,10 @@ msgstr ""
 
 #: src/components/compare-environments.tsx
 msgid "On or off"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "On the app's page, press <0>Generate a new client secret</0>. Keep the page open: the client ID and the secret go into step 2."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/$changeRequest.tsx
@@ -7211,6 +7682,10 @@ msgstr ""
 msgid "Only a webhook sink has a secret the server draws. Change this sink's password or secret access key by editing it."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Only an account that a member linked themself in Personal settings."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "Only an active key can be rotated. This one was rotated or revoked."
 msgstr ""
@@ -7227,12 +7702,28 @@ msgstr ""
 msgid "Only an invited member has an invitation to replace."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Only an invited person gets in this way. A member links the account themself in Personal settings first."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "Only the change request's author may do this."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Only these groups"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Only these organizations or teams"
+msgstr ""
+
 #: src/components/sign-in-form.tsx
 msgid "Only work addresses can sign in this way"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Only Workspace accounts of these domains count. A personal Google account registered on a company address is refused, unless the person was invited."
 msgstr ""
 
 #: src/lib/change-requests.ts
@@ -7251,6 +7742,10 @@ msgstr ""
 
 #: src/components/change-request-actions.tsx
 msgid "Open for review"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Open GitHub's form. To have an organization own the app, open the same form in that organization's developer settings."
 msgstr ""
 
 #: src/components/webhook-deliveries.tsx
@@ -7282,6 +7777,14 @@ msgstr ""
 msgid "Open the flag"
 msgstr ""
 
+#: src/components/provider-registration.tsx
+msgid "Open the form for an app that signs users in. An app of the other type, for access to an API, cannot do it."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Open the list of clients, press <0>Create client</0> and choose the application type <1>Web application</1>."
+msgstr ""
+
 #: src/components/audit-entity-link.tsx
 msgid "Open the member"
 msgstr ""
@@ -7306,13 +7809,16 @@ msgstr ""
 msgid "Open the webhook subscription"
 msgstr ""
 
-#: src/components/auth-provider-badges.tsx
-#: src/components/new-auth-provider.tsx
+#: src/components/provider-facts.tsx
 msgid "OpenID Connect"
 msgstr ""
 
 #: src/components/condition-row.tsx
 msgid "Operator (condition {position})"
+msgstr ""
+
+#: src/components/ui/guide-step.tsx
+msgid "optional"
 msgstr ""
 
 #: src/components/change-request-actions.tsx
@@ -7322,6 +7828,10 @@ msgstr ""
 
 #: src/components/invite-form.tsx
 msgid "Optional; accepting the invitation grants the role you choose in this project"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Optional; being in any one of them is enough, and it is checked at every sign-in"
 msgstr ""
 
 #: src/components/change-request-actions.tsx
@@ -7488,6 +7998,10 @@ msgstr ""
 msgid "Part"
 msgstr ""
 
+#: src/components/new-auth-provider.tsx
+msgid "Part of the address you register at the provider; it never changes"
+msgstr ""
+
 #. A kind of entity in the audit log.
 #: src/components/session-list.tsx
 #: src/lib/audit.ts
@@ -7602,24 +8116,20 @@ msgstr ""
 msgid "Past expected removal"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Paste a new document to replace it."
+#: src/components/provider-connection.tsx
+msgid "Paste the document"
 msgstr ""
 
-#: src/lib/saml-providers.ts
+#: src/lib/provider-settings.ts
 msgid "Paste the identity provider's metadata."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Paste the metadata"
+#: src/components/provider-connection.tsx
+msgid "Paste what <0/> gave you. Its addresses, scopes and field names are built in."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "Pasted"
-msgstr ""
-
-#: src/components/saml-provider-detail.tsx
-msgid "Pasted metadata is never read again; paste a new document to change it."
+#: src/components/provider-connection.tsx
+msgid "Pasted metadata of {place}"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -7657,7 +8167,7 @@ msgstr ""
 msgid "Permanent"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Persistent: the same at every sign-in"
 msgstr ""
 
@@ -7667,13 +8177,16 @@ msgstr ""
 msgid "Personal settings"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-test.tsx
 msgid "PKCE methods"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Plain http is accepted only on a loopback address."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Plain OAuth 2.0 has no discovery, so the three addresses come from the service's documentation."
 msgstr ""
 
 #: src/components/sdk-inventory.tsx
@@ -7720,6 +8233,10 @@ msgstr ""
 #: src/components/compare-environments.tsx
 #: src/components/prerequisites-section.tsx
 msgid "Prerequisites"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Press <0>Create</0>. Google shows the client ID and the client secret for step 2. Copy the secret at once: it is shown in full only this time."
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -7888,7 +8405,6 @@ msgid "Protection"
 msgstr ""
 
 #: src/components/auth-provider-list.tsx
-#: src/components/new-auth-provider.tsx
 msgid "Protocol"
 msgstr ""
 
@@ -7931,12 +8447,20 @@ msgstr ""
 msgid "provisioned members"
 msgstr ""
 
+#: src/components/scim-groups.tsx
+msgid "Pushed by the directory with a <0>SCIM token</0>, which owns them and who is in them. Name one in a row below to give its members a role."
+msgstr ""
+
 #: src/components/sdk-keys.tsx
 msgid "Put it in the client SDK’s configuration. It ships inside the browser or the app, so anyone can read it: it learns only the values served to a context, never the ruleset."
 msgstr ""
 
 #: src/components/sdk-keys.tsx
 msgid "Put it in the server SDK’s configuration, where only the service that uses it can read it. Never ship it in a browser or an app."
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Puts “Sign in with {name}” on the sign-in page."
 msgstr ""
 
 #: src/components/webhook-deliveries.tsx
@@ -7976,6 +8500,10 @@ msgstr ""
 msgid "Reactivate {name}"
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "Read again every day, so certificate changes at the identity provider reach this instance"
+msgstr ""
+
 #: src/lib/personal-tokens.ts
 msgid "Read everything you can read."
 msgstr ""
@@ -7994,6 +8522,18 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "Reading which rules serve it…"
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "Reads the identity provider's discovery document. Nobody has to sign in."
+msgstr ""
+
+#: src/components/provider-test.tsx
+msgid "Reads the identity provider's metadata. Nobody has to sign in."
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "Ready-made"
 msgstr ""
 
 #: src/components/rule-editor.tsx
@@ -8052,16 +8592,20 @@ msgstr ""
 msgid "Redelivered"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-registration.tsx
 msgid "Redirect URI"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Redirect URI {path}"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
 msgid "Refresh"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Refuse a sign-in whose token does not say the email is verified"
+#: src/components/provider-admission.tsx
+msgid "Refused"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -8090,9 +8634,16 @@ msgstr ""
 msgid "Region"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-#: src/components/saml-provider-detail.tsx
-msgid "Register the instance at the identity provider"
+#: src/components/provider-registration.tsx
+msgid "Register this instance as an OAuth application at the service members will sign in with."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Register this instance at <0/>"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Register this instance at the identity provider"
 msgstr ""
 
 #: src/components/change-request-actions.tsx
@@ -8149,6 +8700,10 @@ msgstr ""
 msgid "Remove {entry}"
 msgstr ""
 
+#: src/components/ui/tags-input.tsx
+msgid "Remove {item}"
+msgstr ""
+
 #: src/components/my-passkeys.tsx
 msgid "Remove {name}"
 msgstr ""
@@ -8189,10 +8744,6 @@ msgstr ""
 msgid "Remove grant"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Remove mapping {number}"
-msgstr ""
-
 #: src/components/member-passkeys.tsx
 #: src/components/my-passkeys.tsx
 msgid "Remove passkey"
@@ -8204,6 +8755,10 @@ msgstr ""
 
 #: src/components/prerequisites-section.tsx
 msgid "Remove prerequisite {position}"
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Remove row {number}"
 msgstr ""
 
 #: src/components/rule-editor.tsx
@@ -8340,9 +8895,13 @@ msgstr ""
 msgid "Require a passkey with the password"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-admission.tsx
 #: src/lib/auth-providers.ts
 msgid "Require a verified email"
+msgstr ""
+
+#: src/lib/auth-providers.ts
+msgid "Required groups"
 msgstr ""
 
 #: src/components/condition-row.tsx
@@ -8532,6 +9091,7 @@ msgstr ""
 msgid "Revoked"
 msgstr ""
 
+#: src/components/group-mappings.tsx
 #: src/components/project-token-list.tsx
 #: src/components/role-field.tsx
 #: src/routes/_signed-in/projects/$project/members.tsx
@@ -8544,6 +9104,10 @@ msgstr ""
 
 #: src/components/project-invitations.tsx
 msgid "Role on acceptance"
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Roles given through the provider"
 msgstr ""
 
 #: src/components/rule-editor.tsx
@@ -8589,6 +9153,10 @@ msgstr ""
 
 #: src/lib/sdk-keys.ts
 msgid "Rotating"
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Row {number}"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -8720,8 +9288,7 @@ msgstr ""
 msgid "Salt <0>{salt}</0>"
 msgstr ""
 
-#: src/components/auth-provider-badges.tsx
-#: src/components/new-auth-provider.tsx
+#: src/components/provider-facts.tsx
 msgid "SAML"
 msgstr ""
 
@@ -8734,7 +9301,6 @@ msgid "Sample-ratio mismatch"
 msgstr ""
 
 #: src/components/attribute-form.tsx
-#: src/components/auth-provider-form.tsx
 #: src/components/auth-settings-form.tsx
 #: src/components/change-request-actions.tsx
 #: src/components/environment-settings.tsx
@@ -8742,7 +9308,8 @@ msgstr ""
 #: src/components/member-actions.tsx
 #: src/components/my-passkeys.tsx
 #: src/components/profile-form.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-appearance.tsx
+#: src/components/provider-connection.tsx
 #: src/components/sdk-keys.tsx
 #: src/components/sink-editor.tsx
 #: src/components/ui/unsaved-changes-bar.tsx
@@ -8754,6 +9321,7 @@ msgid "Save"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
+#: src/components/provider-connection.tsx
 #: src/components/ui/leave-guard.tsx
 msgid "Save and continue"
 msgstr ""
@@ -8770,10 +9338,6 @@ msgstr ""
 msgid "Save definition"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Save mappings"
-msgstr ""
-
 #: src/components/experiment-transitions.tsx
 msgid "Save note"
 msgstr ""
@@ -8786,12 +9350,20 @@ msgstr ""
 msgid "Save with usages?"
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "Saving runs the mappings at once for every member the provider knows. Removing a mapping takes the access it granted away from them now. The last active instance admin is never demoted this way."
+#: src/components/auth-provider-detail.tsx
+msgid "Saved. This step still lacks something."
 msgstr ""
 
 #: src/components/group-mappings.tsx
+msgid "Saving applies the rows at once to everybody the provider knows, and removing a row takes its roles away. Roles given by hand stay, and the last active instance admin is never demoted this way."
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Saving would replace their change, so it is refused. Your edits are kept until you take the current roles, which drops them."
+msgstr ""
+
 #: src/components/password-reset-completion.tsx
+#: src/components/provider-connection.tsx
 msgid "Saving…"
 msgstr ""
 
@@ -8862,15 +9434,19 @@ msgctxt "an item of a list inside a sentence"
 msgid "SCIM tokens"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
 #: src/components/project-token-list.tsx
+#: src/components/provider-connection.tsx
 #: src/components/token-create-form.tsx
 #: src/components/token-list.tsx
 #: src/lib/auth-providers.ts
 msgid "Scopes"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-connection.tsx
+msgid "Scopes and claim names"
+msgstr ""
+
+#: src/components/provider-test.tsx
 msgid "Scopes it lists"
 msgstr ""
 
@@ -9076,8 +9652,12 @@ msgstr ""
 msgid "Sent with every call, before the platform's own; names starting X-Flagnetic- are refused"
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Separated by spaces; the defaults read the email and the name"
+#: src/components/provider-connection.tsx
+msgid "Separated by spaces; some providers send groups only when a scope asks for them"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Separated by spaces; what the service needs to show the account's email and name"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
@@ -9194,7 +9774,6 @@ msgstr ""
 msgid "Setting value"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
 #: src/components/navigation.tsx
 #: src/components/sink-editor.tsx
 #: src/components/sink-screen.tsx
@@ -9209,7 +9788,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "SHA-256 fingerprint, expires {expires}"
 msgstr ""
 
@@ -9221,6 +9800,11 @@ msgstr ""
 msgid "Shares: {label}"
 msgstr ""
 
+#: src/components/provider-appearance.tsx
+msgctxt "icon"
+msgid "Shield"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 msgid "Ship a winner: its rules serve the winning variation"
 msgstr ""
@@ -9230,7 +9814,7 @@ msgid "Shipped {winner}: its rules serve it."
 msgstr ""
 
 #: src/components/group-mappings.tsx
-msgid "Show the current mappings"
+msgid "Show the current roles"
 msgstr ""
 
 #: src/components/ui/sidebar.tsx
@@ -9241,7 +9825,7 @@ msgstr ""
 msgid "Sign {name} out everywhere"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Sign authentication requests"
 msgstr ""
 
@@ -9265,6 +9849,7 @@ msgid "Sign in through a provider that speaks OAuth 2.0, not OpenID Connect"
 msgstr ""
 
 #: src/components/invitation-acceptance.tsx
+#: src/components/provider-appearance.tsx
 #: src/components/sign-in-form.tsx
 msgid "Sign in with {name}"
 msgstr ""
@@ -9301,10 +9886,6 @@ msgstr ""
 msgid "Sign out and sign in again, then link the provider."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Sign the requests the instance sends with its current key"
-msgstr ""
-
 #: src/components/member-credentials.tsx
 msgid "Sign yourself out everywhere"
 msgstr ""
@@ -9336,8 +9917,12 @@ msgstr ""
 msgid "Sign-in through {name} is on."
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-test.tsx
+msgid "Sign-ins through this provider will fail"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
 msgid "Sign-on URL"
 msgstr ""
 
@@ -9354,8 +9939,8 @@ msgstr ""
 msgid "Signed out"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
 msgid "Signing certificates"
 msgstr ""
 
@@ -9373,6 +9958,10 @@ msgstr ""
 
 #: src/components/sign-in-form.tsx
 msgid "Signing in…"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Since <0/>"
 msgstr ""
 
 #. A kind of entity in the audit log.
@@ -9465,9 +10054,7 @@ msgstr ""
 msgid "Skipped: the check needs 1,000 units first exposed; units first exposed so far: {n}."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/auth-provider-list.tsx
-#: src/components/saml-provider-form.tsx
+#: src/components/new-auth-provider.tsx
 msgid "Slug"
 msgstr ""
 
@@ -9487,8 +10074,28 @@ msgstr ""
 msgid "Some text holds a control character. Remove it: text holds visible characters, tabs and line breaks only."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Somebody new with an address in these domains becomes a member without an invitation"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Somebody with a Google Workspace account and an address at {domains}."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Somebody with an account at {name} and a verified address at {domains}."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Somebody with an account at {name} and an address at {domains}."
+msgstr ""
+
 #: src/components/environment-flags.tsx
 msgid "Someone changed this configuration a moment ago. It is read again: switch it once more if you still mean to."
+msgstr ""
+
+#: src/components/group-mappings.tsx
+msgid "Someone else changed these roles after you opened them."
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -9532,11 +10139,11 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "SP certificates"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/provider-registration.tsx
 msgid "SP metadata URL"
 msgstr ""
 
@@ -9585,7 +10192,7 @@ msgstr ""
 msgid "Start {key}"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "Start certificate rotation"
 msgstr ""
 
@@ -9682,12 +10289,20 @@ msgstr ""
 msgid "Status changed from {before} to {after}."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "step {step}"
+msgstr ""
+
 #: src/components/firebase-wizard.tsx
 msgid "Steps"
 msgstr ""
 
 #: src/components/import-project.tsx
 msgid "Still in use by"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Still missing: {missingNames}."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -9736,8 +10351,12 @@ msgstr ""
 msgid "Stops the experiment and ships the winner <0>{winner}</0>."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
+#: src/components/provider-connection.tsx
+msgid "Stored"
+msgstr ""
+
 #: src/components/mail-settings.tsx
+#: src/components/provider-connection.tsx
 msgid "Stored encrypted and never shown again"
 msgstr ""
 
@@ -9787,6 +10406,10 @@ msgstr ""
 #. Completes "the permission to …" and "Lets the holder …"; Russian writes it as an infinitive phrase, in lower case.
 #: src/lib/access-names.ts
 msgid "switch flags off with the kill switch"
+msgstr ""
+
+#: src/components/auth-provider-list.tsx
+msgid "Switch it on"
 msgstr ""
 
 #: src/components/experimental-features.tsx
@@ -9929,18 +10552,32 @@ msgid "Ten rows of each kind you tick, marked as samples. Nothing is stored and 
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
+msgctxt "step"
 msgid "Test"
 msgstr ""
 
+#: src/components/provider-test.tsx
+msgid "Test again"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Test and enable"
+msgstr ""
+
+#: src/components/provider-test.tsx
 #: src/components/sink-editor.tsx
 msgid "Test connection"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Test the connection in step 5, then enable it."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
 msgid "Tester"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-test.tsx
 msgid "Testing…"
 msgstr ""
 
@@ -9989,16 +10626,16 @@ msgstr ""
 msgid "That time is before the oldest event still kept. Choose a later one."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "The ACS URL and the entity ID are built from the instance's public address (FLAGNETIC_BASE_URL), which is not set. Set it, and the addresses show here."
-msgstr ""
-
 #: src/lib/sinks.ts
 msgid "The address could not be resolved"
 msgstr ""
 
 #: src/lib/sinks.ts
 msgid "The address is one this instance does not reach"
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "The addresses to register are built from the instance's public address (FLAGNETIC_BASE_URL), which is not set. Set it, and they show here."
 msgstr ""
 
 #: src/components/experiment-alerts.tsx
@@ -10045,9 +10682,14 @@ msgstr ""
 msgid "The browser refused the clipboard. Select the query and copy it by hand."
 msgstr ""
 
+#: src/components/copy-list.tsx
 #: src/components/copyable-value.tsx
 #: src/components/ui/reveal-secret.tsx
 msgid "The browser refused the clipboard. Select the value and copy it by hand."
+msgstr ""
+
+#: src/components/provider-appearance.tsx
+msgid "The button"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -10095,6 +10737,10 @@ msgstr ""
 msgid "The change request's state no longer allows this."
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "The client ID and the client secret"
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The configuration changed after this change request was based on it. Rebase or copy it onto the current one."
 msgstr ""
@@ -10135,6 +10781,10 @@ msgstr ""
 msgid "The configuration's history in this environment has no such version."
 msgstr ""
 
+#: src/components/provider-test.tsx
+msgid "The connection does not work"
+msgstr ""
+
 #: src/lib/sinks.ts
 msgid "The connection failed"
 msgstr ""
@@ -10161,6 +10811,10 @@ msgstr ""
 
 #: src/components/experiment-transitions.tsx
 msgid "The decision note is saved."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "The defaults suit most providers"
 msgstr ""
 
 #: src/components/flag-definition-card.tsx
@@ -10205,11 +10859,6 @@ msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "The email address's domain signs in through this provider only, so its identity there cannot be unlinked."
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "The email domains this provider vouches for, one per line or separated by spaces"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -10326,6 +10975,10 @@ msgstr ""
 msgid "The experiment's status no longer lets these fields change: its flag, unit type and weights stay as they started."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "The experimental feature {feature} is off"
+msgstr ""
+
 #: src/components/auth-settings-form.tsx
 msgid "The fewest characters a password chosen from now on has, from 12 to 128; passwords set before keep working"
 msgstr ""
@@ -10340,6 +10993,14 @@ msgstr ""
 
 #: src/components/tester-sheet.tsx
 msgid "The first rule whose conditions all hold served."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "The first sign-in with a member's address signs in as that member"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "The first time"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -10436,6 +11097,10 @@ msgstr ""
 msgid "The flags would require each other in a cycle."
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "The format this instance asks for"
+msgstr ""
+
 #: src/components/auth-settings-form.tsx
 msgid "The furthest ahead a new API token may expire"
 msgstr ""
@@ -10444,20 +11109,12 @@ msgstr ""
 msgid "The group mappings of {provider} made this grant, so only they remove it. An instance admin changes them on the provider's page."
 msgstr ""
 
-#: src/components/scim-groups.tsx
-msgid "The groups the identity provider pushed through SCIM, which its group mappings can name. The directory owns them and who is in them, so they are read only here. Pushing groups needs a <0>SCIM token</0> of this provider."
-msgstr ""
-
 #: src/components/member-identities.tsx
 msgid "The identities {name} linked"
 msgstr ""
 
 #: src/components/sign-in-methods.tsx
 msgid "The identities you linked"
-msgstr ""
-
-#: src/components/auth-provider-detail.tsx
-msgid "The identity provider answered"
 msgstr ""
 
 #: src/lib/problem-messages.ts
@@ -10470,10 +11127,6 @@ msgstr ""
 
 #: src/lib/sso-errors.ts
 msgid "The identity provider did not confirm it is you, so nothing was changed. Try again; if it keeps failing, ask your instance admin to check the provider."
-msgstr ""
-
-#: src/components/scim-groups.tsx
-msgid "The identity provider has pushed no group."
 msgstr ""
 
 #: src/components/scim-tokens.tsx
@@ -10500,11 +11153,7 @@ msgstr ""
 msgid "The identity provider refused to confirm it is you or did not answer in full, so nothing was changed. Try again; if it keeps failing, ask your instance admin."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "The identity provider's issuer URL, from which its discovery document is read"
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "The identity provider's metadata document, at most 1 MiB"
 msgstr ""
 
@@ -10520,15 +11169,11 @@ msgstr ""
 msgid "The instance mails nothing, and members cannot reset a forgotten password themselves."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "The instance reads the identity provider's entity ID, sign-on address and signing certificates from it. Metadata fetched from a URL is read again every day, so the identity provider's certificate rotations reach the instance; pasted metadata is never read again."
+#: src/components/provider-registration.tsx
+msgid "The instance serves the SP metadata only while the provider is enabled. Until then, enter the ACS URL and the entity ID by hand."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
-msgid "The instance serves the SP metadata only while the provider is enabled. Enable it to download the metadata or let the identity provider fetch it."
-msgstr ""
-
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "The instance signs its requests with the current certificate's key and decrypts assertions encrypted to any certificate listed here. The SP metadata lists them all."
 msgstr ""
 
@@ -10593,6 +11238,10 @@ msgstr ""
 msgid "The metadata is at most 1 MiB."
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "The metadata of the identity provider"
+msgstr ""
+
 #: src/components/sink-editor.tsx
 msgid "The most events one delivery carries, at most {maxBatch}; empty for the default"
 msgstr ""
@@ -10601,20 +11250,12 @@ msgstr ""
 msgid "The most events one delivery carries; empty for the default"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "The name identifier format the instance asks the identity provider for"
-msgstr ""
-
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "The name identifier links the person to their member; with the email address format it is also their email."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "The names of the assertion attributes the instance reads, matched by name or friendly name. The email is the name identifier when its format is email address."
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-msgid "The names of the claims the instance reads from the identity provider's tokens."
+#: src/components/provider-connection.tsx
+msgid "The names of top-level fields of that JSON."
 msgstr ""
 
 #: src/components/password-form.tsx
@@ -10629,12 +11270,16 @@ msgstr ""
 msgid "The new SDK key"
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "The next certificate becomes current and the old key is destroyed. An identity provider that still encrypts assertions to the old certificate can no longer sign anyone in, so complete the rotation only once it has imported the new SP metadata. This cannot be undone."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "The next certificate of {name} is generated."
+msgstr ""
+
+#: src/components/auth-provider-list.tsx
+msgid "The next page walks you through the setup, and nothing shows on the sign-in page until you enable it."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
@@ -10711,7 +11356,7 @@ msgstr ""
 msgid "The passwords do not match."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "The pasted metadata is stored and not shown again; leave it empty to keep it"
 msgstr ""
 
@@ -10826,11 +11471,7 @@ msgstr ""
 msgid "The proposed configuration is written to the environment now, and its SDKs receive it."
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-msgid "The provider does not list the S256 PKCE method, which sign-in needs. Sign-ins through it will fail."
-msgstr ""
-
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "The provider is disabled, so the instance does not serve its SP metadata: enable it before the identity provider imports the metadata."
 msgstr ""
 
@@ -10851,16 +11492,16 @@ msgstr ""
 msgid "The provider whose members and groups the token reaches; it cannot be changed later"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "The provider's group mappings: what people may do once they are in. Without a row here, a new member sees no project until somebody gives them a role."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The provider's preset fixes some of these fields. Leave them as they are."
 msgstr ""
 
 #: src/lib/problem-messages.ts
 msgid "The provider's preset fixes this field, so it cannot be changed."
-msgstr ""
-
-#: src/components/auth-provider-detail.tsx
-msgid "The redirect URI is built from the instance's public address (FLAGNETIC_BASE_URL), which is not set. Set it, and the address shows here."
 msgstr ""
 
 #: src/components/sdk-keys.tsx
@@ -10893,6 +11534,10 @@ msgstr ""
 msgid "The requirement would cover you too. Add a passkey of your own first, then save again."
 msgstr ""
 
+#: src/components/provider-connection.tsx
+msgid "The rest is read from the discovery document at this address"
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The role includes a permission you do not hold yourself here."
 msgstr ""
@@ -10901,11 +11546,15 @@ msgstr ""
 msgid "The role includes the permission to {name}, which you do not hold yourself here."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "The roles of {name} are saved and applied."
+msgstr ""
+
 #: src/components/configuration-editor.tsx
 msgid "The rollout has a new salt."
 msgstr ""
 
-#: src/components/saml-provider-detail.tsx
+#: src/components/saml-certificates.tsx
 msgid "The rotation of {name} is complete."
 msgstr ""
 
@@ -11032,11 +11681,6 @@ msgstr ""
 
 #: src/components/sdk-keys.tsx
 msgid "The sites the key may be used from, such as https://app.example.com; leave it empty to allow any origin"
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "The slug never changes"
 msgstr ""
 
 #: src/components/mail-settings.tsx
@@ -11197,6 +11841,10 @@ msgstr ""
 msgid "The weights sum to {sum} %; they must sum to {whole} %."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "The whole instance"
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The X-Flagnetic- headers are the platform's own."
 msgstr ""
@@ -11230,10 +11878,6 @@ msgstr ""
 msgid "There is nothing at this address. The link may be old or mistyped."
 msgstr ""
 
-#: src/components/group-mappings.tsx
-msgid "These mappings were changed by someone else after you opened them. Saving would replace their change, so it is refused. Your edits are kept until you take the current mappings, which drops them."
-msgstr ""
-
 #: src/lib/problem-messages.ts
 msgid "These settings would lock you out: without local login you need another way to sign in that they leave open. Add one under Sign-in methods in your personal settings, then try again."
 msgstr ""
@@ -11246,17 +11890,16 @@ msgstr ""
 msgid "They can sign in at once. You pass the password on to them yourself."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "They hold no access until a project grants them a role."
-msgstr ""
-
 #: src/components/member-passkeys.tsx
 msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it and can add a new passkey."
 msgstr ""
 
 #: src/components/member-passkeys.tsx
 msgid "They hold no password and no linked account that lets them in. Issue a password reset link and hand it to them: they choose a password with it."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "They must be in {inGroups}."
 msgstr ""
 
 #: src/components/invite-form.tsx
@@ -11351,6 +11994,10 @@ msgstr ""
 
 #: src/components/passkey-settings.tsx
 msgid "This instance has no address a passkey can belong to. Set <0>FLAGNETIC_BASE_URL</0> on the server to an address with a domain name and restart it first."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "This instance reads the identity provider's entity ID, sign-on address and signing certificates from its metadata."
 msgstr ""
 
 #: src/components/token-create-form.tsx
@@ -11498,16 +12145,12 @@ msgstr ""
 msgid "This provider does not list the domain: add it to the provider's domains first."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "This provider is disabled"
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "This provider is disabled: enable it first, or choose another."
-msgstr ""
-
-#: src/components/auth-provider-detail.tsx
-msgid "This provider is disabled: it is not offered on the sign-in page, and its sign-ins are refused. Its members, identities and grants are kept."
-msgstr ""
-
-#: src/components/group-mappings.tsx
-msgid "This provider's groups grant nothing yet."
 msgstr ""
 
 #: src/lib/flag-detail.ts
@@ -11575,12 +12218,19 @@ msgstr ""
 msgid "Token"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-test.tsx
 msgid "Token endpoint"
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
 msgid "Token expiry required"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
+#: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
+msgid "Token URL"
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
@@ -11659,8 +12309,16 @@ msgstr ""
 msgid "Traffic allocation changed from {before} % to {after} %."
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Transient: new at every sign-in, so nothing stays linked"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "True or false"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Trust an address only when the provider says it is verified"
 msgstr ""
 
 #: src/components/navigation.tsx
@@ -11673,8 +12331,12 @@ msgstr ""
 msgid "Try again and choose your work account, or ask an instance admin to invite you."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Turn it off only for a provider that does not send the claim and checks addresses itself."
+#: src/components/provider-admission.tsx
+msgid "Turn it off only for a provider that never says so and checks addresses itself."
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Turn it off only if every address in these domains is handed out by your company. Otherwise somebody could enter an address that is not theirs."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/import-export/firebase.tsx
@@ -11712,10 +12374,6 @@ msgstr ""
 msgid "Type a new one to replace it. Changing the host, port, security or username needs it again. Clearing the username removes both."
 msgstr ""
 
-#: src/components/auth-provider-form.tsx
-msgid "Type a new one to replace it. Changing the issuer or the client ID needs it again."
-msgstr ""
-
 #: src/components/discovered-attributes.tsx
 msgid "Types seen"
 msgstr ""
@@ -11731,6 +12389,10 @@ msgstr ""
 
 #: src/components/firebase-wizard.tsx
 msgid "Unchanged. The project already matches this template."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Under data access, allow <0>Login, first name, last name, and gender</0> (Логин, имя и фамилия, пол) and <1>Email address</1> (Адрес электронной почты). Nothing else is needed."
 msgstr ""
 
 #: src/components/overrides-card.tsx
@@ -11883,7 +12545,7 @@ msgstr ""
 msgid "Unsaved changes in {name}"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
+#: src/components/provider-connection.tsx
 msgid "Unspecified: the identity provider chooses"
 msgstr ""
 
@@ -11970,8 +12632,15 @@ msgstr ""
 msgid "Used in SDK keys and the API; it never changes"
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
+#: src/components/provider-test.tsx
 msgid "User info endpoint"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+#: src/components/provider-test.tsx
+#: src/lib/auth-providers.ts
+#: src/lib/problem-messages.ts
+msgid "User info URL"
 msgstr ""
 
 #: src/components/mail-settings.tsx
@@ -12209,6 +12878,10 @@ msgstr ""
 msgid "What it would change"
 msgstr ""
 
+#: src/components/new-auth-provider.tsx
+msgid "What members sign in with"
+msgstr ""
+
 #: src/components/webhook-editor.tsx
 msgid "What receives the events, to tell the subscriptions apart"
 msgstr ""
@@ -12219,6 +12892,10 @@ msgstr ""
 
 #: src/components/environment-settings.tsx
 msgid "What server SDKs download from this environment"
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "What the button says: “Sign in with {button}”"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -12240,11 +12917,6 @@ msgstr ""
 
 #: src/components/sink-screen.tsx
 msgid "What the last check found"
-msgstr ""
-
-#: src/components/auth-provider-form.tsx
-#: src/components/saml-provider-form.tsx
-msgid "What the sign-in button says: “Sign in with …”"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -12275,12 +12947,20 @@ msgstr ""
 msgid "What you entered here will be lost."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "What you save is kept, and members do not see the provider yet."
+msgstr ""
+
 #: src/components/token-list.tsx
 msgid "Whatever uses the token is refused from now on. This cannot be undone."
 msgstr ""
 
 #: src/components/member-passkeys.tsx
 msgid "When {name} loses a device, remove its passkey here."
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "When your identity provider or a policy asks for SAML 2.0"
 msgstr ""
 
 #: src/components/sink-editor.tsx
@@ -12303,12 +12983,28 @@ msgstr ""
 msgid "Where the flags are on"
 msgstr ""
 
-#: src/components/saml-provider-form.tsx
-msgid "Where the identity provider publishes its metadata"
+#: src/components/provider-connection.tsx
+msgid "Where the identity provider is, and how this instance proves itself to it."
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Where the member's browser goes to sign in; usually ends in /authorize"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/used-by.tsx
 msgid "Where the segment is used"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Where this instance exchanges the code for a token; usually ends in /token"
+msgstr ""
+
+#: src/components/provider-connection.tsx
+msgid "Where to find the person in the user info answer"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Which accounts this provider lets in, and what happens the first time one of them signs in."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/segments/$segment/definition.tsx
@@ -12323,6 +13019,10 @@ msgstr ""
 msgid "While the experiment is a draft, SDKs do not receive this rule: units continue to the next rule until it starts."
 msgstr ""
 
+#: src/components/group-mappings.tsx
+msgid "Who"
+msgstr ""
+
 #: src/components/mail-settings.tsx
 msgid "Who every mail comes from: one address, optionally with a name, such as Flagnetic <flags@example.com>"
 msgstr ""
@@ -12331,8 +13031,16 @@ msgstr ""
 msgid "Who holds a role in this project. Instance admins can do everything in it without one."
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Who may sign in"
+msgstr ""
+
 #: src/components/passkey-settings.tsx
 msgid "Whoever administers the instance confirms a password with a passkey"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Whoever controls the address at the provider then is that member here. Turn it on only for a provider you trust with these domains."
 msgstr ""
 
 #: src/components/member-actions.tsx
@@ -12341,6 +13049,10 @@ msgstr ""
 
 #: src/components/experiment-alerts.tsx
 msgid "Whole experiment"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Whose addresses to trust; press Enter after each"
 msgstr ""
 
 #: src/components/experiment-fields.tsx
@@ -12385,6 +13097,10 @@ msgstr ""
 msgid "Works until <0>{until}</0>"
 msgstr ""
 
+#: src/lib/auth-providers.ts
+msgid "Write a star only in front of a whole domain, such as *.example.com."
+msgstr ""
+
 #: src/lib/experiments.ts
 msgid "Write the hypothesis: an experiment starts only with one."
 msgstr ""
@@ -12397,8 +13113,27 @@ msgstr ""
 msgid "Writes that would change what SDKs receive from {name} are refused until they come through an approved change request. SDKs ignore local overrides there."
 msgstr ""
 
+#: src/components/provider-admission.tsx
+msgid "Written exactly as the provider spells it, case included. If the provider sends no groups, everybody is refused."
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+#: src/components/provider-appearance.tsx
+#: src/components/provider-facts.tsx
+msgid "Yandex"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
 #: src/components/experimental-features.tsx
 msgid "Yandex ID"
+msgstr ""
+
+#: src/components/new-auth-provider.tsx
+msgid "Yandex ID accounts with your company's addresses"
+msgstr ""
+
+#: src/components/provider-admission.tsx
+msgid "Yandex ID never says it, so while this is on nobody is recognised by their address"
 msgstr ""
 
 #: src/components/sink-list.tsx
@@ -12674,6 +13409,10 @@ msgstr ""
 
 #: src/components/profile-form.tsx
 msgid "Your profile is saved."
+msgstr ""
+
+#: src/components/provider-registration.tsx
+msgid "Your service's name"
 msgstr ""
 
 #: src/components/sign-in-form.tsx

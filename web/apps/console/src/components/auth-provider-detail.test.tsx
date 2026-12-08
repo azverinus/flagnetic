@@ -1,258 +1,419 @@
 import type { AuthProvider } from "@flagnetic/api";
-import { act, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { authProviderQuery } from "@/lib/auth-providers";
+import {
+  oauth2Draft,
+  oidcDraft,
+  oidcProvider,
+  presetDraft,
+  presetReady,
+  samlDraft,
+} from "@/test/auth-providers";
 import { fakeServer, problem } from "@/test/fake-server";
+import { openProviderPage, step, stepHeading } from "@/test/provider-page";
 import { renderWithRouter } from "@/test/render";
 
 import { AuthProviderScreen } from "./auth-provider-detail";
 
-const acme: AuthProvider = {
-  id: "0192f0c4-0000-7000-8000-000000000010",
-  slug: "acme",
-  kind: "oidc",
-  icon: "key",
-  complete: true,
-  missing: [],
-  experimental_feature: null,
-  member_count: 0,
-  display_name: "Acme SSO",
-  enabled: true,
-  domains: ["acme.example"],
-  link_by_email: false,
-  auto_provision: false,
-  required_groups: [],
-  issuer: "https://login.acme.example",
-  client_id: "flagnetic",
-  client_secret_set: true,
-  scopes: ["openid"],
-  claims: { email: "email", name: "name", groups: "groups" },
-  require_verified_email: true,
-  redirect_uri: "https://flags.example/sso/acme/callback",
-  created_at: "2026-11-01T00:00:00Z",
-  updated_at: "2026-11-01T00:00:00Z",
-  version: 2,
-};
+const steps = [
+  /^Register this instance/,
+  /^Connection/,
+  /^Who may sign in/,
+  /^Access/,
+  /^Test/,
+] as const;
 
-const discovery = {
-  issuer: "https://login.acme.example",
-  authorization_endpoint: "https://login.acme.example/auth",
-  token_endpoint: "https://login.acme.example/token",
-  jwks_uri: "https://login.acme.example/keys",
-  code_challenge_methods_supported: ["S256", "plain"],
-};
-
-/** The reads the group mappings below the settings make, answered with nothing mapped. */
-const mappingReads = {
-  "GET /instance/auth-providers/acme/group-mappings": { status: 200, body: { items: [] } },
-  "GET /projects": { status: 200, body: { items: [] } },
-  "GET /roles": { status: 200, body: { items: [] } },
-};
-
-/** The fake API, which also answers the provider's SCIM groups unless the test says otherwise. */
-function serve(routes: Parameters<typeof fakeServer>[0]) {
-  return fakeServer({
-    "GET /instance/auth-providers/acme/scim-groups": { status: 200, body: { items: [] } },
-    ...mappingReads,
-    ...routes,
+/** The numbers of the steps that are unfolded. */
+const openSteps = () =>
+  steps.flatMap((title, index) => {
+    const heading = within(step(title)).getAllByRole("button", { name: title })[0]!;
+    return heading.getAttribute("aria-expanded") === "true" ? [index + 1] : [];
   });
-}
 
-function renderScreen() {
-  return renderWithRouter(() => <AuthProviderScreen slug="acme" />);
-}
+const checklist = () => screen.getByRole("region", { name: /before you can enable|Nothing is/ });
 
 describe("an auth provider's page", () => {
-  it("has the provider's group mappings below its settings", async () => {
-    serve({
-      ...mappingReads,
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-    });
-    await renderScreen();
+  it("opens a new draft on its first step, with the others folded to a line", async () => {
+    await openProviderPage(presetDraft("github"));
 
-    expect(await screen.findByRole("heading", { name: "Group mappings" })).toBeVisible();
-    expect(await screen.findByText("This provider's groups grant nothing yet.")).toBeVisible();
+    expect(openSteps()).toEqual([1]);
+    expect(step(/^Connection/)).toHaveTextContent("The client ID and the client secret");
+    expect(step(/^Connection/)).toHaveTextContent("2 missing");
+    expect(step(/^Who may sign in/)).toHaveTextContent("1 missing");
+    expect(step(/^Access/)).toHaveTextContent("optional");
+    expect(await screen.findByText("Nobody gets a role through it yet")).toBeVisible();
   });
 
-  it("shows the redirect URI to register, copyable", async () => {
-    serve({ "GET /instance/auth-providers/acme": { status: 200, body: acme } });
-    await renderScreen();
-    // The clipboard the user-event session installs.
-    const user = userEvent.setup();
+  it("opens a draft on the first step with something left once it was begun", async () => {
+    await openProviderPage(
+      presetDraft("github", {
+        missing: ["domains"],
+        client_id: "Ov23li",
+        client_secret_set: true,
+      }),
+    );
 
-    expect(await screen.findByText("https://flags.example/sso/acme/callback")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Copy Redirect URI" }));
-
-    expect(await navigator.clipboard.readText()).toBe("https://flags.example/sso/acme/callback");
-    expect(await screen.findByText("Copied to the clipboard.")).toBeVisible();
+    expect(openSteps()).toEqual([3]);
+    expect(step(/^Connection/)).toHaveTextContent("Client Ov23li, secret stored");
   });
 
-  it("shows an OAuth2 provider's redirect URI, and no form of another protocol", async () => {
-    serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: { ...acme, kind: "oauth2" } },
-    });
-    await renderScreen();
+  it("starts an enabled provider with every step folded, each saying what is set", async () => {
+    await openProviderPage(
+      oidcProvider({
+        domains: ["acme.example", "*.acme.example"],
+        required_groups: ["staff"],
+        member_count: 5,
+        last_sign_in_at: "2026-11-03T00:00:00Z",
+      }),
+      { mappings: [{ all_members: true, project: "checkout", role: "viewer" }] },
+    );
 
-    expect(await screen.findByText("https://flags.example/sso/acme/callback")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Settings" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Metadata URL")).not.toBeInTheDocument();
+    expect(openSteps()).toEqual([]);
+    expect(step(/^Register/)).toHaveTextContent("Redirect URI /sso/acme/callback");
+    expect(step(/^Connection/)).toHaveTextContent(
+      "https://login.acme.example, client flagnetic, secret stored",
+    );
+    expect(step(/^Who may sign in/)).toHaveTextContent("acme.example, *.acme.example · only staff");
+    await waitFor(() =>
+      expect(step(/^Access/)).toHaveTextContent("Every member: Viewer in Checkout"),
+    );
+    expect(screen.getByText(/^Since/)).toHaveTextContent("Since Nov 2, 2026");
+    expect(screen.getByText("5 members")).toBeVisible();
+    expect(screen.getByText(/^Last sign-in/)).toHaveTextContent("Last sign-in Nov 3, 2026");
+    expect(screen.queryByRole("region", { name: /before you can enable/ })).toBeNull();
   });
 
-  it("says the redirect URI needs the instance's public address when it has none", async () => {
-    const { redirect_uri: _, ...withoutAddress } = acme;
-    serve({ "GET /instance/auth-providers/acme": { status: 200, body: withoutAddress } });
-    await renderScreen();
+  it("keeps one step open at a time, and folds the open one", async () => {
+    const { user } = await openProviderPage(oidcDraft());
 
-    expect(await screen.findByText(/FLAGNETIC_BASE_URL/)).toBeVisible();
+    await user.click(stepHeading("Connection"));
+    expect(openSteps()).toEqual([2]);
+    await user.click(stepHeading("Connection"));
+    expect(openSteps()).toEqual([]);
   });
 
-  it("shows what the identity provider answered to a test", async () => {
-    serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-      "POST /instance/auth-providers/acme/test": { status: 200, body: discovery },
-    });
-    await renderScreen();
+  it.each<[string, AuthProvider, string[]]>([
+    ["a preset", presetDraft("yandex"), ["Client ID", "Client secret", "Email domains"]],
+    ["OIDC", oidcDraft(), ["Issuer", "Client ID", "Client secret", "Email domains"]],
+    [
+      "OAuth 2.0",
+      oauth2Draft(),
+      [
+        "Authorization URL",
+        "Token URL",
+        "User info URL",
+        "Client ID",
+        "Client secret",
+        "Email domains",
+      ],
+    ],
+    ["SAML", samlDraft(), ["Identity provider metadata", "Email domains"]],
+  ])("lists what a draft of %s lacks, each leading to its step", async (_, provider, names) => {
+    const { user } = await openProviderPage(provider);
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Test" }));
+    const items = within(checklist()).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual(
+      names.map((name) => `${name}, missingstep ${name === "Email domains" ? 3 : 2}`),
+    );
+    expect(checklist()).toHaveTextContent(`${names.length} things left before you can enable it`);
 
-    expect(await screen.findByText("The identity provider answered")).toBeVisible();
-    expect(screen.getByText("https://login.acme.example/auth")).toBeVisible();
-    expect(screen.queryByText(/does not list the S256/)).not.toBeInTheDocument();
+    await user.click(within(checklist()).getByRole("button", { name: /Email domains/ }));
+    expect(openSteps()).toEqual([3]);
+    expect(stepHeading("Who may sign in")).toHaveFocus();
   });
 
-  it("flags a provider that does not list S256", async () => {
-    serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-      "POST /instance/auth-providers/acme/test": {
-        status: 200,
-        body: { ...discovery, code_challenge_methods_supported: ["plain"] },
+  it("keeps Enable off while something is missing, saying what", async () => {
+    const { user, server } = await openProviderPage(
+      oidcDraft({ missing: ["client_secret", "domains"], issuer: "https://login.acme.example" }),
+    );
+
+    const enable = screen.getAllByRole("button", { name: "Enable" })[0]!;
+    expect(enable).toHaveAttribute("aria-disabled", "true");
+    expect(enable).toHaveAccessibleDescription("Missing: Client secret and Email domains");
+    await user.click(enable);
+    expect(server.requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  it("goes from step to step as a draft is saved, until nothing is missing", async () => {
+    const { user, sent } = await openProviderPage(presetDraft("github"));
+
+    await user.click(screen.getByRole("button", { name: "I have the client ID and secret" }));
+    expect(openSteps()).toEqual([2]);
+
+    const connection = within(step(/^Connection/));
+    await user.type(connection.getByLabelText(/^Client ID/), "Ov23li");
+    await user.type(connection.getByLabelText(/^Client secret/), "s3cret");
+    await user.click(connection.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(openSteps()).toEqual([3]));
+    expect(sent).toEqual([{ client_id: "Ov23li", client_secret: "s3cret" }]);
+    expect(checklist()).toHaveTextContent("1 thing left before you can enable it");
+    expect(checklist()).toHaveTextContent("Client ID, set");
+
+    const admission = within(step(/^Who may sign in/));
+    await user.type(admission.getByLabelText(/^Email domains/), "acme.example");
+    await user.click(admission.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(openSteps()).toEqual([4]));
+    expect(sent[1]).toEqual({ domains: ["acme.example"] });
+
+    await user.click(within(step(/^Access/)).getByRole("button", { name: "Save and continue" }));
+    expect(openSteps()).toEqual([5]);
+  });
+
+  it("stays on a step that still lacks something once it is saved", async () => {
+    const { user } = await openProviderPage(presetDraft("github"));
+
+    await user.click(stepHeading("Connection"));
+    const connection = within(step(/^Connection/));
+    await user.type(connection.getByLabelText(/^Client ID/), "Ov23li");
+    await user.click(connection.getByRole("button", { name: "Save and continue" }));
+
+    await waitFor(() => expect(checklist()).toHaveTextContent("2 things left"));
+    expect(openSteps()).toEqual([2]);
+  });
+
+  it("enables a draft with nothing missing, and folds its steps", async () => {
+    const ready = presetReady("github");
+    const { user, held } = await openProviderPage(ready, {
+      routes: {
+        "POST /instance/auth-providers/github/enable": () => {
+          held.provider = { ...ready, enabled: true, enabled_at: "2026-12-01T00:00:00Z" };
+          return { status: 200, body: held.provider };
+        },
       },
     });
-    await renderScreen();
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Test" }));
+    expect(checklist()).toHaveTextContent("Nothing is missing");
+    expect(openSteps()).toEqual([5]);
+    await user.click(within(step(/^Test/)).getByRole("button", { name: "Enable" }));
 
-    expect(await screen.findByText(/does not list the S256 PKCE method/)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Disable" })).toBeVisible();
+    expect(openSteps()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "Nothing is missing" })).toBeNull();
   });
 
-  it("explains an identity provider that could not be reached", async () => {
-    serve({
-      ...mappingReads,
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-      "POST /instance/auth-providers/acme/test": problem(502, "provider_unreachable", {
-        failure: "dial tcp: connection refused",
-      }),
+  it.each<[string, AuthProvider]>([
+    ["Yandex ID, which verifies no email", presetReady("yandex")],
+    ["Google with a required group", presetReady("google", { required_groups: ["staff"] })],
+    [
+      "an email read from another claim",
+      oidcProvider({ enabled: false, claims: { email: "upn", name: "name", groups: "groups" } }),
+    ],
+  ])("warns that nobody new gets in through %s", async (_, provider) => {
+    const { user } = await openProviderPage(provider);
+
+    expect(checklist()).toHaveTextContent("But as set in step 3, nobody new gets in.");
+    await user.click(within(checklist()).getByRole("button", { name: "step 3" }));
+    expect(openSteps()).toEqual([3]);
+  });
+
+  it("reads the provider again when the server finds something missing after all", async () => {
+    const { held, user } = await openProviderPage(presetReady("github"), {
+      routes: {
+        "POST /instance/auth-providers/github/enable": () => {
+          held.provider = presetReady("github", { complete: false, missing: ["domains"] });
+          return problem(409, "provider_incomplete", { missing: ["domains"] });
+        },
+      },
     });
-    await renderScreen();
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Test" }));
+    await user.click(screen.getAllByRole("button", { name: "Enable" })[0]!);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The identity provider could not be reached or did not answer as expected: dial tcp: connection refused",
+    await waitFor(() => expect(checklist()).toHaveTextContent("1 thing left"));
+  });
+
+  it("says a provider that was in use is disabled, and enables it", async () => {
+    const was = oidcProvider({ enabled: false, member_count: 2 });
+    const { user, held } = await openProviderPage(was, {
+      routes: {
+        "POST /instance/auth-providers/acme/enable": () => {
+          held.provider = { ...was, enabled: true };
+          return { status: 200, body: held.provider };
+        },
+      },
+    });
+
+    expect(screen.getByText("This provider is disabled")).toBeVisible();
+    expect(openSteps()).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+
+    expect(await screen.findByRole("button", { name: "Disable" })).toBeVisible();
+  });
+
+  it("keeps an edit when the provider is disabled meanwhile, which left the step's fields alone", async () => {
+    const was = oidcProvider({ member_count: 1 });
+    const { user, held, sent } = await openProviderPage(was, {
+      routes: {
+        "POST /instance/auth-providers/acme/disable": () => {
+          held.provider = { ...was, enabled: false, version: was.version + 1 };
+          return { status: 200, body: held.provider };
+        },
+      },
+    });
+
+    await user.click(stepHeading("Connection"));
+    const id = within(step(/^Connection/)).getByLabelText("Client ID");
+    await user.type(id, "-two");
+    await user.click(screen.getByRole("button", { name: "Disable" }));
+    await screen.findByRole("button", { name: "Enable" });
+
+    expect(id).toHaveValue("flagnetic-two");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.type(within(step(/^Connection/)).getByLabelText("Client secret"), "s3cret");
+    await user.click(within(step(/^Connection/)).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(sent).toEqual([{ client_id: "flagnetic-two", client_secret: "s3cret" }]),
     );
   });
 
-  it("says a disabled provider is not offered, and enables it", async () => {
-    const server = serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: { ...acme, enabled: false } },
-      "POST /instance/auth-providers/acme/enable": { status: 200, body: acme },
-    });
-    await renderScreen();
-
-    expect(await screen.findByText(/This provider is disabled/)).toBeVisible();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Enable" }));
-
-    expect(await screen.findByRole("button", { name: "Disable" })).toBeInTheDocument();
-    expect(server.requests.some((r) => r.url.endsWith("/acme/enable"))).toBe(true);
-  });
-
-  it("keeps unsaved edits when the header's toggle makes a newer version, and offers the conflict", async () => {
-    let current = acme;
-    serve({
-      ...mappingReads,
-      "GET /instance/auth-providers/acme": () => ({ status: 200, body: current }),
-      "POST /instance/auth-providers/acme/disable": () => {
-        current = { ...acme, enabled: false, version: acme.version + 1 };
-        return { status: 200, body: current };
+  it("keeps an edit and offers the conflict when someone changed the same step", async () => {
+    const was = oidcProvider();
+    const { user, held, queryClient } = await openProviderPage(was, {
+      routes: {
+        "GET /instance/audit": { status: 200, body: { items: [] } },
       },
     });
-    await renderScreen();
-    const user = userEvent.setup();
 
-    const name = await screen.findByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Acme renamed");
-    await user.click(screen.getByRole("button", { name: "Disable" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Someone saved a change");
-    expect(screen.getByLabelText("Name")).toHaveValue("Acme renamed");
-  });
-
-  it("keeps unsaved edits when a refetch brings a newer version, and offers the conflict", async () => {
-    let current = acme;
-    serve({
-      ...mappingReads,
-      "GET /instance/auth-providers/acme": () => ({ status: 200, body: current }),
-    });
-    const { queryClient } = await renderScreen();
-    const user = userEvent.setup();
-
-    const name = await screen.findByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Acme renamed");
-    current = { ...acme, version: acme.version + 1 };
+    await user.click(stepHeading("Connection"));
+    const id = within(step(/^Connection/)).getByLabelText("Client ID");
+    await user.type(id, "-two");
+    held.provider = { ...was, client_id: "theirs", version: was.version + 1 };
     await act(() => queryClient.refetchQueries({ queryKey: authProviderQuery("acme").queryKey }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone saved a change");
-    expect(screen.getByLabelText("Name")).toHaveValue("Acme renamed");
+    expect(id).toHaveValue("flagnetic-two");
   });
 
-  it("keeps the form and its edits when a refetch fails after it held the provider", async () => {
-    let failing = false;
-    serve({
-      ...mappingReads,
-      "GET /instance/auth-providers/acme": () =>
-        failing ? problem(500, "internal") : { status: 200, body: acme },
+  it("takes the whole page to the newer version a refused save was reloaded from", async () => {
+    const was = oidcProvider();
+    const { user, held } = await openProviderPage(was, {
+      routes: {
+        "PATCH /instance/auth-providers/acme": problem(412, "version_mismatch"),
+      },
     });
-    const { queryClient } = await renderScreen();
-    const user = userEvent.setup();
+    held.provider = { ...was, display_name: "Acme ID", version: was.version + 1 };
 
-    const name = await screen.findByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Acme renamed");
+    await user.click(stepHeading("Who may sign in"));
+    const admission = within(step(/^Who may sign in/));
+    await user.click(admission.getByRole("switch", { name: "Link existing members by email" }));
+    await user.click(admission.getByRole("button", { name: "Save" }));
+    await user.click(await admission.findByRole("button", { name: "Reload and lose my edits" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Acme ID" })).toBeVisible();
+    expect(admission.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the page and its edits when a later read fails", async () => {
+    let failing = false;
+    const was = oidcProvider();
+    const { user, queryClient } = await openProviderPage(was, {
+      routes: {
+        "GET /instance/auth-providers/acme": () =>
+          failing ? problem(500, "internal") : { status: 200, body: was },
+      },
+    });
+
+    await user.click(stepHeading("Connection"));
+    const id = within(step(/^Connection/)).getByLabelText("Client ID");
+    await user.type(id, "-two");
     failing = true;
     await act(() => queryClient.refetchQueries({ queryKey: authProviderQuery("acme").queryKey }));
     await waitFor(() =>
       expect(queryClient.getQueryState(authProviderQuery("acme").queryKey)?.status).toBe("error"),
     );
-    // Let the page render what the failed read left.
     await act(async () => {});
 
-    expect(screen.getByLabelText("Name")).toHaveValue("Acme renamed");
+    expect(id).toBeVisible();
+    expect(id).toHaveValue("flagnetic-two");
+  });
+
+  it("starts over for a provider created anew under the same slug", async () => {
+    const was = oidcDraft();
+    const { user, held, queryClient } = await openProviderPage(was);
+
+    await user.click(stepHeading("Access"));
+    const access = within(step(/^Access/));
+    await user.click(await access.findByRole("button", { name: "Add a group" }));
+    await user.type(access.getByLabelText("Group"), "staff");
+    held.provider = { ...was, id: "0192f0c4-0000-7000-8000-000000000011" };
+    await act(() => queryClient.refetchQueries({ queryKey: authProviderQuery("acme").queryKey }));
+
+    await waitFor(() => expect(openSteps()).toEqual([1]));
+    expect(screen.queryByDisplayValue("staff")).toBeNull();
+  });
+
+  it("says on a folded step that its edits are not saved, and keeps them", async () => {
+    const { user } = await openProviderPage(oidcProvider());
+
+    await user.click(stepHeading("Connection"));
+    await user.type(within(step(/^Connection/)).getByLabelText("Client ID"), "-two");
+    await user.click(stepHeading("Who may sign in"));
+
+    expect(step(/^Connection/)).toHaveTextContent("Not saved");
+    await user.click(stepHeading("Connection"));
+    expect(within(step(/^Connection/)).getByLabelText("Client ID")).toHaveValue("flagnetic-two");
+  });
+
+  it("shows only why, the roles and the deletion while the provider's feature is off", async () => {
+    await openProviderPage(presetReady("github", { member_count: 1 }), { features: ["passkeys"] });
+
+    expect(screen.getByText("Feature off")).toBeVisible();
+    expect(screen.getByText("The experimental feature GitHub is off")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Experimental features" })).toHaveAttribute(
+      "href",
+      "/admin/experimental-features",
+    );
+    expect(step(/^Access/)).toBeVisible();
+    expect(screen.queryByRole("region", { name: /^Connection/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete provider" })).toBeVisible();
+  });
+
+  it("marks a provider of an experimental feature, and no other", async () => {
+    const { unmount } = await openProviderPage(presetDraft("google"));
+    expect(screen.getByText("Experimental")).toBeVisible();
+    unmount();
+
+    await openProviderPage(oidcDraft());
+    expect(screen.queryByText("Experimental")).toBeNull();
+  });
+
+  it("renames the provider from its menu", async () => {
+    const { user, sent } = await openProviderPage(oidcProvider());
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Name and icon" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Name and icon" }));
+    await user.clear(dialog.getByLabelText("Name"));
+    await user.type(dialog.getByLabelText("Name"), "Acme ID");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Acme ID" })).toBeVisible();
+    expect(sent).toEqual([{ display_name: "Acme ID" }]);
   });
 
   it("deletes the provider and goes to the list, never saying it was not found", async () => {
     let deleted = false;
     let notFound = 0;
-    serve({
-      "GET /instance/auth-providers/acme": () => {
-        if (!deleted) return { status: 200, body: acme };
-        notFound++;
-        return problem(404, "not_found");
-      },
-      "DELETE /instance/auth-providers/acme": () => {
-        deleted = true;
-        return { status: 204 };
+    const { router, user } = await openProviderPage(oidcProvider(), {
+      routes: {
+        "GET /instance/auth-providers/acme": () => {
+          if (!deleted) return { status: 200, body: oidcProvider() };
+          notFound++;
+          return problem(404, "not_found");
+        },
+        "DELETE /instance/auth-providers/acme": () => {
+          deleted = true;
+          return { status: 204 };
+        },
       },
     });
-    const { router } = await renderScreen();
-    const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await user.click(await screen.findByRole("button", { name: "Delete provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Acme" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete provider" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/admin/auth-providers"));
     expect(screen.queryByText("Auth provider not found")).not.toBeInTheDocument();
@@ -260,53 +421,20 @@ describe("an auth provider's page", () => {
     expect(notFound).toBe(0);
   });
 
-  it("forgets a test's answer once the settings it was for are saved", async () => {
-    serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-      "POST /instance/auth-providers/acme/test": { status: 200, body: discovery },
-      "PATCH /instance/auth-providers/acme": {
-        status: 200,
-        body: { ...acme, issuer: "https://login2.acme.example", version: 3 },
-      },
-    });
-    await renderScreen();
-    const user = userEvent.setup();
+  it("says why a provider that members signed in through cannot be deleted", async () => {
+    const { user } = await openProviderPage(oidcProvider({ member_count: 3 }));
 
-    await user.click(await screen.findByRole("button", { name: "Test" }));
-    expect(await screen.findByText("The identity provider answered")).toBeVisible();
-
-    const issuer = screen.getByLabelText("Issuer");
-    await user.clear(issuer);
-    await user.type(issuer, "https://login2.acme.example");
-    await user.type(screen.getByLabelText("Client secret"), "client-secret-again");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(screen.queryByText("The identity provider answered")).not.toBeInTheDocument(),
-    );
+    const remove = screen.getByRole("button", { name: "Delete provider" });
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAccessibleDescription(/Members have signed in through it/);
+    await user.click(remove);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says there is no such provider", async () => {
-    serve({ "GET /instance/auth-providers/acme": problem(404, "not_found") });
-    await renderScreen();
+    fakeServer({ "GET /instance/auth-providers/acme": problem(404, "not_found") });
+    await renderWithRouter(() => <AuthProviderScreen slug="acme" />);
 
     expect(await screen.findByRole("heading", { name: "Auth provider not found" })).toBeVisible();
-  });
-
-  it("lists the SCIM groups the directory pushed, read only", async () => {
-    serve({
-      "GET /instance/auth-providers/acme": { status: 200, body: acme },
-      "GET /instance/auth-providers/acme/scim-groups": {
-        status: 200,
-        body: {
-          items: [{ id: "g1", display_name: "platform", external_id: "dir-7", member_count: 3 }],
-        },
-      },
-    });
-    await renderScreen();
-
-    const row = await screen.findByRole("row", { name: /platform/ });
-    expect(row).toHaveTextContent("dir-7");
-    expect(row).toHaveTextContent("3");
   });
 });

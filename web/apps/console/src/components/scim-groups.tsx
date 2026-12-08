@@ -5,7 +5,6 @@ import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import { QueryError } from "@/components/query-error";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { formatNumber } from "@/i18n/format";
 import { scimGroupsQuery } from "@/lib/scim";
@@ -44,40 +43,37 @@ export function ScimGroups({ provider }: { provider: string }) {
     ],
     [i18n, t],
   );
+  if (groups.isError && groups.data === undefined) {
+    return <QueryError error={groups.error} onRetry={() => void groups.refetch()} />;
+  }
+  // Most providers push none, and an empty table would only raise a question.
+  if (!groups.data || groups.data.length === 0) return null;
   return (
-    <Card aria-labelledby="scim-groups">
-      <CardHeader
-        titleId="scim-groups"
-        title={<Trans>SCIM groups</Trans>}
-        description={
+    <section aria-labelledby="scim-groups" className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 id="scim-groups" className="text-sm font-medium">
+          <Trans>SCIM groups</Trans>
+        </h3>
+        <p className="text-sm text-muted-foreground">
           <Trans>
-            The groups the identity provider pushed through SCIM, which its group mappings can name.
-            The directory owns them and who is in them, so they are read only here. Pushing groups
-            needs a{" "}
+            Pushed by the directory with a{" "}
             <Link to="/admin/scim-tokens" className="underline">
               SCIM token
-            </Link>{" "}
-            of this provider.
+            </Link>
+            , which owns them and who is in them. Name one in a row below to give its members a
+            role.
           </Trans>
-        }
-      />
-      {groups.isError ? (
-        <CardContent>
-          <QueryError error={groups.error} onRetry={() => void groups.refetch()} />
-        </CardContent>
-      ) : (
-        <CardContent flush>
-          <Table
-            caption={t`SCIM groups`}
-            hideCaption
-            columns={columns}
-            data={groups.data ?? []}
-            loading={groups.isPending}
-            empty={<Trans>The identity provider has pushed no group.</Trans>}
-            getRowId={(group) => group.id}
-          />
-        </CardContent>
-      )}
-    </Card>
+        </p>
+      </div>
+      <div className="rounded-md border">
+        <Table
+          caption={t`SCIM groups`}
+          hideCaption
+          columns={columns}
+          data={groups.data}
+          getRowId={(group) => group.id}
+        />
+      </div>
+    </section>
   );
 }

@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconTile } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/cn";
 
 /**
@@ -23,6 +24,8 @@ export type PageHeaderProps = {
   title: string;
   /** Above the title: the way up from this page, when it is not the shell's breadcrumb. */
   breadcrumb?: ReactNode;
+  /** Before the title: the object's own mark, such as a provider's, which the title names in words. */
+  icon?: ReactNode;
   /** Beside the title: one badge naming the object's state, such as Archived. */
   badge?: ReactNode;
   /**
@@ -57,6 +60,7 @@ export type PageHeaderProps = {
 export function PageHeader({
   title,
   breadcrumb,
+  icon,
   badge,
   meta,
   description,
@@ -88,6 +92,7 @@ export function PageHeader({
         {/* The title starts 16rem wide, its badge included, so on a phone
             the actions wrap under it rather than squeezing it to a stub. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
+          {icon ? <IconTile large>{icon}</IconTile> : null}
           <PageTitle
             className="min-w-0 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate"
             title={title}

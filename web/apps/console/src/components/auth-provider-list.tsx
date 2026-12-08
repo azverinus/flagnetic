@@ -5,39 +5,50 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  KeyRoundIcon,
+  ListChecksIcon,
   PlusIcon,
   PowerIcon,
   PowerOffIcon,
   ShieldCheckIcon,
-  ShieldIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { AuthProviderKind, AuthProviderStateBadge } from "@/components/auth-provider-badges";
-import { QueryError } from "@/components/query-error";
+import { ExperimentalBadge } from "@/components/experimental-badge";
 import { NewAuthProvider } from "@/components/new-auth-provider";
+import { ProviderStateBadge, ProviderTypeName } from "@/components/provider-facts";
+import { ProviderIcon } from "@/components/provider-icon";
+import { QueryError } from "@/components/query-error";
 import { DeleteRowDialog, RowMenu, RowMenuItem, withRowActions } from "@/components/row-dialogs";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
 import { opensRow } from "@/components/ui/row-open";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { formatNumber } from "@/i18n/format";
+import {
+  authProviderApi,
+  authProvidersKey,
+  authProvidersQuery,
+  providerState,
+  providerType,
+} from "@/lib/auth-providers";
+import { useExperimentalFeatures } from "@/lib/experimental-features";
 import { authMethodsQuery } from "@/lib/queries";
-import { authProviderApi, authProvidersKey, authProvidersQuery } from "@/lib/auth-providers";
 
 /**
- * The instance's auth providers: which protocol each speaks, whether it is
- * offered on the sign-in page and the email domains it vouches for. Adding
- * an OIDC or a SAML provider, and from a row's menu enabling, disabling and
- * deleting one that nothing depends on.
+ * The instance's auth providers: what each is, the email domains it vouches
+ * for, how many members use it, and whether the sign-in page offers it. A
+ * new one is created as a draft, whose page walks through the setup.
  */
 export function AuthProviderList() {
-  const { t } = useLingui();
+  const { i18n, t } = useLingui();
+  const features = useExperimentalFeatures();
+  const passkeys = features.includes("passkeys");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const providers = useQuery(authProvidersQuery);
@@ -63,67 +74,125 @@ export function AuthProviderList() {
       {
         id: "name",
         header: t`Name`,
-        cell: ({ row }) => {
-          const Icon = row.original.kind === "saml" ? ShieldIcon : KeyRoundIcon;
-          return (
-            <span className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-raised"
-              >
-                <Icon className="size-4" />
-              </span>
-              <Link
-                {...opensRow}
-                to="/admin/auth-providers/$provider"
-                params={{ provider: row.original.slug }}
-                className="font-medium hover:underline"
-              >
-                {row.original.display_name}
-              </Link>
+        cell: ({ row: { original: provider } }) => (
+          <span className="flex items-center gap-3 max-sm:items-start max-sm:gap-1.5">
+            {/* The held column of a phone is narrow: there the icon stands without its tile. */}
+            <span className="max-sm:hidden">
+              <IconTile>
+                <ProviderIcon icon={provider.icon} />
+              </IconTile>
             </span>
-          );
-        },
+            <span aria-hidden className="pt-0.5 sm:hidden [&_svg]:size-4">
+              <ProviderIcon icon={provider.icon} />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Link
+                  {...opensRow}
+                  to="/admin/auth-providers/$provider"
+                  params={{ provider: provider.slug }}
+                  className="max-w-full font-medium hover:underline max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:whitespace-normal sm:truncate"
+                >
+                  {provider.display_name}
+                </Link>
+                {provider.experimental_feature === null ? null : <ExperimentalBadge />}
+              </span>
+              <code className="truncate font-mono text-xs text-muted-foreground">
+                {provider.slug}
+              </code>
+            </span>
+          </span>
+        ),
       },
       {
-        id: "kind",
+        id: "type",
         header: t`Protocol`,
-        cell: ({ row }) => <AuthProviderKind kind={row.original.kind} />,
-      },
-      {
-        id: "slug",
-        header: t`Slug`,
-        cell: ({ row }) => <code className="font-mono text-xs">{row.original.slug}</code>,
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            <ProviderTypeName type={providerType(row.original)} />
+          </span>
+        ),
       },
       {
         id: "domains",
         header: t`Domains`,
+        cell: ({ row }) =>
+          row.original.domains.length === 0 ? (
+            <span className="text-muted-foreground">
+              <Trans context="domains">None yet</Trans>
+            </span>
+          ) : (
+            <span className="flex flex-wrap gap-x-2 font-mono text-xs">
+              {row.original.domains.map((domain, index, { length }) => (
+                <span key={domain} className="whitespace-nowrap">
+                  {index < length - 1 ? `${domain},` : domain}
+                </span>
+              ))}
+            </span>
+          ),
+      },
+      {
+        id: "members",
+        header: t`Members`,
         cell: ({ row }) => (
-          <span className="font-mono text-xs break-all">{row.original.domains.join(", ")}</span>
+          <span className="tabular-nums">{formatNumber(i18n, row.original.member_count)}</span>
         ),
       },
       {
         id: "status",
         header: t`Status`,
-        cell: ({ row }) => <AuthProviderStateBadge provider={row.original} />,
+        cell: ({ row }) => {
+          const state = providerState(row.original, features);
+          return state === "feature_off" ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <ProviderStateBadge state={state} />
+              <Link to="/admin/experimental-features" className="text-xs underline">
+                <Trans>Switch it on</Trans>
+              </Link>
+            </span>
+          ) : (
+            <ProviderStateBadge state={state} />
+          );
+        },
       },
     ];
     return withRowActions(base, true, (provider) => {
       const { display_name: name } = provider;
+      const state = providerState(provider, features);
       return (
         <RowMenu name={name}>
-          <RowMenuItem
-            label={provider.enabled ? t`Disable ${name}` : t`Enable ${name}`}
-            icon={provider.enabled ? PowerOffIcon : PowerIcon}
-            onSelect={() => toggle(provider)}
-          >
-            {provider.enabled ? <Trans>Disable</Trans> : <Trans>Enable</Trans>}
-          </RowMenuItem>
-          <DropdownMenuSeparator />
+          {state === "draft" ? (
+            <RowMenuItem
+              label={t`Continue setup of ${name}`}
+              icon={ListChecksIcon}
+              onSelect={() =>
+                void navigate({
+                  to: "/admin/auth-providers/$provider",
+                  params: { provider: provider.slug },
+                })
+              }
+            >
+              <Trans>Continue setup</Trans>
+            </RowMenuItem>
+          ) : state === "feature_off" && !provider.enabled ? null : (
+            <RowMenuItem
+              label={provider.enabled ? t`Disable ${name}` : t`Enable ${name}`}
+              icon={provider.enabled ? PowerOffIcon : PowerIcon}
+              onSelect={() => toggle(provider)}
+            >
+              {provider.enabled ? <Trans>Disable</Trans> : <Trans>Enable</Trans>}
+            </RowMenuItem>
+          )}
+          {state === "feature_off" && !provider.enabled ? null : <DropdownMenuSeparator />}
           <RowMenuItem
             label={t`Delete ${name}`}
             icon={Trash2Icon}
             destructive
+            refused={
+              provider.member_count > 0
+                ? t`Members have signed in through it, so it cannot be deleted. Disable it instead.`
+                : undefined
+            }
             onSelect={() => setDeleting(provider.slug)}
           >
             <Trans>Delete</Trans>
@@ -131,7 +200,7 @@ export function AuthProviderList() {
         </RowMenu>
       );
     });
-  }, [t, toggle]);
+  }, [t, i18n, toggle, features, navigate]);
 
   const nameOf = (slug: string) =>
     providers.data?.find((provider) => provider.slug === slug)?.display_name ?? slug;
@@ -149,8 +218,8 @@ export function AuthProviderList() {
         title={t`Auth providers`}
         description={
           <Trans>
-            Let members sign in through your company's identity provider. Each enabled provider is a
-            button on the sign-in page.
+            Let members sign in with an account they already have. Each enabled provider is a button
+            on the sign-in page.
           </Trans>
         }
         actions={(providers.data?.length ?? 0) > 0 ? newProvider : undefined}
@@ -163,10 +232,17 @@ export function AuthProviderList() {
             icon={<ShieldCheckIcon />}
             title={<Trans>No auth provider yet.</Trans>}
             description={
-              <Trans>
-                Add one to let members sign in through your company's identity provider. Members
-                keep signing in with their password until you do.
-              </Trans>
+              passkeys ? (
+                <Trans>
+                  Add one to let members sign in with an account they already have, such as your
+                  company's. Members sign in with a password or a passkey until you do.
+                </Trans>
+              ) : (
+                <Trans>
+                  Add one to let members sign in with an account they already have, such as your
+                  company's. Members sign in with a password until you do.
+                </Trans>
+              )
             }
             action={newProvider}
           />
@@ -184,10 +260,17 @@ export function AuthProviderList() {
             />
           </Card>
           <p className="text-xs text-muted-foreground">
-            <Trans>
-              Members keep signing in with their password as well, unless local login is switched
-              off or their domain is enforced in Auth settings.
-            </Trans>
+            {passkeys ? (
+              <Trans>
+                Members keep signing in with their password or passkey as well, unless those are
+                switched off or their domain is enforced in Auth settings.
+              </Trans>
+            ) : (
+              <Trans>
+                Members keep signing in with their password as well, unless it is switched off or
+                their domain is enforced in Auth settings.
+              </Trans>
+            )}
           </p>
         </>
       )}
@@ -199,8 +282,8 @@ export function AuthProviderList() {
         title={t`New auth provider`}
         description={
           <Trans>
-            Choose the protocol and fill in the connection. The provider stays off the sign-in page
-            until you enable it, here or on its page.
+            The next page walks you through the setup, and nothing shows on the sign-in page until
+            you enable it.
           </Trans>
         }
       >
@@ -208,8 +291,6 @@ export function AuthProviderList() {
           onCancel={() => setCreating(false)}
           onSaved={(saved) => {
             setCreating(false);
-            void queryClient.invalidateQueries({ queryKey: authMethodsQuery.queryKey });
-            // Its page is where the addresses to register are.
             void navigate({
               to: "/admin/auth-providers/$provider",
               params: { provider: saved.slug },

@@ -281,7 +281,7 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       return i18n._(msg`The provider's preset fixes some of these fields. Leave them as they are.`);
     case "provider_identities_linked":
       return i18n._(
-        msg`Members have identities linked at this provider. Changing its issuer or entity ID could let another person sign in as one of them. Unlink those identities first, or create a new provider.`,
+        msg`Members have identities linked at this provider. Changing where it reads who a person is (its issuer, entity ID, user info URL or account ID field) could let another person sign in as one of them. Unlink those identities first, or create a new provider.`,
       );
     case "recent_sign_in_required":
       return i18n._(msg`Sign out and sign in again, then link the provider.`);
@@ -412,6 +412,33 @@ function referenceList(i18n: I18n, error: ApiError): string | undefined {
 }
 
 /**
+ * What an auth provider's page calls a field the server says is missing; a
+ * field this console does not know is shown as it came.
+ */
+export function providerFieldLabel(i18n: I18n, field: string): string {
+  switch (field) {
+    case "issuer":
+      return i18n._(msg`Issuer`);
+    case "authorization_url":
+      return i18n._(msg`Authorization URL`);
+    case "token_url":
+      return i18n._(msg`Token URL`);
+    case "userinfo_url":
+      return i18n._(msg`User info URL`);
+    case "client_id":
+      return i18n._(msg`Client ID`);
+    case "client_secret":
+      return i18n._(msg`Client secret`);
+    case "idp_metadata":
+      return i18n._(msg`Identity provider metadata`);
+    case "domains":
+      return i18n._(msg`Email domains`);
+    default:
+      return field;
+  }
+}
+
+/**
  * The fields a `provider_incomplete` refusal says the provider lacks, by the
  * labels its form gives them and joined as the member's language joins a
  * list; a field this console does not know is shown as it came.
@@ -419,22 +446,7 @@ function referenceList(i18n: I18n, error: ApiError): string | undefined {
 function missingFields(i18n: I18n, error: ApiError): string | undefined {
   const missing = error.problem.missing;
   if (!Array.isArray(missing) || missing.length === 0) return undefined;
-  const named = missing.map((field) => {
-    switch (field) {
-      case "issuer":
-        return i18n._(msg`Issuer`);
-      case "client_id":
-        return i18n._(msg`Client ID`);
-      case "client_secret":
-        return i18n._(msg`Client secret`);
-      case "idp_metadata":
-        return i18n._(msg`Metadata`);
-      case "domains":
-        return i18n._(msg`Domains`);
-      default:
-        return String(field);
-    }
-  });
+  const named = missing.map((field) => providerFieldLabel(i18n, String(field)));
   return new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(named);
 }
 
@@ -653,7 +665,12 @@ export function violationMessage(i18n: I18n, violation: Violation): string {
     case "duplicate_domain":
       return i18n._(msg`This domain is already enforced.`);
     case "invalid_domain":
-      return i18n._(msg`Enter host names such as example.com, without an at sign or a scheme.`);
+      // A provider's domains may be masks; an enforced domain is one domain.
+      return violation.pointer.startsWith("/domains")
+        ? i18n._(
+            msg`Enter host names such as example.com, or *.example.com for its subdomains, without an at sign or a scheme.`,
+          )
+        : i18n._(msg`Enter host names such as example.com, without an at sign or a scheme.`);
     case "invalid_issuer":
       return i18n._(
         msg`Enter the http or https URL of the identity provider, without credentials, a query or a fragment.`,

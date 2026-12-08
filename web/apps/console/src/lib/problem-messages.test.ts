@@ -204,7 +204,7 @@ describe("a refusal in the member's language", () => {
 
     activateForTests("en");
     expect(problemMessage(i18n, incomplete)).toBe(
-      "Fill in what the provider still lacks first: Client ID, Client secret, Metadata, Domains, Issuer, and later_field.",
+      "Fill in what the provider still lacks first: Client ID, Client secret, Identity provider metadata, Email domains, Issuer, and later_field.",
     );
     expect(problemMessage(i18n, refusal(409, { code: "provider_incomplete" }))).toBe(
       "Fill in what the provider still lacks first.",
@@ -215,7 +215,7 @@ describe("a refusal in the member's language", () => {
         i18n,
         refusal(409, { code: "provider_incomplete", missing: ["client_id", "domains"] }),
       ),
-    ).toBe("Сначала заполните то, чего не хватает провайдеру: ID клиента и Домены.");
+    ).toBe("Сначала заполните то, чего не хватает провайдеру: ID клиента и Почтовые домены.");
   });
 
   it("says a field the provider's preset fixes cannot be changed", () => {
@@ -227,6 +227,14 @@ describe("a refusal in the member's language", () => {
     expect(problemMessage(i18n, refusal(422, { code: "preset_fixed", errors: [violation] }))).toBe(
       "The provider's preset fixes some of these fields. Leave them as they are.",
     );
+  });
+
+  it("tells of masks where a domain may be one", () => {
+    activateForTests("en");
+    const at = (pointer: string) =>
+      violationMessage(i18n, { pointer, code: "invalid_domain", detail: "" });
+    expect(at("/domains/0")).toContain("*.example.com for its subdomains");
+    expect(at("/sso_enforced_domains/0/domain")).not.toContain("*");
   });
 
   it("writes each use of a provider in Russian as an item inside the sentence", () => {

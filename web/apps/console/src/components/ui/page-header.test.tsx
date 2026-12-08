@@ -63,6 +63,13 @@ describe("a page header", () => {
     expect(dot.parentElement).toHaveClass("whitespace-nowrap");
   });
 
+  it("shows an icon before the title, which names the page without it", () => {
+    renderWithProviders(<PageHeader title="GitHub" icon={<svg data-testid="mark" />} />);
+
+    expect(screen.getByTestId("mark").closest("[aria-hidden]")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "GitHub" })).toBeVisible();
+  });
+
   it("draws no line of facts without any", () => {
     const { container } = renderWithProviders(<PageHeader title="Flags" meta={[null]} />);
     expect(container.querySelector("[data-slot=page-header-facts]")).toBeNull();

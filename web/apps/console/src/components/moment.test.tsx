@@ -40,6 +40,13 @@ describe("Moment", () => {
     expect(screen.getByText("Nov 1, 2026")).toBeInTheDocument();
   });
 
+  it("is the date alone with the day variant, the full time on hover", () => {
+    renderWithProviders(<Moment value="2026-11-18T11:55:00Z" day />);
+
+    const time = screen.getByText("Nov 18, 2026");
+    expect(time.getAttribute("title")).toMatch(/Nov 18, 2026.*:55/);
+  });
+
   it("is the date and time without the option, and Never when there is none", () => {
     renderWithProviders(
       <>

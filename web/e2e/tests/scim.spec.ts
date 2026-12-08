@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "../support/axe";
 import { managementClient, must, signIn, type SignInWords } from "../support/console";
 import { admin, readState } from "../support/instance";
+import { openStep } from "../support/providers";
 import { scimRequest as scim } from "../support/scim";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
@@ -126,6 +127,7 @@ test.describe("SCIM tokens and provisioned members", () => {
     await expectNoSeriousViolations(page, "a provisioned member's page");
 
     await page.goto(`/admin/auth-providers/${slug}`);
+    await openStep(page, "Access");
     const groups = page.getByRole("region", { name: "SCIM groups" });
     const groupRow = groups.getByRole("row", { name: new RegExp(groupName) });
     await expect(groupRow).toContainText("1");
@@ -168,6 +170,7 @@ test.describe("SCIM tokens and provisioned members", () => {
       await expectNoSeriousViolations(page, "a provisioned member in Russian");
 
       await page.goto(`/admin/auth-providers/${slug}`);
+      await openStep(page, "Доступ");
       await expect(page.getByRole("heading", { name: "Группы SCIM" })).toBeVisible();
       await expect(
         page.getByRole("region", { name: "Группы SCIM" }).getByRole("row", {

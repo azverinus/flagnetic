@@ -19,6 +19,12 @@ export function formatInstant(i18n: I18n, value: Date | string): string {
   );
 }
 
+/** The day an instant fell on, where the time of day says nothing more. */
+export function formatDate(i18n: I18n, value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" }).format(date);
+}
+
 const minute = 60_000;
 const hour = 60 * minute;
 const day = 24 * hour;
@@ -31,9 +37,7 @@ const day = 24 * hour;
 export function formatRelative(i18n: I18n, value: Date | string, now: Date = new Date()): string {
   const date = typeof value === "string" ? new Date(value) : value;
   const elapsed = Math.max(0, now.getTime() - date.getTime());
-  if (elapsed >= 7 * day) {
-    return new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" }).format(date);
-  }
+  if (elapsed >= 7 * day) return formatDate(i18n, date);
   const words = new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto" });
   if (elapsed >= day) return words.format(-Math.floor(elapsed / day), "day");
   if (elapsed >= hour) return words.format(-Math.floor(elapsed / hour), "hour");

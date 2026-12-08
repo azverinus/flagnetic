@@ -163,6 +163,15 @@ describe("the domains that can be enforced", () => {
     expect(providersVouchingFor(providers, "")).toEqual([]);
   });
 
+  it("leaves out a mask, which is no domain, and counts its provider for what it covers", () => {
+    const masked = [provider("acme", true, ["*.Acme.example"])];
+
+    expect(enforceableDomains(masked, [])).toEqual([]);
+    expect(providersVouchingFor(masked, "eu.acme.example")).toEqual(masked);
+    expect(providersVouchingFor(masked, "acme.example")).toEqual([]);
+    expect(providersVouchingFor(masked, "notacme.example")).toEqual([]);
+  });
+
   it("reads which row and part a violation points at", () => {
     expect(enforcedRowOf("/sso_enforced_domains/2/provider")).toEqual({
       index: 2,

@@ -168,7 +168,7 @@ An experimental feature is a part of Flagnetic that has not been proven on real 
 | `yandex` | Auth providers of the [Yandex ID](sso.md#example-yandex-id) preset. |
 | `oauth2` | Auth providers of the kind [`oauth2`](sso.md#setting-up-an-oauth2-provider) without a preset. |
 
-In the console, an instance admin switches them under **Experimental features** in the instance navigation. Switching one off asks first, and says how many members use it and how many of them are left without a way in. The passkeys of a member, in their personal settings and on their page, and the passkey settings under **Auth settings** carry the badge *Experimental*, and are not shown while passkeys are off.
+In the console, an instance admin switches them under **Experimental features** in the instance navigation. Switching one off asks first, and says how many members use it and how many of them are left without a way in. The passkeys of a member, in their personal settings and on their page, and the passkey settings under **Auth settings** carry the badge *Experimental*, and are not shown while passkeys are off. The [auth providers](sso.md#providers-that-are-experimental) of a feature carry it too, and one added before stays in the list while its feature is off.
 
 `GET /instance/experimental-features` lists them for an instance admin: whether each is on, how many `members` hold a way in that belongs to it (a passkey, or an identity at one of its auth providers), and how many active ones have no usable way in without it (`members_without_other_way_in`). `GET /me` names those that are on to every caller, in `experimental_features`. Only a signed-in session switches one; an API token is refused `403 session_required`:
 
