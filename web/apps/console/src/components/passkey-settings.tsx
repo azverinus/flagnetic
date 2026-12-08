@@ -74,8 +74,8 @@ export function PasskeySettings({ control, stored, refusal }: PasskeySettingsPro
             hint={<Trans>Members sign in with a passkey alone, without a password</Trans>}
             details={
               <Trans>
-                Switching it off ends the sessions opened with a passkey, this one too if you used
-                one. Passkeys are kept and still confirm a password.
+                Switching it off ends the sessions opened with a passkey alone, this one too if you
+                signed in that way. Passkeys are kept and still confirm a password.
               </Trans>
             }
             checked={field.value}
@@ -164,7 +164,7 @@ function explain(error: ApiError): ReactNode {
           }
         >
           <Trans>
-            The requirement would cover you and lock you out. Add a passkey first, then save again.
+            The requirement would cover you too. Add a passkey of your own first, then save again.
           </Trans>
         </Banner>
       );

@@ -433,6 +433,10 @@ describe("the auth settings form", () => {
       expect(
         within(card()).getByRole("group", { name: "Require a passkey with the password" }),
       ).toBeVisible();
+      // A password confirmed with a passkey opened a session that stays.
+      expect(
+        within(card()).getByText(/ends the sessions opened with a passkey alone/),
+      ).toBeInTheDocument();
       expect(within(card()).getAllByRole("radio")).toHaveLength(3);
       expect(requirement(/^Instance admins/)).toBeChecked();
       expect(screen.getByText(/leaves auth providers and passkeys/)).toBeInTheDocument();
@@ -498,6 +502,8 @@ describe("the auth settings form", () => {
       const alert = await screen.findByRole("alert");
       expect(card()).toContainElement(alert);
       expect(alert).toHaveTextContent("Not saved: you hold no passkey yourself");
+      // Whoever is covered without a passkey adds one at their next password: nobody is locked out.
+      expect(alert).toHaveTextContent("The requirement would cover you too.");
       // In a tab of its own, so that what was chosen here is still there to save.
       const link = within(alert).getByRole("link", { name: /^Add a passkey/ });
       expect(link).toHaveAttribute("href", "/settings/sign-in-methods");

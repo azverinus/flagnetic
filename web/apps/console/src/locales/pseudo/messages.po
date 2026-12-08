@@ -9821,7 +9821,7 @@ msgid "Switched on."
 msgstr ""
 
 #: src/components/passkey-settings.tsx
-msgid "Switching it off ends the sessions opened with a passkey, this one too if you used one. Passkeys are kept and still confirm a password."
+msgid "Switching it off ends the sessions opened with a passkey alone, this one too if you signed in that way. Passkeys are kept and still confirm a password."
 msgstr ""
 
 #: src/components/auth-settings-form.tsx
@@ -10890,7 +10890,7 @@ msgid "The request was refused."
 msgstr ""
 
 #: src/components/passkey-settings.tsx
-msgid "The requirement would cover you and lock you out. Add a passkey first, then save again."
+msgid "The requirement would cover you too. Add a passkey of your own first, then save again."
 msgstr ""
 
 #: src/lib/problem-messages.ts

@@ -135,4 +135,49 @@ test.describe("the passkeys card of the auth settings", () => {
     await expect(saved(page)).toBeVisible();
     expect(await settings()).toMatchObject({ password_min_length: 12, passkey_required: "off" });
   });
+
+  test("reads in Russian, with the refusal and without an address for passkeys", async ({
+    browser,
+  }) => {
+    const russian = await browser.newContext({ locale: "ru-RU" });
+    const page = await russian.newPage();
+    try {
+      // The harness's instance admin holds no passkey.
+      await signIn(page, undefined, {
+        email: "Почта",
+        password: "Пароль",
+        submit: "Войти",
+        next: "Продолжить",
+      });
+      await page.goto(screen);
+      await expect(card(page).getByText("Экспериментально", { exact: true })).toBeVisible();
+      await requirement(page, /^Администраторы инстанса/).check();
+      await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await expect(card(page).getByRole("alert")).toContainText("у вас самих нет passkey");
+      await expectSound(page, "a passkey requirement refused in Russian");
+      await requirement(page, /^Не требовать/).check();
+
+      // The instance of the suite has an address, and is not restarted without one.
+      await page.route("**/api/v1/me/passkeys", (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            code: "passkeys_unavailable",
+          }),
+        }),
+      );
+      await page.goto(screen);
+      await expect(
+        card(page).getByRole("region", { name: "Passkeys недоступны", exact: true }),
+      ).toBeVisible();
+      await expect(card(page).getByRole("switch", { name: "Вход по passkey" })).toBeDisabled();
+      await expectSound(page, "the auth settings without an address for passkeys, in Russian");
+    } finally {
+      await russian.close();
+    }
+  });
 });

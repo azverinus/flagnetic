@@ -9821,8 +9821,8 @@ msgid "Switched on."
 msgstr "Включён."
 
 #: src/components/passkey-settings.tsx
-msgid "Switching it off ends the sessions opened with a passkey, this one too if you used one. Passkeys are kept and still confirm a password."
-msgstr "Если выключить, сессии, открытые с passkey, завершатся, в том числе эта, если вы вошли с ним. Passkeys сохранятся и по-прежнему будут подтверждать пароль."
+msgid "Switching it off ends the sessions opened with a passkey alone, this one too if you signed in that way. Passkeys are kept and still confirm a password."
+msgstr "Если выключить, сессии, открытые только с passkey, без пароля, завершатся, в том числе эта, если вы вошли так же. Passkeys сохранятся и по-прежнему будут подтверждать пароль."
 
 #: src/components/auth-settings-form.tsx
 msgid "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If nobody can sign in any more, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on, stops requiring a passkey and lifts every enforced domain."
@@ -10890,8 +10890,8 @@ msgid "The request was refused."
 msgstr "Запрос отклонён."
 
 #: src/components/passkey-settings.tsx
-msgid "The requirement would cover you and lock you out. Add a passkey first, then save again."
-msgstr "Требование коснётся и вас, и вы не сможете войти. Сначала добавьте passkey, затем сохраните ещё раз."
+msgid "The requirement would cover you too. Add a passkey of your own first, then save again."
+msgstr "Требование коснётся и вас. Сначала добавьте свой passkey, затем сохраните ещё раз."
 
 #: src/lib/problem-messages.ts
 msgid "The role includes a permission you do not hold yourself here."
