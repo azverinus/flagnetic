@@ -63,7 +63,9 @@ describe("the sign-in methods", () => {
     const off = () => signedInClient("ada", { experimental_features: [] });
     const without = renderWithProviders(<SignInMethods />, off());
     expect(
-      await screen.findByText(/You have no password, so you sign in through a provider/),
+      await screen.findByText(
+        "You have no password, so you sign in through a provider you linked. To set a password, ask an instance admin for a password reset link.",
+      ),
     ).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/passkey|experimental/i);
     without.unmount();
@@ -121,7 +123,13 @@ describe("the sign-in methods", () => {
     });
     renderWithProviders(<SignInMethods />, signedInClient());
 
-    expect(await screen.findByText(/You have no password/)).toBeInTheDocument();
+    // The server mails no password reset to a member who holds no password, so
+    // the forgotten-password page is no way to set one.
+    expect(
+      await screen.findByText(
+        "You have no password, so you sign in with a passkey or through a provider you linked. To set a password, ask an instance admin for a password reset link.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove password" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Changing it signs out/)).not.toBeInTheDocument();

@@ -175,6 +175,11 @@ function ResetGone() {
           for a new link, or sign in if you remember your password.
         </Trans>
       </p>
+      {/* A link that opens nothing does not tell whose it was, and the server mails none to a
+          member who holds no password. */}
+      <p className="text-sm text-muted-foreground">
+        <Trans>If you have no password, ask an instance admin for a new password reset link.</Trans>
+      </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button asChild>
           <Link to="/forgot-password">

@@ -5698,6 +5698,10 @@ msgstr "Если в документации сервиса есть issuer ил
 msgid "If this email belongs to a member who can reset their password, a link to reset it is on its way. It works for an hour."
 msgstr "Если этот адрес принадлежит участнику, который может сбросить пароль, на него отправлена ссылка для сброса. Она действует час."
 
+#: src/components/password-reset-completion.tsx
+msgid "If you have no password, ask an instance admin for a new password reset link."
+msgstr "Если у вас нет пароля, попросите новую ссылку для сброса пароля у администратора инстанса."
+
 #: src/routes/_signed-in/projects/$project/import-export/index.tsx
 msgid "Import"
 msgstr "Импорт"
@@ -13557,12 +13561,12 @@ msgid "You have no passkey yet. Adding one takes a few seconds on the device you
 msgstr "У вас пока нет passkey. Добавить его на этом устройстве можно за несколько секунд."
 
 #: src/components/sign-in-methods.tsx
-msgid "You have no password, so you sign in through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
-msgstr "У вас нет пароля, поэтому вы входите через привязанного провайдера. Чтобы задать пароль, нажмите «Забыли пароль?» на странице входа или попросите у администратора инстанса ссылку для сброса."
+msgid "You have no password, so you sign in through a provider you linked. To set a password, ask an instance admin for a password reset link."
+msgstr "У вас нет пароля, поэтому вы входите через привязанного провайдера. Чтобы задать пароль, попросите у администратора инстанса ссылку для сброса пароля."
 
 #: src/components/sign-in-methods.tsx
-msgid "You have no password, so you sign in with a passkey or through a provider you linked. To set one, use “Forgot your password?” on the sign-in page, or ask an instance admin for a reset link."
-msgstr "У вас нет пароля, поэтому вы входите с passkey или через привязанного провайдера. Чтобы задать пароль, нажмите «Забыли пароль?» на странице входа или попросите у администратора инстанса ссылку для сброса."
+msgid "You have no password, so you sign in with a passkey or through a provider you linked. To set a password, ask an instance admin for a password reset link."
+msgstr "У вас нет пароля, поэтому вы входите с passkey или через привязанного провайдера. Чтобы задать пароль, попросите у администратора инстанса ссылку для сброса пароля."
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "You have proposed no change request here."
