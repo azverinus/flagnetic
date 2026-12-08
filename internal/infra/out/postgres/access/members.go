@@ -16,7 +16,7 @@ import (
 
 // memberColumns are the columns scanMember reads, prefixed by the members
 // table's alias m.
-const memberColumns = `m.id, m.email, m.display_name, m.status, m.instance_admin, m.instance_admin_provider, m.locale, m.provider, m.external_id, m.created_at`
+const memberColumns = `m.id, m.email, m.display_name, m.status, m.instance_admin, m.instance_admin_provider, m.locale, m.provider, m.external_id, m.password_set_by_creator, m.created_at`
 
 // scanMember returns a scan target of memberColumns and the member it fills.
 func scanMember() ([]any, func() access.Member) {
@@ -29,7 +29,7 @@ func scanMember() ([]any, func() access.Member) {
 		scim     *string
 		external *string
 	)
-	return []any{&memberID, &m.Email, &m.DisplayName, &status, &m.InstanceAdmin, &provider, &locale, &scim, &external, &m.CreatedAt}, func() access.Member {
+	return []any{&memberID, &m.Email, &m.DisplayName, &status, &m.InstanceAdmin, &provider, &locale, &scim, &external, &m.CreatorSetPassword, &m.CreatedAt}, func() access.Member {
 		m.ID, m.Status = id.FromBytes[access.Member](memberID), access.MemberStatus(status)
 		if provider != nil {
 			m.InstanceAdminProvider = *provider
@@ -184,10 +184,39 @@ func (s *Store) ProjectMemberEmails(ctx context.Context, project workspace.Proje
 	return out, rows.Err()
 }
 
-// SetPasswordHash replaces the password hash of member, and ends the sign-ins
-// begun with the one before. That is a statement of its own: one that waited
-// for a sign-in holding the member would not see what it began.
+// SetPasswordHash replaces the password hash of member with that of one they
+// chose, so it is no longer their creator's, and ends the sign-ins begun with
+// the one before. That is a statement of its own: one that waited for a
+// sign-in holding the member would not see what it began.
 func (s *Store) SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
+	if _, err := s.db(ctx).Exec(ctx, `
+		UPDATE members SET password_hash = $2, password_set_at = $3, password_set_by_creator = false, updated_at = $3 WHERE id = $1`,
+		member.Bytes(), hash, at); err != nil {
+		return err
+	}
+	return s.endPendingSignIns(ctx, member)
+}
+
+// UpgradePasswordHash replaces the password hash of member with another of
+// the same password, whoever chose it, and ends the sign-ins begun with it, as
+// SetPasswordHash does.
+func (s *Store) UpgradePasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
+	return s.storePasswordHash(ctx, member, hash, at)
+}
+
+// SetInvitedPasswordHash stores the hash of the password member accepts their
+// invitation with, and ends the sign-ins begun with one before, as
+// SetPasswordHash does. A member whose creator had set their password before
+// they were deactivated and invited again stays marked: what the creator opened
+// with it is still there.
+func (s *Store) SetInvitedPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
+	return s.storePasswordHash(ctx, member, hash, at)
+}
+
+// storePasswordHash replaces the password hash of member, leaves the mark that
+// their creator set it as it is, and ends the sign-ins begun with the one
+// before.
+func (s *Store) storePasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
 	if _, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = $2, password_set_at = $3, updated_at = $3 WHERE id = $1`,
 		member.Bytes(), hash, at); err != nil {
 		return err
@@ -195,8 +224,21 @@ func (s *Store) SetPasswordHash(ctx context.Context, member access.MemberID, has
 	return s.endPendingSignIns(ctx, member)
 }
 
+// RemoveCreatorPassword removes the password their creator set from member, if
+// they still hold it, with the mark that it was, and ends the sign-ins begun
+// with it, as SetPasswordHash does.
+func (s *Store) RemoveCreatorPassword(ctx context.Context, member access.MemberID, at time.Time) error {
+	if _, err := s.db(ctx).Exec(ctx, `
+		UPDATE members SET password_hash = NULL, password_set_at = NULL, password_set_by_creator = false, updated_at = $2 WHERE id = $1`,
+		member.Bytes(), at); err != nil {
+		return err
+	}
+	return s.endPendingSignIns(ctx, member)
+}
+
 // ClearPasswordHash removes the password of member, and ends the sign-ins
-// begun with it, as SetPasswordHash does.
+// begun with it, as SetPasswordHash does. A member whose creator had set it
+// stays marked: what was opened with it is still there.
 func (s *Store) ClearPasswordHash(ctx context.Context, member access.MemberID, at time.Time) error {
 	if _, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = NULL, password_set_at = NULL, updated_at = $2 WHERE id = $1`,
 		member.Bytes(), at); err != nil {

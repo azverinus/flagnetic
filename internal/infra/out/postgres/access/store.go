@@ -57,9 +57,11 @@ func (s *Store) CreateMember(ctx context.Context, m access.Member, passwordHash 
 		passwordSetAt = &m.CreatedAt
 	}
 	_, err := s.db(ctx).Exec(ctx, `
-		INSERT INTO members (id, email, display_name, status, instance_admin, locale, password_hash, password_set_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, ''), $8, $9, $9)`,
-		m.ID.Bytes(), m.Email, m.DisplayName, string(m.Status), m.InstanceAdmin, m.Locale, passwordHash, passwordSetAt, m.CreatedAt)
+		INSERT INTO members (id, email, display_name, status, instance_admin, locale, password_hash, password_set_at,
+		                     password_set_by_creator, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, ''), $8, $9, $10, $10)`,
+		m.ID.Bytes(), m.Email, m.DisplayName, string(m.Status), m.InstanceAdmin, m.Locale, passwordHash, passwordSetAt,
+		m.CreatorSetPassword, m.CreatedAt)
 	return emailTaken(err)
 }
 

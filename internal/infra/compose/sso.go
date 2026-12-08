@@ -8,6 +8,7 @@ import (
 	appaccess "github.com/azverinus/flagnetic/internal/app/access"
 	appidentity "github.com/azverinus/flagnetic/internal/app/identity"
 	"github.com/azverinus/flagnetic/internal/domain/access"
+	"github.com/azverinus/flagnetic/internal/domain/governance"
 	"github.com/azverinus/flagnetic/internal/domain/identity"
 	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	pgidentity "github.com/azverinus/flagnetic/internal/infra/out/postgres/identity"
@@ -36,8 +37,9 @@ func signInMethodOf(kind identity.Kind) access.SignInMethod {
 // context: the two share no types, so this is where one's are turned into
 // the other's.
 type ssoMembers struct {
-	sso  *appaccess.SSO
-	ways *appaccess.WaysIn
+	sso     *appaccess.SSO
+	ways    *appaccess.WaysIn
+	creator *appaccess.CreatorAccess
 }
 
 var _ appidentity.Members = ssoMembers{}
@@ -45,7 +47,7 @@ var _ appidentity.Members = ssoMembers{}
 func recordOf(m access.Member) appidentity.MemberRecord {
 	return appidentity.MemberRecord{
 		KnownMember: identity.KnownMember{ID: id.FromBytes[identity.Member](m.ID.Bytes()), Status: identity.MemberStatus(m.Status)},
-		Email:       m.Email, DisplayName: m.DisplayName, Provider: m.Provider,
+		Email:       m.Email, DisplayName: m.DisplayName, Provider: m.Provider, CreatorSetPassword: m.CreatorSetPassword,
 	}
 }
 
@@ -171,6 +173,35 @@ func requireSSO(err error) error {
 
 func (a ssoMembers) LockInstanceAdmins(ctx context.Context) error {
 	return a.sso.LockInstanceAdmins(ctx)
+}
+
+func (a ssoMembers) EndCreatorAccess(ctx context.Context, member identity.MemberID, keep identity.ID, provider, requestID string) error {
+	in := appaccess.SSOTakeover{Member: memberID(member), Provider: provider, RequestID: requestID}
+	if !keep.IsZero() {
+		in.Identity = keep.String()
+	}
+	return a.creator.EndForSSO(ctx, in)
+}
+
+// identityUnlinker lets the access context unlink every identity of a member,
+// which the identity context keeps.
+type identityUnlinker struct{ svc *appidentity.UnlinkAll }
+
+var _ appaccess.IdentityUnlinker = identityUnlinker{}
+
+func (u identityUnlinker) HoldProviders(ctx context.Context, member access.MemberID) error {
+	return u.svc.HoldProviders(ctx, id.FromBytes[identity.Member](member.Bytes()))
+}
+
+func (u identityUnlinker) UnlinkAll(ctx context.Context, member access.Member, keep string, req governance.Request) (int, error) {
+	var kept identity.ID
+	if keep != "" {
+		var err error
+		if kept, err = id.Parse[identity.Identity](keep); err != nil {
+			return 0, err
+		}
+	}
+	return u.svc.Handle(ctx, id.FromBytes[identity.Member](member.ID.Bytes()), member.Email, kept, req)
 }
 
 func (a ssoMembers) RevokeProviderSessions(ctx context.Context, member identity.MemberID, provider string) (int, error) {

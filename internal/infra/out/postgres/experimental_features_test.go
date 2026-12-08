@@ -28,9 +28,9 @@ func TestPasskeysFromBeforeExperimentalFeaturesAreKeptSwitchedOff(t *testing.T) 
 	if _, err = postgres.Migrate(t.Context(), pool, upTo(t, beforeExperimentalFeatures)); err != nil {
 		t.Fatal(err)
 	}
-	store, m := pgaccess.NewStore(pool), testkit.NewMember(t, pool)
+	store, member := pgaccess.NewStore(pool), testkit.SeedMemberOfPreviousRelease(t, pool, testkit.Start)
 	if err = store.CreatePasskey(t.Context(), access.Passkey{
-		ID: id.New[access.Passkey](id.NewSource(clock.System{})), Member: m.ID, Name: "Laptop", CreatedAt: testkit.Start,
+		ID: id.New[access.Passkey](id.NewSource(clock.System{})), Member: member, Name: "Laptop", CreatedAt: testkit.Start,
 		PasskeyCredential: access.PasskeyCredential{CredentialID: []byte("credential"), PublicKey: []byte("key")},
 	}); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestPasskeysFromBeforeExperimentalFeaturesAreKeptSwitchedOff(t *testing.T) 
 			t.Errorf("%s is on after the upgrade, want it off", f)
 		}
 	}
-	if held, err := store.Passkeys(t.Context(), m.ID); err != nil || len(held) != 1 {
+	if held, err := store.Passkeys(t.Context(), member); err != nil || len(held) != 1 {
 		t.Errorf("the passkeys after the upgrade = %+v, %v; want the one registered before", held, err)
 	}
 }

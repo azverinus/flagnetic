@@ -90,6 +90,12 @@ func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt 
 			// with their deactivation: nothing is linked.
 			return cmp.Or(lockErr, errors.New("the member who started the link cannot sign in"))
 		}
+		// The session is asked for again now that the member is held: what
+		// ends every way into a member holds them meanwhile, and a link that
+		// waited for it would add a new one right after.
+		if _, _, live, sessionErr := h.d.Sessions.SessionOf(ctx, cmd.SessionCookie); sessionErr != nil || !live {
+			return cmp.Or(sessionErr, fail(CodeAttemptMismatch, errors.New("the session that started the link ended meanwhile")))
+		}
 		if enforcedErr := refuseEnforced(ctx, h.d.Members, held, m.Email); enforcedErr != nil {
 			return enforcedErr
 		}
@@ -266,14 +272,7 @@ func (h *UnlinkIdentity) Handle(ctx context.Context, cmd UnlinkCommand) error {
 			return err
 		}
 		now := h.d.now()
-		entry, err := governance.NewEntry(id.New[governance.Entry](h.d.IDs), now, cmd.Request, governance.Record{
-			Action: "identity.unlinked",
-			Entity: governance.Entity{Kind: "identity", ID: identityID.String(), Key: unlinking.ProviderSlug},
-			Before: map[string]any{
-				"provider": unlinking.ProviderSlug, "subject": unlinking.Subject, "member_id": m.ID.String(), "member_email": m.Email,
-			},
-			After: taken.values(),
-		})
+		entry, err := governance.NewEntry(id.New[governance.Entry](h.d.IDs), now, cmd.Request, unlinkedRecord(*unlinking, m.Email, taken))
 		if err != nil {
 			return err
 		}
@@ -338,22 +337,9 @@ func (h *UnlinkIdentity) takeBack(ctx context.Context, member identity.MemberID,
 	if err != nil {
 		return taken, err
 	}
-	if taken.GroupClaimRemoved, err = h.d.Mappings.DeleteGroupClaim(ctx, p.ID, member); err != nil {
+	if taken, err = takeBackAccess(ctx, h.d.Mappings, GroupMappingDeps{Access: h.d.Access, Logger: h.d.Logger}, p, member, requestID); err != nil {
 		return taken, err
 	}
-	mappings, err := h.d.Mappings.GroupMappings(ctx, p.ID)
-	if err != nil {
-		return taken, err
-	}
-	membership, err := h.d.Mappings.MembershipOf(ctx, p.ID, member)
-	if err != nil {
-		return taken, err
-	}
-	change, err := GroupMappingDeps{Access: h.d.Access, Logger: h.d.Logger}.replaceAccess(ctx, p, member, mappings, membership, governance.Actor{}, requestID)
-	if err != nil {
-		return taken, err
-	}
-	taken.AccessRevoked, taken.KeptInstanceAdmin = change.Revoked, change.KeptInstanceAdmin
 	taken.SessionsRevoked, err = h.d.Members.RevokeProviderSessions(ctx, member, p.Slug)
 	return taken, err
 }

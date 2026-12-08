@@ -76,7 +76,7 @@ func (a scimMembers) List(ctx context.Context, provider string, f identity.UserF
 
 func (a scimMembers) ByEmail(ctx context.Context, email string) (appidentity.HeldMember, bool, error) {
 	m, ok, err := a.svc.MemberByEmail(ctx, email)
-	return appidentity.HeldMember{ID: id.FromBytes[identity.Member](m.ID.Bytes())}, ok, err
+	return appidentity.HeldMember{ID: id.FromBytes[identity.Member](m.ID.Bytes()), CreatorSetPassword: m.CreatorSetPassword}, ok, err
 }
 
 func (a scimMembers) Provision(ctx context.Context, cmd appidentity.ProvisionUser) (appidentity.ProvisionedMember, error) {

@@ -29,6 +29,7 @@ type PersonalTokenStore interface {
 	// and expired ones included, the newest first.
 	PersonalTokens(ctx context.Context, member access.MemberID) ([]access.APIToken, error)
 	CreateToken(ctx context.Context, t access.APIToken) error
+	memberSessionReader
 	// RevokePersonalToken revokes the personal access token of member with
 	// the identifier at at and returns it as revoked; ErrNotFound unless
 	// member holds it unrevoked.
@@ -115,7 +116,8 @@ func NewCreatePersonalToken(tx Transactor, store PersonalTokenStore, settings Au
 // is locked and read again before the token is stored, the order
 // deactivating takes: a token created while the member is deactivated would
 // survive the revocation of their tokens and live again on reactivation, so
-// a member no longer active is refused session_expired.
+// a member no longer active is refused session_expired, and so is a session
+// that ended meanwhile.
 func (h *CreatePersonalToken) Handle(ctx context.Context, cmd CreatePersonalTokenCommand) (CreatedToken, error) {
 	if cmd.Caller.Session == nil || cmd.Caller.Member == nil {
 		return CreatedToken{}, access.ErrSessionRequired
@@ -148,6 +150,9 @@ func (h *CreatePersonalToken) Handle(ctx context.Context, cmd CreatePersonalToke
 			return access.ErrSessionExpired
 		}
 		if err != nil {
+			return err
+		}
+		if err := checkSessionStands(ctx, h.store, current, cmd.Caller.Session.ID, settings, now); err != nil {
 			return err
 		}
 		if err := h.store.CreateToken(ctx, token); err != nil {

@@ -29,6 +29,9 @@ type ProvisionedMember struct {
 // them.
 type HeldMember struct {
 	ID identity.MemberID
+	// CreatorSetPassword is whether whoever created the member set their
+	// password, which adopting them ends with every way in opened with it.
+	CreatorSetPassword bool
 }
 
 // Refusals a SCIM write meets, which the SCIM adapter answers 409
@@ -60,8 +63,10 @@ type SCIMMembers interface {
 	// password. An email another member holds is ErrEmailTaken, an external
 	// ID another member of the provider holds ErrExternalIDTaken.
 	Provision(ctx context.Context, cmd ProvisionUser) (ProvisionedMember, error)
-	// Adopt makes the member the instance holds one of the provider's;
-	// ErrEmailTaken when they may not be adopted.
+	// Adopt makes the member the instance holds one of the provider's, ending
+	// what their creator can reach them through; ErrEmailTaken when they may
+	// not be adopted. The caller holds the providers of the identities of a
+	// member whose creator set their password.
 	Adopt(ctx context.Context, cmd AdoptUser) (ProvisionedMember, error)
 	// Update changes the member's email, name and external ID.
 	Update(ctx context.Context, cmd UpdateUser) (ProvisionedMember, error)
@@ -118,7 +123,9 @@ type SCIMUserDeps struct {
 	Tx        Transactor
 	Providers ProviderStore
 	Members   SCIMMembers
-	Groups    SCIMGroupStore
+	// Identities are those an adoption may unlink.
+	Identities LinkStore
+	Groups     SCIMGroupStore
 	// Mappings and Access run the provider's group mappings for a member
 	// deactivated or reactivated, so their mapped access follows their
 	// status.
@@ -258,6 +265,9 @@ func (h *CreateSCIMUser) Handle(ctx context.Context, req SCIMRequest, attrs iden
 			p     identity.Provider
 			txErr error
 		)
+		if txErr = h.holdCreated(ctx, req, email); txErr != nil {
+			return txErr
+		}
 		if inactive {
 			// Deactivating re-runs the provider's mappings, which must not
 			// interleave with replacing them: the provider is held before
@@ -275,6 +285,17 @@ func (h *CreateSCIMUser) Handle(ctx context.Context, req SCIMRequest, attrs iden
 		return txErr
 	})
 	return h.d.answer(ctx, req.Caller, out, err)
+}
+
+// holdCreated holds, before anything else is, the providers adopting the
+// member who holds email unlinks an identity at, the caller's among them, when
+// whoever created them set their password.
+func (h *CreateSCIMUser) holdCreated(ctx context.Context, req SCIMRequest, email string) error {
+	m, found, err := h.d.Members.ByEmail(ctx, email)
+	if err != nil || !found || !m.CreatorSetPassword {
+		return err
+	}
+	return holdProvidersOf(ctx, h.d.Providers, h.d.Identities, m.ID, req.Caller.ProviderSlug)
 }
 
 // errEmailNotVouched refuses an email a SCIM write names that is outside the

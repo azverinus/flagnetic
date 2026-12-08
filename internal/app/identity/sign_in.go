@@ -178,6 +178,10 @@ type MemberRecord struct {
 	// Provider is the slug of the auth provider whose SCIM token provisioned
 	// the member, "" for one it did not.
 	Provider string
+	// CreatorSetPassword is whether whoever created the member set their
+	// password, and neither the member nor an auth provider has ended that
+	// since.
+	CreatorSetPassword bool
 }
 
 // Members is what the identity context asks of the access context, acting in
@@ -219,6 +223,11 @@ type Members interface {
 	// proved through the provider who they are, in their session; RequireSSO
 	// when their email's domain is enforced to another provider.
 	Reauthenticate(ctx context.Context, r Reauthentication) error
+	// EndCreatorAccess removes the password the creator of member set, with
+	// every session, personal access token, passkey and identity of theirs but
+	// keep, zero for none, and records what ended. The caller holds the
+	// providers of the member's identities and the instance admins.
+	EndCreatorAccess(ctx context.Context, member identity.MemberID, keep identity.ID, provider, requestID string) error
 	// RevokeProviderSessions ends every session of member opened through the
 	// provider with this slug, and returns how many it ended.
 	RevokeProviderSessions(ctx context.Context, member identity.MemberID, provider string) (int, error)
@@ -814,6 +823,9 @@ type person struct {
 	found  bool
 	// action is what a sign-in does with them, zero when it refuses them.
 	action identity.ResolveAction
+	// vouched is whether the provider vouches for them as the holder of the
+	// member's email.
+	vouched bool
 }
 
 // resolve finds the member claims describe and decides what a sign-in through
@@ -876,6 +888,7 @@ func (h *CompleteSignIn) resolve(ctx context.Context, p identity.Provider, claim
 		return who, &unresolved{err: err, email: claims.Email, member: who.member, known: known}
 	}
 	who.action = res.Action
+	who.vouched = who.found && in.Vouched() && identity.SameEmail(claims.Email, who.member.Email)
 	return who, nil
 }
 
@@ -895,6 +908,9 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	// by an instance admin, by SCIM or by unlinking an identity holds them
 	// while it waits for the member or the identity this sign-in already
 	// holds, and a sign-in that gives the member access takes them after.
+	if err := h.holdCreated(ctx, p, claims); err != nil {
+		return secret.String{}, err
+	}
 	held, err := h.holdProvider(ctx, p.Slug, identity.IntentLogin)
 	if err != nil {
 		return secret.String{}, err
@@ -907,6 +923,15 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 		return secret.String{}, err
 	}
 	linked, member := who.linked, who.member
+	// Before the identity is linked and any group gives the member more: the
+	// person proves to hold the member's email, which whoever created them
+	// with a password never did. Somebody signing in through an identity that
+	// names another address may be that creator, and ends nothing.
+	if member.CreatorSetPassword && who.vouched {
+		if err = h.d.Members.EndCreatorAccess(ctx, member.ID, linked.ID, p.Slug, cmd.RequestID); err != nil {
+			return secret.String{}, err
+		}
+	}
 	// A sign-in without a groups claim of a member the provider claimed groups
 	// for before stores an empty claim. The member is asked whichever way
 	// they were found: one whose identity was unlinked and who is linked again
@@ -956,6 +981,24 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	return h.d.Members.OpenSession(ctx, SessionRequest{
 		Member: member, Kind: p.Kind, Provider: p.Slug, ClientIP: cmd.ClientIP, UserAgent: cmd.UserAgent, RequestID: cmd.RequestID,
 	})
+}
+
+// holdCreated holds every provider a sign-in through p that ends the access of
+// its member's creator unlinks an identity at, p among them, when the email
+// claims hold names a member whose creator set their password: only their
+// holder ends it. The settings come first, as holdProvider takes them.
+func (h *CompleteSignIn) holdCreated(ctx context.Context, p identity.Provider, claims identity.VerifiedClaims) error {
+	if claims.Email == "" {
+		return nil
+	}
+	m, found, err := h.d.Members.MemberByEmail(ctx, claims.Email)
+	if err != nil || !found || !m.CreatorSetPassword {
+		return err
+	}
+	if _, err = h.d.Members.HoldAuthSettings(ctx); err != nil {
+		return err
+	}
+	return holdProvidersOf(ctx, h.d.Providers, h.d.Identities, m.ID, p.Slug)
 }
 
 // applyGroups stores the groups the person claimed and gives member what the

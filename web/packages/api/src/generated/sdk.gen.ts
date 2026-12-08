@@ -1232,11 +1232,13 @@ export const getPasswordReset = <ThrowOnError extends boolean = false>(
  * (`weak_password` otherwise), clears the lockout on their email, signs
  * them out of every device, ends every other open password reset and
  * invitation of theirs, and opens a session, setting its cookie. A
- * password is refused, and the reset stays open, when the member's
- * email domain is enforced to an auth provider (`sso_required`, naming
- * the `provider`) or local login is disabled
- * (`local_login_disabled`). The
- * body must be sent as `application/json`; anything else is refused
+ * member who never changed the password their creator set also loses
+ * their personal access tokens, passkeys and identities, which the
+ * creator may have added. A password is refused, and the reset stays
+ * open, when the member's email domain is enforced to an auth provider
+ * (`sso_required`, naming the `provider`) or local login is disabled
+ * (`local_login_disabled`). The body must be sent as
+ * `application/json`; anything else is refused
  * `unsupported_media_type`.
  *
  * When a passkey is owed with the password, as at `POST /auth/sign-in`,
