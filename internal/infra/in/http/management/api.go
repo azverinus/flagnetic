@@ -110,6 +110,8 @@ type Handlers struct {
 
 	ListMemberAuthMethods                   *appidentity.ListMemberAuthMethods
 	StartLink                               *appidentity.StartLink
+	StartTestSignIn                         *appidentity.StartTestSignIn
+	GetTestSignIn                           *appidentity.GetTestSignIn
 	UnlinkIdentity                          *appidentity.UnlinkIdentity
 	ListAuthProviders                       *appidentity.ListProviders
 	ListEnabledAuthProviders                *appidentity.ListEnabledProviders

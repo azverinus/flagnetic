@@ -591,6 +591,134 @@ export type AuthProviderTest = {
   code_challenge_methods_supported?: Array<string>;
 };
 
+export type TestSignInStarted = {
+  /**
+   * Where to send the browser to authenticate at the auth provider.
+   */
+  start_url: string;
+};
+
+/**
+ * The result of a test sign-in. `claims` and `required_groups` are absent when it failed before there
+ * was a person to judge: the `verdict` is then a refusal with the code the sign-in page would show.
+ *
+ */
+export type TestSignIn = {
+  id: string;
+  claims?: TestSignInClaims;
+  verdict: TestSignInVerdict;
+  required_groups?: TestSignInRequiredGroups;
+  /**
+   * The roles the provider's group mappings would give the person, each once, from the groups claimed
+   * and the provider's SCIM groups the member is in; empty for a refusal.
+   *
+   */
+  grants: Array<TestSignInGrant>;
+  /**
+   * Whether the group mappings would make the person an instance admin; false for a refusal.
+   */
+  instance_admin: boolean;
+  /**
+   * When the result is gone.
+   */
+  expires_at: string;
+};
+
+/**
+ * What the identity provider sent of the person, read by the provider's claim names.
+ */
+export type TestSignInClaims = {
+  /**
+   * What identifies the person at the identity provider.
+   */
+  subject: string;
+  /**
+   * Empty when none was sent.
+   */
+  email: string;
+  /**
+   * Whether the identity provider says it verified the email. SAML has no such statement, so there it is whether the email is in the provider's domains.
+   */
+  email_verified: boolean;
+  /**
+   * Empty when none was sent.
+   */
+  name: string;
+  /**
+   * Absent when no groups were sent, or something other than a list of strings.
+   */
+  groups?: Array<string>;
+  /**
+   * The domain of the Google Workspace organization the account belongs to; absent when none was sent.
+   */
+  hd?: string;
+};
+
+/**
+ * What a sign-in would have done: `sign_in` the member the person is linked to, `link` the person to a
+ * member and sign them in, `provision` a new member, `activate_invitation` of an invited member, or
+ * `refuse`.
+ *
+ */
+export type TestSignInOutcome = "sign_in" | "link" | "provision" | "activate_invitation" | "refuse";
+
+export type TestSignInVerdict = {
+  outcome: TestSignInOutcome;
+  member?: TestSignInMember;
+  /**
+   * For `refuse`, the code the sign-in page would show, such as `email_not_allowed` or `idp_error`.
+   */
+  code?: string;
+  /**
+   * For the code `sso_required`, the slug of the auth provider the email's domain is enforced to.
+   */
+  provider?: string;
+};
+
+/**
+ * The member the person is, by their identity, the directory's external ID or their email, whether or
+ * not they would be let in; for `provision`, the member a sign-in would create. Absent when there is none.
+ *
+ */
+export type TestSignInMember = {
+  /**
+   * Absent for a member a sign-in would create.
+   */
+  id?: string;
+  email: string;
+  display_name: string;
+};
+
+export type TestSignInRequiredGroups = {
+  /**
+   * The groups the provider requires one of; empty when it requires none.
+   */
+  required: Array<string>;
+  /**
+   * Those of them the person claims. With groups required and none matched, nobody is let in.
+   */
+  matched: Array<string>;
+};
+
+/**
+ * A role in a project, and the group mappings that give it.
+ */
+export type TestSignInGrant = {
+  /**
+   * The project's key.
+   */
+  project: string;
+  role: string;
+  /**
+   * The person's groups that are mapped to the role.
+   */
+  groups: Array<string>;
+  /**
+   * Whether a mapping of every member of the provider gives it.
+   */
+  all_members: boolean;
+};
+
 export type AuthMethods = {
   /**
    * Whether a member signs in with their email and password.
@@ -5175,6 +5303,11 @@ export type FeatureName = string;
  * The auth provider's slug.
  */
 export type AuthProviderSlug = string;
+
+/**
+ * The test sign-in's identifier, from the `test` the browser returned with.
+ */
+export type TestSignInId = string;
 
 /**
  * The webhook subscription's identifier.
@@ -16989,6 +17122,124 @@ export type TestAuthProviderResponses = {
 };
 
 export type TestAuthProviderResponse = TestAuthProviderResponses[keyof TestAuthProviderResponses];
+
+export type StartTestSignInData = {
+  body?: never;
+  path: {
+    /**
+     * The auth provider's slug.
+     */
+    provider: string;
+  };
+  query?: never;
+  url: "/instance/auth-providers/{provider}/test-sign-in";
+};
+
+export type StartTestSignInErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+  /**
+   * The change conflicts with what exists, such as `already_exists` for a key already in use.
+   */
+  409: Problem;
+  /**
+   * The request is well formed but breaks a rule; `errors` names each field to fix.
+   */
+  422: Problem;
+  /**
+   * `provider_unreachable` or `smtp_failed`: a system the server asked, such as an identity provider or the SMTP server, did not answer as needed; for `provider_unreachable` `failure` says why.
+   */
+  502: Problem;
+};
+
+export type StartTestSignInError = StartTestSignInErrors[keyof StartTestSignInErrors];
+
+export type StartTestSignInResponses = {
+  /**
+   * Where to send the browser.
+   */
+  200: TestSignInStarted;
+};
+
+export type StartTestSignInResponse = StartTestSignInResponses[keyof StartTestSignInResponses];
+
+export type GetTestSignInData = {
+  body?: never;
+  path: {
+    /**
+     * The auth provider's slug.
+     */
+    provider: string;
+    /**
+     * The test sign-in's identifier, from the `test` the browser returned with.
+     */
+    test: string;
+  };
+  query?: never;
+  url: "/instance/auth-providers/{provider}/test-sign-ins/{test}";
+};
+
+export type GetTestSignInErrors = {
+  /**
+   * No credential, or one that is not accepted: `unauthenticated` without
+   * a credential (a session cookie the server did not issue counts as
+   * none); `invalid_token`, `token_revoked` or `token_expired` for an API
+   * token, with a `WWW-Authenticate` header naming the code;
+   * `session_expired` for a session that has ended, whose cookie is
+   * cleared; `invalid_credentials` for a sign-in.
+   *
+   */
+  401: Problem;
+  /**
+   * The caller may not perform the operation: `forbidden` (with the
+   * missing `permission`), `session_required`, `insufficient_scope`,
+   * `cross_origin` for a request signed in by the session cookie, a read
+   * included, that the browser says comes from another origin, or, for a
+   * write, `change_request_required` when it would change what a
+   * protected environment's SDKs receive; `detail` names those
+   * environments.
+   *
+   */
+  403: Problem;
+  /**
+   * `not_found`: no such project, or nothing under that identifier in it. An unknown project is answered before any permission is judged.
+   */
+  404: Problem;
+};
+
+export type GetTestSignInError = GetTestSignInErrors[keyof GetTestSignInErrors];
+
+export type GetTestSignInResponses = {
+  /**
+   * The result.
+   */
+  200: TestSignIn;
+};
+
+export type GetTestSignInResponse = GetTestSignInResponses[keyof GetTestSignInResponses];
 
 export type ListScimTokensData = {
   body?: never;

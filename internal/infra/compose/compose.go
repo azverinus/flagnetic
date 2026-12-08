@@ -488,7 +488,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	signIn := appidentity.SignInDeps{
 		Tx: tx, Providers: identityStore, Features: providerFeatures, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
 		Sessions: sessionResolver{authenticate: authenticateSession},
-		Mappings: identityStore, Access: groupMappings.Access, Logger: edge.Logger(),
+		Mappings: identityStore, Access: groupMappings.Access, SCIMGroups: identityStore, Tests: identityStore, Logger: edge.Logger(),
 		OIDC: oidcClient, SAML: samlClient, OAuth2: oauth2Client, Replays: identityStore, Opener: o.Keyring, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, BaseURL: o.BaseURL,
 	}
 	sso.Mount(edge, sso.Handlers{
@@ -599,6 +599,8 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		RemoveMyPassword:      appaccess.NewRemoveMyPassword(tx, accessStore, waysIn, audit, d.Clock, d.IDs),
 		ListMemberAuthMethods: appidentity.NewListMemberAuthMethods(signIn),
 		StartLink:             appidentity.NewStartLink(signIn),
+		StartTestSignIn:       appidentity.NewStartTestSignIn(signIn),
+		GetTestSignIn:         appidentity.NewGetTestSignIn(signIn),
 		UnlinkIdentity:        appidentity.NewUnlinkIdentity(signIn),
 		InviteMember:          appaccess.NewInviteMember(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
 		InviteToProject:       appaccess.NewInviteToProject(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader, invitationMail),
@@ -886,7 +888,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	}, sdk.Options{Clock: d.Clock, RateLimits: o.RateLimits, Registerer: reg})
 	return Background{
 		Workers: []worker.Worker{
-			worker.AuthRetention(appaccess.NewPurgeAuthRecords(tx, accessStore, settings, d.Clock), reg),
+			worker.AuthRetention(appaccess.NewPurgeAuthRecords(tx, accessStore, identityStore, settings, d.Clock), reg),
 			worker.SAMLMetadataRefresh(appidentity.NewRefreshMetadata(appidentity.MetadataRefreshDeps{
 				Deps: authProviders, Store: identityStore, Logger: edge.Logger(),
 			})),

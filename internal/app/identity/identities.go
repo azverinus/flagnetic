@@ -80,7 +80,7 @@ func (h *CompleteSignIn) link(ctx context.Context, p identity.Provider, attempt 
 		return SignedIn{}, fail(CodeAttemptMismatch, errors.New("the session that started the link is not the one completing it"))
 	}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		held, holdErr := h.holdProvider(ctx, p.Slug)
+		held, holdErr := h.holdProvider(ctx, p.Slug, attempt.Intent)
 		if holdErr != nil {
 			return holdErr
 		}

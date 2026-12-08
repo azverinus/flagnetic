@@ -1182,6 +1182,33 @@ func (e StaleReason) Valid() bool {
 	}
 }
 
+// Defines values for TestSignInOutcome.
+const (
+	TestSignInOutcomeActivateInvitation TestSignInOutcome = "activate_invitation"
+	TestSignInOutcomeLink               TestSignInOutcome = "link"
+	TestSignInOutcomeProvision          TestSignInOutcome = "provision"
+	TestSignInOutcomeRefuse             TestSignInOutcome = "refuse"
+	TestSignInOutcomeSignIn             TestSignInOutcome = "sign_in"
+)
+
+// Valid indicates whether the value is a known member of the TestSignInOutcome enum.
+func (e TestSignInOutcome) Valid() bool {
+	switch e {
+	case TestSignInOutcomeActivateInvitation:
+		return true
+	case TestSignInOutcomeLink:
+		return true
+	case TestSignInOutcomeProvision:
+		return true
+	case TestSignInOutcomeRefuse:
+		return true
+	case TestSignInOutcomeSignIn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebhookCreatorKind.
 const (
 	WebhookCreatorKindMember WebhookCreatorKind = "member"
@@ -5683,6 +5710,108 @@ type StaleFlagList struct {
 // StaleReason Why a flag is stale; the operation listing stale flags defines each.
 type StaleReason string
 
+// TestSignIn The result of a test sign-in. `claims` and `required_groups` are absent when it failed before there
+// was a person to judge: the `verdict` is then a refusal with the code the sign-in page would show.
+type TestSignIn struct {
+	// Claims What the identity provider sent of the person, read by the provider's claim names.
+	Claims *TestSignInClaims `json:"claims,omitempty"`
+
+	// ExpiresAt When the result is gone.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Grants The roles the provider's group mappings would give the person, each once, from the groups claimed
+	// and the provider's SCIM groups the member is in; empty for a refusal.
+	Grants []TestSignInGrant  `json:"grants"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// InstanceAdmin Whether the group mappings would make the person an instance admin; false for a refusal.
+	InstanceAdmin  bool                      `json:"instance_admin"`
+	RequiredGroups *TestSignInRequiredGroups `json:"required_groups,omitempty"`
+	Verdict        TestSignInVerdict         `json:"verdict"`
+}
+
+// TestSignInClaims What the identity provider sent of the person, read by the provider's claim names.
+type TestSignInClaims struct {
+	// Email Empty when none was sent.
+	Email string `json:"email"`
+
+	// EmailVerified Whether the identity provider says it verified the email. SAML has no such statement, so there it is whether the email is in the provider's domains.
+	EmailVerified bool `json:"email_verified"`
+
+	// Groups Absent when no groups were sent, or something other than a list of strings.
+	Groups *[]string `json:"groups,omitempty"`
+
+	// Hd The domain of the Google Workspace organization the account belongs to; absent when none was sent.
+	Hd *string `json:"hd,omitempty"`
+
+	// Name Empty when none was sent.
+	Name string `json:"name"`
+
+	// Subject What identifies the person at the identity provider.
+	Subject string `json:"subject"`
+}
+
+// TestSignInGrant A role in a project, and the group mappings that give it.
+type TestSignInGrant struct {
+	// AllMembers Whether a mapping of every member of the provider gives it.
+	AllMembers bool `json:"all_members"`
+
+	// Groups The person's groups that are mapped to the role.
+	Groups []string `json:"groups"`
+
+	// Project The project's key.
+	Project string `json:"project"`
+	Role    string `json:"role"`
+}
+
+// TestSignInMember The member the person is, by their identity, the directory's external ID or their email, whether or
+// not they would be let in; for `provision`, the member a sign-in would create. Absent when there is none.
+type TestSignInMember struct {
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+
+	// Id Absent for a member a sign-in would create.
+	Id *openapi_types.UUID `json:"id,omitempty"`
+}
+
+// TestSignInOutcome What a sign-in would have done: `sign_in` the member the person is linked to, `link` the person to a
+// member and sign them in, `provision` a new member, `activate_invitation` of an invited member, or
+// `refuse`.
+type TestSignInOutcome string
+
+// TestSignInRequiredGroups defines model for TestSignInRequiredGroups.
+type TestSignInRequiredGroups struct {
+	// Matched Those of them the person claims. With groups required and none matched, nobody is let in.
+	Matched []string `json:"matched"`
+
+	// Required The groups the provider requires one of; empty when it requires none.
+	Required []string `json:"required"`
+}
+
+// TestSignInStarted defines model for TestSignInStarted.
+type TestSignInStarted struct {
+	// StartUrl Where to send the browser to authenticate at the auth provider.
+	StartUrl string `json:"start_url"`
+}
+
+// TestSignInVerdict defines model for TestSignInVerdict.
+type TestSignInVerdict struct {
+	// Code For `refuse`, the code the sign-in page would show, such as `email_not_allowed` or `idp_error`.
+	Code *string `json:"code,omitempty"`
+
+	// Member The member the person is, by their identity, the directory's external ID or their email, whether or
+	// not they would be let in; for `provision`, the member a sign-in would create. Absent when there is none.
+	Member *TestSignInMember `json:"member,omitempty"`
+
+	// Outcome What a sign-in would have done: `sign_in` the member the person is linked to, `link` the person to a
+	// member and sign them in, `provision` a new member, `activate_invitation` of an invited member, or
+	// `refuse`.
+	Outcome TestSignInOutcome `json:"outcome"`
+
+	// Provider For the code `sso_required`, the slug of the auth provider the email's domain is enforced to.
+	Provider *string `json:"provider,omitempty"`
+}
+
 // UnitType defines model for UnitType.
 type UnitType struct {
 	Description Description        `json:"description"`
@@ -6127,6 +6256,9 @@ type SessionID = string
 
 // SinkID defines model for SinkID.
 type SinkID = openapi_types.UUID
+
+// TestSignInID defines model for TestSignInID.
+type TestSignInID = string
 
 // TokenID defines model for TokenID.
 type TokenID = string
@@ -9671,6 +9803,45 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
 	TestAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartTestSignIn Start a test sign-in through an auth provider
+	//
+	// Starts a sign-in through the provider that changes nothing, answered
+	// with the address to send the browser to. The person signs in at the
+	// identity provider as a member would; the browser then returns to the
+	// provider's page in the console, `/admin/auth-providers/{provider}`,
+	// with the identifier of the result in `test`, which
+	// `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+	// It returns there too when the sign-in fails at the identity provider
+	// or cannot be verified. No member, identity, grant, invitation or
+	// session changes, and nothing is audited.
+	//
+	// The provider may be disabled, and may lack its domains, but needs the
+	// rest of its connection: without it the test is refused 409
+	// `provider_incomplete`, with the fields in `missing`. Refused 403
+	// `experimental_feature_disabled`, with the `feature`, while the
+	// provider's experimental feature is off, 422 `base_url_required` as a
+	// creation is, and 502 `provider_unreachable` when the identity provider
+	// does not answer. Only a session may do this: the test is bound to it
+	// and to this browser, through the same cookie a sign-in sets.
+	//
+	// Corresponds with POST /instance/auth-providers/{provider}/test-sign-in (the `StartTestSignIn` operationId).
+	StartTestSignIn(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTestSignIn The result of a test sign-in
+	//
+	// What the identity provider sent in a test sign-in and what a sign-in
+	// would have done with it. Kept for 10 minutes and read only by the
+	// instance admin who started the test: it is not found by anybody else,
+	// nor later.
+	//
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. A test under way when it
+	// was switched off judged nobody: once the feature is on again, its
+	// result is a refusal with `sso_failed`.
+	//
+	// Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
+	GetTestSignIn(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAuthSettings The instance's auth settings
 	//
@@ -15275,6 +15446,65 @@ func (c *Client) ListAuthProviderScimGroups(ctx context.Context, provider AuthPr
 // Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
 func (c *Client) TestAuthProvider(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestAuthProviderRequest(c.Server, provider)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartTestSignIn Start a test sign-in through an auth provider
+//
+// Starts a sign-in through the provider that changes nothing, answered
+// with the address to send the browser to. The person signs in at the
+// identity provider as a member would; the browser then returns to the
+// provider's page in the console, `/admin/auth-providers/{provider}`,
+// with the identifier of the result in `test`, which
+// `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+// It returns there too when the sign-in fails at the identity provider
+// or cannot be verified. No member, identity, grant, invitation or
+// session changes, and nothing is audited.
+//
+// The provider may be disabled, and may lack its domains, but needs the
+// rest of its connection: without it the test is refused 409
+// `provider_incomplete`, with the fields in `missing`. Refused 403
+// `experimental_feature_disabled`, with the `feature`, while the
+// provider's experimental feature is off, 422 `base_url_required` as a
+// creation is, and 502 `provider_unreachable` when the identity provider
+// does not answer. Only a session may do this: the test is bound to it
+// and to this browser, through the same cookie a sign-in sets.
+//
+// Corresponds with POST /instance/auth-providers/{provider}/test-sign-in (the `StartTestSignIn` operationId).
+func (c *Client) StartTestSignIn(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartTestSignInRequest(c.Server, provider)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTestSignIn The result of a test sign-in
+//
+// What the identity provider sent in a test sign-in and what a sign-in
+// would have done with it. Kept for 10 minutes and read only by the
+// instance admin who started the test: it is not found by anybody else,
+// nor later.
+//
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. A test under way when it
+// was switched off judged nobody: once the feature is on again, its
+// result is a refusal with `sso_failed`.
+//
+// Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
+func (c *Client) GetTestSignIn(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTestSignInRequest(c.Server, provider, test)
 	if err != nil {
 		return nil, err
 	}
@@ -23590,6 +23820,81 @@ func NewTestAuthProviderRequest(server string, provider AuthProviderSlug) (*http
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartTestSignInRequest constructs an http.Request for the StartTestSignIn method
+func NewStartTestSignInRequest(server string, provider AuthProviderSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/instance/auth-providers/%s/test-sign-in", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTestSignInRequest constructs an http.Request for the GetTestSignIn method
+func NewGetTestSignInRequest(server string, provider AuthProviderSlug, test TestSignInID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "test", test, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/instance/auth-providers/%s/test-sign-ins/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -34913,6 +35218,49 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /instance/auth-providers/{provider}/test (the `TestAuthProvider` operationId).
 	TestAuthProviderWithResponse(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*TestAuthProviderResponse, error)
 
+	// StartTestSignInWithResponse Start a test sign-in through an auth provider
+	//
+	// Starts a sign-in through the provider that changes nothing, answered
+	// with the address to send the browser to. The person signs in at the
+	// identity provider as a member would; the browser then returns to the
+	// provider's page in the console, `/admin/auth-providers/{provider}`,
+	// with the identifier of the result in `test`, which
+	// `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+	// It returns there too when the sign-in fails at the identity provider
+	// or cannot be verified. No member, identity, grant, invitation or
+	// session changes, and nothing is audited.
+	//
+	// The provider may be disabled, and may lack its domains, but needs the
+	// rest of its connection: without it the test is refused 409
+	// `provider_incomplete`, with the fields in `missing`. Refused 403
+	// `experimental_feature_disabled`, with the `feature`, while the
+	// provider's experimental feature is off, 422 `base_url_required` as a
+	// creation is, and 502 `provider_unreachable` when the identity provider
+	// does not answer. Only a session may do this: the test is bound to it
+	// and to this browser, through the same cookie a sign-in sets.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /instance/auth-providers/{provider}/test-sign-in (the `StartTestSignIn` operationId).
+	StartTestSignInWithResponse(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*StartTestSignInResponse, error)
+
+	// GetTestSignInWithResponse The result of a test sign-in
+	//
+	// What the identity provider sent in a test sign-in and what a sign-in
+	// would have done with it. Kept for 10 minutes and read only by the
+	// instance admin who started the test: it is not found by anybody else,
+	// nor later.
+	//
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. A test under way when it
+	// was switched off judged nobody: once the feature is on again, its
+	// result is a refusal with `sso_failed`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
+	GetTestSignInWithResponse(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*GetTestSignInResponse, error)
+
 	// GetAuthSettingsWithResponse The instance's auth settings
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -42147,6 +42495,172 @@ func (r TestAuthProviderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TestAuthProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartTestSignInResponse200Headers the declared response headers of an HTTP 200 response for StartTestSignIn
+type StartTestSignInResponse200Headers struct {
+	SetCookie *string
+}
+
+// StartTestSignInResponse401Headers the declared response headers of an HTTP 401 response for StartTestSignIn
+type StartTestSignInResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type StartTestSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TestSignInStarted
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Invalid
+	// ApplicationproblemJSON502 the response for an HTTP 502 `application/problem+json` response
+	ApplicationproblemJSON502 *BadGateway
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *StartTestSignInResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *StartTestSignInResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartTestSignInResponse) GetJSON200() *TestSignInStarted {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON422() *Invalid {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON502 returns the response for an HTTP 502 `application/problem+json` response
+func (r StartTestSignInResponse) GetApplicationproblemJSON502() *BadGateway {
+	return r.ApplicationproblemJSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r StartTestSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartTestSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartTestSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartTestSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetTestSignInResponse401Headers the declared response headers of an HTTP 401 response for GetTestSignIn
+type GetTestSignInResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+type GetTestSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TestSignIn
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetTestSignInResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTestSignInResponse) GetJSON200() *TestSignIn {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTestSignInResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTestSignInResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTestSignInResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTestSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTestSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTestSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTestSignInResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -59514,6 +60028,61 @@ func (c *ClientWithResponses) TestAuthProviderWithResponse(ctx context.Context, 
 	return ParseTestAuthProviderResponse(rsp)
 }
 
+// StartTestSignInWithResponse Start a test sign-in through an auth provider
+//
+// Starts a sign-in through the provider that changes nothing, answered
+// with the address to send the browser to. The person signs in at the
+// identity provider as a member would; the browser then returns to the
+// provider's page in the console, `/admin/auth-providers/{provider}`,
+// with the identifier of the result in `test`, which
+// `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+// It returns there too when the sign-in fails at the identity provider
+// or cannot be verified. No member, identity, grant, invitation or
+// session changes, and nothing is audited.
+//
+// The provider may be disabled, and may lack its domains, but needs the
+// rest of its connection: without it the test is refused 409
+// `provider_incomplete`, with the fields in `missing`. Refused 403
+// `experimental_feature_disabled`, with the `feature`, while the
+// provider's experimental feature is off, 422 `base_url_required` as a
+// creation is, and 502 `provider_unreachable` when the identity provider
+// does not answer. Only a session may do this: the test is bound to it
+// and to this browser, through the same cookie a sign-in sets.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /instance/auth-providers/{provider}/test-sign-in (the `StartTestSignIn` operationId).
+func (c *ClientWithResponses) StartTestSignInWithResponse(ctx context.Context, provider AuthProviderSlug, reqEditors ...RequestEditorFn) (*StartTestSignInResponse, error) {
+	rsp, err := c.StartTestSignIn(ctx, provider, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartTestSignInResponse(rsp)
+}
+
+// GetTestSignInWithResponse The result of a test sign-in
+//
+// What the identity provider sent in a test sign-in and what a sign-in
+// would have done with it. Kept for 10 minutes and read only by the
+// instance admin who started the test: it is not found by anybody else,
+// nor later.
+//
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. A test under way when it
+// was switched off judged nobody: once the feature is on again, its
+// result is a refusal with `sso_failed`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
+func (c *ClientWithResponses) GetTestSignInWithResponse(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*GetTestSignInResponse, error) {
+	rsp, err := c.GetTestSignIn(ctx, provider, test, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTestSignInResponse(rsp)
+}
+
 // GetAuthSettingsWithResponse The instance's auth settings
 //
 // Returns a wrapper object for the known response body format(s).
@@ -68153,6 +68722,157 @@ func ParseTestAuthProviderResponse(rsp *http.Response) (*TestAuthProviderRespons
 	switch {
 	case rsp.StatusCode == 401:
 		var headers TestAuthProviderResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartTestSignInResponse parses an HTTP response from a StartTestSignInWithResponse call
+func ParseStartTestSignInResponse(rsp *http.Response) (*StartTestSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartTestSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TestSignInStarted
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Invalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON502 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers StartTestSignInResponse200Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers StartTestSignInResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetTestSignInResponse parses an HTTP response from a GetTestSignInWithResponse call
+func ParseGetTestSignInResponse(rsp *http.Response) (*GetTestSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTestSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TestSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetTestSignInResponse401Headers
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -82868,6 +83588,12 @@ type ServerInterface interface {
 	// TestAuthProvider Test that an auth provider can be reached
 	// (POST /instance/auth-providers/{provider}/test)
 	TestAuthProvider(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug)
+	// StartTestSignIn Start a test sign-in through an auth provider
+	// (POST /instance/auth-providers/{provider}/test-sign-in)
+	StartTestSignIn(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug)
+	// GetTestSignIn The result of a test sign-in
+	// (GET /instance/auth-providers/{provider}/test-sign-ins/{test})
+	GetTestSignIn(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug, test TestSignInID)
 	// GetAuthSettings The instance's auth settings
 	// (GET /instance/auth-settings)
 	GetAuthSettings(w http.ResponseWriter, r *http.Request)
@@ -84555,6 +85281,67 @@ func (siw *ServerInterfaceWrapper) TestAuthProvider(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestAuthProvider(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartTestSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartTestSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider AuthProviderSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTestSignIn(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTestSignIn operation middleware
+func (siw *ServerInterfaceWrapper) GetTestSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider AuthProviderSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "test" -------------
+	var test TestSignInID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "test", r.PathValue("test"), &test, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "test", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTestSignIn(w, r, provider, test)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -92967,6 +93754,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/instance/auth-providers/{provider}/group-mappings", wrapper.ReplaceAuthProviderGroupMappings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/auth-providers/{provider}/scim-groups", wrapper.ListAuthProviderScimGroups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instance/auth-providers/{provider}/test", wrapper.TestAuthProvider)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instance/auth-providers/{provider}/test-sign-in", wrapper.StartTestSignIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/auth-providers/{provider}/test-sign-ins/{test}", wrapper.GetTestSignIn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance/scim-tokens", wrapper.ListScimTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instance/scim-tokens", wrapper.CreateScimToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/instance/scim-tokens/{token}", wrapper.RevokeScimToken)
@@ -96811,6 +97600,211 @@ func (response TestAuthProvider502ApplicationProblemPlusJSONResponse) VisitTestA
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignInRequestObject struct {
+	Provider AuthProviderSlug `json:"provider"`
+}
+
+type StartTestSignInResponseObject interface {
+	VisitStartTestSignInResponse(w http.ResponseWriter) error
+}
+
+type StartTestSignIn200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type StartTestSignIn200JSONResponse struct {
+	Body    TestSignInStarted
+	Headers StartTestSignIn200ResponseHeaders
+}
+
+func (response StartTestSignIn200JSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn401ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn403ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn404ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn409ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn422ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTestSignIn502ApplicationProblemPlusJSONResponse struct {
+	BadGatewayApplicationProblemPlusJSONResponse
+}
+
+func (response StartTestSignIn502ApplicationProblemPlusJSONResponse) VisitStartTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTestSignInRequestObject struct {
+	Provider AuthProviderSlug `json:"provider"`
+	Test     TestSignInID     `json:"test"`
+}
+
+type GetTestSignInResponseObject interface {
+	VisitGetTestSignInResponse(w http.ResponseWriter) error
+}
+
+type GetTestSignIn200JSONResponse TestSignIn
+
+func (response GetTestSignIn200JSONResponse) VisitGetTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTestSignIn401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTestSignIn401ApplicationProblemPlusJSONResponse) VisitGetTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTestSignIn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTestSignIn403ApplicationProblemPlusJSONResponse) VisitGetTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTestSignIn404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetTestSignIn404ApplicationProblemPlusJSONResponse) VisitGetTestSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -116868,6 +117862,12 @@ type StrictServerInterface interface {
 	// TestAuthProvider Test that an auth provider can be reached
 	// (POST /instance/auth-providers/{provider}/test)
 	TestAuthProvider(ctx context.Context, request TestAuthProviderRequestObject) (TestAuthProviderResponseObject, error)
+	// StartTestSignIn Start a test sign-in through an auth provider
+	// (POST /instance/auth-providers/{provider}/test-sign-in)
+	StartTestSignIn(ctx context.Context, request StartTestSignInRequestObject) (StartTestSignInResponseObject, error)
+	// GetTestSignIn The result of a test sign-in
+	// (GET /instance/auth-providers/{provider}/test-sign-ins/{test})
+	GetTestSignIn(ctx context.Context, request GetTestSignInRequestObject) (GetTestSignInResponseObject, error)
 	// GetAuthSettings The instance's auth settings
 	// (GET /instance/auth-settings)
 	GetAuthSettings(ctx context.Context, request GetAuthSettingsRequestObject) (GetAuthSettingsResponseObject, error)
@@ -118384,6 +119384,59 @@ func (sh *strictHandler) TestAuthProvider(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestAuthProviderResponseObject); ok {
 		if err := validResponse.VisitTestAuthProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartTestSignIn operation middleware
+func (sh *strictHandler) StartTestSignIn(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug) {
+	var request StartTestSignInRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartTestSignIn(ctx, request.(StartTestSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTestSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTestSignInResponseObject); ok {
+		if err := validResponse.VisitStartTestSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTestSignIn operation middleware
+func (sh *strictHandler) GetTestSignIn(w http.ResponseWriter, r *http.Request, provider AuthProviderSlug, test TestSignInID) {
+	var request GetTestSignInRequestObject
+
+	request.Provider = provider
+	request.Test = test
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTestSignIn(ctx, request.(GetTestSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTestSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTestSignInResponseObject); ok {
+		if err := validResponse.VisitGetTestSignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

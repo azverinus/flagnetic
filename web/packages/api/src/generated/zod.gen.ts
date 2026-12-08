@@ -217,6 +217,84 @@ export const zAuthProviderTest = z.object({
   code_challenge_methods_supported: z.array(z.string()).optional(),
 });
 
+export const zTestSignInStarted = z.object({
+  start_url: z.string(),
+});
+
+/**
+ * What the identity provider sent of the person, read by the provider's claim names.
+ */
+export const zTestSignInClaims = z.object({
+  subject: z.string(),
+  email: z.string(),
+  email_verified: z.boolean(),
+  name: z.string(),
+  groups: z.array(z.string()).optional(),
+  hd: z.string().optional(),
+});
+
+/**
+ * What a sign-in would have done: `sign_in` the member the person is linked to, `link` the person to a
+ * member and sign them in, `provision` a new member, `activate_invitation` of an invited member, or
+ * `refuse`.
+ *
+ */
+export const zTestSignInOutcome = z.enum([
+  "sign_in",
+  "link",
+  "provision",
+  "activate_invitation",
+  "refuse",
+]);
+
+/**
+ * The member the person is, by their identity, the directory's external ID or their email, whether or
+ * not they would be let in; for `provision`, the member a sign-in would create. Absent when there is none.
+ *
+ */
+export const zTestSignInMember = z.object({
+  id: z.uuid().optional(),
+  email: z.string(),
+  display_name: z.string(),
+});
+
+export const zTestSignInVerdict = z.object({
+  outcome: zTestSignInOutcome,
+  member: zTestSignInMember.optional(),
+  code: z.string().optional(),
+  provider: z.string().optional(),
+});
+
+export const zTestSignInRequiredGroups = z.object({
+  required: z.array(z.string()),
+  matched: z.array(z.string()),
+});
+
+/**
+ * A role in a project, and the group mappings that give it.
+ */
+export const zTestSignInGrant = z.object({
+  project: z.string(),
+  role: z.string(),
+  groups: z.array(z.string()),
+  all_members: z.boolean(),
+});
+
+/**
+ * The result of a test sign-in. `claims` and `required_groups` are absent when it failed before there
+ * was a person to judge: the `verdict` is then a refusal with the code the sign-in page would show.
+ *
+ */
+export const zTestSignIn = z.object({
+  id: z.uuid(),
+  claims: zTestSignInClaims.optional(),
+  verdict: zTestSignInVerdict,
+  required_groups: zTestSignInRequiredGroups.optional(),
+  grants: z.array(zTestSignInGrant),
+  instance_admin: z.boolean(),
+  expires_at: z.iso.datetime(),
+});
+
 /**
  * An auth provider as the sign-in page offers it. As `enforced_provider`, the provider the given email's domain is enforced to, the only way it signs in; absent when the domain is not enforced or no email was given.
  */
@@ -3477,6 +3555,11 @@ export const zFeatureName = z.string();
 export const zAuthProviderSlug = z.string();
 
 /**
+ * The test sign-in's identifier, from the `test` the browser returned with.
+ */
+export const zTestSignInId = z.string();
+
+/**
  * The webhook subscription's identifier.
  */
 export const zWebhookId = z.uuid();
@@ -5581,6 +5664,25 @@ export const zTestAuthProviderPath = z.object({
  * What the provider answered.
  */
 export const zTestAuthProviderResponse = zAuthProviderTest;
+
+export const zStartTestSignInPath = z.object({
+  provider: z.string(),
+});
+
+/**
+ * Where to send the browser.
+ */
+export const zStartTestSignInResponse = zTestSignInStarted;
+
+export const zGetTestSignInPath = z.object({
+  provider: z.string(),
+  test: z.string(),
+});
+
+/**
+ * The result.
+ */
+export const zGetTestSignInResponse = zTestSignIn;
 
 /**
  * The tokens.

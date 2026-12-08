@@ -7449,6 +7449,90 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /instance/auth-providers/{provider}/test-sign-in:
+    parameters:
+      - $ref: "#/components/parameters/AuthProviderSlug"
+    post:
+      operationId: startTestSignIn
+      summary: Start a test sign-in through an auth provider
+      description: |
+        Starts a sign-in through the provider that changes nothing, answered
+        with the address to send the browser to. The person signs in at the
+        identity provider as a member would; the browser then returns to the
+        provider's page in the console, `/admin/auth-providers/{provider}`,
+        with the identifier of the result in `test`, which
+        `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+        It returns there too when the sign-in fails at the identity provider
+        or cannot be verified. No member, identity, grant, invitation or
+        session changes, and nothing is audited.
+
+        The provider may be disabled, and may lack its domains, but needs the
+        rest of its connection: without it the test is refused 409
+        `provider_incomplete`, with the fields in `missing`. Refused 403
+        `experimental_feature_disabled`, with the `feature`, while the
+        provider's experimental feature is off, 422 `base_url_required` as a
+        creation is, and 502 `provider_unreachable` when the identity provider
+        does not answer. Only a session may do this: the test is bound to it
+        and to this browser, through the same cookie a sign-in sets.
+      x-permission: instance_admin
+      x-session-required: true
+      tags: [instance]
+      responses:
+        "200":
+          description: Where to send the browser.
+          headers:
+            Set-Cookie:
+              description: The cookie that binds the test to this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestSignInStarted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /instance/auth-providers/{provider}/test-sign-ins/{test}:
+    parameters:
+      - $ref: "#/components/parameters/AuthProviderSlug"
+      - $ref: "#/components/parameters/TestSignInID"
+    get:
+      operationId: getTestSignIn
+      summary: The result of a test sign-in
+      description: |
+        What the identity provider sent in a test sign-in and what a sign-in
+        would have done with it. Kept for 10 minutes and read only by the
+        instance admin who started the test: it is not found by anybody else,
+        nor later.
+
+        Refused 403 `experimental_feature_disabled`, with the `feature`, while
+        the provider's experimental feature is off. A test under way when it
+        was switched off judged nobody: once the feature is on again, its
+        result is a refusal with `sso_failed`.
+      x-permission: instance_admin
+      tags: [instance]
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestSignIn"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /instance/scim-tokens:
     get:
       operationId: listScimTokens
@@ -9354,6 +9438,13 @@ components:
       description: The auth provider's slug.
       schema:
         type: string
+    TestSignInID:
+      name: test
+      in: path
+      required: true
+      description: The test sign-in's identifier, from the `test` the browser returned with.
+      schema:
+        type: string
     WebhookID:
       name: webhook
       in: path
@@ -10306,6 +10397,136 @@ components:
           description: Absent when the document does not list them; sign-in needs `S256`.
           items:
             type: string
+    TestSignInStarted:
+      type: object
+      required: [start_url]
+      properties:
+        start_url:
+          type: string
+          description: Where to send the browser to authenticate at the auth provider.
+    TestSignIn:
+      type: object
+      description: |
+        The result of a test sign-in. `claims` and `required_groups` are absent when it failed before there
+        was a person to judge: the `verdict` is then a refusal with the code the sign-in page would show.
+      required: [id, verdict, grants, instance_admin, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        claims:
+          $ref: "#/components/schemas/TestSignInClaims"
+        verdict:
+          $ref: "#/components/schemas/TestSignInVerdict"
+        required_groups:
+          $ref: "#/components/schemas/TestSignInRequiredGroups"
+        grants:
+          type: array
+          description: |
+            The roles the provider's group mappings would give the person, each once, from the groups claimed
+            and the provider's SCIM groups the member is in; empty for a refusal.
+          items:
+            $ref: "#/components/schemas/TestSignInGrant"
+        instance_admin:
+          type: boolean
+          description: Whether the group mappings would make the person an instance admin; false for a refusal.
+        expires_at:
+          type: string
+          format: date-time
+          description: When the result is gone.
+    TestSignInClaims:
+      type: object
+      description: What the identity provider sent of the person, read by the provider's claim names.
+      required: [subject, email, email_verified, name]
+      properties:
+        subject:
+          type: string
+          description: What identifies the person at the identity provider.
+        email:
+          type: string
+          description: Empty when none was sent.
+        email_verified:
+          type: boolean
+          description: Whether the identity provider says it verified the email. SAML has no such statement, so there it is whether the email is in the provider's domains.
+        name:
+          type: string
+          description: Empty when none was sent.
+        groups:
+          type: array
+          description: Absent when no groups were sent, or something other than a list of strings.
+          items:
+            type: string
+        hd:
+          type: string
+          description: The domain of the Google Workspace organization the account belongs to; absent when none was sent.
+    TestSignInOutcome:
+      type: string
+      description: |
+        What a sign-in would have done: `sign_in` the member the person is linked to, `link` the person to a
+        member and sign them in, `provision` a new member, `activate_invitation` of an invited member, or
+        `refuse`.
+      enum: [sign_in, link, provision, activate_invitation, refuse]
+    TestSignInVerdict:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/TestSignInOutcome"
+        member:
+          $ref: "#/components/schemas/TestSignInMember"
+        code:
+          type: string
+          description: For `refuse`, the code the sign-in page would show, such as `email_not_allowed` or `idp_error`.
+        provider:
+          type: string
+          description: For the code `sso_required`, the slug of the auth provider the email's domain is enforced to.
+    TestSignInMember:
+      type: object
+      description: |
+        The member the person is, by their identity, the directory's external ID or their email, whether or
+        not they would be let in; for `provision`, the member a sign-in would create. Absent when there is none.
+      required: [email, display_name]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Absent for a member a sign-in would create.
+        email:
+          type: string
+        display_name:
+          type: string
+    TestSignInRequiredGroups:
+      type: object
+      required: [required, matched]
+      properties:
+        required:
+          type: array
+          description: The groups the provider requires one of; empty when it requires none.
+          items:
+            type: string
+        matched:
+          type: array
+          description: Those of them the person claims. With groups required and none matched, nobody is let in.
+          items:
+            type: string
+    TestSignInGrant:
+      type: object
+      description: A role in a project, and the group mappings that give it.
+      required: [project, role, groups, all_members]
+      properties:
+        project:
+          type: string
+          description: The project's key.
+        role:
+          type: string
+        groups:
+          type: array
+          description: The person's groups that are mapped to the role.
+          items:
+            type: string
+        all_members:
+          type: boolean
+          description: Whether a mapping of every member of the provider gives it.
     AuthMethods:
       type: object
       required: [local_login_enabled, password_reset_available, passkey_sign_in_available, providers]

@@ -121,6 +121,12 @@ func (s *SSO) ProvisionMember(ctx context.Context, email, displayName string, me
 	return m, err
 }
 
+// PreviewMember returns the member ProvisionMember would create, without an
+// identifier and stored nowhere; its refusal of an address no member can have.
+func (s *SSO) PreviewMember(email, displayName string) (access.Member, error) {
+	return access.NewProvisionedMember(access.MemberID{}, email, displayName, s.clock.Now())
+}
+
 // ErrNotInvited refuses activating a member who is no longer invited: they
 // accepted their invitation, or were deactivated, since they were read.
 var ErrNotInvited = errors.New("access: the member is not invited")

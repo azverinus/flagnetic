@@ -77,6 +77,11 @@ func (a ssoMembers) ProvisionMember(ctx context.Context, email, displayName stri
 	return recordOf(m), err
 }
 
+func (a ssoMembers) PreviewMember(_ context.Context, email, displayName string) (appidentity.MemberRecord, error) {
+	m, err := a.sso.PreviewMember(email, displayName)
+	return recordOf(m), err
+}
+
 func (a ssoMembers) ActivateInvited(ctx context.Context, member identity.MemberID, kind identity.Kind, provider, requestID string) (appidentity.MemberRecord, error) {
 	m, err := a.sso.ActivateInvited(ctx, appaccess.SSOActivation{
 		Member: id.FromBytes[access.Member](member.Bytes()), Method: signInMethodOf(kind), Provider: provider, RequestID: requestID,

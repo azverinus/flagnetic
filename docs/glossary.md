@@ -146,8 +146,12 @@ The link between a member and a subject at an auth provider, created the first t
 _Avoid_: external account, federated identity, SSO identity
 
 **Sign-in attempt**:
-One browser's trip through an auth provider, from the start of a sign-in to its completion, kept for ten minutes and used once. The provider's answer is verified and its claims stored on the attempt, and nothing about any member changes until the browser that started the attempt completes it. An attempt may also link an identity or re-authenticate the member.
+One browser's trip through an auth provider, from the start of a sign-in to its completion, kept for ten minutes and used once. The provider's answer is verified and its claims stored on the attempt, and nothing about any member changes until the browser that started the attempt completes it. An attempt may also link an identity, re-authenticate the member, or be a test sign-in.
 _Avoid_: SSO session, login flow, handshake
+
+**Test sign-in**:
+An instance admin's trip through an auth provider, enabled or not, that shows the claims received and what a sign-in would have done, and changes nothing.
+_Avoid_: dry run, connection test (checks only that the provider answers)
 
 **Auth method**:
 One way a member can authenticate in a browser: their password, a passkey or one of their identities. It is usable when local login accepts the password for their email, passkeys and passkey sign-in are on and their email domain is not enforced, or the identity's auth provider is enabled and its experimental feature, if it belongs to one, is on; nothing removes a member's last usable one.

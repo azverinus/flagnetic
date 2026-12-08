@@ -1,6 +1,8 @@
 package identity
 
 import (
+	"slices"
+
 	apperrors "github.com/azverinus/flagnetic/internal/shared/errors"
 )
 
@@ -106,4 +108,16 @@ func (p Provider) CheckTestable() error {
 		return nil
 	}
 	return errIncomplete("the auth provider names no identity provider to test yet; missing names what it lacks", p.Missing())
+}
+
+// CheckConnected refuses provider_incomplete a provider a test sign-in cannot
+// go through: it lacks something of its connection to the identity provider.
+// The domains are no part of it: without them the test shows whom the provider
+// would refuse, which helps to choose them.
+func (p Provider) CheckConnected() error {
+	missing := p.Missing()
+	if !slices.ContainsFunc(missing, func(field string) bool { return field != fieldDomains }) {
+		return nil
+	}
+	return errIncomplete("a test sign-in needs the auth provider's connection; missing names what it lacks", missing)
 }
