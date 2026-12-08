@@ -625,3 +625,16 @@ func TestATestSignInRefusesAnAddressNoMemberCanHave(t *testing.T) {
 	b := testkit.NewBrowser(t, e.srv.URL)
 	wantError(t, e.signIn(t, b, slug, "", e.opts()), b, "sso_failed")
 }
+
+func TestATestSignInWhoseAnswerCannotBeStoredKeepsItsCode(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug, admin := e.forged(t, idp, nil), e.instanceAdmin(t)
+	// PostgreSQL stores no text with a NUL in it, so the claims are verified
+	// and then cannot be kept for the completion.
+	r := e.test(t, idp, admin.b, slug, map[string]any{"sub": "s", "email": uniqueEmail(), "name": "Ada\x00Lovelace"})
+	wantVerdict(t, r, "refuse", "", "sso_failed")
+	if r.Claims != nil || len(e.srv.Logs.Find("test sign-in failed")) != 1 || len(e.srv.Logs.Find("single sign-on failed")) != 0 {
+		t.Errorf("the failure is not kept and logged as a test's: %+v", r)
+	}
+}

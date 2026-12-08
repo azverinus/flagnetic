@@ -82,12 +82,17 @@ func (h *StartTestSignIn) Handle(ctx context.Context, cmd StartTestSignInCommand
 }
 
 // failTest keeps the failure err ends the test a with as the test's result, and
-// sends its browser to the page that shows it; err is returned as it is for an
-// attempt that is no test, and when it is nil.
+// sends its browser to the page that shows it; an error with no code of its own
+// is sso_failed, as the sign-in page would be told. err is returned as it is for
+// an attempt that is no test, and when it is nil.
 func (d SignInDeps) failTest(ctx context.Context, a identity.Attempt, err error) error {
-	var failure *SignInFailure
-	if a.Intent != identity.IntentTest || !errors.As(err, &failure) {
+	if a.Intent != identity.IntentTest || err == nil {
 		return err
+	}
+	var failure *SignInFailure
+	if !errors.As(err, &failure) {
+		failure = &SignInFailure{Code: CodeSSOFailed, Intent: a.Intent, Cause: err}
+		err = failure
 	}
 	result := identity.NewFailedTestSignIn(id.New[identity.TestSignIn](d.IDs), a, string(failure.Code), d.now())
 	failure.TestPage = a.TestPage(result.ID)

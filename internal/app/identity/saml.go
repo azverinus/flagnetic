@@ -305,7 +305,7 @@ func (h *CompleteACS) Handle(ctx context.Context, cmd ACSCommand) (token string,
 	}
 	fresh, err := h.d.Replays.RecordAssertion(ctx, p.ID, assertion.ID, assertion.ValidUntil, now)
 	if err != nil {
-		return "", err
+		return "", h.d.end(ctx, attempt, err)
 	}
 	if !fresh {
 		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the assertion was accepted before")))
@@ -319,7 +319,7 @@ func (h *CompleteACS) Handle(ctx context.Context, cmd ACSCommand) (token string,
 	claims.EmailVerified = p.VouchesForEmail(claims.Email)
 	token = identity.NewToken(h.d.Random)
 	if err = h.d.Attempts.StoreClaims(ctx, attempt.ID, identity.HashSecret(token), claims); err != nil {
-		return "", err
+		return "", h.d.end(ctx, attempt, err)
 	}
 	return token, nil
 }

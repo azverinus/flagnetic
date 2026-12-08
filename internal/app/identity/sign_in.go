@@ -628,7 +628,7 @@ func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (tok
 	}
 	token = identity.NewToken(h.d.Random)
 	if err = h.d.Attempts.StoreClaims(ctx, attempt.ID, identity.HashSecret(token), claims); err != nil {
-		return "", err
+		return "", h.d.end(ctx, attempt, err)
 	}
 	return token, nil
 }
