@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import type { ProviderState, ProviderType } from "@/lib/auth-providers";
+import type { GuideStepNumber, ProviderState, ProviderType } from "@/lib/auth-providers";
 
 /** Where the provider is in its life, and whether the sign-in page offers it. */
 export function ProviderStateBadge({ state }: { state: ProviderState }) {
@@ -57,6 +57,16 @@ export function Code({ children }: { children: ReactNode }) {
   return <code className="font-mono text-xs wrap-anywhere">{children}</code>;
 }
 
+/** Names of that kind one after another, as a list that is no part of a sentence. */
+export function Codes({ values }: { values: readonly string[] }) {
+  return values.map((value, index) => (
+    <span key={value}>
+      {index > 0 ? ", " : null}
+      <Code>{value}</Code>
+    </span>
+  ));
+}
+
 /** A few things inside a sentence, joined as the member's language joins a list. */
 export function Listed({ items, or = false }: { items: readonly ReactNode[]; or?: boolean }) {
   const { i18n } = useLingui();
@@ -67,4 +77,25 @@ export function Listed({ items, or = false }: { items: readonly ReactNode[]; or?
   return parts.map((part, at) => (
     <Fragment key={at}>{part.type === "element" ? items[Number(part.value)] : part.value}</Fragment>
   ));
+}
+
+/** Words of a sentence that open the step they name. */
+export function StepLink({
+  step,
+  onGo,
+  children,
+}: {
+  step: GuideStepNumber;
+  onGo: (step: GuideStepNumber) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="cursor-pointer text-foreground underline"
+      onClick={() => onGo(step)}
+    >
+      {children}
+    </button>
+  );
 }

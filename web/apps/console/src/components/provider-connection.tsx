@@ -267,7 +267,10 @@ export function ProviderConnection(props: ProviderStepProps) {
                 <Trans>Where to find the person in the user info answer</Trans>
               </h3>
               <p className="text-sm text-muted-foreground">
-                <Trans>The names of top-level fields of that JSON.</Trans>
+                <Trans>
+                  The names of top-level fields of that JSON. A test sign-in in step 5 shows what
+                  arrived.
+                </Trans>
               </p>
             </div>
             <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">

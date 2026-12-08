@@ -18,7 +18,7 @@ import {
   ConnectionSummary,
   ProviderConnection,
 } from "@/components/provider-connection";
-import { Code, ProviderStateBadge, ProviderTypeName } from "@/components/provider-facts";
+import { Code, ProviderStateBadge, ProviderTypeName, StepLink } from "@/components/provider-facts";
 import { ProviderIcon } from "@/components/provider-icon";
 import {
   ProviderRegistration,
@@ -30,6 +30,7 @@ import { ActionRow, TestConnection } from "@/components/provider-test";
 import { QueryError } from "@/components/query-error";
 import { RowMenuItem } from "@/components/row-dialogs";
 import { SamlCertificates } from "@/components/saml-certificates";
+import { type TestSignInStart, TestSignInStep } from "@/components/test-sign-in";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -60,9 +61,20 @@ import { groupMappingsQuery } from "@/lib/group-mappings";
 import { providerFieldLabel } from "@/lib/problem-messages";
 import { stepLacks } from "@/lib/provider-settings";
 import { authMethodsQuery } from "@/lib/queries";
+import { beginTestSignIn, testSignInQuery } from "@/lib/test-sign-in";
+
+export type AuthProviderScreenProps = {
+  slug: string;
+  /** The test sign-in the browser came back from, whose result the page shows. */
+  test?: string;
+  /** Takes the test out of the address, once its result speaks of settings that changed. */
+  onTestOutdated?: () => void;
+  /** Sends the browser to the identity provider; replaced in tests, since a page cannot leave one. */
+  leave?: (url: string) => void;
+};
 
 /** One auth provider's page, or why there is none. */
-export function AuthProviderScreen({ slug }: { slug: string }) {
+export function AuthProviderScreen({ slug, ...rest }: AuthProviderScreenProps) {
   const provider = useQuery(authProviderQuery(slug));
   // A failed read of a provider already held keeps it on screen, with the
   // edits in its form; only one that is gone, or never read, replaces it.
@@ -91,6 +103,7 @@ export function AuthProviderScreen({ slug }: { slug: string }) {
       key={provider.data.id}
       provider={provider.data}
       onReload={() => void provider.refetch()}
+      {...rest}
     />
   );
 }
@@ -123,12 +136,16 @@ const headingId = (step: GuideStepNumber) => `provider-step-${step}`;
 /**
  * A provider's page: its setup as five steps, one open at a time. A draft
  * opens on the first step with something left and each save goes on to the
- * next; one in use starts folded, each step saying on a line what is set.
+ * next; one in use starts folded, each step saying on a line what is set. A
+ * test sign-in comes back to the last step, which shows its result.
  */
 function AuthProviderPage({
   provider,
   onReload,
-}: {
+  test: tested,
+  onTestOutdated,
+  leave = (url) => window.location.assign(url),
+}: Omit<AuthProviderScreenProps, "slug"> & {
   provider: AuthProvider;
   onReload: () => void;
 }) {
@@ -142,7 +159,7 @@ function AuthProviderPage({
   const draft = state === "draft";
   const off = state === "feature_off";
 
-  const [open, setOpen] = useState(() => firstStep(provider, state));
+  const [open, setOpen] = useState(() => (tested ? 5 : firstStep(provider, state)));
   const [edited, setEdited] = useState(noEdits);
   const [dialog, setDialog] = useState<"appearance" | "delete">();
   const gone = useRef(false);
@@ -175,6 +192,29 @@ function AuthProviderPage({
     mutationFn: () => authProviderApi.test(slug),
     meta: { toast: false },
   });
+  const signIn = useMutation({
+    mutationFn: () => beginTestSignIn(slug),
+    // Nothing of it is in the audit log.
+    meta: { toast: false, readsAuditAgain: false },
+    onSuccess: (url) => leave(url),
+    onError: () => {
+      // The refusal is said in the last step, wherever the test was started,
+      // and what it refuses may have changed since the page was read.
+      goTo(5);
+      onReload();
+    },
+  });
+  const result = useQuery({
+    ...testSignInQuery(slug, tested ?? ""),
+    enabled: tested !== undefined && !off,
+  });
+  const passed = result.data !== undefined && result.data.verdict.outcome !== "refuse";
+  /** Forgets what the tests answered, which was of the settings before a save. */
+  const forgetTests = () => {
+    test.reset();
+    signIn.reset();
+    if (tested) onTestOutdated?.();
+  };
   const toggle = useMutation({
     mutationFn: (enable: boolean) =>
       enable ? authProviderApi.enable(slug) : authProviderApi.disable(slug),
@@ -207,8 +247,7 @@ function AuthProviderPage({
   const saved = (step: 2 | 3) => (answer: AuthProvider | undefined) => {
     if (answer) {
       remember(answer);
-      // A test answered for the settings before the save; test again.
-      test.reset();
+      forgetTests();
       const lacks = stepLacks(answer, step);
       toast.success(
         draft && lacks ? t`Saved. This step still lacks something.` : t`${name} is saved.`,
@@ -265,6 +304,7 @@ function AuthProviderPage({
         draft={draft}
         onDirty={markAccess}
         onSaved={() => {
+          forgetTests();
           if (draft) goTo(5);
         }}
       />
@@ -273,7 +313,11 @@ function AuthProviderPage({
 
   return (
     <Page measure="form">
-      <LeaveGuard when={Object.values(edited).some(Boolean)} keeps={() => gone.current} />
+      <LeaveGuard
+        when={Object.values(edited).some(Boolean)}
+        // Taking an outdated test out of the address leaves nothing behind.
+        keeps={(from, to) => gone.current || from.pathname === to.pathname}
+      />
       <PageHeader
         title={name}
         icon={<ProviderIcon icon={provider.icon} />}
@@ -343,7 +387,7 @@ function AuthProviderPage({
           </>
         }
       />
-      {draft ? <Checklist provider={provider} onGo={goTo} /> : null}
+      {draft ? <Checklist provider={provider} signIn={signIn} onGo={goTo} /> : null}
       {state === "disabled" ? (
         <Banner title={<Trans>This provider is disabled</Trans>}>
           <p>
@@ -373,6 +417,11 @@ function AuthProviderPage({
                 feature is switched on. Its members, linked accounts and roles are kept.
               </Trans>
             </p>
+            {tested ? (
+              <p>
+                <Trans>The result of your test sign-in cannot be read until then either.</Trans>
+              </p>
+            ) : null}
           </Banner>
           <Guide>{access}</Guide>
         </>
@@ -441,16 +490,20 @@ function AuthProviderPage({
             title={
               provider.enabled ? <Trans context="step">Test</Trans> : <Trans>Test and enable</Trans>
             }
-            done={provider.enabled}
+            done={provider.enabled || passed}
             summary={
               provider.enabled ? (
-                <Trans>Check that the identity provider answers</Trans>
+                <Trans>Check the connection, or try a sign-in that changes nothing</Trans>
               ) : (
-                <Trans>Check that the identity provider answers, then enable</Trans>
+                <Trans>Try a sign-in that changes nothing, then enable</Trans>
               )
             }
+            description={<Trans>See what members will meet before they do.</Trans>}
           >
             <TestConnection provider={provider} test={test} />
+            <div className="flex min-w-0 flex-col gap-5 border-t pt-5">
+              <TestSignInStep provider={provider} start={signIn} test={tested} onGo={goTo} />
+            </div>
             {provider.enabled ? null : (
               <div className="border-t pt-5">
                 <ActionRow title={<Trans>Enable</Trans>} action={enable("default")}>
@@ -537,9 +590,11 @@ function MissingReason({
 /** What a draft still needs before it can be enabled, each leading to the step that asks for it. */
 function Checklist({
   provider,
+  signIn,
   onGo,
 }: {
   provider: AuthProvider;
+  signIn: TestSignInStart;
   onGo: (step: GuideStepNumber) => void;
 }) {
   const { i18n } = useLingui();
@@ -568,21 +623,26 @@ function Checklist({
           ) : admitsNobodyNew(provider) ? (
             <Trans>
               But as set in{" "}
-              <button
-                type="button"
-                className="cursor-pointer text-foreground underline"
-                onClick={() => onGo(3)}
-              >
+              <StepLink step={3} onGo={onGo}>
                 step 3
-              </button>
+              </StepLink>
               , nobody new gets in.
             </Trans>
           ) : (
-            <Trans>Test the connection in step 5, then enable it.</Trans>
+            <Trans>Run a test sign-in to see what members will meet, then enable it.</Trans>
           )}
         </p>
       </div>
-      {missing.length === 0 ? null : (
+      {missing.length === 0 ? (
+        <Button
+          variant="outline"
+          className="justify-self-start"
+          disabled={signIn.isPending}
+          onClick={() => signIn.mutate()}
+        >
+          <Trans>Test sign-in</Trans>
+        </Button>
+      ) : (
         <ul className="flex flex-col gap-1.5">
           {neededFields(type).map((field) => {
             const left = missing.includes(field);

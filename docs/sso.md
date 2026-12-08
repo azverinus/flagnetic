@@ -36,7 +36,7 @@ The draft's page is a guide of five steps. Each is saved on its own, so you can 
 2. **Connection**: the client ID and the client secret, with the issuer for OpenID Connect or the three addresses for OAuth 2.0; the identity provider's metadata for SAML. GitHub, Google and Yandex ID need only the client ID and the secret.
 3. **Who may sign in**: the [email domains](#domains-linking-and-provisioning), the [required groups](#required-groups), and what a first sign-in does. **As set now** says what the settings add up to: who gets in, what happens the first time and who is refused.
 4. **Access**, optional: the [roles](#group-mappings) that people get through the provider.
-5. **Test and enable**: **Test connection** checks that the identity provider answers. **Enable** puts the provider on the sign-in page, and is off until nothing is missing.
+5. **Test and enable**: **Test connection** checks that the identity provider answers. **Test sign-in** takes you through a sign-in there and back, and shows [what it would have done](#trying-a-sign-in-that-changes-nothing); it needs the connection of step 2 only. **Enable** puts the provider on the sign-in page, and is off until nothing is missing.
 
 The same page edits the provider afterwards, with every step folded to a line that says what is set. **Name and icon**, in its menu, changes what the sign-in button looks like.
 
@@ -420,6 +420,16 @@ A subject names a person only within one issuer or entity, so a provider with id
 ## Trying a sign-in that changes nothing
 
 An instance admin runs a test sign-in to see what the identity provider sends and what a sign-in would do with it, before members find the mistakes. It is the real trip through the identity provider, as whichever person signs in there, and it ends without effect: no member, identity, grant, invitation or session changes, and the admin stays signed in as themselves.
+
+In the console, press **Test sign-in** in the last step of the provider's page. The same tab goes to the identity provider and comes back to the result:
+
+- what a sign-in would do: create the member, accept their invitation, link the account to an existing member, sign them in, or refuse them. A refusal quotes what the sign-in page would say and names the step to change;
+- **How it was decided**: the email domain that matched, the required groups the person is in, and the roles they would get, each with the group that gives it;
+- what the identity provider sent.
+
+Only the admin who ran the test can open the result, and reloading the page shows it again for ten minutes. Saving the connection, who may sign in or the access takes it off the page, since it was judged by the settings before: run the test again.
+
+Through the API:
 
 1. `POST /instance/auth-providers/<slug>/test-sign-in` (an instance admin's session only) answers `{start_url}`, the address to send the browser to, and sets the attempt cookie. The provider may be disabled and may lack its `domains`. Without the rest of its connection it is refused `409 provider_incomplete` with the fields in `missing`, without `FLAGNETIC_BASE_URL` `422 base_url_required`, and when the identity provider does not answer `502 provider_unreachable`.
 2. The browser returns through the same redirect URI or ACS as a sign-in's, so a test also shows whether that address is registered, and lands on the provider's page in the console, `/admin/auth-providers/<slug>?test=<id>`.

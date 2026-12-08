@@ -6,7 +6,7 @@ import { Controller, useWatch } from "react-hook-form";
 
 import { FieldsConflictBanner } from "@/components/conflict-banner";
 import { NeededLabel, StepActions } from "@/components/provider-connection";
-import { Code, Listed, ProviderTypeName } from "@/components/provider-facts";
+import { Code, Codes, Listed, ProviderTypeName } from "@/components/provider-facts";
 import { Field } from "@/components/ui/field";
 import { FormRefusal } from "@/components/ui/form-page";
 import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
@@ -59,15 +59,6 @@ export function AdmissionSummary({ provider }: { provider: AuthProvider }) {
       {listed} · only {<Codes values={groups} />}
     </Trans>
   );
-}
-
-function Codes({ values }: { values: readonly string[] }) {
-  return values.map((value, index) => (
-    <span key={value}>
-      {index > 0 ? ", " : null}
-      <Code>{value}</Code>
-    </span>
-  ));
 }
 
 /**
@@ -189,7 +180,7 @@ export function ProviderAdmission(props: ProviderStepProps) {
                 ) : (
                   <Trans>
                     Written exactly as the provider spells it, case included. If the provider sends
-                    no groups, everybody is refused.
+                    no groups, everybody is refused. A test sign-in shows what it sends.
                   </Trans>
                 )
               }

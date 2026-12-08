@@ -67,6 +67,11 @@ msgstr ""
 msgid "{0, plural, one {# webhook needs your attention} other {# webhooks need your attention}}"
 msgstr ""
 
+#. placeholder {0}: roles.length
+#: src/components/test-sign-in-result.tsx
+msgid "{0, plural, one {and give them # role} other {and give them # roles}}"
+msgstr ""
+
 #. placeholder {0}: disabled.length
 #: src/components/webhook-disabled-banner.tsx
 msgid "{0, plural, one {The platform disabled # webhook after its receiver kept failing. It is sent nothing until it is enabled again.} other {The platform disabled # webhooks after their receivers kept failing. They are sent nothing until they are enabled again.}}"
@@ -571,6 +576,14 @@ msgstr ""
 msgid "{name} never set a password, so they join again through this link."
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "{name} sent no list of groups. Check there that it sends them, and the scopes and the name of the groups claim in <0>step 2</0>."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "{name} sent no list of groups. Check there that it sends them."
+msgstr ""
+
 #: src/components/member-identities.tsx
 msgid "{name} will no longer be able to sign in through {provider} with this account. The member and everything they hold stays, and they can link it again."
 msgstr ""
@@ -641,6 +654,7 @@ msgid "{revoked, plural, one {Revoked # session.} other {Revoked # sessions.}}"
 msgstr ""
 
 #: src/components/provider-admission.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "{role} in {project}"
 msgstr ""
 
@@ -774,6 +788,10 @@ msgstr ""
 
 #: src/components/group-mappings.tsx
 msgid "<0/> sends no groups, so a role here is for every member of the provider."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "<0/> sends no groups, so everybody is refused until you remove the required ones in <1>step 3</1>."
 msgstr ""
 
 #: src/components/provider-admission.tsx
@@ -1376,6 +1394,7 @@ msgid "Account"
 msgstr ""
 
 #: src/components/provider-connection.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Account ID"
 msgstr ""
 
@@ -1538,6 +1557,10 @@ msgstr ""
 
 #: src/components/rule-editor.tsx
 msgid "Add segment condition"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Add the domains whose addresses you trust in <0>step 3</0>."
 msgstr ""
 
 #: src/components/tester-sheet.tsx
@@ -1742,6 +1765,22 @@ msgstr ""
 
 #: src/components/segment-sentence.tsx
 msgid "and"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "and give them {given}"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "and link this {name} account to them, because the address matches"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "and link this {name} account to them, because the directory created them for it"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "and make them an active member"
 msgstr ""
 
 #: src/components/invite-form.tsx
@@ -2238,6 +2277,10 @@ msgstr ""
 msgid "Batching"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "because this {name} account is linked to them already"
+msgstr ""
+
 #: src/components/firebase-wizard.tsx
 msgid "Becomes"
 msgstr ""
@@ -2496,12 +2539,24 @@ msgstr ""
 msgid "Check again to see what the import would change now."
 msgstr ""
 
-#: src/components/auth-provider-detail.tsx
-msgid "Check that the identity provider answers"
+#: src/components/test-sign-in-refusal.tsx
+msgid "Check that the account has a verified address there."
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
-msgid "Check that the identity provider answers, then enable"
+msgid "Check the connection, or try a sign-in that changes nothing"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Check the email that {name} sent, below."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Check there that it sends the address of the person who signs in."
 msgstr ""
 
 #: src/components/import-project.tsx
@@ -3957,6 +4012,7 @@ msgstr ""
 #: src/components/profile-form.tsx
 #: src/components/provider-connection.tsx
 #: src/components/sign-in-form.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Email"
 msgstr ""
 
@@ -3972,6 +4028,10 @@ msgstr ""
 msgid "Email claim"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "Email domain"
+msgstr ""
+
 #: src/components/provider-admission.tsx
 #: src/lib/auth-providers.ts
 #: src/lib/problem-messages.ts
@@ -3983,6 +4043,7 @@ msgid "Email domains, and what happens on a first sign-in"
 msgstr ""
 
 #: src/components/provider-connection.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Email verified"
 msgstr ""
 
@@ -4653,6 +4714,10 @@ msgstr ""
 msgid "Every flag's configuration here and the environment's SDK keys are deleted with it. This cannot be undone."
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "every member"
+msgstr ""
+
 #: src/components/group-mappings.tsx
 msgid "Every member"
 msgstr ""
@@ -5002,6 +5067,10 @@ msgstr ""
 
 #: src/components/provider-test.tsx
 msgid "Fill in the addresses in step 2 first."
+msgstr ""
+
+#: src/components/test-sign-in.tsx
+msgid "Fill in the connection in step 2 first."
 msgstr ""
 
 #. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
@@ -5427,6 +5496,7 @@ msgid "group name"
 msgstr ""
 
 #: src/components/provider-connection.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Groups"
 msgstr ""
 
@@ -5527,6 +5597,10 @@ msgstr ""
 msgid "How code names the flag, such as checkout.newFlow: letters, digits, ., - and _; it never changes"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "How it was decided"
+msgstr ""
+
 #: src/lib/sinks.ts
 msgid "How often SDKs and remote evaluation served each variation."
 msgstr ""
@@ -5584,6 +5658,10 @@ msgstr ""
 msgid "Identity provider metadata"
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "If {email} should get in, add its domain in <0>step 3</0>."
+msgstr ""
+
 #: src/components/provider-admission.tsx
 msgid "If a member already has that address, they are signed in as that member. Anybody who is not a member or invited is refused."
 msgstr ""
@@ -5592,8 +5670,20 @@ msgstr ""
 msgid "If a member already has that address, they are signed in as that member. Otherwise a new member is created."
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "If every address in your domains is checked before {name} gives it out, turn off “Require a verified email” in <0>step 3</0>."
+msgstr ""
+
 #: src/components/provider-registration.tsx
 msgid "If Google asks you to set up the Google Auth platform first, choose the audience <0>Internal</0>, so only accounts of your organization can sign in."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "If that is wrong, change the groups in <0>step 3</0>, or check that the organization lets this OAuth app see its members."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "If that is wrong, change the groups in <0>step 3</0>."
 msgstr ""
 
 #: src/components/provider-registration.tsx
@@ -5656,8 +5746,16 @@ msgstr ""
 msgid "In {environment}"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "In {matchedGroups}"
+msgstr ""
+
 #: src/components/tester-sheet.tsx
 msgid "In {name}, as the server evaluates the flag."
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "In none of {requiredGroups}"
 msgstr ""
 
 #: src/lib/conditions.ts
@@ -5703,6 +5801,7 @@ msgstr ""
 
 #: src/components/group-mappings.tsx
 #: src/components/personal-header.tsx
+#: src/components/test-sign-in-result.tsx
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 #: src/routes/_signed-in/admin/members/index.tsx
 #: src/routes/_signed-in/projects/$project/members.tsx
@@ -5768,6 +5867,10 @@ msgstr ""
 
 #: src/routes/_signed-in/admin/members/index.tsx
 msgid "Invite member"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Invite the person, or turn on “Create members on first sign-in” in <0>step 3</0>."
 msgstr ""
 
 #: src/components/project-invitations.tsx
@@ -5926,6 +6029,10 @@ msgstr ""
 
 #: src/components/pending-sign-in-step.tsx
 msgid "It is kept by your computer, phone or security key, and opened with a fingerprint, a face or a PIN."
+msgstr ""
+
+#: src/components/test-sign-in.tsx
+msgid "It is kept for 10 minutes, and only for the instance admin who ran the test. Run it again to see a new one."
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
@@ -6469,6 +6576,10 @@ msgstr ""
 msgid "Matched rule"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "Matches {domain}"
+msgstr ""
+
 #: src/lib/conditions.ts
 msgid "matches the pattern"
 msgstr ""
@@ -6727,6 +6838,11 @@ msgstr ""
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
 #: src/routes/_signed-in/projects/$project/settings.tsx
 #: src/routes/_signed-in/projects/$project/unit-types.tsx
+msgid "Name"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgctxt "of a person"
 msgid "Name"
 msgstr ""
 
@@ -6995,6 +7111,10 @@ msgstr ""
 msgid "No domain is enforced."
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "No domain is set"
+msgstr ""
+
 #: src/components/audit-log.tsx
 msgid "No entry matches these filters."
 msgstr ""
@@ -7065,6 +7185,10 @@ msgstr ""
 msgid "No flag's rules use this segment."
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "No list of them was sent"
+msgstr ""
+
 #: src/lib/audit.ts
 msgid "No longer an instance admin"
 msgstr ""
@@ -7072,6 +7196,10 @@ msgstr ""
 #: src/components/change-request-diff.tsx
 #: src/components/structural-diff-view.tsx
 msgid "No longer private."
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "No match"
 msgstr ""
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
@@ -7274,6 +7402,10 @@ msgstr ""
 msgid "No webhook yet."
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "No, or not sent"
+msgstr ""
+
 #: src/components/auth-provider-detail.tsx
 msgid "Nobody can sign in through this provider, and its setup cannot be changed, until the feature is switched on. Its members, linked accounts and roles are kept."
 msgstr ""
@@ -7316,10 +7448,15 @@ msgstr ""
 #: src/components/firebase-wizard.tsx
 #: src/components/scim-groups.tsx
 #: src/components/sink-editor.tsx
+#: src/components/test-sign-in-result.tsx
 #: src/routes/_signed-in/projects/$project/environments/index.tsx
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/overview.tsx
 #: src/routes/_signed-in/projects/$project/flags/$flag/environments.tsx
 msgid "None"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "None through this provider"
 msgstr ""
 
 #: src/components/sink-recovery.tsx
@@ -7341,6 +7478,14 @@ msgstr ""
 
 #: src/components/mail-settings.tsx
 msgid "None, usually port 25"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Not asked: the account is linked already"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Not asked: the directory created the member for this account"
 msgstr ""
 
 #: src/components/experiment-exposures.tsx
@@ -7417,6 +7562,10 @@ msgstr ""
 
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Not scheduled"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Not sent"
 msgstr ""
 
 #: src/components/experimental-features.tsx
@@ -7512,6 +7661,10 @@ msgstr ""
 
 #: src/components/structural-diff-view.tsx
 msgid "Nothing that a member edits changed."
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Nothing was changed or created. Only you can open this result, for 10 minutes after the test."
 msgstr ""
 
 #: src/lib/declaration-usage.ts
@@ -7718,7 +7871,7 @@ msgstr ""
 msgid "Only these organizations or teams"
 msgstr ""
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sso-errors.ts
 msgid "Only work addresses can sign in this way"
 msgstr ""
 
@@ -7848,6 +8001,10 @@ msgstr ""
 
 #: src/components/invitation-acceptance.tsx
 msgid "or join without a password"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Organizations and teams"
 msgstr ""
 
 #: src/components/environment-experiments.tsx
@@ -8516,6 +8673,10 @@ msgstr ""
 msgid "Reading the members…"
 msgstr ""
 
+#: src/components/test-sign-in.tsx
+msgid "Reading the result…"
+msgstr ""
+
 #: src/components/experiment-transitions.tsx
 msgid "Reading which environments hold it…"
 msgstr ""
@@ -8900,6 +9061,7 @@ msgstr ""
 msgid "Require a verified email"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
 #: src/lib/auth-providers.ts
 msgid "Required groups"
 msgstr ""
@@ -8948,6 +9110,10 @@ msgstr ""
 
 #: src/components/tester-sheet.tsx
 msgid "Result in every environment"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Result of the test sign-in"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/experiments/$experiment/results.tsx
@@ -9104,6 +9270,10 @@ msgstr ""
 
 #: src/components/project-invitations.tsx
 msgid "Role on acceptance"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Roles"
 msgstr ""
 
 #: src/components/group-mappings.tsx
@@ -9266,6 +9436,10 @@ msgstr ""
 
 #: src/components/environment-settings.tsx
 msgid "Ruleset"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "Run a test sign-in to see what members will meet, then enable it."
 msgstr ""
 
 #: src/lib/experiments.ts
@@ -9543,6 +9717,10 @@ msgstr ""
 
 #: src/components/sink-recovery.tsx
 msgid "See the gaps"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "See what members will meet before they do."
 msgstr ""
 
 #. A kind of entity in the audit log.
@@ -10570,7 +10748,8 @@ msgid "Test connection"
 msgstr ""
 
 #: src/components/auth-provider-detail.tsx
-msgid "Test the connection in step 5, then enable it."
+#: src/components/test-sign-in.tsx
+msgid "Test sign-in"
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/flags/$flag/route.tsx
@@ -10628,6 +10807,10 @@ msgstr ""
 
 #: src/lib/sinks.ts
 msgid "The address could not be resolved"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "The address is in your domains, but the Google account is personal or of another organization. Such an account gets in only when the person is invited."
 msgstr ""
 
 #: src/lib/sinks.ts
@@ -10839,6 +11022,10 @@ msgstr ""
 
 #: src/components/create-from-document.tsx
 msgid "The document's own unless you change it; it never changes afterwards"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "The domain is enforced to that provider in <0>Auth settings</0>."
 msgstr ""
 
 #: src/components/experiment-transitions.tsx
@@ -11255,7 +11442,7 @@ msgid "The name identifier links the person to their member; with the email addr
 msgstr ""
 
 #: src/components/provider-connection.tsx
-msgid "The names of top-level fields of that JSON."
+msgid "The names of top-level fields of that JSON. A test sign-in in step 5 shows what arrived."
 msgstr ""
 
 #: src/components/password-form.tsx
@@ -11538,6 +11725,14 @@ msgstr ""
 msgid "The rest is read from the discovery document at this address"
 msgstr ""
 
+#: src/components/test-sign-in.tsx
+msgid "The result of this test is gone"
+msgstr ""
+
+#: src/components/auth-provider-detail.tsx
+msgid "The result of your test sign-in cannot be read until then either."
+msgstr ""
+
 #: src/lib/problem-messages.ts
 msgid "The role includes a permission you do not hold yourself here."
 msgstr ""
@@ -11663,6 +11858,14 @@ msgstr ""
 msgid "The share of units included in the experiment; the others get what the flag's other rules serve"
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "The sign-in did not come back with an account"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "The sign-in page would say: “{said}”"
+msgstr ""
+
 #: src/components/webhook-list.tsx
 msgid "The signing secret is shown once, after you create it."
 msgstr ""
@@ -11761,6 +11964,10 @@ msgstr ""
 
 #: src/components/mail-settings.tsx
 msgid "The test mail goes to {recipient} through the saved settings."
+msgstr ""
+
+#: src/components/test-sign-in.tsx
+msgid "The test sign-in did not start"
 msgstr ""
 
 #: src/lib/sinks.ts
@@ -12214,6 +12421,10 @@ msgstr ""
 msgid "To"
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "To let them in again, reactivate them on <0>their page</0>."
+msgstr ""
+
 #: src/components/scim-tokens.tsx
 msgid "Token"
 msgstr ""
@@ -12321,9 +12532,14 @@ msgstr ""
 msgid "Trust an address only when the provider says it is verified"
 msgstr ""
 
+#: src/components/auth-provider-detail.tsx
+msgid "Try a sign-in that changes nothing, then enable"
+msgstr ""
+
 #: src/components/navigation.tsx
 #: src/components/pending-sign-in-step.tsx
 #: src/components/query-error.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Try again"
 msgstr ""
 
@@ -12337,6 +12553,10 @@ msgstr ""
 
 #: src/components/provider-admission.tsx
 msgid "Turn it off only if every address in these domains is handed out by your company. Otherwise somebody could enter an address that is not theirs."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Turn on “Link existing members by email” in <0>step 3</0>, or let the member link the account in Personal settings."
 msgstr ""
 
 #: src/routes/_signed-in/projects/$project/import-export/firebase.tsx
@@ -12648,6 +12868,22 @@ msgstr ""
 msgid "Username"
 msgstr ""
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0> ({codeShown})."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Usually the metadata in <0>step 2</0> is out of date. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app ({codeShown})."
+msgstr ""
+
 #: src/components/tester-sheet.tsx
 #: src/components/variations-editor.tsx
 msgid "Value"
@@ -12847,6 +13083,10 @@ msgstr ""
 
 #: src/routes/_signed-in/admin/members/$member/route.tsx
 msgid "What {name} holds"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "What {name} sent"
 msgstr ""
 
 #: src/components/configuration-editor.tsx
@@ -13080,6 +13320,10 @@ msgstr ""
 msgid "With"
 msgstr ""
 
+#: src/components/test-sign-in-result.tsx
+msgid "with no role, so they would see no project. Add one in <0>step 4</0>."
+msgstr ""
+
 #: src/components/mail-settings.tsx
 msgid "With none, nothing is encrypted, and a username and password are sent only to a server on this machine."
 msgstr ""
@@ -13095,6 +13339,74 @@ msgstr ""
 
 #: src/components/project-invitations.tsx
 msgid "Works until <0>{until}</0>"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Workspace domain"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Would accept the invitation of {member}"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: {domain} signs in through {enforcedName} only"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: {member} is deactivated"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: {name} sent no email address"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: no email domain is set yet"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: no member can have this address"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: nobody here has this address"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: not a Workspace account of your domains"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: not in {required}"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: the account is not linked to {member}"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: the address is not verified"
+msgstr ""
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Would be refused: the address is outside your domains"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Would create the member {member}"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Would sign in as {member}"
+msgstr ""
+
+#: src/components/test-sign-in-result.tsx
+msgid "Would sign in as the existing member {member}"
 msgstr ""
 
 #: src/lib/auth-providers.ts
@@ -13114,7 +13426,7 @@ msgid "Writes that would change what SDKs receive from {name} are refused until 
 msgstr ""
 
 #: src/components/provider-admission.tsx
-msgid "Written exactly as the provider spells it, case included. If the provider sends no groups, everybody is refused."
+msgid "Written exactly as the provider spells it, case included. If the provider sends no groups, everybody is refused. A test sign-in shows what it sends."
 msgstr ""
 
 #: src/components/new-auth-provider.tsx
@@ -13138,6 +13450,7 @@ msgstr ""
 
 #: src/components/sink-list.tsx
 #: src/components/sink-screen.tsx
+#: src/components/test-sign-in-result.tsx
 msgid "Yes"
 msgstr ""
 
@@ -13287,6 +13600,10 @@ msgstr ""
 msgid "You proved who you are too long ago for this. Start it again, and confirm it is you."
 msgstr ""
 
+#: src/components/test-sign-in.tsx
+msgid "You sign in at {name} and come back here, to see what it sent and what a real sign-in would do. No member, role or session is changed."
+msgstr ""
+
 #: src/lib/sso-errors.ts
 msgid "You signed in at the provider as somebody else, or came back in another browser or session, so nothing was changed. Start again, and use your own account there."
 msgstr ""
@@ -13311,19 +13628,19 @@ msgstr ""
 msgid "You will sign in with your passkeys and through the providers you linked. Any invitation link or password reset link still open for you stops working. This device and your other sessions stay signed in. It is refused while neither would let you in."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
-msgid "Your {provider} account is not in a group that may sign in here"
+#: src/lib/sso-errors.ts
+msgid "Your {providerName} account is no longer in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in."
 msgstr ""
 
 #: src/lib/sso-errors.ts
-msgid "Your {providerName} account is no longer in a group that may sign in here, so nothing was changed. Ask an instance admin which group you need to be in."
+msgid "Your {providerName} account is not in a group that may sign in here"
 msgstr ""
 
 #: src/lib/sso-errors.ts
 msgid "Your {providerName} account is not in a group that may sign in here, so nothing was linked. Ask an instance admin which group you need to be in."
 msgstr ""
 
-#: src/components/sign-in-form.tsx
+#: src/lib/sso-errors.ts
 msgid "Your account is not in a group that may sign in here"
 msgstr ""
 
