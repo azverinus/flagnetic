@@ -1,11 +1,13 @@
 package sso_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +15,8 @@ import (
 	"github.com/azverinus/flagnetic/internal/infra/in/http/management"
 	"github.com/azverinus/flagnetic/internal/infra/in/http/scim"
 	"github.com/azverinus/flagnetic/internal/infra/in/worker"
+	"github.com/azverinus/flagnetic/internal/infra/out/postgres"
+	pgaccess "github.com/azverinus/flagnetic/internal/infra/out/postgres/access"
 	"github.com/azverinus/flagnetic/internal/testkit"
 )
 
@@ -481,4 +485,143 @@ func TestTheResultOfATestSignInIsReadByWhoStartedItForTenMinutes(t *testing.T) {
 	if got, n := read(admin.b, slug, test), purge(); got != http.StatusNotFound || n != 1 {
 		t.Errorf("once expired: read %d, %d purged", got, n)
 	}
+}
+
+// tests tests slug in b with the person holding email.
+func (e featured) tests(t *testing.T, b *testkit.Browser, slug, email string) management.TestSignIn {
+	t.Helper()
+	e.next(email)
+	return result(t, b, b.Visit(t, startTest(t, b, slug), e.visit), slug)
+}
+
+func TestAProviderWhoseFeatureIsOffIsNotTested(t *testing.T) {
+	eachProviderFeature(t, func(t *testing.T, e featured) {
+		slug, admin, email := e.add(t), e.instanceAdmin(t), uniqueEmail()
+		e.setEnabled(t, slug, false)
+		r := e.tests(t, admin.b, slug, email)
+		wantVerdict(t, r, "provision", email, "")
+
+		e.switchFeature(t, false)
+		started, err := admin.b.StartTestSignInWithResponse(t.Context(), slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.wantFeatureOff(t, "starting a test", started.StatusCode(), started.Body, started.ApplicationproblemJSON403)
+		e.wantUnread(t, admin.b, slug, r.Id.String())
+	})
+}
+
+func (e featured) wantFeatureOff(t *testing.T, what string, status int, body []byte, p *management.Problem) {
+	t.Helper()
+	wantRefused(t, what, status, body, p, http.StatusForbidden, "experimental_feature_disabled", "")
+	if p != nil && (p.Feature == nil || *p.Feature != string(e.feature)) {
+		t.Errorf("%s = %s, want it to name the feature", what, body)
+	}
+}
+
+// wantUnread fails unless reading the result test is refused for the feature.
+func (e featured) wantUnread(t *testing.T, b *testkit.Browser, slug, test string) {
+	t.Helper()
+	res, err := b.GetTestSignInWithResponse(t.Context(), slug, test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.wantFeatureOff(t, "reading the result", res.StatusCode(), res.Body, res.ApplicationproblemJSON403)
+}
+
+func TestATestUnderWayWhenItsFeatureIsSwitchedOffJudgesNobody(t *testing.T) {
+	e := providerFeatures[management.ExperimentalFeatureNameOauth2](t)
+	slug, admin := e.add(t), e.instanceAdmin(t)
+	// held runs a test as far as the path that begins with stop.
+	held := func(t *testing.T, stop string) string {
+		t.Helper()
+		e.next(uniqueEmail())
+		o := e.visit
+		o.Stop = func(u *url.URL) bool { return strings.HasPrefix(u.Path, stop) }
+		v := admin.b.Visit(t, startTest(t, admin.b, slug), o)
+		if !strings.HasPrefix(v.URL.Path, stop) {
+			t.Fatalf("the test reached %s, not %s", v.URL, stop)
+		}
+		return v.URL.String()
+	}
+	judgedNobody := func(t *testing.T, v testkit.Visit) {
+		t.Helper()
+		e.wantUnread(t, admin.b, slug, testOf(t, v, slug))
+		e.switchFeature(t, true)
+		r := result(t, admin.b, v, slug)
+		wantVerdict(t, r, "refuse", "", "sso_failed")
+		if r.Claims != nil || r.RequiredGroups != nil || len(r.Grants) != 0 {
+			t.Errorf("the test judged somebody: %+v", r)
+		}
+	}
+
+	for name, stop := range map[string]string{"before the answer": "/sso/" + slug + "/callback", "before it completes": "/sso/complete/"} {
+		t.Run(name, func(t *testing.T) {
+			next := held(t, stop)
+			e.switchFeature(t, false)
+			judgedNobody(t, admin.b.Visit(t, next, e.visit))
+		})
+	}
+	t.Run("while it completes", func(t *testing.T) {
+		next := held(t, "/sso/complete/")
+		var (
+			wg   sync.WaitGroup
+			done testkit.Visit
+		)
+		store := pgaccess.NewStore(e.pool)
+		err := postgres.NewTransactor(e.pool).Within(t.Context(), func(ctx context.Context) error {
+			if _, err := store.LockAuthSettings(ctx); err != nil {
+				return err
+			}
+			wg.Go(func() { done = admin.b.Visit(t, next, e.visit) })
+			// The test runs as far as the lock.
+			time.Sleep(300 * time.Millisecond)
+			return store.SwitchExperimentalFeature(ctx, access.FeatureOAuth2, false)
+		})
+		wg.Wait()
+		if err != nil {
+			t.Fatal(err)
+		}
+		judgedNobody(t, done)
+	})
+}
+
+func TestATestSignInThatCannotStartSetsNoCookie(t *testing.T) {
+	e := start(t)
+	admin := e.instanceAdmin(t)
+	// Nothing listens at the issuer: creating a provider does not ask it.
+	slug := e.create(t, provider{issuer: "http://127.0.0.1:1", clientID: "client", clientSecret: "secret-of-the-client", domains: []string{"example.com"}})
+	res, err := admin.b.StartTestSignInWithResponse(t.Context(), slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, "testing an unreachable provider", res.StatusCode(), res.Body, http.StatusBadGateway, "provider_unreachable")
+	if admin.b.Cookie("flagnetic_sso") != "" {
+		t.Error("an attempt cookie was set for a test that could not start")
+	}
+
+	// The same database behind a server that does not know its address.
+	nowhere := testkit.StartServer(t, testkit.WithPool(e.pool))
+	b := testkit.NewBrowser(t, nowhere.URL)
+	b.SignIn(t, admin.Email, admin.Password)
+	if res, err = b.StartTestSignInWithResponse(t.Context(), slug); err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, "testing without a base URL", res.StatusCode(), res.Body, http.StatusUnprocessableEntity, "base_url_required")
+}
+
+func TestATestSignInRefusesAnAddressNoMemberCanHave(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	e := start(t)
+	slug, admin := e.forged(t, idp, nil), e.instanceAdmin(t)
+	claims := map[string]any{"sub": "sub-" + uniqueEmail(), "email": "two words@example.com"}
+	r := e.test(t, idp, admin.b, slug, claims)
+	wantVerdict(t, r, "refuse", "", "sso_failed")
+	if r.Claims == nil || r.Claims.Email != "two words@example.com" {
+		t.Errorf("claims = %+v, want the address sent", r.Claims)
+	}
+	// As the sign-in does.
+	idp.NextClaims(claims)
+	b := testkit.NewBrowser(t, e.srv.URL)
+	wantError(t, e.signIn(t, b, slug, "", e.opts()), b, "sso_failed")
 }

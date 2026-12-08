@@ -183,21 +183,31 @@ func (h *CompleteSignIn) judge(ctx context.Context, p identity.Provider, claims 
 // GetTestSignIn answers the result of a test sign-in.
 type GetTestSignIn struct {
 	providers ProviderStore
+	features  Features
 	tests     TestSignInStore
 	now       func() time.Time
 }
 
 // NewGetTestSignIn returns the query.
 func NewGetTestSignIn(d SignInDeps) *GetTestSignIn {
-	return &GetTestSignIn{providers: d.Providers, tests: d.Tests, now: d.now}
+	return &GetTestSignIn{providers: d.Providers, features: d.Features, tests: d.Tests, now: d.now}
 }
 
 // Handle returns the result of the test of the provider slug member started,
 // until it expires; not found for anybody else, so nobody learns whom another
-// admin tried.
+// admin tried. While the provider's experimental feature is off it is refused
+// experimental_feature_disabled, as starting the test is: that is also how an
+// admin learns why a test the switch overtook judged nobody.
 func (h *GetTestSignIn) Handle(ctx context.Context, slug, test string, member identity.MemberID) (identity.TestSignIn, error) {
 	p, err := providerOf(ctx, h.providers, slug)
 	if err != nil {
+		return identity.TestSignIn{}, err
+	}
+	on, err := h.features.FeaturesOn(ctx)
+	if err != nil {
+		return identity.TestSignIn{}, err
+	}
+	if err = p.FeatureRefusal(on); err != nil {
 		return identity.TestSignIn{}, err
 	}
 	testID, err := id.Parse[identity.TestSignIn](test)

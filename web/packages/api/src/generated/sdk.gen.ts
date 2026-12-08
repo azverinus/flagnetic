@@ -6636,6 +6636,11 @@ export const startTestSignIn = <ThrowOnError extends boolean = false>(
  * instance admin who started the test: it is not found by anybody else,
  * nor later.
  *
+ * Refused 403 `experimental_feature_disabled`, with the `feature`, while
+ * the provider's experimental feature is off. A test under way when it
+ * was switched off judged nobody: once the feature is on again, its
+ * result is a refusal with `sso_failed`.
+ *
  */
 export const getTestSignIn = <ThrowOnError extends boolean = false>(
   options: Options<GetTestSignInData, ThrowOnError>,

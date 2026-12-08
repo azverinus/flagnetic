@@ -20,7 +20,7 @@ OIDC providers without a preset and SAML providers work as soon as they are enab
 
 Switch one on with `PUT /instance/experimental-features/{feature}` and `{"enabled": true}`, signed in as an instance admin. A provider names its feature in `experimental_feature`, `null` for one that belongs to none.
 
-While its feature is off, a provider is treated as a disabled one wherever this guide speaks of those, whatever its own `enabled` says: it signs nobody in, is not offered on the sign-in page or an invitation, neither links nor re-authenticates, is no usable way in, and its [SCIM tokens](scim.md) are refused. It can be read, disabled and deleted, and its group mappings replaced. Creating, editing, enabling and testing one are refused `403 experimental_feature_disabled`, with the feature in `feature`.
+While its feature is off, a provider is treated as a disabled one wherever this guide speaks of those, whatever its own `enabled` says: it signs nobody in, is not offered on the sign-in page or an invitation, neither links nor re-authenticates, is no usable way in, and its [SCIM tokens](scim.md) are refused. It can be read, disabled and deleted, and its group mappings replaced. Creating, editing, enabling and testing one, a [test sign-in](#trying-a-sign-in-that-changes-nothing) and reading its result included, are refused `403 experimental_feature_disabled`, with the feature in `feature`.
 
 Switching a feature off is refused where disabling its providers would be (`409 provider_in_use`), and ends the sessions they opened. It keeps the providers, their `enabled` and their members' identities, so once it is on again people sign in as before.
 
@@ -30,6 +30,7 @@ Switching a feature off is refused where disabling its providers would be (`409 
 2. In the identity provider, register a client for a web application that uses the authorization code flow, and give it the redirect URI the instance computes: `<base URL>/sso/<slug>/callback`, answered as `redirect_uri` when the provider is created. Take note of the client ID and the client secret. The instance sends the client secret to the token endpoint and uses PKCE besides, so a client that insists on PKCE alone is fine too.
 3. As an instance admin, add the provider under **Auth providers** in the console (**New provider**, protocol **OpenID Connect**; its page shows the redirect URI to copy), or with `POST /instance/auth-providers`: a `slug` of your choice, the `issuer` (the address under which the identity provider serves `/.well-known/openid-configuration`), the `client_id`, the `client_secret`, and the `domains` the provider vouches for.
 4. Check it with **Test** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which fetches the discovery document and says what it found. The console also warns when the document does not list the `S256` PKCE method, which sign-in needs.
+5. Try a sign-in before anybody else does: a [test sign-in](#trying-a-sign-in-that-changes-nothing) goes through the identity provider and answers what it sent and what a sign-in would do, while the provider is still disabled.
 
 Once it is enabled, the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in. A provider added in the console starts disabled, so it can be set up and tested first; switch **Enabled** on in the dialog, or enable it from its page or the list's row menu when it is ready. Through the API, `enabled` defaults to true for a provider that has everything it needs. One added without its issuer, client or domains is a [draft](access.md#auth-providers): it stays disabled, answers its `redirect_uri` and names in `missing` what to fill in before it can be enabled, so step 3 can come before step 2.
 
@@ -163,7 +164,7 @@ Use the kind `oauth2` for an identity provider that offers OAuth 2.0 and no Open
 }
 ```
 
-4. Check that its addresses answer with `POST /instance/auth-providers/forge/test`. Whether the client ID and the secret are accepted shows only at a sign-in.
+4. Check that its addresses answer with `POST /instance/auth-providers/forge/test`. Whether the client ID and the secret are accepted shows only at a sign-in, for which a [test sign-in](#trying-a-sign-in-that-changes-nothing) is enough.
 
 The person is read from the JSON object the `userinfo_url` answers to a `GET` with the access token as a `Bearer` token. `claims` names the fields to read, at the top level of the object:
 
@@ -239,6 +240,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
    - `acs_url`, the assertion consumer service the identity provider posts its responses to: `<base URL>/sso/<slug>/acs`.
 3. Register the instance at the identity provider with those addresses, or by importing the metadata. Several identity providers insist on the entity ID and the ACS being entered by hand; they must be exactly as answered.
 4. Check it with **Test** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which reads the identity provider's metadata again (fetching it when it came from a URL) and answers what it found: `idp_entity_id`, `idp_sso_url` and the `idp_certificates` (their `sha256` and `not_after`). Nothing is stored.
+5. Try a sign-in with a [test sign-in](#trying-a-sign-in-that-changes-nothing), which works while the provider is still disabled.
 
 Once it is enabled (a provider added in the console starts disabled, as for OIDC), the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in.
 
@@ -397,6 +399,25 @@ A provider with identities, or whose group mappings made a grant, cannot be dele
 
 A subject names a person only within one issuer or entity, so a provider with identities keeps them: changing the `issuer` of an OIDC provider, the `userinfo_url` or `claims.subject` of an OAuth2 one, or the metadata of a SAML provider to that of another entity, is refused `409 provider_identities_linked` while any identity is linked at it, since a subject of the new one equal to a linked one would sign in as the member who linked it. Unlink the identities first, or create a new provider beside it. Edits that leave these as they are, and a refresh of the same entity's metadata, are not affected.
 
+## Trying a sign-in that changes nothing
+
+An instance admin runs a test sign-in to see what the identity provider sends and what a sign-in would do with it, before members find the mistakes. It is the real trip through the identity provider, as whichever person signs in there, and it ends without effect: no member, identity, grant, invitation or session changes, and the admin stays signed in as themselves.
+
+1. `POST /instance/auth-providers/<slug>/test-sign-in` (an instance admin's session only) answers `{start_url}`, the address to send the browser to, and sets the attempt cookie. The provider may be disabled and may lack its `domains`. Without the rest of its connection it is refused `409 provider_incomplete` with the fields in `missing`, without `FLAGNETIC_BASE_URL` `422 base_url_required`, and when the identity provider does not answer `502 provider_unreachable`.
+2. The browser returns through the same redirect URI or ACS as a sign-in's, so a test also shows whether that address is registered, and lands on the provider's page in the console, `/admin/auth-providers/<slug>?test=<id>`.
+3. `GET /instance/auth-providers/<slug>/test-sign-ins/<id>` answers the result, to the instance admin who started the test and nobody else, for ten minutes (`expires_at`); after that, and for another admin, it is `404`.
+
+The result holds:
+
+- **`claims`**: the `subject`, `email`, `email_verified`, `name` and `groups` received, read by the provider's claim names, and a Google account's `hd`. `groups` is absent when the identity provider sent no list of strings.
+- **`verdict`**: the `outcome`, one of `sign_in` (the identity is linked), `link` (it would be linked to a member), `provision` (a member would be created), `activate_invitation` (an invited member would become active) and `refuse`, with the `member` it concerns. A refusal has the `code` of the [sign-in errors](#sign-in-errors), and for `sso_required` the `provider` the person has to use.
+- **`required_groups`**: the groups the provider has as `required`, and which of them the person `matched`.
+- **`grants`** and **`instance_admin`**: what the [group mappings](#group-mappings) would give, from the groups claimed and the member's SCIM groups. Each grant names its `project` and `role`, and what gives it: the `groups`, or `all_members`. A refused person is given nothing.
+
+A test that fails before there is a person to judge has no `claims` and no `required_groups`, only the refusal with its code: `sso_failed`, `idp_error`, or `attempt_mismatch` when it is completed in another browser or session than the one that started it. The server's log record `test sign-in failed` carries the cause.
+
+The provider's [experimental feature](#providers-that-are-experimental) switched off during a test ends it: nobody is judged, and reading the result is refused `403 experimental_feature_disabled` while the feature is off.
+
 ## Linking and unlinking identities
 
 A member signed in with a password links a provider to their account, so they can sign in through it next time, from the console's personal settings (**Sign-in methods**) or with the API below. A member's ways in are their password and their identities, the subjects providers know them by.
@@ -444,7 +465,7 @@ If the enforced provider breaks, or local login is off and no provider works, an
 
 ## Sign-in errors
 
-Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link](#linking-and-unlinking-identities) or a [re-authentication](#re-authenticating-through-a-provider) lands on `/settings?error=<code>` once the instance has identified its attempt, and on the sign-in page before that:
+Every failure of a sign-in redirects to `/sign-in?error=<code>`; one of a [link](#linking-and-unlinking-identities) or a [re-authentication](#re-authenticating-through-a-provider) lands on `/settings?error=<code>` once the instance has identified its attempt, and on the sign-in page before that. A [test sign-in](#trying-a-sign-in-that-changes-nothing) answers the same codes in its result:
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -465,3 +486,5 @@ When several of them refuse a sign-in, `sso_required` is told before `group_not_
 A first sign-in records `member.provisioned` or `identity.linked` (or both), and `member.invitation_accepted` for an invited member, unlinking an identity `identity.unlinked`, the access the member's groups gave or took away as [group mappings](#group-mappings) record it, and every sign-in `auth.signed_in` with its `method` (`oidc`, `oauth2` or `saml`) and `provider`; a refused sign-in of a known member (one the subject is linked to, or one holding an email the provider vouches for) records `auth.sign_in_failed` with the `reason`: the member's status when it refuses them (`deactivated`, `invited`), `not_linked` for an active member when the provider does not link by email, or `group_not_allowed` for a member, whatever their status, in none of the provider's required groups.
 
 `flagnetic_sso_sign_ins_total{kind,result}` counts sign-ins that ended, by `kind` (`oidc`, `oauth2` or `saml`, `unknown` when the sign-in failed before its provider was known) and `result`: `succeeded`, `linked` for a link that completed, `reauthenticated` for a re-authentication that did, or the code above.
+
+A [test sign-in](#trying-a-sign-in-that-changes-nothing) is neither audited nor counted. The server's log has a record of each: `test sign-in completed`, with the `provider`, the `outcome` and the `code` of a refusal, or `test sign-in failed`.

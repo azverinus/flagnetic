@@ -7513,6 +7513,11 @@ paths:
         would have done with it. Kept for 10 minutes and read only by the
         instance admin who started the test: it is not found by anybody else,
         nor later.
+
+        Refused 403 `experimental_feature_disabled`, with the `feature`, while
+        the provider's experimental feature is off. A test under way when it
+        was switched off judged nobody: once the feature is on again, its
+        result is a refusal with `sso_failed`.
       x-permission: instance_admin
       tags: [instance]
       responses:

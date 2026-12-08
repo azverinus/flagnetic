@@ -9835,6 +9835,11 @@ type ClientInterface interface {
 	// instance admin who started the test: it is not found by anybody else,
 	// nor later.
 	//
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. A test under way when it
+	// was switched off judged nobody: once the feature is on again, its
+	// result is a refusal with `sso_failed`.
+	//
 	// Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
 	GetTestSignIn(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -15491,6 +15496,11 @@ func (c *Client) StartTestSignIn(ctx context.Context, provider AuthProviderSlug,
 // would have done with it. Kept for 10 minutes and read only by the
 // instance admin who started the test: it is not found by anybody else,
 // nor later.
+//
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. A test under way when it
+// was switched off judged nobody: once the feature is on again, its
+// result is a refusal with `sso_failed`.
 //
 // Corresponds with GET /instance/auth-providers/{provider}/test-sign-ins/{test} (the `GetTestSignIn` operationId).
 func (c *Client) GetTestSignIn(ctx context.Context, provider AuthProviderSlug, test TestSignInID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35240,6 +35250,11 @@ type ClientWithResponsesInterface interface {
 	// would have done with it. Kept for 10 minutes and read only by the
 	// instance admin who started the test: it is not found by anybody else,
 	// nor later.
+	//
+	// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+	// the provider's experimental feature is off. A test under way when it
+	// was switched off judged nobody: once the feature is on again, its
+	// result is a refusal with `sso_failed`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -60051,6 +60066,11 @@ func (c *ClientWithResponses) StartTestSignInWithResponse(ctx context.Context, p
 // would have done with it. Kept for 10 minutes and read only by the
 // instance admin who started the test: it is not found by anybody else,
 // nor later.
+//
+// Refused 403 `experimental_feature_disabled`, with the `feature`, while
+// the provider's experimental feature is off. A test under way when it
+// was switched off judged nobody: once the feature is on again, its
+// result is a refusal with `sso_failed`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
