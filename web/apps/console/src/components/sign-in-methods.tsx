@@ -112,18 +112,18 @@ export function SignInMethods({
         ) : password.set ? (
           <PasswordSet setAt={password.set_at} />
         ) : (
+          // The server mails no password reset to a member who holds no password,
+          // so only the link an instance admin issues lets them set one.
           <p className="text-sm text-muted-foreground">
             {passkeys ? (
               <Trans>
                 You have no password, so you sign in with a passkey or through a provider you
-                linked. To set one, use “Forgot your password?” on the sign-in page, or ask an
-                instance admin for a reset link.
+                linked. To set a password, ask an instance admin for a password reset link.
               </Trans>
             ) : (
               <Trans>
-                You have no password, so you sign in through a provider you linked. To set one, use
-                “Forgot your password?” on the sign-in page, or ask an instance admin for a reset
-                link.
+                You have no password, so you sign in through a provider you linked. To set a
+                password, ask an instance admin for a password reset link.
               </Trans>
             )}
           </p>
