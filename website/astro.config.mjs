@@ -38,6 +38,7 @@ export default defineConfig({
           label: 'Use',
           items: [
             'access',
+            'passkeys',
             'flags',
             'targeting',
             'segments',
