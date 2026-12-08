@@ -50,7 +50,7 @@ All live in `apps/console/src/components/ui/`. A screen uses them and sets no wi
 </Page>
 ```
 
-**`PageHeader`**: title (cut after one line, on a phone after two), optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu. `badge` sits beside the title (Archived); `meta` is the line of facts under it, separated by dots, an absent fact left out.
+**`PageHeader`**: title (cut after one line, on a phone after two), optional description, actions, an optional "more" menu. At most one filled button; destructive actions are outlined or in the menu. `icon` stands before the title, in a large `IconTile` (an auth provider's); `badge` sits beside the title (Archived); `meta` is the line of facts under it, separated by dots, an absent fact left out.
 
 ```tsx
 <PageHeader
@@ -169,7 +169,7 @@ const { environment, choose } = useEnvironmentInAddress(project, environments);
 </KeyValue>
 ```
 
-**`ChoiceCards`**: one choice among a few that each need a sentence, as radio cards with a title and a description.
+**`ChoiceCards`**: one choice among a few that each need a sentence, as radio cards with a title and a description. A card may carry an `icon` and a `badge`; `options` may be groups, each with its own label.
 
 ```tsx
 <ChoiceCards
@@ -180,6 +180,28 @@ const { environment, choose } = useEnvironmentInAddress(project, environments);
   options={kinds.map((k) => ({ value: k, title: nameOf(k), description: descriptionOf(k) }))}
 />
 ```
+
+**`Guide`** and **`GuideStep`** (`guide-step.tsx`): a setup done in numbered steps, each a card that folds to one line saying what is set (`summary`), what it lacks (`missing`) and whether it holds edits not saved (`unsaved`). The page keeps one step open and decides which comes next; a folded step stays mounted, so nothing typed is lost.
+
+```tsx
+<Guide>
+  <GuideStep
+    number={2}
+    title={<Trans>Connection</Trans>}
+    done={lacks === 0}
+    missing={lacks}
+    summary={<ConnectionSummary provider={provider} />}
+    open={open === 2}
+    onToggle={() => setOpen(open === 2 ? null : 2)}
+  >
+    <ProviderConnection provider={provider} />
+  </GuideStep>
+</Guide>
+```
+
+**`CopyList`** and **`CopyRow`** (`components/copy-list.tsx`): values to enter somewhere else, each under the name the other side gives its field, with a button that copies it.
+
+**`TagsInput`**: a field of several short values (email domains, group names), each a tag with a button that removes it. `split` takes what was typed or pasted apart, `check` refuses a value and says why.
 
 **`ExpandableHistory`** (`components/expandable-history.tsx`): an object's audit entries as rows that open in place to what they changed; `expanded` adds the actions of an open row (Revert to this version), `actions` a control at the end of every row.
 
@@ -269,11 +291,11 @@ if (!on) return null;
 return <SettingsSection title={<Trans>Passkeys</Trans>} badge={<ExperimentalBadge />} />;
 ```
 
-**`IconTile`**: the bordered square an icon stands in at the start of a row, such as a passkey's or a provider's.
+**`IconTile`**: the bordered square an icon stands in at the start of a row, such as a passkey's or a provider's; `large` is the one of a page's title.
 
 **`OneLine`**: a name, key or URL held to one line at a set width (`sm`, `md`, `lg`) and cut with an ellipsis, whole in `title`; `mono` for a key. It is how a table cell or a badge caps a value a person typed.
 
-**`Moment`** (`components/moment.tsx`): a date and time in the member's language. `relative` reads as how long ago up to seven days; the full time is always in `title`. `full` is the exact time in mono, for records such as the audit log.
+**`Moment`** (`components/moment.tsx`): a date and time in the member's language. `relative` reads as how long ago up to seven days; the full time is always in `title`. `day` is the date alone. `full` is the exact time in mono, for records such as the audit log.
 
 **`FormPage`, `Field`, `SettingsSection`, `EmptyState`, `Details`** cover forms, settings blocks, an empty list and an inline "Details" disclosure.
 

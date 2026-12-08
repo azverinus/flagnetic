@@ -5,7 +5,7 @@ import { UnlinkIcon } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { toast } from "sonner";
 
-import { AuthProviderKind } from "@/components/auth-provider-badges";
+import { ProviderTypeName } from "@/components/provider-facts";
 import { RowAction, withRowActions } from "@/components/row-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -49,7 +49,7 @@ export function IdentityList({ identities, caption, empty, onUnlink }: IdentityL
                 )}
               </span>
               <span className="text-xs text-muted-foreground">
-                <AuthProviderKind kind={identity.kind} /> ·{" "}
+                <ProviderTypeName type={identity.kind} /> ·{" "}
                 <code className="font-mono">{identity.provider}</code>
               </span>
             </span>

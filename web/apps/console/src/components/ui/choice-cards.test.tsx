@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,5 +40,42 @@ describe("choice cards", () => {
 
     await user.click(screen.getByText("Client"));
     expect(changed).toHaveBeenCalledWith("client");
+  });
+
+  it("stay one choice when they are grouped, each group under its own heading", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    renderWithProviders(
+      <ChoiceCards
+        label="What members sign in with"
+        value="github"
+        onChange={changed}
+        options={[
+          {
+            label: "Ready-made",
+            options: [
+              {
+                value: "github",
+                title: "GitHub",
+                description: "Accounts of GitHub.",
+                badge: <span>Experimental</span>,
+              },
+            ],
+          },
+          {
+            label: "By protocol",
+            options: [{ value: "saml", title: "SAML", description: "SAML 2.0." }],
+          },
+        ]}
+      />,
+    );
+
+    const ready = within(screen.getByRole("group", { name: "Ready-made" }));
+    expect(ready.getByRole("radio", { name: /^GitHub ?Experimental/ })).toBeChecked();
+    const other = within(screen.getByRole("group", { name: "By protocol" }));
+    await user.click(other.getByRole("radio", { name: /^SAML/ }));
+    expect(changed).toHaveBeenCalledWith("saml");
+    const names = screen.getAllByRole("radio").map((radio) => radio.getAttribute("name"));
+    expect(new Set(names).size).toBe(1);
   });
 });

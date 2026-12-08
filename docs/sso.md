@@ -18,21 +18,39 @@ OIDC providers without a preset and SAML providers work as soon as they are enab
 | [Yandex ID](#example-yandex-id), the preset `yandex` | `yandex` |
 | [OAuth2](#setting-up-an-oauth2-provider), the kind `oauth2` without a preset | `oauth2` |
 
-Switch one on with `PUT /instance/experimental-features/{feature}` and `{"enabled": true}`, signed in as an instance admin. A provider names its feature in `experimental_feature`, `null` for one that belongs to none.
+Switch one on under **Experimental features** in the console, or with `PUT /instance/experimental-features/{feature}` and `{"enabled": true}`, signed in as an instance admin. A provider names its feature in `experimental_feature`, `null` for one that belongs to none.
 
 While its feature is off, a provider is treated as a disabled one wherever this guide speaks of those, whatever its own `enabled` says: it signs nobody in, is not offered on the sign-in page or an invitation, neither links nor re-authenticates, is no usable way in, and its [SCIM tokens](scim.md) are refused. It can be read, disabled and deleted, and its group mappings replaced. Creating, editing, enabling and testing one, a [test sign-in](#trying-a-sign-in-that-changes-nothing) and reading its result included, are refused `403 experimental_feature_disabled`, with the feature in `feature`.
 
 Switching a feature off is refused where disabling its providers would be (`409 provider_in_use`), and ends the sessions they opened. It keeps the providers, their `enabled` and their members' identities, so once it is on again people sign in as before.
 
+In the console, **New provider** offers only the providers whose feature is on, and marks them *Experimental*, as it does their rows and pages. A provider whose feature is off stays in the list as *Feature off*, with a link to the switch; its page keeps its group mappings and **Delete**.
+
+## Setting up a provider in the console
+
+An instance admin sets a provider up under **Auth providers**. **New provider** asks what members sign in with, a name and a slug, and creates a [draft](access.md#auth-providers). The name is what the button on the sign-in page says. The slug is part of the address you register at the identity provider, and never changes. `FLAGNETIC_BASE_URL` has to be set first: the addresses are built from it.
+
+The draft's page is a guide of five steps. Each is saved on its own, so you can leave and come back (**Continue setup** in the list's row menu), and the page lists what is still missing. The console calls a provider that is not enabled *Draft* until nothing is missing and somebody has signed in through it, and *Disabled* from then on.
+
+1. **Register this instance** at the identity provider: where to do it, and the addresses to copy there.
+2. **Connection**: the client ID and the client secret, with the issuer for OpenID Connect or the three addresses for OAuth 2.0; the identity provider's metadata for SAML. GitHub, Google and Yandex ID need only the client ID and the secret.
+3. **Who may sign in**: the [email domains](#domains-linking-and-provisioning), the [required groups](#required-groups), and what a first sign-in does. **As set now** says what the settings add up to: who gets in, what happens the first time and who is refused.
+4. **Access**, optional: the [roles](#group-mappings) that people get through the provider.
+5. **Test and enable**: **Test connection** checks that the identity provider answers. **Enable** puts the provider on the sign-in page, and is off until nothing is missing.
+
+The same page edits the provider afterwards, with every step folded to a line that says what is set. **Name and icon**, in its menu, changes what the sign-in button looks like.
+
+The sections below say what each kind needs, and how to set it up through the API.
+
 ## Setting up an OIDC provider
 
 1. Set `FLAGNETIC_BASE_URL` to the address members reach the console at, such as `https://flags.example.com`. Without it a provider cannot be created, edited or enabled, and the redirect URI below cannot be built.
 2. In the identity provider, register a client for a web application that uses the authorization code flow, and give it the redirect URI the instance computes: `<base URL>/sso/<slug>/callback`, answered as `redirect_uri` when the provider is created. Take note of the client ID and the client secret. The instance sends the client secret to the token endpoint and uses PKCE besides, so a client that insists on PKCE alone is fine too.
-3. As an instance admin, add the provider under **Auth providers** in the console (**New provider**, protocol **OpenID Connect**; its page shows the redirect URI to copy), or with `POST /instance/auth-providers`: a `slug` of your choice, the `issuer` (the address under which the identity provider serves `/.well-known/openid-configuration`), the `client_id`, the `client_secret`, and the `domains` the provider vouches for.
-4. Check it with **Test** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which fetches the discovery document and says what it found. The console also warns when the document does not list the `S256` PKCE method, which sign-in needs.
+3. As an instance admin, add the provider [in the console](#setting-up-a-provider-in-the-console) as **OpenID Connect**, or with `POST /instance/auth-providers`: a `slug` of your choice, the `issuer` (the address under which the identity provider serves `/.well-known/openid-configuration`), the `client_id`, the `client_secret`, and the `domains` the provider vouches for.
+4. Check it with **Test connection** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which fetches the discovery document and says what it found. The console also warns when the document does not list the `S256` PKCE method, which sign-in needs.
 5. Try a sign-in before anybody else does: a [test sign-in](#trying-a-sign-in-that-changes-nothing) goes through the identity provider and answers what it sent and what a sign-in would do, while the provider is still disabled.
 
-Once it is enabled, the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in. A provider added in the console starts disabled, so it can be set up and tested first; switch **Enabled** on in the dialog, or enable it from its page or the list's row menu when it is ready. Through the API, `enabled` defaults to true for a provider that has everything it needs. One added without its issuer, client or domains is a [draft](access.md#auth-providers): it stays disabled, answers its `redirect_uri` and names in `missing` what to fill in before it can be enabled, so step 3 can come before step 2.
+Once it is enabled, the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in. A provider added in the console starts as a draft, and is enabled in the last step of its guide. Through the API, `enabled` defaults to true for a provider that has everything it needs. One added without its issuer, client or domains is a [draft](access.md#auth-providers): it stays disabled, answers its `redirect_uri` and names in `missing` what to fill in before it can be enabled, so step 3 can come before step 2.
 
 The issuer, and every endpoint its discovery document names, must be `https`, except on a loopback address. Private networks are allowed.
 
@@ -53,7 +71,7 @@ A provider vouches only for the email domains it names. A domain is the part of 
 
 ### Required groups
 
-`required_groups` admits only people in the groups it names: a person signs in through the provider only when their groups claim names at least one of them. The list holds up to 50 names, each matched exactly, case and spaces included, as the identity provider sends it. It is empty by default, which requires none, and is set through the API, at creation or in a `PATCH`; `[]` lifts the requirement.
+`required_groups` admits only people in the groups it names: a person signs in through the provider only when their groups claim names at least one of them. The list holds up to 50 names, each matched exactly, case and spaces included, as the identity provider sends it. It is empty by default, which requires none, and is set under **Who may sign in** on the provider's page or through the API, at creation or in a `PATCH`; `[]` lifts the requirement. The console does not offer it for Google and Yandex ID, which send no groups.
 
 - **Checked every time.** The check runs at every sign-in, [link](#linking-and-unlinking-identities) and [re-authentication](#re-authenticating-through-a-provider) through the provider, for people linked already as for newcomers, and before anything is linked, provisioned or granted. A person removed from the group is refused at their next sign-in. Sessions already open are left alone: to end a person's access at once, deactivate them.
 - **Refused when in doubt.** A claim that is missing, or is not a list of strings, is refused as `group_not_allowed`, like a claim that names none of the groups. This is the opposite of [group mappings](#group-mappings), where a missing claim may leave access as it was: here it would admit everybody. So an identity provider that stops sending groups locks everybody out of that provider until it is fixed, and [`flagnetic admin unlock`](operations.md#break-glass-flagnetic-admin-unlock) does not lift the requirement. Before requiring a group, check that the provider sends the claim, as [reading the groups](#group-mappings) describes, and keep another way in. Entra ID sends no groups claim for a user in over 200 groups, and Google sends none at all.
@@ -114,8 +132,8 @@ For group mappings, add a *Group Membership* mapper to the client's dedicated sc
 
 The preset `google` knows Google's issuer, scopes and claims, so a provider made from it needs only the OAuth client and your domains. It links and provisions by email the accounts of your Google Workspace, not personal Google accounts.
 
-1. In the Google Cloud console, configure the OAuth consent screen (for a Google Workspace organization, choose *Internal*, so only its accounts can sign in) and create an *OAuth client ID* of type *Web application* with the authorized redirect URI `https://flags.example.com/sso/google/callback`, where `google` is the slug you give the provider.
-2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin. Leave out `issuer`, `scopes` and `claims`: the preset fixes them, and naming one is `422 preset_fixed`.
+1. In the Google Cloud console, configure the OAuth consent screen (for a Google Workspace organization, choose the audience *Internal*, so only its accounts can sign in). Under *Clients*, create a client of type *Web application* with the authorized redirect URI `https://flags.example.com/sso/google/callback`, where `google` is the slug you give the provider. Copy the client secret then: Google shows it in full only once.
+2. Add the provider [in the console](#setting-up-a-provider-in-the-console) as **Google**, or with `POST /instance/auth-providers`, signed in as an instance admin. In the call, leave out `issuer`, `scopes` and `claims`: the preset fixes them, and naming one is `422 preset_fixed`.
 
    ```json
    {
@@ -146,7 +164,7 @@ Use the kind `oauth2` for an identity provider that offers OAuth 2.0 and no Open
 
 1. Set `FLAGNETIC_BASE_URL`, as for an OIDC provider.
 2. In the identity provider, register an application that uses the authorization code flow, with the redirect URI `<base URL>/sso/<slug>/callback`. Take note of the client ID and the client secret.
-3. As an instance admin, add the provider with `POST /instance/auth-providers`; the console lists it and shows its redirect URI, and its settings are edited through the API:
+3. As an instance admin, add the provider [in the console](#setting-up-a-provider-in-the-console) as **OAuth 2.0**, or with `POST /instance/auth-providers`:
 
 ```json
 {
@@ -164,7 +182,7 @@ Use the kind `oauth2` for an identity provider that offers OAuth 2.0 and no Open
 }
 ```
 
-4. Check that its addresses answer with `POST /instance/auth-providers/forge/test`. Whether the client ID and the secret are accepted shows only at a sign-in, for which a [test sign-in](#trying-a-sign-in-that-changes-nothing) is enough.
+4. Check that its addresses answer with **Test connection** on the provider's page, or `POST /instance/auth-providers/forge/test`. Whether the client ID and the secret are accepted shows only at a sign-in, for which a [test sign-in](#trying-a-sign-in-that-changes-nothing) is enough.
 
 The person is read from the JSON object the `userinfo_url` answers to a `GET` with the access token as a `Bearer` token. `claims` names the fields to read, at the top level of the object:
 
@@ -181,7 +199,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 > **Experimental.** Providers of the preset `github` are off until an instance admin switches the feature `github` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
 
 1. On GitHub, register an *OAuth app* (not a GitHub App) under *Settings → Developer settings*, of your organization or of an account you keep, with the authorization callback URL `https://flags.example.com/sso/github/callback`, where `github` is the slug you give the provider. Generate a client secret.
-2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
+2. Add the provider [in the console](#setting-up-a-provider-in-the-console) as **GitHub**, or with `POST /instance/auth-providers`, signed in as an instance admin:
 
    ```json
    {
@@ -209,7 +227,7 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 > **Experimental.** Providers of the preset `yandex` are off until an instance admin switches the feature `yandex` on, under [Experimental features](operations.md#experimental-features). Do that first: until then such a provider cannot be added, and one added before is [treated as disabled](#providers-that-are-experimental).
 
 1. At [oauth.yandex.ru](https://oauth.yandex.ru/), create an app for signing people in (*Для авторизации пользователей*) on the web platform, with the redirect URI `https://flags.example.com/sso/yandex/callback`, where `yandex` is the slug you give the provider. Give it access to the email address (`login:email`) and to the login and name (`login:info`): the instance asks for both, and Yandex ID grants only what the app was registered with.
-2. Add the provider with `POST /instance/auth-providers`, signed in as an instance admin:
+2. Add the provider [in the console](#setting-up-a-provider-in-the-console) as **Yandex**, or with `POST /instance/auth-providers`, signed in as an instance admin:
 
    ```json
    {
@@ -234,15 +252,15 @@ GitHub and Yandex ID have presets, which know their addresses, scopes and fields
 ## Setting up a SAML provider
 
 1. Set `FLAGNETIC_BASE_URL`, as for an OIDC provider.
-2. As an instance admin, add the provider under **Auth providers** in the console (**New provider**, protocol **SAML**; its page shows the three addresses to copy and a **Download SP metadata** button), or with `POST /instance/auth-providers`: a `slug`, `kind: saml`, the `domains` it vouches for, and the identity provider's metadata, either as `idp_metadata_url` (fetched now) or pasted as `idp_metadata_xml`; give one of the two. The answer carries the three addresses to register at the identity provider:
+2. As an instance admin, add the provider [in the console](#setting-up-a-provider-in-the-console) as **SAML** (the first step of its guide has the addresses to copy and, once the provider is enabled, **Download SP metadata**), or with `POST /instance/auth-providers`: a `slug`, `kind: saml`, the `domains` it vouches for, and the identity provider's metadata, either as `idp_metadata_url` (fetched now) or pasted as `idp_metadata_xml`; give one of the two. The answer carries the three addresses to register at the identity provider:
    - `entity_id`, the instance's entity ID for this provider (the audience of its assertions): `<base URL>/sso/<slug>/metadata`;
    - `metadata_url`, where the instance serves its SAML metadata, which is the same address (`GET /sso/<slug>/metadata`, `application/samlmetadata+xml`), for an identity provider that imports metadata from a URL. It is served only while the provider is enabled;
    - `acs_url`, the assertion consumer service the identity provider posts its responses to: `<base URL>/sso/<slug>/acs`.
 3. Register the instance at the identity provider with those addresses, or by importing the metadata. Several identity providers insist on the entity ID and the ACS being entered by hand; they must be exactly as answered.
-4. Check it with **Test** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which reads the identity provider's metadata again (fetching it when it came from a URL) and answers what it found: `idp_entity_id`, `idp_sso_url` and the `idp_certificates` (their `sha256` and `not_after`). Nothing is stored.
+4. Check it with **Test connection** on the provider's page, or `POST /instance/auth-providers/{slug}/test`, which reads the identity provider's metadata again (fetching it when it came from a URL) and answers what it found: `idp_entity_id`, `idp_sso_url` and the `idp_certificates` (their `sha256` and `not_after`). Nothing is stored.
 5. Try a sign-in with a [test sign-in](#trying-a-sign-in-that-changes-nothing), which works while the provider is still disabled.
 
-Once it is enabled (a provider added in the console starts disabled, as for OIDC), the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in.
+Once it is enabled (a provider added in the console starts as a draft, as for OIDC), the provider appears as a button on the sign-in page, and `GET /sso/<slug>/start` begins a sign-in.
 
 ### The identity provider's metadata
 
@@ -324,7 +342,7 @@ A provider's group mappings turn the directory groups of the people who sign in 
 
 **Reading the groups.** A member's groups at a provider are those their last sign-in through it claimed together with the provider's [SCIM groups](scim.md#groups) they are in. For the claim, the identity provider has to send them. For an OIDC provider that is the claim `claims.groups` names (default `groups`) in the ID token, and the provider usually needs a scope or a setting to include it: Dex and Keycloak ask for the `groups` scope, Okta for a groups claim on the authorization server, Entra ID for the groups claim of the app registration. For an OAuth2 provider it is the field `claims.groups` names in the user info, and for one of the [GitHub preset](#example-github) the person's organizations and teams. For a SAML provider it is the multi-valued attribute `claims.groups` names. A claim counts only when it is a list of strings; a list may be empty, which says the person is in no group.
 
-**Mapping groups.** In the console, the provider's page has a **Group mappings** section: one row per mapping, in order, each naming a directory group and either a role in a project or instance admin, with buttons to add, move and remove rows. **Save mappings** replaces the whole list and says how many grants it granted and removed, and how many members stayed instance admin as the last active one. Through the API, `PUT /instance/auth-providers/{slug}/group-mappings` replaces the provider's whole list, and `GET` reads it. The `ETag` of the `GET` is the version of the list, and the `PUT` names it in `If-Match`: without it the call is refused `428 precondition_required`, and when another admin changed the list since, `412 version_mismatch`, so a stale page cannot put back a mapping that was removed or revoke what was just granted. The version moves on with each replacement that changes the list, and the `PUT` answers the new one. The console takes the list as it is now when it changes under a page with no edits, and says so when the page has edits. An instance admin's call, from a signed-in session (an API token is refused `403 session_required`, since a mapping promotes members in a way revoking the token would not undo), with a body of `items`, in order:
+**Mapping groups.** In the console, the mappings are the step **Access** of the provider's page: one row per mapping, saying who, which role and in which project. Who is a directory group or [every member](#every-member-of-the-provider); a group may also be given the role **Instance admin**, which takes no project. Saving replaces the whole list and says how many grants it granted and removed, and how many members stayed instance admin as the last active one. Through the API, `PUT /instance/auth-providers/{slug}/group-mappings` replaces the provider's whole list, and `GET` reads it. The `ETag` of the `GET` is the version of the list, and the `PUT` names it in `If-Match`: without it the call is refused `428 precondition_required`, and when another admin changed the list since, `412 version_mismatch`, so a stale page cannot put back a mapping that was removed or revoke what was just granted. The version moves on with each replacement that changes the list, and the `PUT` answers the new one. The console takes the list as it is now when it changes under a page with no edits, and says so when the page has edits. An instance admin's call, from a signed-in session (an API token is refused `403 session_required`, since a mapping promotes members in a way revoking the token would not undo), with a body of `items`, in order:
 
 ```json
 {
@@ -350,7 +368,7 @@ The provider knows a member who holds an identity at it, for whom it has claimed
 
 The mapping is otherwise like any other: it stands beside mappings of groups, removing it removes the grants it made, and a grant made by hand stays. It cannot make instance admins, since anybody the identity provider lets in would administer the instance: `all_members` with `instance_admin`, or beside a `group`, is refused `422 invalid_group_mappings`. A member loses the role when the provider stops knowing them: their last identity at it is unlinked and they are in none of its SCIM groups, or they leave the last group without ever having signed in.
 
-The console shows such a mapping and edits its project and role; it is added through the API.
+In the console it is the row that **Add a role for every member** adds.
 
 ### When mappings run
 
@@ -446,7 +464,7 @@ A re-authentication is recorded as `auth.reauthenticated` with its `method` and 
 
 ## SSO enforcement and local login
 
-An instance admin sends the members of an email domain to one auth provider, and may switch passwords off for everybody, in the [auth settings](operations.md#signing-in-to-the-console). In the console that is **Auth settings**: the **Local login** switch, whose help text names `flagnetic admin unlock`, and the **Enforced domains** editor, which offers each domain the enabled providers vouch for and, for a chosen domain, the providers that vouch for it.
+An instance admin sends the members of an email domain to one auth provider, and may switch passwords off for everybody, in the [auth settings](operations.md#signing-in-to-the-console). In the console that is **Auth settings**: the **Local login** switch, whose help text names `flagnetic admin unlock`, and the **Enforced domains** editor, which offers each domain the enabled providers name and, for a chosen domain, the providers that vouch for it, by name or by a mask. It offers no mask, since only a domain is enforced: enforce a subdomain that only a mask covers through the API.
 
 | Setting | Default | Meaning |
 |---|---|---|

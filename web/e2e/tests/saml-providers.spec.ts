@@ -13,8 +13,8 @@ import {
   readKeycloak,
   signInAtKeycloak,
 } from "../support/keycloak";
+import { createDraft, guideStep, openStep } from "../support/providers";
 
-const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const certificates = (page: Page) => page.getByRole("list", { name: "SP certificates" });
 
 /**
@@ -51,38 +51,45 @@ test.describe("SAML providers", () => {
     const keycloak = readKeycloak();
     const { baseURL } = readState();
     await signIn(page);
-    await page.goto("/admin/auth-providers");
+    await createDraft(page, { type: "SAML", name: "Keycloak", slug: keycloakSlug });
 
-    await page.getByRole("button", { name: "New provider" }).click();
-    const dialog = page.getByRole("dialog", { name: "New auth provider" });
-    await dialog.getByRole("radio", { name: /^SAML/ }).check();
-    await dialog.getByLabel("Name", { exact: true }).fill("Keycloak");
-    await dialog.getByLabel("Slug").fill(keycloakSlug);
-    await dialog.getByLabel("Metadata URL").fill(keycloak.metadataURL);
-    await dialog.getByLabel("Domains").fill(keycloakDomain);
+    const register = await openStep(page, "Register this instance at the identity provider");
+    await expect(register.getByText(`${baseURL}/sso/${keycloakSlug}/acs`)).toBeVisible();
+    // The entity ID is the address of the metadata, so the step shows it twice.
+    for (const label of ["Entity ID (audience)", "SP metadata URL"]) {
+      await expect(register.getByLabel(label, { exact: true })).toHaveText(
+        `${baseURL}/sso/${keycloakSlug}/metadata`,
+      );
+    }
+    await expectNoSeriousViolations(page, "a SAML draft");
+    await register.getByRole("button", { name: "I have the metadata" }).click();
+
+    const connection = guideStep(page, "Connection");
+    await connection.getByLabel("Metadata URL").fill(keycloak.metadataURL);
+    await connection.getByRole("button", { name: "Save and continue" }).click();
+
+    const admission = guideStep(page, "Who may sign in");
+    await admission.getByLabel("Email domains").fill(keycloakDomain);
     // Kai has no member yet: the first sign-in makes one.
-    await dialog.getByRole("switch", { name: "Create members on first sign-in" }).click();
-    // A new provider starts off the sign-in page; Kai signs in through it below.
-    await dialog.getByRole("switch", { name: "Enabled" }).click();
-    await expectNoSeriousViolations(page, "the new SAML provider dialog");
-    await dialog.getByRole("button", { name: "Add provider" }).click();
+    const create = admission.getByRole("switch", { name: "Create members on first sign-in" });
+    if (!(await create.isChecked())) await create.click();
+    await admission.getByRole("button", { name: "Save and continue" }).click();
+    await guideStep(page, "Access").getByRole("button", { name: "Save and continue" }).click();
+    await guideStep(page, "Test and enable")
+      .getByRole("button", { name: "Enable", exact: true })
+      .click();
+    await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
 
-    await expect(heading(page, "Keycloak")).toBeVisible();
-    await expect(page.getByText(`${baseURL}/sso/${keycloakSlug}/acs`)).toBeVisible();
-    await expect(page.getByText(`${baseURL}/sso/${keycloakSlug}/metadata`)).toHaveCount(2);
-    const idp = page.getByRole("region", { name: "Identity provider", exact: true });
-    await expect(idp).toContainText(keycloak.metadataURL);
-    await expect(idp).toContainText(keycloak.entityID);
-    await expect(idp).toContainText("read again every day");
+    const saved = await openStep(page, "Connection");
+    await expect(saved).toContainText(keycloak.entityID);
+    await expect(saved.getByLabel("Metadata URL")).toHaveValue(keycloak.metadataURL);
     await expect(certificates(page).getByRole("listitem")).toHaveCount(1);
-    await expect(page.getByLabel("Metadata URL", { exact: true })).toHaveValue(
-      keycloak.metadataURL,
-    );
   });
 
   test("downloads the SP metadata to import at the identity provider", async ({ page }) => {
     await signIn(page);
     await page.goto(`/admin/auth-providers/${keycloakSlug}`);
+    await openStep(page, "Register this instance at the identity provider");
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
@@ -99,9 +106,10 @@ test.describe("SAML providers", () => {
     await signIn(page);
     await page.goto(`/admin/auth-providers/${keycloakSlug}`);
 
-    await page.getByRole("button", { name: "Test" }).click();
+    const answer = await openStep(page, "Test");
+    await answer.getByRole("button", { name: "Test connection" }).click();
 
-    const answer = page.getByRole("region", { name: "The identity provider answered" });
+    await expect(answer).toContainText("Keycloak answered");
     await expect(answer).toContainText(readKeycloak().entityID);
     await expect(answer).toContainText("/protocol/saml");
   });
@@ -154,10 +162,9 @@ test.describe("SAML providers", () => {
       await useTheme(page, theme);
       await signIn(page);
       await page.goto(`/admin/auth-providers/${keycloakSlug}`);
-      await page.getByRole("button", { name: "Test" }).click();
-      await expect(
-        page.getByRole("region", { name: "The identity provider answered" }),
-      ).toBeVisible();
+      const step = await openStep(page, "Test");
+      await step.getByRole("button", { name: "Test connection" }).click();
+      await expect(step).toContainText("Keycloak answered");
       await expectNoSeriousViolations(page, `a SAML provider's page (${theme})`);
     });
   }

@@ -8,8 +8,8 @@ import {
   bodyOf,
   checkRows,
   mappingRows,
-  moveRow,
   newRow,
+  projectLabel,
   runSummary,
   sameMappings,
 } from "./group-mappings";
@@ -57,14 +57,6 @@ describe("the rows of a provider's group mappings", () => {
     ).toBe(false);
     expect(checkRows(i18n, rows)).toEqual([undefined]);
   });
-
-  it("moves a row up or down and stops at the ends", () => {
-    const rows = mappingRows(items);
-    expect(moveRow(rows, 1, -1).map((row) => row.group)).toEqual(["admins", "engineering"]);
-    expect(moveRow(rows, 0, 1).map((row) => row.group)).toEqual(["admins", "engineering"]);
-    expect(moveRow(rows, 0, -1)).toBe(rows);
-    expect(moveRow(rows, 1, 1)).toBe(rows);
-  });
 });
 
 describe("what the rows get wrong before anything is sent", () => {
@@ -92,5 +84,21 @@ describe("what a replacement says it did", () => {
     expect(runSummary(i18n, { granted: 0, revoked: 0, kept_instance_admin: 1 })).toBe(
       "Granted 0, removed 0. 1 member stays instance admin, being the last active one.",
     );
+  });
+});
+
+describe("how a project is called", () => {
+  const projects = [
+    { key: "checkout", name: "Checkout" },
+    { key: "shop-eu", name: "Shop" },
+    { key: "shop-us", name: "Shop" },
+  ];
+
+  it.each([
+    ["by its name", "checkout", "Checkout"],
+    ["with its key when another has the same name", "shop-us", "Shop (shop-us)"],
+    ["by its key when it is not among them", "gone", "gone"],
+  ])("%s", (_, key, label) => {
+    expect(projectLabel(projects, key)).toBe(label);
   });
 });

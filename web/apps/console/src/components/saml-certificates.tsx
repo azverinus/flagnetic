@@ -1,12 +1,10 @@
 import type { AuthProvider, IdPCertificate, SpCertificate } from "@flagnetic/api";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
-import { DownloadIcon, KeyRoundIcon, RotateCwIcon } from "lucide-react";
+import { KeyRoundIcon, RotateCwIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CopyableValue } from "@/components/copyable-value";
-import { KeyValue, KeyValueItem } from "@/components/ui/key-value";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,116 +12,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDateTime } from "@/i18n/format";
 import { authProviderApi } from "@/lib/auth-providers";
 import { ApiError } from "@/lib/errors";
-import { pastedMetadata, spMetadataPath } from "@/lib/saml-providers";
-
-/**
- * What to give the identity provider so it knows the instance: the ACS URL
- * it posts responses to, the entity ID it addresses them to, and the SP
- * metadata that holds both with the instance's certificates. The instance
- * serves that metadata only while the provider is enabled.
- */
-export function SamlRegistration({ provider }: { provider: AuthProvider }) {
-  const { t } = useLingui();
-  const { acs_url: acs, entity_id: entity, metadata_url: metadata } = provider;
-  return (
-    <Card aria-labelledby="register">
-      <CardHeader
-        titleId="register"
-        title={<Trans>Register the instance at the identity provider</Trans>}
-      />
-      <CardContent>
-        {acs && entity && metadata ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              <Trans>
-                Import the SP metadata at the identity provider, or enter the ACS URL and the entity
-                ID by hand.
-              </Trans>
-            </p>
-            <CopyableValue label={t`ACS URL`} value={acs} />
-            <CopyableValue label={t`Entity ID`} value={entity} />
-            <CopyableValue label={t`SP metadata URL`} value={metadata} />
-            {provider.enabled ? (
-              <div>
-                <Button variant="outline" asChild>
-                  <a
-                    href={spMetadataPath(provider.slug)}
-                    download={`${provider.slug}-sp-metadata.xml`}
-                  >
-                    <DownloadIcon aria-hidden />
-                    <Trans>Download SP metadata</Trans>
-                  </a>
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                <Trans>
-                  The instance serves the SP metadata only while the provider is enabled. Enable it
-                  to download the metadata or let the identity provider fetch it.
-                </Trans>
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            <Trans>
-              The ACS URL and the entity ID are built from the instance's public address
-              (FLAGNETIC_BASE_URL), which is not set. Set it, and the addresses show here.
-            </Trans>
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/**
- * What the identity provider's metadata said when the instance last read
- * it, and whether it is read again: metadata fetched from a URL is
- * refreshed daily, pasted metadata never.
- */
-export function SamlIdentityProvider({ provider }: { provider: AuthProvider }) {
-  const { i18n } = useLingui();
-  const pasted = pastedMetadata(provider);
-  const read = provider.idp_metadata_refreshed_at;
-  return (
-    <Card aria-labelledby="identity-provider">
-      <CardHeader titleId="identity-provider" title={<Trans>Identity provider</Trans>} />
-      <CardContent>
-        <KeyValue>
-          <KeyValueItem term={<Trans>Metadata</Trans>}>
-            {pasted ? (
-              <Trans>Pasted</Trans>
-            ) : (
-              <code className="font-mono text-xs break-all">{provider.idp_metadata_url}</code>
-            )}
-          </KeyValueItem>
-          <KeyValueItem term={<Trans>Last read</Trans>}>
-            {read ? formatDateTime(i18n, read) : null}{" "}
-            <span className="text-muted-foreground">
-              {pasted ? (
-                <Trans>
-                  Pasted metadata is never read again; paste a new document to change it.
-                </Trans>
-              ) : (
-                <Trans>Metadata from a URL is read again every day.</Trans>
-              )}
-            </span>
-          </KeyValueItem>
-          <KeyValueItem term={<Trans>Entity ID</Trans>}>
-            <Code value={provider.idp_entity_id} />
-          </KeyValueItem>
-          <KeyValueItem term={<Trans>Sign-on URL</Trans>}>
-            <Code value={provider.idp_sso_url} />
-          </KeyValueItem>
-          <KeyValueItem term={<Trans>Signing certificates</Trans>}>
-            <IdPCertificates certificates={provider.idp_certificates ?? []} />
-          </KeyValueItem>
-        </KeyValue>
-      </CardContent>
-    </Card>
-  );
-}
 
 /** The certificates an identity provider signs with, by fingerprint and expiry. */
 export function IdPCertificates({ certificates }: { certificates: IdPCertificate[] }) {
@@ -306,8 +194,4 @@ function SpCertificateItem({ certificate }: { certificate: SpCertificate }) {
       </span>
     </li>
   );
-}
-
-function Code({ value }: { value: string | undefined }) {
-  return <code className="font-mono text-xs break-all">{value}</code>;
 }

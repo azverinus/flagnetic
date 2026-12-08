@@ -1,15 +1,16 @@
-import { createAuthProvider, disableAuthProvider } from "@flagnetic/api";
+import { createAuthProvider, createProject, disableAuthProvider } from "@flagnetic/api";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoSeriousViolations, useTheme } from "../support/axe";
-import { managementClient, must, seedProject, signIn, type SignInWords } from "../support/console";
+import { managementClient, must, signIn, type SignInWords } from "../support/console";
 import { dexGroup, dexGroupsSlug, dexUsers, readDex, signInAtDex } from "../support/dex";
 import { admin } from "../support/instance";
+import { guideStep, openStep } from "../support/providers";
 
 const providerName = "Dex groups";
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
-const mappings = (page: Page) =>
-  page.getByRole("region", { name: /Group mappings|Сопоставления групп/ });
+const row = (page: Page, number: number) =>
+  page.getByRole("listitem", { name: `Row ${number}`, exact: true });
 const memberRow = (page: Page, name: string) =>
   page
     .getByRole("table", { name: /Members of the project|Участники проекта/ })
@@ -41,10 +42,17 @@ test.describe("group mappings and where grants come from", () => {
   test.describe.configure({ mode: "serial" });
 
   let project: string;
-  let projectLabel: string;
+  let projectName: string;
   test.beforeAll(async () => {
-    project = await seedProject("mappings");
-    projectLabel = `Project mappings (${project})`;
+    project = `mappings-${Date.now().toString(36)}`;
+    projectName = `Mapped ${project}`;
+    must(
+      "adding the project to map a group to",
+      await createProject({
+        client: managementClient(),
+        body: { key: project, name: projectName },
+      }),
+    );
     must(
       "adding the provider that asks Dex for groups",
       await createAuthProvider({
@@ -69,31 +77,34 @@ test.describe("group mappings and where grants come from", () => {
     await signIn(page);
     await page.goto(`/admin/auth-providers/${dexGroupsSlug}`);
     await expect(heading(page, providerName)).toBeVisible();
-    await expect(page.getByText("This provider's groups grant nothing yet.")).toBeVisible();
+    await expect(guideStep(page, "Access")).toContainText("Nobody gets a role through it yet");
+    const access = await openStep(page, "Access");
 
-    // A mapping with nothing filled in is refused before anything is sent.
-    await page.getByRole("button", { name: "Add a mapping" }).click();
-    const first = page.getByRole("group", { name: "Mapping 1" });
-    await page.getByRole("button", { name: "Save mappings" }).click();
+    // A row with nothing filled in is refused before anything is sent.
+    await access.getByRole("button", { name: "Add a group" }).click();
+    const first = row(page, 1);
+    await access.getByRole("button", { name: "Save", exact: true }).click();
     await expect(first.getByText("Enter the directory group.")).toBeVisible();
     await expect(first.getByText("Choose a project.")).toBeVisible();
     await expect(first.getByText("Choose a role.")).toBeVisible();
 
-    await first.getByLabel("Directory group").fill(dexGroup);
-    await choose(page, first, "Project", projectLabel);
+    await first.getByLabel("Group").fill(dexGroup);
+    await choose(page, first, "Project", projectName);
     await choose(page, first, "Role", "Developer");
-    await page.getByRole("button", { name: "Save mappings" }).click();
+    await access.getByRole("button", { name: "Save", exact: true }).click();
 
     // Nobody has signed in through the provider yet, so the run did nothing.
-    await expect(mappings(page).getByRole("status")).toHaveText("Granted 0, removed 0.");
-    await expect(page.getByRole("button", { name: "Save mappings" })).toBeDisabled();
+    await expect(access.getByText("Granted 0, removed 0.")).toBeVisible();
+    await expect(access.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
     // The mappings are the server's: a reload shows them as saved.
     await page.reload();
-    await expect(page.getByLabel("Directory group")).toHaveValue(dexGroup);
-    await expect(
-      page.getByRole("group", { name: "Mapping 1" }).getByRole("combobox", { name: "Project" }),
-    ).toHaveText(projectLabel);
+    await expect(guideStep(page, "Access")).toContainText(
+      `${dexGroup}: Developer in ${projectName}`,
+    );
+    await openStep(page, "Access");
+    await expect(row(page, 1).getByLabel("Group")).toHaveValue(dexGroup);
+    await expect(row(page, 1).getByRole("combobox", { name: "Project" })).toHaveText(projectName);
   });
 
   test("grants the role to a member who signs in through Dex, naming the provider", async ({
@@ -154,11 +165,13 @@ test.describe("group mappings and where grants come from", () => {
       await useTheme(page, theme);
       await signIn(page);
       await page.goto(`/admin/auth-providers/${dexGroupsSlug}`);
-      await expect(page.getByLabel("Directory group")).toHaveValue(dexGroup);
+      const access = await openStep(page, "Access");
+      await expect(row(page, 1).getByLabel("Group")).toHaveValue(dexGroup);
       await expectNoSeriousViolations(page, `a provider's group mappings (${theme})`);
 
-      await page.getByRole("button", { name: "Add a mapping" }).click();
-      await page.getByRole("button", { name: "Save mappings" }).click();
+      await access.getByRole("button", { name: "Add a group" }).click();
+      await access.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(row(page, 2).getByText("Enter the directory group.")).toBeVisible();
       await expectNoSeriousViolations(page, `group mappings with errors (${theme})`);
 
       await page.goto(`/projects/${project}/members`);
@@ -179,13 +192,13 @@ test.describe("group mappings and where grants come from", () => {
     test("reads the mappings and the source of a grant", async ({ page }) => {
       await signIn(page, admin, russian);
       await page.goto(`/admin/auth-providers/${dexGroupsSlug}`);
+      const access = await openStep(page, "Доступ");
       await expect(
-        mappings(page).getByRole("heading", { name: "Сопоставления групп" }),
-      ).toBeVisible();
-      await expect(page.getByLabel("Группа каталога")).toHaveValue(dexGroup);
+        access.getByRole("listitem", { name: "Строка 1", exact: true }).getByLabel("Группа"),
+      ).toHaveValue(dexGroup);
 
-      await page.getByRole("button", { name: "Добавить сопоставление" }).click();
-      await page.getByRole("button", { name: "Сохранить сопоставления" }).click();
+      await access.getByRole("button", { name: "Добавить группу" }).click();
+      await access.getByRole("button", { name: "Сохранить", exact: true }).click();
       await expect(page.getByText("Укажите группу каталога.")).toBeVisible();
       await expect(page.getByText("Выберите проект.")).toBeVisible();
       await expectNoSeriousViolations(page, "group mappings with errors in Russian");
@@ -204,11 +217,12 @@ test.describe("group mappings and where grants come from", () => {
   test("removing the mapping takes the grant away at once", async ({ page }) => {
     await signIn(page);
     await page.goto(`/admin/auth-providers/${dexGroupsSlug}`);
-    await expect(page.getByLabel("Directory group")).toHaveValue(dexGroup);
+    const access = await openStep(page, "Access");
+    await expect(row(page, 1).getByLabel("Group")).toHaveValue(dexGroup);
 
-    await page.getByRole("button", { name: "Remove mapping 1" }).click();
-    await page.getByRole("button", { name: "Save mappings" }).click();
-    await expect(mappings(page).getByRole("status")).toHaveText("Granted 0, removed 1.");
+    await access.getByRole("button", { name: "Remove row 1" }).click();
+    await access.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(access.getByText("Granted 0, removed 1.")).toBeVisible();
 
     await page.goto(`/projects/${project}/members`);
     await expect(memberRow(page, admin.email)).toBeVisible();

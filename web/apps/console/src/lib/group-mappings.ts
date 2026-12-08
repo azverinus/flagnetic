@@ -56,10 +56,10 @@ export type MappingTarget = "role" | "instance_admin";
 
 /** One mapping as its row holds it; the project and role are kept while the row grants instance admin. */
 export type MappingRow = {
-  /** Identifies the row while it moves, as the position of a list is not stable. */
+  /** Identifies the row while others are added and removed around it. */
   id: string;
   group: string;
-  /** Matches every member the provider knows, in place of a group; kept as the server sent it. */
+  /** Matches every member the provider knows, in place of a group; it grants a role, never instance admin. */
   allMembers: boolean;
   target: MappingTarget;
   project: string;
@@ -68,13 +68,13 @@ export type MappingRow = {
 
 let rowCount = 0;
 
-/** A new row: no group, and a role in a project not chosen yet. */
-export function newRow(): MappingRow {
+/** A new row: no group, or every member, and a role in a project not chosen yet. */
+export function newRow({ allMembers = false }: { allMembers?: boolean } = {}): MappingRow {
   rowCount += 1;
   return {
     id: `mapping-${rowCount}`,
     group: "",
-    allMembers: false,
+    allMembers,
     target: "role",
     project: "",
     role: "",
@@ -122,16 +122,6 @@ export function sameMappings(rows: readonly MappingRow[], saved: readonly GroupM
   );
 }
 
-/** Moves the row at `index` one place up (-1) or down (1); the rows themselves at either end. */
-export function moveRow(rows: MappingRow[], index: number, by: -1 | 1): MappingRow[] {
-  const to = index + by;
-  if (to < 0 || to >= rows.length) return rows;
-  const moved = [...rows];
-  const [row] = moved.splice(index, 1);
-  moved.splice(to, 0, row!);
-  return moved;
-}
-
 export type RowErrors = Partial<Record<"group" | "project" | "role", string>>;
 
 /** What each row gets wrong that the server would refuse, by field; none for a row that is complete. */
@@ -161,4 +151,19 @@ export function runSummary(i18n: I18n, run: GroupMappingsRun): string {
     })}`,
   );
   return `${done} ${kept}`;
+}
+
+/**
+ * How a project is called among the others: its name, with its key where
+ * another project has the same name, since a role given in the wrong one is
+ * access nobody meant to give. One the admin cannot see is called by its key.
+ */
+export function projectLabel(
+  projects: readonly { key: string; name: string }[],
+  key: string,
+): string {
+  const project = projects.find((each) => each.key === key);
+  if (project === undefined) return key;
+  const shared = projects.some((each) => each.key !== key && each.name === project.name);
+  return shared ? `${project.name} (${key})` : project.name;
 }
