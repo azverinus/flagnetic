@@ -43,7 +43,7 @@ export function TestSignInRefusal({
   );
   return (
     <>
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="font-medium">{title}</h3>
       {claims ? (
         <p>
           <Trans>The sign-in page would say: “{said}”</Trans>
@@ -268,22 +268,21 @@ function FailureAdvice({
   onGo: GoTo;
 }) {
   const saml = provider.kind === "saml";
+  const name = provider.display_name;
   const codeShown = <Code>{code}</Code>;
   const go = (step: GuideStepNumber) => ({ step, onGo });
   switch (code) {
     case "idp_error":
-      return saml ? (
+      return providerType(provider) === "github" ? (
         <Trans>
-          Usually the ACS URL or the entity ID registered there differs from the one in{" "}
-          <StepLink {...go(1)}>step 1</StepLink>. The server's log has the cause, in the record
-          “test sign-in failed” ({codeShown}).
+          Usually the person denied access, or {name} did not answer their addresses, organizations
+          or teams. The server's log has the cause, in the record “test sign-in failed” ({codeShown}
+          ).
         </Trans>
       ) : (
         <Trans>
-          Usually the redirect URI registered there differs from the one in{" "}
-          <StepLink {...go(1)}>step 1</StepLink>, or the client ID in{" "}
-          <StepLink {...go(2)}>step 2</StepLink> is of another app. The server's log has the cause,
-          in the record “test sign-in failed” ({codeShown}).
+          Usually the person denied access, or {name} does not let them use this app. The server's
+          log has the cause, in the record “test sign-in failed” ({codeShown}).
         </Trans>
       );
     case "sso_failed":

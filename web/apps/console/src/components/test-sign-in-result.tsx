@@ -156,7 +156,7 @@ function Admission({
     case "provision":
       return (
         <>
-          <h3 className="font-semibold">
+          <h3 className="font-medium">
             <Trans>Would create the member {member}</Trans>
           </h3>
           <p>
@@ -183,7 +183,7 @@ function Admission({
     case "activate_invitation":
       return (
         <>
-          <h3 className="font-semibold">
+          <h3 className="font-medium">
             <Trans>Would accept the invitation of {member}</Trans>
           </h3>
           <p>
@@ -194,7 +194,7 @@ function Admission({
     case "link":
       return (
         <>
-          <h3 className="font-semibold">
+          <h3 className="font-medium">
             <Trans>Would sign in as the existing member {member}</Trans>
           </h3>
           <p>
@@ -211,7 +211,7 @@ function Admission({
     default:
       return (
         <>
-          <h3 className="font-semibold">
+          <h3 className="font-medium">
             <Trans>Would sign in as {member}</Trans>
           </h3>
           <p>

@@ -12881,10 +12881,6 @@ msgid "Username"
 msgstr "Username"
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-msgstr "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-
-#: src/components/test-sign-in-refusal.tsx
 msgid "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 msgstr "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
@@ -12893,8 +12889,12 @@ msgid "Usually the metadata in <0>step 2</0> is out of date, or the entity ID re
 msgstr "Usually the metadata in <0>step 2</0> is out of date, or the entity ID registered there differs from the one in <1>step 1</1>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-msgstr "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgid "Usually the person denied access, or {name} did not answer their addresses, organizations or teams. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Usually the person denied access, or {name} did not answer their addresses, organizations or teams. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "Usually the person denied access, or {name} does not let them use this app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Usually the person denied access, or {name} does not let them use this app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/tester-sheet.tsx
 #: src/components/variations-editor.tsx

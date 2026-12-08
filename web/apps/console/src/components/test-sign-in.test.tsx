@@ -428,12 +428,17 @@ describe("the result of a test sign-in", () => {
     [
       "idp_error",
       oidcProvider(),
-      /redirect URI registered there.*server's log has the cause.*idp_error/,
+      /denied access, or Acme does not let them use this app.*server's log has the cause.*idp_error/,
+    ],
+    [
+      "idp_error",
+      presetReady("github"),
+      /denied access, or GitHub did not answer their addresses, organizations or teams/,
     ],
     [
       "idp_error",
       samlProvider(),
-      /refused the sign-in.*ACS URL.*server's log has the cause.*idp_error/,
+      /refused the sign-in.*Acme SAML does not let them use this app.*server's log has the cause.*idp_error/,
     ],
     ["sso_failed", oidcProvider(), /failed\. Try again.*client secret in step 2.*sso_failed/],
     [
