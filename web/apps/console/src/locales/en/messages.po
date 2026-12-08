@@ -19,6 +19,10 @@ msgstr "“{bad}” is not an origin. Use a scheme, a host and an optional port,
 msgid "(open)"
 msgstr "(open)"
 
+#: src/components/passkey-settings.tsx
+msgid "(opens in a new tab)"
+msgstr "(opens in a new tab)"
+
 #. placeholder {0}: exposure_conflicts.conflicts
 #. placeholder {1}: exposure_conflicts.conflicting_units
 #: src/components/experiment-alerts.tsx
@@ -908,6 +912,10 @@ msgstr "A key never changes once it is set."
 msgid "A member was granted a role in the project."
 msgstr "A member was granted a role in the project."
 
+#: src/components/passkey-settings.tsx
+msgid "A member who already holds a passkey is always asked for it after the password, whatever is chosen here"
+msgstr "A member who already holds a passkey is always asked for it after the password, whatever is chosen here"
+
 #: src/components/auth-settings-form.tsx
 msgid "A member who forgot their password asks for a password reset by mail from the sign-in page"
 msgstr "A member who forgot their password asks for a password reset by mail from the sign-in page"
@@ -972,9 +980,17 @@ msgstr "A new secret signs from now on. The one it replaces keeps signing beside
 msgid "A new sink is disabled and delivers nothing until it is enabled. Saving is never held back by its target."
 msgstr "A new sink is disabled and delivers nothing until it is enabled. Saving is never held back by its target."
 
+#: src/components/auth-settings-form.tsx
+msgid "A passkey is a sign-in kept by a phone, a computer or a security key and opened with a fingerprint, a face or a PIN. Members add theirs in their personal settings."
+msgstr "A passkey is a sign-in kept by a phone, a computer or a security key and opened with a fingerprint, a face or a PIN. Members add theirs in their personal settings."
+
 #: src/components/experimental-features.tsx
 msgid "A password alone signs members in again, even where a passkey was required."
 msgstr "A password alone signs members in again, even where a passkey was required."
+
+#: src/components/passkey-settings.tsx
+msgid "A password is enough for a member who holds no passkey"
+msgstr "A password is enough for a member who holds no passkey"
 
 #: src/components/mail-settings.tsx
 msgid "A password is stored and never shown again; leave it empty to keep it"
@@ -1358,6 +1374,7 @@ msgid "Add a mapping to give the members of a directory group a role in a projec
 msgstr "Add a mapping to give the members of a directory group a role in a project, or make them instance admins."
 
 #: src/components/my-passkeys.tsx
+#: src/components/passkey-settings.tsx
 #: src/components/pending-sign-in-step.tsx
 msgid "Add a passkey"
 msgstr "Add a passkey"
@@ -4343,6 +4360,10 @@ msgstr "Every flag's configuration here and the environment's SDK keys are delet
 msgid "Every member the provider knows"
 msgstr "Every member the provider knows"
 
+#: src/components/passkey-settings.tsx
+msgid "Every member who signs in with a password confirms it with a passkey"
+msgstr "Every member who signs in with a password confirms it with a passkey"
+
 #: src/components/auth-settings-form.tsx
 msgid "Every new API token must have an expiry; none may live forever"
 msgstr "Every new API token must have an expiry; none may live forever"
@@ -4374,6 +4395,11 @@ msgstr "Every type below and any added later; audit entries are chosen apart"
 #: src/components/configuration-editor.tsx
 msgid "Every unit is bucketed afresh: units now in the rollout may fall out of it and others come in. The new salt is saved at once, apart from the rest of the draft."
 msgstr "Every unit is bucketed afresh: units now in the rollout may fall out of it and others come in. The new salt is saved at once, apart from the rest of the draft."
+
+#: src/components/passkey-settings.tsx
+msgctxt "passkey requirement"
+msgid "Everyone"
+msgstr "Everyone"
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Everyone receives the off variation in {name}, whatever the rules and overrides say. Switching the flag back on is an ordinary configuration change."
@@ -5312,6 +5338,10 @@ msgstr "Instance admin stands alone: choose it or a role in a project, not both.
 msgid "Instance administration"
 msgstr "Instance administration"
 
+#: src/components/passkey-settings.tsx
+msgid "Instance admins"
+msgstr "Instance admins"
+
 #: src/components/webhook-list.tsx
 msgid "Instance webhooks"
 msgstr "Instance webhooks"
@@ -6148,6 +6178,10 @@ msgstr "Members of a directory group hold the role in the project, or are instan
 msgid "Members of the project"
 msgstr "Members of the project"
 
+#: src/components/passkey-settings.tsx
+msgid "Members sign in with a passkey alone, without a password"
+msgstr "Members sign in with a passkey alone, without a password"
+
 #: src/components/auth-settings-form.tsx
 msgid "Members sign in with their email and password"
 msgstr "Members sign in with their email and password"
@@ -6689,6 +6723,10 @@ msgstr "No password or linked provider would let you in without them. Keep a pas
 msgid "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 msgstr "No password, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
 
+#: src/components/enforced-domains-field.tsx
+msgid "No password, no passkey, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
+msgstr "No password, no passkey, no other provider, and the sign-in page sends the address to the provider. A domain is offered once an enabled auth provider lists it among its domains. Instance admins are not exempt."
+
 #: src/components/prerequisites-section.tsx
 msgid "No prerequisites."
 msgstr "No prerequisites."
@@ -6905,6 +6943,18 @@ msgstr "Not saved yet"
 msgid "Not saved yet: {changes} to the targeting of {key} in {name}."
 msgstr "Not saved yet: {changes} to the targeting of {key} in {name}."
 
+#: src/components/passkey-settings.tsx
+msgid "Not saved: nobody could add a passkey"
+msgstr "Not saved: nobody could add a passkey"
+
+#: src/components/passkey-settings.tsx
+msgid "Not saved: passkeys are switched off now"
+msgstr "Not saved: passkeys are switched off now"
+
+#: src/components/passkey-settings.tsx
+msgid "Not saved: you hold no passkey yourself"
+msgstr "Not saved: you hold no passkey yourself"
+
 #: src/routes/_signed-in/projects/$project/change-requests/index.tsx
 msgid "Not scheduled"
 msgstr "Not scheduled"
@@ -7042,6 +7092,11 @@ msgstr "Observed share"
 #: src/components/ui/lamp.tsx
 #: src/components/ui/state-cell.tsx
 #: src/routes/_signed-in/projects/$project/flags/index.tsx
+msgid "Off"
+msgstr "Off"
+
+#: src/components/passkey-settings.tsx
+msgctxt "passkey requirement"
 msgid "Off"
 msgstr "Off"
 
@@ -7456,6 +7511,11 @@ msgstr "Passkey removed"
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
+#: src/components/passkey-settings.tsx
+msgid "Passkey sign-in"
+msgstr "Passkey sign-in"
+
+#: src/components/auth-settings-form.tsx
 #: src/components/experimental-features.tsx
 #: src/components/member-passkeys.tsx
 #: src/components/my-passkeys.tsx
@@ -7470,6 +7530,10 @@ msgstr "Passkeys are off."
 msgid "Passkeys are on."
 msgstr "Passkeys are on."
 
+#: src/components/passkey-settings.tsx
+msgid "Passkeys are unavailable"
+msgstr "Passkeys are unavailable"
+
 #: src/components/passkey-list.tsx
 msgid "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
 msgstr "Passkeys are unavailable on this instance until its operator gives it a public address with a domain name."
@@ -7477,6 +7541,10 @@ msgstr "Passkeys are unavailable on this instance until its operator gives it a 
 #: src/lib/problem-messages.ts
 msgid "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
 msgstr "Passkeys are unavailable on this instance: they need FLAGNETIC_BASE_URL set to an address with a domain name."
+
+#: src/components/passkey-settings.tsx
+msgid "Passkeys belong to the address of the instance, which is not set or has no domain name. Set <0>FLAGNETIC_BASE_URL</0> on the server to an address with a domain name and restart it."
+msgstr "Passkeys belong to the address of the instance, which is not set or has no domain name. Set <0>FLAGNETIC_BASE_URL</0> on the server to an address with a domain name and restart it."
 
 #: src/components/invitation-acceptance.tsx
 #: src/components/invite-form.tsx
@@ -8267,6 +8335,10 @@ msgstr "Request ID"
 #: src/lib/toast.ts
 msgid "Request ID: {requestId}"
 msgstr "Request ID: {requestId}"
+
+#: src/components/passkey-settings.tsx
+msgid "Require a passkey with the password"
+msgstr "Require a passkey with the password"
 
 #: src/components/auth-provider-form.tsx
 #: src/lib/auth-providers.ts
@@ -9291,6 +9363,10 @@ msgstr "Signing certificates"
 msgid "Signing in did not work ({code}). Try again, or ask your instance admin."
 msgstr "Signing in did not work ({code}). Try again, or ask your instance admin."
 
+#: src/components/passkey-settings.tsx
+msgid "Signing in through a provider never asks for a passkey. Whoever the requirement covers without one adds it right after their next password. Ask members to add theirs before you switch it on: until then, a stolen password is enough to add one. A member who lost their only passkey needs an instance admin to remove it."
+msgstr "Signing in through a provider never asks for a passkey. Whoever the requirement covers without one adds it right after their next password. Ask members to add theirs before you switch it on: until then, a stolen password is enough to add one. A member who lost their only passkey needs an instance admin to remove it."
+
 #: src/lib/sso-errors.ts
 msgid "Signing in through the identity provider failed. Try again; if it keeps failing, ask your instance admin to check the provider."
 msgstr "Signing in through the identity provider failed. Try again; if it keeps failing, ask your instance admin to check the provider."
@@ -9744,9 +9820,17 @@ msgstr "Switched on"
 msgid "Switched on."
 msgstr "Switched on."
 
+#: src/components/passkey-settings.tsx
+msgid "Switching it off ends the sessions opened with a passkey, this one too if you used one. Passkeys are kept and still confirm a password."
+msgstr "Switching it off ends the sessions opened with a passkey, this one too if you used one. Passkeys are kept and still confirm a password."
+
 #: src/components/auth-settings-form.tsx
-msgid "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If a provider breaks and nobody can sign in, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on and lifts every enforced domain."
-msgstr "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If a provider breaks and nobody can sign in, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on and lifts every enforced domain."
+msgid "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If nobody can sign in any more, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on, stops requiring a passkey and lifts every enforced domain."
+msgstr "Switching it off leaves auth providers and passkeys as the only ways in, so it is refused unless you can sign in with one yourself. If nobody can sign in any more, run \"flagnetic admin unlock\" on the server: it switches local login and passkey sign-in back on, stops requiring a passkey and lifts every enforced domain."
+
+#: src/components/auth-settings-form.tsx
+msgid "Switching it off leaves auth providers as the only way in, so it is refused unless you can sign in through one yourself. If nobody can sign in any more, run \"flagnetic admin unlock\" on the server: it switches local login back on and lifts every enforced domain."
+msgstr "Switching it off leaves auth providers as the only way in, so it is refused unless you can sign in through one yourself. If nobody can sign in any more, run \"flagnetic admin unlock\" on the server: it switches local login back on and lifts every enforced domain."
 
 #: src/components/kill-switch-dialog.tsx
 msgid "Switching off…"
@@ -10805,6 +10889,10 @@ msgstr "The request was not sent as JSON."
 msgid "The request was refused."
 msgstr "The request was refused."
 
+#: src/components/passkey-settings.tsx
+msgid "The requirement would cover you and lock you out. Add a passkey first, then save again."
+msgstr "The requirement would cover you and lock you out. Add a passkey first, then save again."
+
 #: src/lib/problem-messages.ts
 msgid "The role includes a permission you do not hold yourself here."
 msgstr "The role includes a permission you do not hold yourself here."
@@ -11121,6 +11209,10 @@ msgstr "Their change:"
 msgid "Their changes"
 msgstr "Their changes"
 
+#: src/components/passkey-settings.tsx
+msgid "Their settings cannot be changed while they are off. Save again to keep your other changes."
+msgstr "Their settings cannot be changed while they are off. Save again to keep your other changes."
+
 #: src/components/personal-menu.tsx
 #: src/components/theme-choice.tsx
 msgid "Theme"
@@ -11143,8 +11235,8 @@ msgid "These mappings were changed by someone else after you opened them. Saving
 msgstr "These mappings were changed by someone else after you opened them. Saving would replace their change, so it is refused. Your edits are kept until you take the current mappings, which drops them."
 
 #: src/lib/problem-messages.ts
-msgid "These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again."
-msgstr "These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again."
+msgid "These settings would lock you out: without local login you need another way to sign in that they leave open. Add one under Sign-in methods in your personal settings, then try again."
+msgstr "These settings would lock you out: without local login you need another way to sign in that they leave open. Add one under Sign-in methods in your personal settings, then try again."
 
 #: src/components/experimental-features.tsx
 msgid "They are not proven on real deployments yet and may still change between minor versions. Each is off until you switch it on."
@@ -11256,6 +11348,10 @@ msgstr "This instance does not mail password resets. Ask an instance admin for a
 #: src/lib/problem-messages.ts
 msgid "This instance does not reach targets on its own network. Use a public address, or ask the operator to allow private networks."
 msgstr "This instance does not reach targets on its own network. Use a public address, or ask the operator to allow private networks."
+
+#: src/components/passkey-settings.tsx
+msgid "This instance has no address a passkey can belong to. Set <0>FLAGNETIC_BASE_URL</0> on the server to an address with a domain name and restart it first."
+msgstr "This instance has no address a passkey can belong to. Set <0>FLAGNETIC_BASE_URL</0> on the server to an address with a domain name and restart it first."
 
 #: src/components/token-create-form.tsx
 msgid "This instance requires every token to expire"
@@ -12234,6 +12330,10 @@ msgstr "Who every mail comes from: one address, optionally with a name, such as 
 #: src/routes/_signed-in/projects/$project/members.tsx
 msgid "Who holds a role in this project. Instance admins can do everything in it without one."
 msgstr "Who holds a role in this project. Instance admins can do everything in it without one."
+
+#: src/components/passkey-settings.tsx
+msgid "Whoever administers the instance confirms a password with a passkey"
+msgstr "Whoever administers the instance confirms a password with a passkey"
 
 #: src/components/member-actions.tsx
 msgid "Whoever opens the link chooses a new password for {name} and is signed in as them, and every other session of theirs ends. The link is shown once and works for an hour; earlier links keep working until one is used."

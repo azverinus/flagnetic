@@ -1,9 +1,12 @@
+import type { AuthSettings, ExperimentalFeatureName } from "@flagnetic/api";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { meQuery } from "@/lib/queries";
 import { fakeServer, problem } from "@/test/fake-server";
-import { renderWithRouter } from "@/test/render";
+import { passkey } from "@/test/passkeys";
+import { renderRoute, renderWithRouter, signedInClient } from "@/test/render";
 
 import { AuthSettingsForm } from "./auth-settings-form";
 
@@ -15,8 +18,32 @@ const fresh = {
   password_min_length: 12,
   self_service_password_reset: true,
   local_login_enabled: true,
+  passkey_sign_in_enabled: true,
+  passkey_required: "off" as const,
   sso_enforced_domains: [],
 };
+
+/** What is sent while passkeys are switched off: nothing about them. */
+function withoutPasskeys(settings: AuthSettings) {
+  const { passkey_sign_in_enabled: _, passkey_required: __, ...others } = settings;
+  return others;
+}
+
+/** Who is signed in, which the form reads again after a save. */
+const me = (experimental_features: ExperimentalFeatureName[]) => ({
+  "GET /me": {
+    status: 200,
+    body: signedInClient("ada", { experimental_features }).getQueryData(meQuery.queryKey),
+  },
+});
+
+/** Renders the form for an instance admin, passkeys switched off unless told otherwise. */
+const renderForm = (settings: AuthSettings = fresh, { passkeys = false } = {}) =>
+  renderWithRouter(
+    () => <AuthSettingsForm settings={settings} />,
+    "/",
+    signedInClient("ada", { experimental_features: passkeys ? ["passkeys"] : [] }),
+  );
 
 const provider = (slug: string, name: string, domains: string[], enabled = true) => ({
   id: `id-${slug}`,
@@ -31,9 +58,13 @@ const provider = (slug: string, name: string, domains: string[], enabled = true)
   version: 1,
 });
 /** The provider list the enforced-domains rows read, with no provider in it. */
-const noProviders = { "GET /instance/auth-providers": { status: 200, body: { items: [] } } };
+const noProviders = {
+  ...me([]),
+  "GET /instance/auth-providers": { status: 200, body: { items: [] } },
+};
 
 const providers = {
+  ...me([]),
   "GET /instance/auth-providers": {
     status: 200,
     body: {
@@ -60,7 +91,7 @@ async function retype(label: string, value: string) {
 describe("the auth settings form", () => {
   it("shows each duration in the unit that holds it whole", async () => {
     fakeServer(noProviders);
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     expect(screen.getByLabelText("Session idle timeout")).toHaveValue("1");
     expect(
@@ -76,7 +107,7 @@ describe("the auth settings form", () => {
 
   it("groups the settings in four cards with one Save after them", async () => {
     fakeServer(noProviders);
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     const cards = ["Sessions", "API tokens", "Passwords", "Sign-in"].map((name) =>
       screen.getByRole("region", { name }),
@@ -107,7 +138,7 @@ describe("the auth settings form", () => {
       ...noProviders,
       "PUT /instance/auth-settings": { status: 200, body: saved },
     });
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     await retype("Session idle timeout", "7200");
     const user = await retype("Password minimum length", "16");
@@ -117,7 +148,7 @@ describe("the auth settings form", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(puts(server)).toHaveLength(1));
-    expect(await puts(server)[0]!.json()).toEqual(saved);
+    expect(await puts(server)[0]!.json()).toEqual(withoutPasskeys(saved));
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument(),
     );
@@ -126,7 +157,7 @@ describe("the auth settings form", () => {
 
   it("puts every edit back on discard", async () => {
     fakeServer(noProviders);
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     const user = await retype("Password minimum length", "20");
     await user.click(screen.getByRole("button", { name: "Discard" }));
@@ -137,7 +168,7 @@ describe("the auth settings form", () => {
 
   it("refuses an idle timeout longer than the absolute one before asking the server", async () => {
     const server = fakeServer(noProviders);
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     const user = await retype("Session idle timeout", "31");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -163,7 +194,7 @@ describe("the auth settings form", () => {
         ],
       }),
     });
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     const user = await retype("Maximum token lifetime", "400");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -194,7 +225,7 @@ describe("the auth settings form", () => {
       ...noProviders,
       "PUT /instance/auth-settings": { status: 200, body: saved },
     });
-    await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+    await renderForm();
 
     const toggle = screen.getByRole("switch", { name: "Self-service password reset" });
     expect(toggle).toBeChecked();
@@ -208,19 +239,19 @@ describe("the auth settings form", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(puts(server)).toHaveLength(1));
-    expect(await puts(server)[0]!.json()).toEqual(saved);
+    expect(await puts(server)[0]!.json()).toEqual(withoutPasskeys(saved));
   });
 
   describe("local login", () => {
     it("names the command that restores it, and the way in needed to switch it off", async () => {
       fakeServer(providers);
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const toggle = screen.getByRole("switch", { name: "Local login" });
       expect(toggle).toBeChecked();
       const disclosure = screen.getByText(/flagnetic admin unlock/).closest("details")!;
       expect(disclosure).not.toHaveAttribute("open");
-      expect(disclosure).toHaveTextContent(/unless you can sign in with one yourself/);
+      expect(disclosure).toHaveTextContent(/unless you can sign in through one yourself/);
     });
 
     it("switches local login off", async () => {
@@ -229,7 +260,7 @@ describe("the auth settings form", () => {
         ...providers,
         "PUT /instance/auth-settings": { status: 200, body: saved },
       });
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const user = userEvent.setup();
       await user.click(screen.getByRole("switch", { name: "Local login" }));
@@ -237,7 +268,7 @@ describe("the auth settings form", () => {
 
       await waitFor(() => expect(server.requests.some((r) => r.method === "PUT")).toBe(true));
       const put = server.requests.find((r) => r.method === "PUT")!;
-      expect(await put.json()).toEqual(saved);
+      expect(await put.json()).toEqual(withoutPasskeys(saved));
     });
 
     it("explains that the admin needs another way in of their own to switch it off", async () => {
@@ -245,22 +276,23 @@ describe("the auth settings form", () => {
         ...providers,
         "PUT /instance/auth-settings": problem(422, "identity_required"),
       });
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const user = userEvent.setup();
       await user.click(screen.getByRole("switch", { name: "Local login" }));
       await user.click(screen.getByRole("button", { name: "Save" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "a passkey that signs you in, or an identity of your own at an enabled auth provider",
+        "without local login you need another way to sign in that they leave open",
       );
+      expect(screen.queryByText(/passkey/i)).not.toBeInTheDocument();
     });
   });
 
   describe("enforced domains", () => {
     it("says when none is enforced", async () => {
       fakeServer(providers);
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       expect(await screen.findByText("No domain is enforced.")).toBeVisible();
       expect(screen.getByRole("button", { name: "Add enforced domain" })).toBeEnabled();
@@ -273,7 +305,7 @@ describe("the auth settings form", () => {
         ...providers,
         "PUT /instance/auth-settings": { status: 200, body: saved },
       });
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Add enforced domain" }));
@@ -287,12 +319,14 @@ describe("the auth settings form", () => {
       await user.click(screen.getByRole("button", { name: "Save" }));
 
       await waitFor(() => expect(server.requests.some((r) => r.method === "PUT")).toBe(true));
-      expect(await server.requests.find((r) => r.method === "PUT")!.json()).toEqual(saved);
+      expect(await server.requests.find((r) => r.method === "PUT")!.json()).toEqual(
+        withoutPasskeys(saved),
+      );
     });
 
     it("offers only the providers that vouch for the domain chosen", async () => {
       fakeServer(providers);
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Add enforced domain" }));
@@ -305,7 +339,7 @@ describe("the auth settings form", () => {
 
     it("asks for the domain and the provider of a row before sending anything", async () => {
       const server = fakeServer(providers);
-      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />);
+      await renderForm();
 
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Add enforced domain" }));
@@ -331,7 +365,7 @@ describe("the auth settings form", () => {
           body: { ...enforced, sso_enforced_domains: [enforced.sso_enforced_domains[1]] },
         },
       });
-      await renderWithRouter(() => <AuthSettingsForm settings={enforced} />);
+      await renderForm(enforced);
 
       expect(await screen.findByRole("combobox", { name: "Domain 1" })).toHaveTextContent(
         "acme.example",
@@ -361,7 +395,7 @@ describe("the auth settings form", () => {
           ],
         }),
       });
-      await renderWithRouter(() => <AuthSettingsForm settings={enforced} />);
+      await renderForm(enforced);
 
       const user = userEvent.setup();
       // Changing the provider makes the form dirty so it can be saved.
@@ -377,5 +411,196 @@ describe("the auth settings form", () => {
         "true",
       );
     });
+  });
+
+  describe("passkeys", () => {
+    const on = me(["passkeys"]);
+    const held = {
+      ...on,
+      "GET /me/passkeys": { status: 200, body: { items: [passkey("p1", "Phone")] } },
+    };
+    const none = { ...on, "GET /me/passkeys": { status: 200, body: { items: [] } } };
+    const unavailable = { ...on, "GET /me/passkeys": problem(409, "passkeys_unavailable") };
+    const card = () => screen.getByRole("region", { name: "Passkeys" });
+    const requirement = (name: RegExp) => within(card()).getByRole("radio", { name });
+
+    it("have a card marked experimental, with who must confirm a password", async () => {
+      fakeServer({ ...noProviders, ...held });
+      await renderForm({ ...fresh, passkey_required: "instance_admins" }, { passkeys: true });
+
+      expect(within(card()).getByText("Experimental")).toBeVisible();
+      expect(within(card()).getByRole("switch", { name: "Passkey sign-in" })).toBeChecked();
+      expect(
+        within(card()).getByRole("group", { name: "Require a passkey with the password" }),
+      ).toBeVisible();
+      expect(within(card()).getAllByRole("radio")).toHaveLength(3);
+      expect(requirement(/^Instance admins/)).toBeChecked();
+      expect(screen.getByText(/leaves auth providers and passkeys/)).toBeInTheDocument();
+      expect(await screen.findByText(/No password, no passkey/)).toBeInTheDocument();
+    });
+
+    it("are not spoken of while switched off, and saving leaves them as stored", async () => {
+      const stored = { ...fresh, passkey_required: "everyone" as const };
+      const server = fakeServer({
+        ...noProviders,
+        "PUT /instance/auth-settings": {
+          status: 200,
+          body: { ...stored, password_min_length: 16 },
+        },
+      });
+      await renderForm(stored);
+
+      expect(screen.queryByText(/passkey/i)).not.toBeInTheDocument();
+      const user = await retype("Password minimum length", "16");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(puts(server)).toHaveLength(1));
+      expect(await puts(server)[0]!.json()).toEqual(
+        withoutPasskeys({ ...fresh, password_min_length: 16 }),
+      );
+    });
+
+    it("are saved with the other settings", async () => {
+      const saved = {
+        ...fresh,
+        passkey_sign_in_enabled: false,
+        passkey_required: "everyone" as const,
+      };
+      const server = fakeServer({
+        ...noProviders,
+        ...held,
+        "PUT /instance/auth-settings": { status: 200, body: saved },
+      });
+      await renderForm(fresh, { passkeys: true });
+
+      const user = userEvent.setup();
+      await user.click(within(card()).getByRole("switch", { name: "Passkey sign-in" }));
+      await user.click(requirement(/^Everyone/));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(puts(server)).toHaveLength(1));
+      expect(await puts(server)[0]!.json()).toEqual(saved);
+    });
+
+    it("cannot be required by an admin without one, who is shown where to add it", async () => {
+      fakeServer({
+        ...noProviders,
+        ...none,
+        "PUT /instance/auth-settings": problem(422, "passkey_required_for_caller"),
+      });
+      await renderForm(fresh, { passkeys: true });
+
+      const user = userEvent.setup();
+      await user.click(requirement(/^Instance admins/));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      // One alert, in the card and not above Save.
+      const alert = await screen.findByRole("alert");
+      expect(card()).toContainElement(alert);
+      expect(alert).toHaveTextContent("Not saved: you hold no passkey yourself");
+      // In a tab of its own, so that what was chosen here is still there to save.
+      const link = within(alert).getByRole("link", { name: /^Add a passkey/ });
+      expect(link).toHaveAttribute("href", "/settings/sign-in-methods");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(requirement(/^Instance admins/)).toBeChecked();
+
+      await user.click(requirement(/^Off/));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("cannot be set on an instance without an address for them, which is said", async () => {
+      fakeServer({ ...noProviders, ...unavailable });
+      await renderForm(fresh, { passkeys: true });
+
+      const notice = await screen.findByRole("region", { name: "Passkeys are unavailable" });
+      expect(notice).toHaveTextContent("FLAGNETIC_BASE_URL");
+      expect(within(card()).getByRole("switch", { name: "Passkey sign-in" })).toBeDisabled();
+      for (const radio of within(card()).getAllByRole("radio")) expect(radio).toBeDisabled();
+    });
+
+    it("can stop being required there, since nobody could meet it", async () => {
+      const server = fakeServer({
+        ...noProviders,
+        ...unavailable,
+        "PUT /instance/auth-settings": { status: 200, body: fresh },
+      });
+      await renderForm({ ...fresh, passkey_required: "everyone" }, { passkeys: true });
+
+      await screen.findByRole("region", { name: "Passkeys are unavailable" });
+      expect(requirement(/^Everyone/)).toBeChecked();
+      expect(requirement(/^Instance admins/)).toBeDisabled();
+      const user = userEvent.setup();
+      await user.click(requirement(/^Off/));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(puts(server)).toHaveLength(1));
+      expect(await puts(server)[0]!.json()).toEqual(fresh);
+    });
+
+    it("say what the instance lacks when it lost its address meanwhile", async () => {
+      fakeServer({
+        ...noProviders,
+        ...held,
+        "PUT /instance/auth-settings": problem(422, "base_url_required"),
+      });
+      await renderForm(fresh, { passkeys: true });
+
+      const user = userEvent.setup();
+      await user.click(requirement(/^Everyone/));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Not saved: nobody could add a passkey");
+      expect(alert).toHaveTextContent("FLAGNETIC_BASE_URL");
+    });
+
+    it("go from the form when they were switched off meanwhile, and the rest can be saved", async () => {
+      const answers = [
+        problem(403, "experimental_feature_disabled", { feature: "passkeys" }),
+        { status: 200, body: { ...fresh, password_min_length: 16 } },
+      ];
+      const server = fakeServer({
+        ...held,
+        ...noProviders,
+        "PUT /instance/auth-settings": () => answers.shift()!,
+      });
+      // Still on as far as this tab knows, and asked about again only on purpose.
+      const client = signedInClient();
+      client.setQueryDefaults(meQuery.queryKey, { staleTime: Infinity });
+      await renderWithRouter(() => <AuthSettingsForm settings={fresh} />, "/", client);
+
+      const user = await retype("Password minimum length", "16");
+      await user.click(requirement(/^Everyone/));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Passkeys" })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("passkeys are switched off now");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(puts(server)).toHaveLength(2));
+      expect(await puts(server)[1]!.json()).toEqual(
+        withoutPasskeys({ ...fresh, password_min_length: 16 }),
+      );
+    });
+  });
+});
+
+describe("the auth settings page", () => {
+  it("opens with whether the instance can have passkeys already known", async () => {
+    fakeServer({
+      ...noProviders,
+      "GET /instance/auth-settings": { status: 200, body: fresh },
+      "GET /me/passkeys": problem(409, "passkeys_unavailable"),
+    });
+    const client = signedInClient();
+    client.setQueryData(
+      meQuery.queryKey,
+      (me) => me && { ...me, member: me.member && { ...me.member, instance_admin: true } },
+    );
+    await renderRoute("/admin/auth-settings", client);
+
+    expect(screen.getByRole("region", { name: "Passkeys are unavailable" })).toBeVisible();
   });
 });

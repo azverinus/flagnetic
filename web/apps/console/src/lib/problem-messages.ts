@@ -333,7 +333,7 @@ export function problemMessage(i18n: I18n, error: ApiError): string {
       );
     case "identity_required":
       return i18n._(
-        msg`These settings would lock you out: without local login you need a passkey that signs you in, or an identity of your own at an enabled auth provider. Add a passkey or link a provider, then try again.`,
+        msg`These settings would lock you out: without local login you need another way to sign in that they leave open. Add one under Sign-in methods in your personal settings, then try again.`,
       );
     case "local_login_disabled":
       return i18n._(

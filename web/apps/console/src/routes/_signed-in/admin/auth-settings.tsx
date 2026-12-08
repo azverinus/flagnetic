@@ -9,17 +9,25 @@ import { QueryError } from "@/components/query-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authProvidersQuery } from "@/lib/auth-providers";
-import { authSettingsQuery } from "@/lib/queries";
+import { authSettingsQuery, meQuery, myPasskeysQuery } from "@/lib/queries";
 import { readAhead } from "@/lib/read-ahead";
 
 export const Route = createFileRoute("/_signed-in/admin/auth-settings")({
   staticData: { crumb: msg`Auth settings` },
   loader: ({ context }) =>
-    readAhead(context, (read) => [read(authSettingsQuery), read(authProvidersQuery)]),
+    readAhead(context, (read) => [
+      read(authSettingsQuery),
+      read(authProvidersQuery),
+      // The passkeys card says when the instance can have none, and is not
+      // shown while they are switched off.
+      read(meQuery).then(({ experimental_features: on }) =>
+        on.includes("passkeys") ? read(myPasskeysQuery) : undefined,
+      ),
+    ]),
   component: AuthSettingsPage,
 });
 
-/** The instance's rules for sessions, API tokens, passwords, local login and SSO enforcement. */
+/** The instance's rules for sessions, API tokens, passwords, passkeys, local login and SSO enforcement. */
 function AuthSettingsPage() {
   const { t } = useLingui();
   const settings = useQuery(authSettingsQuery);
