@@ -179,7 +179,8 @@ type MemberRecord struct {
 	// the member, "" for one it did not.
 	Provider string
 	// CreatorSetPassword is whether whoever created the member set their
-	// password, and nothing has ended what they can reach the member through.
+	// password, and neither the member nor an auth provider has ended that
+	// since.
 	CreatorSetPassword bool
 }
 
