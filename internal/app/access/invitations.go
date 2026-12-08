@@ -378,7 +378,11 @@ type AcceptStore interface {
 	LockInvitationByHash(ctx context.Context, hash access.InvitationHash) (access.Invitation, access.Member, error)
 	SaveMember(ctx context.Context, m access.Member, at time.Time) error
 	invitationGrantStore
-	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
+	// SetInvitedPasswordHash stores the password member accepts their
+	// invitation with. One invited again after a deactivation, whose creator had
+	// set their password, stays marked: passkeys and identities outlive the
+	// deactivation, and accepting ends none.
+	SetInvitedPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
 	afterPasswordStore
 	// ReserveSourceAttempt counts a as a failure of its source alone,
 	// before what it presents is checked, and returns what it found.
@@ -463,7 +467,7 @@ func (h *AcceptInvitation) prove(ctx context.Context, cmd AcceptInvitationComman
 	return invitationProof{
 		method: access.SignInLocal, refusal: access.AuthSettings.PasswordRefusal,
 		store: func(ctx context.Context, joined access.Member, now time.Time) ([]governance.Record, error) {
-			return nil, h.d.Store.SetPasswordHash(ctx, joined.ID, hash, now)
+			return nil, h.d.Store.SetInvitedPasswordHash(ctx, joined.ID, hash, now)
 		},
 	}, nil
 }

@@ -409,6 +409,41 @@ func TestRemovingTheCreatorsPasswordKeepsNothingOpenedWithItPastLinking(t *testi
 	}
 }
 
+// Passkeys and identities outlive a deactivation, and a member none of them
+// signs in by then is invited again. The password they accept with ends none of
+// what the creator opened, so the provider still has to.
+func TestAcceptingAnInvitationAfterAReactivationKeepsNothingOfTheCreatorsPastLinking(t *testing.T) {
+	idp := testkit.StartForgingIDP(t)
+	const chosen = "meadow-copper-window-3308"
+	testkit.RecordSecret(chosen)
+	e := startFresh(t)
+	corp := e.forged(t, idp, func(p *provider) { p.linkByEmail = true })
+	w := e.openedByCreator(t, idp, e.createdByOwner(t))
+	e.setEnabled(t, w.other, true)
+	if res, err := w.b.RemoveMyPasswordWithResponse(t.Context()); err != nil || res.StatusCode() != http.StatusNoContent {
+		t.Fatalf("DELETE /me/password = %v, %v: %s", res.StatusCode(), err, res.Body)
+	}
+	e.setEnabled(t, w.other, false)
+	if res, err := e.admin.DeactivateMemberWithResponse(t.Context(), w.member.Id.String()); err != nil || res.StatusCode() != http.StatusOK {
+		t.Fatalf("deactivating = %v, %v: %s", res.StatusCode(), err, res.Body)
+	}
+	back, err := e.session(t).ReactivateMemberWithResponse(t.Context(), w.member.Id.String())
+	if err != nil || back.JSON200 == nil || back.JSON200.Invitation == nil || back.JSON200.Invitation.Url == nil {
+		t.Fatalf("reactivating a member with no usable way in = %v, %v: %s", back.StatusCode(), err, back.Body)
+	}
+	link := *back.JSON200.Invitation.Url
+	invitation := link[strings.LastIndex(link, "/")+1:]
+	testkit.RecordSecret(invitation)
+	accepted, err := testkit.NewBrowser(t, e.srv.URL).AcceptInvitationWithResponse(t.Context(), invitation, management.InvitationAcceptance{Password: chosen})
+	if err != nil || accepted.JSON200 == nil {
+		t.Fatalf("accepting the invitation = %v, %v: %s", accepted.StatusCode(), err, accepted.Body)
+	}
+
+	e.forgedPerson(t, idp, corp, w.member.Email, nil)
+
+	e.wantEnded(t, w, corp)
+}
+
 // completeReset completes the password reset with secret, and returns the
 // browser it signed in.
 func (e env) completeReset(t *testing.T, secret, password string) *testkit.Browser {

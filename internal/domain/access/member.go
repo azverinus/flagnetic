@@ -61,8 +61,9 @@ type Member struct {
 	// CreatorSetPassword is whether whoever created the member chose their
 	// password, and so knows it, or knew it when they opened another way in.
 	// A password reset or a password change by the member ends it, and so does
-	// an auth provider taking the member over; removing the password does not,
-	// since a passkey its creator added would stay.
+	// an auth provider taking the member over. Removing the password does not,
+	// nor does accepting an invitation issued by a reactivation, since a passkey
+	// or an identity its creator added would stay.
 	CreatorSetPassword bool
 	CreatedAt          time.Time
 }

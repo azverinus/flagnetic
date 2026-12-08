@@ -201,6 +201,22 @@ func (s *Store) SetPasswordHash(ctx context.Context, member access.MemberID, has
 // the same password, whoever chose it, and ends the sign-ins begun with it, as
 // SetPasswordHash does.
 func (s *Store) UpgradePasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
+	return s.storePasswordHash(ctx, member, hash, at)
+}
+
+// SetInvitedPasswordHash stores the hash of the password member accepts their
+// invitation with, and ends the sign-ins begun with one before, as
+// SetPasswordHash does. A member whose creator had set their password before
+// they were deactivated and invited again stays marked: what the creator opened
+// with it is still there.
+func (s *Store) SetInvitedPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
+	return s.storePasswordHash(ctx, member, hash, at)
+}
+
+// storePasswordHash replaces the password hash of member, leaves the mark that
+// their creator set it as it is, and ends the sign-ins begun with the one
+// before.
+func (s *Store) storePasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error {
 	if _, err := s.db(ctx).Exec(ctx, `UPDATE members SET password_hash = $2, password_set_at = $3, updated_at = $3 WHERE id = $1`,
 		member.Bytes(), hash, at); err != nil {
 		return err
