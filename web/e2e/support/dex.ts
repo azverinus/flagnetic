@@ -40,6 +40,9 @@ export type DexUser = {
 /** The directory group Vera belongs to, which the group mapping specs map to a role. */
 export const dexGroup = "engineering";
 
+/** The directory group Theo belongs to, which the test sign-in spec maps to a role. */
+export const dexTestersGroup = "testers";
+
 /**
  * Vera is the member the harness seeds as a viewer: signing in as her
  * through a provider that links by email lands in an account that exists.
@@ -50,7 +53,9 @@ export const dexGroup = "engineering";
  * member and keeps that identity, Mara is linked and then unlinked by an
  * instance admin, and Ines is invited by her address and accepts through
  * the provider. Petra is linked to a member who confirms who they are
- * through the provider before adding a passkey.
+ * through the provider before adding a passkey. Theo belongs to
+ * `dexTestersGroup` and is no member: only test sign-ins are made as Theo, and
+ * they create nobody.
  */
 export const dexUsers = {
   vera: {
@@ -90,6 +95,13 @@ export const dexUsers = {
     password: "dex-walnut-beacon-7751",
     hash: "$2a$10$ChZoLxXXDoAUFE4tspUDYObE.EABDZqnER6TcGSIRbD87ZXa3ezLe",
   },
+  theo: {
+    email: "theo.tester@flagnetic.test",
+    name: "Theo Tester",
+    password: "dex-amber-thicket-9026",
+    hash: "$2a$10$ZQlyrR1JfgZQSC2C8mUdnejl8vMOK9yfT5l5JIhfnncHwmyBPwSPq",
+    groups: [dexTestersGroup],
+  },
   // Ellis has an address in `enforcedDomain`, which only the enforcement spec
   // makes one the instance vouches for through Dex.
   ellis: {
@@ -107,6 +119,8 @@ export const enforcedDomain = "corp.flagnetic.test";
 export const dexSlug = "dex";
 /** The slug of the provider the group mapping specs create, which asks Dex for groups. */
 export const dexGroupsSlug = "dex-groups";
+/** The slug of the draft the test sign-in spec creates. */
+export const dexTestedSlug = "dex-tested";
 /** The client Dex is configured with. */
 const clientId = "flagnetic";
 const clientSecret = "dex-client-secret";
@@ -126,7 +140,7 @@ export function readDex(): DexState {
 /**
  * The configuration of a Dex that keeps everything in memory, asks for a
  * password only (no connector to choose, no approval screen), and has one
- * client whose redirect URIs are the instance's callbacks for `dexSlug` and `dexGroupsSlug`.
+ * client whose redirect URIs are the instance's callbacks for the three slugs above.
  */
 function configuration(issuer: string, baseURL: string): string {
   const users = (Object.values(dexUsers) as DexUser[])
@@ -156,6 +170,7 @@ function configuration(issuer: string, baseURL: string): string {
     "    redirectURIs:",
     `      - ${baseURL}/sso/${dexSlug}/callback`,
     `      - ${baseURL}/sso/${dexGroupsSlug}/callback`,
+    `      - ${baseURL}/sso/${dexTestedSlug}/callback`,
     "staticPasswords:",
     users,
   ].join("\n");

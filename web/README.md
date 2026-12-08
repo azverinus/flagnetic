@@ -319,7 +319,7 @@ Colours are tokens in `apps/console/src/styles.css`; use the token, never a hex 
 | `--primary`                                       | `oklch(0.205 0 0)`                     | `oklch(0.922 0 0)`                     | the primary action, selection               |
 | `--primary-ink`                                   | `--foreground`                         | `--foreground`                         | text that marks a link or a success         |
 | `--ring`                                          | `oklch(0.556 0 0)`                     | `oklch(0.556 0 0)`                     | focus ring                                  |
-| `--state-on`                                      | `#16a34a`                              | `#4cc38a`                              | serving state                               |
+| `--state-on`                                      | `#16a34a`                              | `#4cc38a`                              | serving state, a passed test sign-in        |
 | `--state-risk`                                    | `#b45309`                              | `#e2a336`                              | a state that asks for attention             |
 | `--destructive`                                   | `#cc2222`                              | `#e85a5e`                              | destructive actions                         |
 | `--series-1` to `--series-4`                      | greys from `0.205` to `0.75` lightness | greys from `0.922` to `0.45` lightness | variations in bars and charts               |

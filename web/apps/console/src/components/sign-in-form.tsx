@@ -367,7 +367,7 @@ function SsoRefusal({
   }
   if (code === "email_not_allowed") {
     return (
-      <SignedOutNotice tone="error" title={<Trans>Only work addresses can sign in this way</Trans>}>
+      <SignedOutNotice tone="error" title={ssoErrorMessage(i18n, code)}>
         {email ? (
           <Trans>
             You used <span className="font-medium wrap-anywhere">{email}</span>. Try again and
@@ -383,16 +383,7 @@ function SsoRefusal({
   }
   if (code === "group_not_allowed") {
     return (
-      <SignedOutNotice
-        tone="error"
-        title={
-          provider ? (
-            <Trans>Your {provider} account is not in a group that may sign in here</Trans>
-          ) : (
-            <Trans>Your account is not in a group that may sign in here</Trans>
-          )
-        }
-      >
+      <SignedOutNotice tone="error" title={ssoErrorMessage(i18n, code, provider)}>
         <Trans>Ask an instance admin which group you need to be in, then sign in again.</Trans>
       </SignedOutNotice>
     );

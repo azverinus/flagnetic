@@ -229,6 +229,12 @@ export function domainsOf(text: string): string[] {
   return [...new Set(wordsOf(text).map((word) => word.toLowerCase().replace(/\.$/, "")))];
 }
 
+/** Whether a provider's domain, or the mask of one, is or covers the domain wanted, given in lowercase. */
+export function domainCovers(listed: string, wanted: string): boolean {
+  const domain = listed.toLowerCase();
+  return domain.startsWith("*.") ? wanted.endsWith(domain.slice(1)) : domain === wanted;
+}
+
 /** What is wrong with a domain or a mask of one, in the words the server's violation is shown in. */
 export function domainProblem(i18n: I18n, domain: string): string | undefined {
   if (domain.length <= maxDomainLength && domainPattern.test(domain)) return undefined;

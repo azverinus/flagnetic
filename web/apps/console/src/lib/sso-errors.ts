@@ -35,6 +35,14 @@ export function ssoErrorMessage(i18n: I18n, code: string, providerName?: string)
         : i18n._(
             msg`Your email address signs in through your company's identity provider only. Use its button.`,
           );
+    // What to do about these two the page says beside them, since it depends
+    // on the account that was used.
+    case "email_not_allowed":
+      return i18n._(msg`Only work addresses can sign in this way`);
+    case "group_not_allowed":
+      return providerName
+        ? i18n._(msg`Your ${providerName} account is not in a group that may sign in here`)
+        : i18n._(msg`Your account is not in a group that may sign in here`);
     case "local_login_disabled":
       return i18n._(
         msg`This instance signs nobody in with a password. Sign in through your identity provider instead.`,

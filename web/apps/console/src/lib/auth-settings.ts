@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { formatLifetime } from "@/i18n/format";
 
+import { domainCovers } from "./auth-providers";
 import { violationMessage } from "./problem-messages";
 
 /** The units a duration of the auth settings is entered in. */
@@ -279,14 +280,9 @@ export function providersVouchingFor(
 ): AuthProvider[] {
   const wanted = domain.toLowerCase();
   return providers.filter(
-    (provider) => provider.enabled && provider.domains.some((domain) => covers(domain, wanted)),
+    (provider) =>
+      provider.enabled && provider.domains.some((domain) => domainCovers(domain, wanted)),
   );
-}
-
-/** Whether a provider's domain, or the mask of one, is or covers the domain wanted. */
-function covers(listed: string, wanted: string): boolean {
-  const domain = listed.toLowerCase();
-  return domain.startsWith("*.") ? wanted.endsWith(domain.slice(1)) : domain === wanted;
 }
 
 /** The index a violation of the enforced domains points at, with the part of the row it names. */

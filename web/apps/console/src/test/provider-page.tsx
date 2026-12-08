@@ -1,6 +1,7 @@
 import type { AuthProvider, ExperimentalFeatureName, GroupMapping } from "@flagnetic/api";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 
 import { AuthProviderScreen } from "@/components/auth-provider-detail";
 import { meQuery } from "@/lib/queries";
@@ -27,10 +28,13 @@ export async function openProviderPage(
     features = everyFeature,
     mappings = [],
     routes = {},
+    test,
   }: {
     features?: ExperimentalFeatureName[];
     mappings?: GroupMapping[];
     routes?: Parameters<typeof fakeServer>[0];
+    /** The test sign-in the browser came back from. */
+    test?: string;
   } = {},
 ) {
   const at = `/instance/auth-providers/${provider.slug}`;
@@ -106,13 +110,22 @@ export async function openProviderPage(
     ...routes,
   });
   const user = userEvent.setup();
-  const rendered = await renderWithRouter(
-    () => <AuthProviderScreen slug={provider.slug} />,
-    "/",
-    signedIn,
-  );
+  /** Where the page sent the browser, which a test cannot follow. */
+  const left: string[] = [];
+  function ProviderPage() {
+    const [tested, setTested] = useState(test);
+    return (
+      <AuthProviderScreen
+        slug={provider.slug}
+        test={tested}
+        onTestOutdated={() => setTested(undefined)}
+        leave={(url) => left.push(url)}
+      />
+    );
+  }
+  const rendered = await renderWithRouter(() => <ProviderPage />, "/", signedIn);
   await screen.findByRole("heading", { level: 1 });
-  return { ...rendered, user, server, sent, held };
+  return { ...rendered, user, server, sent, held, left };
 }
 
 /** The button that folds and unfolds a step, by the step's title. */
