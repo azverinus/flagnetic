@@ -343,7 +343,7 @@ func TestATestSignInThroughAnOAuth2ProviderAndAGoogleAccount(t *testing.T) {
 	}
 	wantVerdict(t, e.test(t, google, admin.b, workspace, map[string]any{"sub": "sub-" + email, "email": email}), "refuse", "", "email_not_allowed")
 	_, invited := e.inviteTo(t, uniqueEmail(), "", "")
-	wantVerdict(t, e.test(t, google, admin.b, workspace, map[string]any{"sub": "sub-i", "email": string(invited.Email)}), "activate_invitation", string(invited.Email), "")
+	wantVerdict(t, e.test(t, google, admin.b, workspace, map[string]any{"sub": "sub-i", "email": invited.Email}), "activate_invitation", invited.Email, "")
 }
 
 func TestATestSignInOfAnEnforcedDomainNamesTheProviderToUse(t *testing.T) {
