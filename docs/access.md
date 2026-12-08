@@ -136,6 +136,7 @@ An auth provider gives access without anybody looking first: a [group mapping](s
 - Passkeys and identities go even while their [experimental feature](operations.md#experimental-features) is off or the provider is disabled.
 - `member.updated` (at a sign-in, with the `provider`) or `member.adopted` records `password_removed`, `sessions_revoked`, `tokens_revoked`, `passkeys_removed` and `identities_unlinked`, beside a `passkey.removed` and an `identity.unlinked` for each.
 - A member who changed the password in their settings, or completed a password reset, chose it: it stays, with everything else. Removing the password with `DELETE /me/password` chooses none, so what was opened with the creator's still ends. Nor does accepting the invitation a reactivation issued, since passkeys and identities outlive a deactivation: the password accepted with ends with them.
+- Linking a provider in the settings ends nothing by itself; the first sign-in through it does. Until then the groups of the person give nothing, but what a mapping gives [every member of the provider](sso.md#every-member-of-the-provider) reaches them when an instance admin edits the mappings, while the creator's password still works.
 
 A creator who changed the password themself gets past this too, so have such a member complete a password reset before a group mapping can give them more. Or [enforce](sso.md#sso-enforcement-and-local-login) the domains your provider vouches for: no password works there, nor is anybody created with one.
 
