@@ -197,9 +197,11 @@ type CompletePasswordResetDeps struct {
 	// the session opens with.
 	Settings AuthSettingsReader
 	Hasher   PasswordHasher
-	Audit    AuditLog
-	Clock    clock.Clock
-	IDs      *id.Source
+	// Creator ends what the creator of a member can reach them through.
+	Creator *CreatorAccess
+	Audit   AuditLog
+	Clock   clock.Clock
+	IDs     *id.Source
 	// Random draws session cookies, which are signed with Key.
 	Random io.Reader
 	Key    []byte
@@ -223,7 +225,10 @@ type CompletePasswordResetCommand struct {
 // Handle sets the member's new password, clears the lockout of their email,
 // revokes every session of theirs, ends every open password reset and
 // invitation of theirs, this one included, and opens a session, in one unit
-// of work, recording password.reset and auth.signed_in. A member who holds a
+// of work, recording password.reset and auth.signed_in. The reset of a member
+// whose password their creator set also ends their personal access tokens,
+// passkeys and identities, any of which may be the creator's (see
+// CreatorAccess), and password.reset tells how many. A member who holds a
 // passkey, or of whom one is required, still owes it: a pending sign-in begins,
 // recorded as auth.sign_in_pending, instead of the session, so a mailbox alone
 // opens none. The attempt counts
@@ -286,7 +291,7 @@ func (h *CompletePasswordReset) complete(ctx context.Context, cmd CompletePasswo
 	now := h.d.Clock.Now()
 	var res SignInResult
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		res, err = h.reset(ctx, cmd, opened, hash, reserved, now)
+		res, err = h.reset(ctx, cmd, opened, member, hash, reserved, now)
 		return err
 	})
 	if err != nil {
@@ -301,9 +306,10 @@ func (h *CompletePasswordReset) complete(ctx context.Context, cmd CompletePasswo
 // reset_gone when the password reset was completed, ended or expired since
 // it was read, or its member left the active status. The member is locked
 // before their password reset, the order deactivating them and changing
-// their password take, so none of them waits on another in a deadlock.
-func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordResetCommand, opened access.PasswordReset, hash string,
-	reserved access.Reservation, now time.Time,
+// their password take, so none of them waits on another in a deadlock; member
+// is them as read before.
+func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordResetCommand, opened access.PasswordReset, member access.Member,
+	hash string, reserved access.Reservation, now time.Time,
 ) (SignInResult, error) {
 	st := h.d.Store
 	// The settings are read where the session is stored, held against a
@@ -311,6 +317,9 @@ func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordR
 	// meanwhile refuses the reset, which stays open for its provider.
 	settings, err := st.ShareAuthSettings(ctx)
 	if err != nil {
+		return SignInResult{}, err
+	}
+	if err = h.d.Creator.hold(ctx, member); err != nil {
 		return SignInResult{}, err
 	}
 	if _, _, err = st.LockMember(ctx, opened.Member); err != nil {
@@ -333,7 +342,8 @@ func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordR
 	if err = st.ClearSignInFailures(ctx, m.Email); err != nil {
 		return SignInResult{}, err
 	}
-	revoked, err := st.RevokeMemberSessions(ctx, m.ID, now)
+	req := governance.Request{Actor: memberActor(m), ID: cmd.RequestID}
+	ended, err := h.end(ctx, m, now, req)
 	if err != nil {
 		return SignInResult{}, err
 	}
@@ -355,9 +365,18 @@ func (h *CompletePasswordReset) reset(ctx context.Context, cmd CompletePasswordR
 	if err != nil {
 		return SignInResult{}, err
 	}
-	return res, recordAll(ctx, h.d.Audit, h.d.IDs, now, governance.Request{Actor: memberActor(m), ID: cmd.RequestID},
-		append([]governance.Record{{
-			Action: "password.reset", Entity: memberEntity(m),
-			After: map[string]any{"email": m.Email, "sessions_revoked": revoked},
-		}}, records...)...)
+	ended["email"] = m.Email
+	return res, recordAll(ctx, h.d.Audit, h.d.IDs, now, req,
+		append([]governance.Record{{Action: "password.reset", Entity: memberEntity(m), After: ended}}, records...)...)
+}
+
+// end revokes every session of m, as read before their new password was
+// stored, and ends what else their creator may hold when it was the creator's
+// password that was reset. It returns what the audit entry tells of it.
+func (h *CompletePasswordReset) end(ctx context.Context, m access.Member, now time.Time, req governance.Request) (map[string]any, error) {
+	if m.CreatorSetPassword {
+		return h.d.Creator.endOpened(ctx, m, "", now, req)
+	}
+	revoked, err := h.d.Store.RevokeMemberSessions(ctx, m.ID, now)
+	return map[string]any{"sessions_revoked": revoked}, err
 }

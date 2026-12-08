@@ -3,12 +3,16 @@ package testkit
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/azverinus/flagnetic/internal/domain/access"
+	"github.com/azverinus/flagnetic/internal/shared/id"
 )
 
 // The helpers of this file, and of restore.go, are the only code of the
@@ -87,6 +91,19 @@ func SeedProviderOfPreviousRelease(t testing.TB, pool *pgxpool.Pool, slug, kind 
 		INSERT INTO auth_providers (id, slug, kind, display_name, enabled, domains, link_by_email, auto_provision,
 			created_at, updated_at, version, `+columns+`)
 		VALUES (gen_random_uuid(), $1, $2, $1, $3, '{example.com}', false, false, $4, $4, 1, `+values+`)`, slug, kind, enabled, at)
+}
+
+// SeedMemberOfPreviousRelease writes an active member as a release does whose
+// members had none of the columns added since passkeys came, and returns their
+// identifier: the store of this release writes columns a database migrated
+// only that far does not have.
+func SeedMemberOfPreviousRelease(t testing.TB, pool *pgxpool.Pool, at time.Time) access.MemberID {
+	t.Helper()
+	member := id.New[access.Member](id.NewSource(Clock()))
+	exec(t, pool, "seeding a member of the previous release", `
+		INSERT INTO members (id, email, display_name, status, instance_admin, created_at, updated_at)
+		VALUES ($1, $2, 'Test Member', 'active', false, $3, $3)`, member.Bytes(), strings.ToLower(rand.Text())+"@example.com", at)
+	return member
 }
 
 // RenameProviderAsPreviousRelease edits an auth provider as a replica of the

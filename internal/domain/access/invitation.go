@@ -137,12 +137,14 @@ func NewInvitedMember(memberID MemberID, email, displayName string, now time.Tim
 }
 
 // NewActiveMember returns a member created with a password, who needs no
-// invitation to sign in: active, and no instance admin.
+// invitation to sign in: active, no instance admin, and marked as holding a
+// password their creator chose.
 func NewActiveMember(memberID MemberID, email, displayName string, now time.Time) (Member, error) {
 	m, err := NewInvitedMember(memberID, email, displayName, now)
 	if err != nil {
 		return Member{}, err
 	}
+	m.CreatorSetPassword = true
 	return m.Joined(), nil
 }
 

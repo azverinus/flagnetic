@@ -108,6 +108,7 @@ type PasskeyStore interface {
 	PasskeyReader
 	CeremonyStore
 	AuthSettingsSharer
+	memberSessionReader
 	// MemberByID returns the member with the identifier; ErrNotFound when
 	// none has it.
 	MemberByID(ctx context.Context, member access.MemberID) (access.Member, error)
@@ -326,7 +327,8 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 		return access.Passkey{}, err
 	}
 	return p, h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		if _, err := h.d.hold(ctx); err != nil {
+		settings, err := h.d.hold(ctx)
+		if err != nil {
 			return err
 		}
 		m, _, err := h.d.Store.LockMember(ctx, p.Member)
@@ -336,6 +338,9 @@ func (h *RegisterPasskey) Handle(ctx context.Context, cmd RegisterPasskeyCommand
 		if m.Status != access.MemberActive {
 			// Deactivated since the request was authenticated.
 			return access.ErrSessionExpired
+		}
+		if err = checkSessionStands(ctx, h.d.Store, m, cmd.Caller.Session.ID, settings, now); err != nil {
+			return err
 		}
 		record, err := h.d.add(ctx, m, p, cmd.ClientIP, cmd.Request.ID)
 		if err != nil {

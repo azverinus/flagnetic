@@ -433,7 +433,12 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	identityStore := pgidentity.NewStore(d.Pool)
 	invitationMail := appaccess.NewInvitationMailer(postman, smtpSettings, accessStore, accessStore, identityStore, publicURL)
 	samlClient := saml.NewClient()
-	provisioning := appaccess.NewProvisioning(tx, accessStore, audit, d.Clock, d.IDs)
+	mappedAccess := providerAccess{svc: appaccess.NewProviderAccess(accessStore, audit, d.Clock, d.IDs)}
+	creatorAccess := appaccess.NewCreatorAccess(accessStore, identityUnlinker{svc: appidentity.NewUnlinkAll(appidentity.UnlinkAllDeps{
+		Providers: identityStore, Identities: identityStore, Mappings: identityStore, Access: mappedAccess,
+		Audit: audit, Clock: d.Clock, IDs: d.IDs, Logger: edge.Logger(),
+	})}, audit, d.Clock, d.IDs)
+	provisioning := appaccess.NewProvisioning(tx, accessStore, creatorAccess, audit, d.Clock, d.IDs)
 	authProviders := appidentity.ProviderDeps{
 		Tx: tx, Store: identityStore, Audit: audit, Clock: d.Clock, IDs: d.IDs, Sealer: o.Keyring, BaseURL: o.BaseURL, SAML: samlClient, SPKeys: samlClient,
 		References: []appidentity.ProviderReference{identityStore, providerGrants{providers: identityStore, access: accessStore}, providerProvisioned{providers: identityStore, svc: provisioning}},
@@ -451,7 +456,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	// makes it so.
 	groupMappings := appidentity.GroupMappingDeps{
 		Tx: tx, Providers: identityStore, Mappings: identityStore, Projects: projectDirectory{ws: ws},
-		Access: providerAccess{svc: appaccess.NewProviderAccess(accessStore, audit, d.Clock, d.IDs)},
+		Access: mappedAccess,
 		Audit:  audit, Clock: d.Clock, IDs: d.IDs, Logger: edge.Logger(),
 	}
 	managementOptions := o.Options
@@ -486,7 +491,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 	invitationPasskey := appaccess.InvitationPasskeyDeps{Accept: acceptInvitation, Passkeys: passkeys}
 	authenticateSession := appaccess.NewAuthenticateSession(accessStore, settings, d.Clock, sessionKey)
 	signIn := appidentity.SignInDeps{
-		Tx: tx, Providers: identityStore, Features: providerFeatures, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn},
+		Tx: tx, Providers: identityStore, Features: providerFeatures, Attempts: identityStore, Identities: identityStore, Members: ssoMembers{sso: ssoAccess, ways: waysIn, creator: creatorAccess},
 		Sessions: sessionResolver{authenticate: authenticateSession},
 		Mappings: identityStore, Access: groupMappings.Access, SCIMGroups: identityStore, Tests: identityStore, Logger: edge.Logger(),
 		OIDC: oidcClient, SAML: samlClient, OAuth2: oauth2Client, Replays: identityStore, Opener: o.Keyring, Audit: audit, Clock: d.Clock, IDs: d.IDs, Random: rand.Reader, BaseURL: o.BaseURL,
@@ -499,7 +504,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		Metrics: sso.NewMetrics(reg), Clock: d.Clock,
 	})
 	scimUsers := appidentity.SCIMUserDeps{
-		Tx: tx, Providers: identityStore, Members: scimMembers{svc: provisioning}, Groups: identityStore,
+		Tx: tx, Providers: identityStore, Members: scimMembers{svc: provisioning}, Identities: identityStore, Groups: identityStore,
 		Mappings: identityStore, Access: groupMappings.Access, Logger: edge.Logger(),
 	}
 	scimGroups := appidentity.SCIMGroupDeps{
@@ -618,7 +623,7 @@ func Management(edge *flaghttp.Server, d Deps, reg prometheus.Registerer, o Opti
 		IssueReset:  appaccess.NewIssuePasswordReset(tx, accessStore, audit, d.Clock, d.IDs, rand.Reader),
 		GetReset:    appaccess.NewGetPasswordReset(accessStore, d.Clock),
 		CompleteReset: appaccess.NewCompletePasswordReset(appaccess.CompletePasswordResetDeps{
-			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Audit: audit, Clock: d.Clock, IDs: d.IDs,
+			Tx: tx, Store: accessStore, Settings: settings, Hasher: hasher, Creator: creatorAccess, Audit: audit, Clock: d.Clock, IDs: d.IDs,
 			Random: rand.Reader, Key: sessionKey,
 		}),
 		ListPersonalTokens:     appaccess.NewListPersonalTokens(accessStore),

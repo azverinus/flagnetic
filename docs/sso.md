@@ -66,7 +66,7 @@ A provider vouches only for the email domains it names. A domain is the part of 
 - At a provider of the [Google preset](#example-google), linking an active member and creating a new one also need the person's account to belong to a Google Workspace of the provider's domains.
 - A provider of the [GitHub](#example-github) or [Yandex ID](#example-yandex-id) preset chooses which address of the person's account is their email: one in the provider's domains before the primary one.
 - An **invited** member holding the email [accepts their invitation](#accepting-an-invitation-through-a-provider) by signing in, whether `link_by_email` is on or not.
-- With `link_by_email` on, an **active** member holding the email is then linked to the person and signed in. With it off, they are not found.
+- With `link_by_email` on, an **active** member holding the email is then linked to the person and signed in. With it off, they are not found. A password the member chose keeps working; one [their creator set](access.md#creating-a-member-with-a-password) is removed first, with everything opened with it.
 - With `auto_provision` on, an email no member holds creates a new **active** member, named after the `name` claim or else the email, with no password.
 - A person no link or `externalId` names, whose email is outside the provider's domains, or whose Google account is of no Workspace of theirs, is `email_not_allowed`, which names the address they used, whether or not a member holds it.
 - Anything else is `member_not_found`. A member who was deactivated is `member_deactivated`, whichever rule would have matched them.

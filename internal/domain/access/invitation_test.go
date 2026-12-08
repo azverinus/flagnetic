@@ -44,6 +44,9 @@ func TestAMemberCreatedWithAPasswordIsActiveAndNoInstanceAdmin(t *testing.T) {
 	if m.Email != "Grace@Example.com" || m.DisplayName != "Grace Hopper" || m.Status != access.MemberActive || m.InstanceAdmin {
 		t.Errorf("created = %+v, want an active member, trimmed, who is no instance admin", m)
 	}
+	if !m.CreatorSetPassword {
+		t.Error("the member is not marked as holding a password their creator set")
+	}
 	if _, err = access.NewActiveMember(id.New[access.Member](newIDs()), "grace", "Grace", now); err == nil {
 		t.Error("a malformed email created a member")
 	}

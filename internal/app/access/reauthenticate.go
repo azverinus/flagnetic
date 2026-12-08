@@ -17,7 +17,7 @@ import (
 // sessionReauthenticator reads a member's sessions and records that one of
 // them proved again who its member is.
 type sessionReauthenticator interface {
-	MemberSessions(ctx context.Context, member access.MemberID) ([]access.Session, error)
+	memberSessionReader
 	// ReauthenticateSession records that session's member proved who they
 	// are at, unless a later proof is recorded already or the session ended.
 	ReauthenticateSession(ctx context.Context, session access.SessionID, at time.Time) error
@@ -189,13 +189,32 @@ func (h *Reauthenticate) wrong(ctx context.Context, cmd ReauthenticateCommand, m
 func reauthenticateSession(ctx context.Context, store sessionReauthenticator, member access.Member, session access.SessionID,
 	settings access.AuthSettings, now time.Time,
 ) error {
+	if err := checkSessionStands(ctx, store, member, session, settings, now); err != nil {
+		return err
+	}
+	return store.ReauthenticateSession(ctx, session, now)
+}
+
+// memberSessionReader reads the sessions of a member.
+type memberSessionReader interface {
+	MemberSessions(ctx context.Context, member access.MemberID) ([]access.Session, error)
+}
+
+// checkSessionStands refuses session_expired when session, which authenticated
+// the request, is no live session of member any more, whom the unit of work
+// holds locked. What ends a member's sessions with their other credentials
+// holds the member meanwhile: a request of such a session that waited for it
+// would otherwise open a new way in right after every one was ended.
+func checkSessionStands(ctx context.Context, store memberSessionReader, member access.Member, session access.SessionID,
+	settings access.AuthSettings, now time.Time,
+) error {
 	sessions, err := store.MemberSessions(ctx, member.ID)
 	if err != nil {
 		return err
 	}
 	for _, s := range access.LiveSessions(sessions, member, now, settings.SessionTimeouts()) {
 		if s.ID == session {
-			return store.ReauthenticateSession(ctx, session, now)
+			return nil
 		}
 	}
 	return access.ErrSessionExpired

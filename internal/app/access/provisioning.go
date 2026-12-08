@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"maps"
 	"time"
 
 	"github.com/azverinus/flagnetic/internal/domain/access"
@@ -19,14 +20,17 @@ import (
 type Provisioning struct {
 	tx    Transactor
 	store ProvisionedMemberStore
-	audit AuditLog
-	clock clock.Clock
-	ids   *id.Source
+	// creator ends what the creator of an adopted member can reach them
+	// through.
+	creator *CreatorAccess
+	audit   AuditLog
+	clock   clock.Clock
+	ids     *id.Source
 }
 
 // NewProvisioning returns the service.
-func NewProvisioning(tx Transactor, store ProvisionedMemberStore, audit AuditLog, c clock.Clock, ids *id.Source) *Provisioning {
-	return &Provisioning{tx: tx, store: store, audit: audit, clock: c, ids: ids}
+func NewProvisioning(tx Transactor, store ProvisionedMemberStore, creator *CreatorAccess, audit AuditLog, c clock.Clock, ids *id.Source) *Provisioning {
+	return &Provisioning{tx: tx, store: store, creator: creator, audit: audit, clock: c, ids: ids}
 }
 
 // MemberByEmail returns the member holding email whatever its case, with
@@ -116,10 +120,13 @@ type AdoptCommand struct {
 }
 
 // Adopt makes the member one of provider's, their email, name and external
-// ID the directory's from now on, and records member.adopted.
+// ID the directory's from now on, and records member.adopted. A password they
+// chose stays; one their creator set ends with everything opened with it (see
+// CreatorAccess), which the entry tells, before any group gives them more. The
+// unit of work holds the providers of such a member's identities already.
 func (p *Provisioning) Adopt(ctx context.Context, cmd AdoptCommand) (access.Member, error) {
 	now := p.clock.Now()
-	before, _, err := p.lockMember(ctx, cmd.Member)
+	before, holdsPassword, err := p.lockMember(ctx, cmd.Member)
 	if errors.Is(err, ErrNotFound) {
 		return access.Member{}, ErrProvisionedMemberNotFound
 	}
@@ -133,11 +140,17 @@ func (p *Provisioning) Adopt(ctx context.Context, cmd AdoptCommand) (access.Memb
 	if err != nil {
 		return access.Member{}, err
 	}
+	ended, err := p.creator.end(ctx, before, holdsPassword, "", now, cmd.Request)
+	if err != nil {
+		return access.Member{}, err
+	}
 	if err = p.store.SaveProvisionedMember(ctx, after, now); err != nil {
 		return access.Member{}, err
 	}
+	is := provisionedValues(after)
+	maps.Copy(is, ended)
 	return after, recordAll(ctx, p.audit, p.ids, now, cmd.Request, governance.Record{
-		Action: "member.adopted", Entity: memberEntity(after), Before: provisionedValues(before), After: provisionedValues(after),
+		Action: "member.adopted", Entity: memberEntity(after), Before: provisionedValues(before), After: is,
 	})
 }
 

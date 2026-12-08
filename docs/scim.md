@@ -84,7 +84,7 @@ An instance that already has members can switch SCIM on without duplicating them
 - the member is **no instance admin**;
 - no provider provisions the member already.
 
-An adopted member keeps their identifier, their grants, their password (if they have one) and their sessions; from then on they belong to the provider, and its directory decides their email, name and status. The password stays only as long as the email does: the directory changing it removes it, as above. Audited `member.adopted`.
+An adopted member keeps their identifier, their grants, their password (if they have one) and their sessions; from then on they belong to the provider, and its directory decides their email, name and status. The password stays only as long as the email does: the directory changing it removes it, as above. A password [their creator set](access.md#creating-a-member-with-a-password) and the member never changed does not stay: adopting removes it, with their sessions, personal access tokens, passkeys and identities, before any group mapping applies. Audited `member.adopted`, with what was removed.
 
 ### Deprovisioning
 

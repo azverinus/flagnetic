@@ -36,7 +36,9 @@ type SignInStore interface {
 	// commits between the check and the session it opens; ErrNotFound when
 	// there is none.
 	LockMemberPassword(ctx context.Context, member access.MemberID) (access.Member, string, error)
-	SetPasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
+	// UpgradePasswordHash stores another hash of the password member holds,
+	// which stays whoever's it was.
+	UpgradePasswordHash(ctx context.Context, member access.MemberID, hash string, at time.Time) error
 	afterPasswordStore
 }
 
@@ -359,7 +361,7 @@ func (h *SignIn) open(ctx context.Context, cmd SignInCommand, a passwordAttempt,
 		return SignInResult{}, err
 	}
 	if rehash != "" {
-		if err = h.d.Store.SetPasswordHash(ctx, member.ID, rehash, now); err != nil {
+		if err = h.d.Store.UpgradePasswordHash(ctx, member.ID, rehash, now); err != nil {
 			return SignInResult{}, err
 		}
 	}

@@ -58,7 +58,13 @@ type Member struct {
 	// unique among the provider's members, and what a sign-in through the
 	// provider is linked by.
 	ExternalID string
-	CreatedAt  time.Time
+	// CreatorSetPassword is whether whoever created the member chose their
+	// password, and so knows it, or knew it when they opened another way in.
+	// A password reset or a password change by the member ends it, and so does
+	// an auth provider taking the member over; removing the password does not,
+	// since a passkey its creator added would stay.
+	CreatorSetPassword bool
+	CreatedAt          time.Time
 }
 
 // Provisioned reports whether an identity provider created or adopted the
