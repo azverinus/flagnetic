@@ -577,6 +577,10 @@ msgid "{name} never set a password, so they join again through this link."
 msgstr "{name} never set a password, so they join again through this link."
 
 #: src/components/test-sign-in-refusal.tsx
+msgid "{name} sent no list of groups. Check there that it sends them, and the name of the groups attribute in <0>step 2</0>."
+msgstr "{name} sent no list of groups. Check there that it sends them, and the name of the groups attribute in <0>step 2</0>."
+
+#: src/components/test-sign-in-refusal.tsx
 msgid "{name} sent no list of groups. Check there that it sends them, and the scopes and the name of the groups claim in <0>step 2</0>."
 msgstr "{name} sent no list of groups. Check there that it sends them, and the scopes and the name of the groups claim in <0>step 2</0>."
 
@@ -2552,12 +2556,12 @@ msgid "Check the email that {name} sent, below."
 msgstr "Check the email that {name} sent, below."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
-msgstr "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
+msgid "Check there that it sends one, and the name of the email attribute in <0>step 2</0>."
+msgstr "Check there that it sends one, and the name of the email attribute in <0>step 2</0>."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Check there that it sends the address of the person who signs in."
-msgstr "Check there that it sends the address of the person who signs in."
+msgid "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
+msgstr "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
 
 #: src/components/import-project.tsx
 msgid "Check what it would change"
@@ -10810,8 +10814,12 @@ msgid "The address could not be resolved"
 msgstr "The address could not be resolved"
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "The address is in your domains, but the Google account is personal or of another organization. Such an account gets in only when the person is invited."
-msgstr "The address is in your domains, but the Google account is personal or of another organization. Such an account gets in only when the person is invited."
+msgid "The address is in your domains, but the account is of the Workspace {workspace}. If that is your organization too, add {workspace} in <0>step 3</0>."
+msgstr "The address is in your domains, but the account is of the Workspace {workspace}. If that is your organization too, add {workspace} in <0>step 3</0>."
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "The address is in your domains, but the Google account is personal. Such an account gets in only when the person is invited, or is a member who linked it in Personal settings."
+msgstr "The address is in your domains, but the Google account is personal. Such an account gets in only when the person is invited, or is a member who linked it in Personal settings."
 
 #: src/lib/sinks.ts
 msgid "The address is one this instance does not reach"
@@ -12241,6 +12249,10 @@ msgstr "This invitation link no longer works: it was used, replaced by a newer o
 msgid "This invitation no longer works"
 msgstr "This invitation no longer works"
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "This is a personal Google account, so adding its domain would not let it in. Sign in with an account of your Workspace."
+msgstr "This is a personal Google account, so adding its domain would not let it in. Sign in with an account of your Workspace."
+
 #: src/lib/problem-messages.ts
 msgid "This is already in the list."
 msgstr "This is already in the list."
@@ -12869,20 +12881,20 @@ msgid "Username"
 msgstr "Username"
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0> ({codeShown})."
-msgstr "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0> ({codeShown})."
+msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
 msgid "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 msgstr "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the metadata in <0>step 2</0> is out of date. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-msgstr "Usually the metadata in <0>step 2</0> is out of date. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgid "Usually the metadata in <0>step 2</0> is out of date, or the entity ID registered there differs from the one in <1>step 1</1>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Usually the metadata in <0>step 2</0> is out of date, or the entity ID registered there differs from the one in <1>step 1</1>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app ({codeShown})."
-msgstr "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app ({codeShown})."
+msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
 
 #: src/components/tester-sheet.tsx
 #: src/components/variations-editor.tsx

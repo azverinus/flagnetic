@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { oidcProvider, presetReady, samlProvider } from "@/test/auth-providers";
 
 import {
+  linkedByAddress,
   matchedDomain,
   saidVerified,
   testedMember,
@@ -69,6 +70,11 @@ describe("why a test sign-in was refused", () => {
     ["outside_domains", oidcProvider(), refused("email_not_allowed", { email: "i@mail.example" })],
     ["outside_workspace", presetReady("google"), refused("email_not_allowed")],
     [
+      "outside_workspace",
+      presetReady("google"),
+      refused("email_not_allowed", { hd: "other.example" }),
+    ],
+    [
       "outside_domains",
       presetReady("google"),
       refused("email_not_allowed", { email: "i@mail.example" }),
@@ -79,6 +85,7 @@ describe("why a test sign-in was refused", () => {
     ["enforced_elsewhere", oidcProvider(), refused("sso_required", {}, { provider: "okta" })],
     ["deactivated", oidcProvider(), refused("member_deactivated", {}, { member: known })],
     ["no_email", oidcProvider(), refused("member_not_found", { email: "", email_verified: false })],
+    ["no_email", samlProvider(), refused("member_not_found", { email: "ivan" })],
     ["unverified_email", oidcProvider(), refused("member_not_found", { email_verified: false })],
     [
       "not_a_member",
@@ -89,6 +96,8 @@ describe("why a test sign-in was refused", () => {
     ["not_linked", oidcProvider(), refused("member_not_found", {}, { member: known })],
     ["not_a_member", oidcProvider(), refused("member_not_found")],
     // The settings no longer explain it, so nothing is made up.
+    ["unknown", oidcProvider(), refused("email_not_allowed")],
+    ["unknown", presetReady("google"), refused("email_not_allowed", { hd: "acme.example" })],
     [
       "unknown",
       oidcProvider({ link_by_email: true }),
@@ -100,6 +109,31 @@ describe("why a test sign-in was refused", () => {
   ];
   it.each(cases)("is %s", (reason, provider, result) => {
     expect(testRefusal(provider, result)).toBe(reason);
+  });
+});
+
+describe("whether a link is made for the address", () => {
+  const link = { outcome: "link", member: known } as const;
+  const byEmail = { link_by_email: true };
+  const cases: [string, boolean, AuthProvider, Partial<TestSignInClaims>][] = [
+    ["the address is the member's", true, oidcProvider(byEmail), {}],
+    ["its case differs", true, oidcProvider(byEmail), { email: "Ivan@Acme.example" }],
+    ["the provider does not link by email", false, oidcProvider(), {}],
+    ["the member has another", false, oidcProvider(byEmail), { email: "petrov@acme.example" }],
+    [
+      "it is outside the domains",
+      false,
+      oidcProvider({ ...byEmail, domains: ["other.example"] }),
+      {},
+    ],
+    ["it is not verified", false, oidcProvider(byEmail), { email_verified: false }],
+    ["the Google account is personal", false, presetReady("google", byEmail), {}],
+    ["it is of the Workspace", true, presetReady("google", byEmail), { hd: "acme.example" }],
+  ];
+  it.each(cases)("when %s: %s", (_, expected, provider, claims) => {
+    expect(linkedByAddress(provider, { claims: { ...ivan, ...claims }, verdict: link })).toBe(
+      expected,
+    );
   });
 });
 

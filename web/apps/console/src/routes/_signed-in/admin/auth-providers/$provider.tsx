@@ -2,9 +2,9 @@ import { msg } from "@lingui/core/macro";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AuthProviderScreen } from "@/components/auth-provider-detail";
-import { authProviderQuery } from "@/lib/auth-providers";
+import { authProviderQuery, providerState } from "@/lib/auth-providers";
 import { groupMappingsQuery } from "@/lib/group-mappings";
-import { projectsQuery, rolesQuery } from "@/lib/queries";
+import { meQuery, projectsQuery, rolesQuery } from "@/lib/queries";
 import { readAhead } from "@/lib/read-ahead";
 import { scimGroupsQuery } from "@/lib/scim";
 import { testSignInQuery, validateTestSignInSearch } from "@/lib/test-sign-in";
@@ -20,7 +20,15 @@ export const Route = createFileRoute("/_signed-in/admin/auth-providers/$provider
       read(scimGroupsQuery(provider)),
       read(projectsQuery),
       read(rolesQuery),
-      test === undefined ? undefined : read(testSignInQuery(provider, test)),
+      // The result is neither shown nor served while the provider's feature is off.
+      test === undefined
+        ? undefined
+        : Promise.all([read(authProviderQuery(provider)), read(meQuery)]).then(
+            ([held, { experimental_features: on }]) =>
+              providerState(held, on) === "feature_off"
+                ? undefined
+                : read(testSignInQuery(provider, test)),
+          ),
     ]);
   },
   component: AuthProvider,

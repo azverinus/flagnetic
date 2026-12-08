@@ -303,8 +303,8 @@ function AuthProviderPage({
         provider={provider}
         draft={draft}
         onDirty={markAccess}
-        onSaved={() => {
-          forgetTests();
+        onSaved={(changed) => {
+          if (changed) forgetTests();
           if (draft) goTo(5);
         }}
       />

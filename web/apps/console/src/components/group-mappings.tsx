@@ -69,8 +69,8 @@ export type ProviderAccessProps = {
   provider: AuthProvider;
   /** Whether the provider is being set up, so a save goes on to the next step. */
   draft: boolean;
-  /** The rows are saved and applied, or there was nothing new to save. */
-  onSaved: () => void;
+  /** The rows are saved and applied, or there was nothing new to save and `changed` is false. */
+  onSaved: (changed: boolean) => void;
   /** Told whether the rows hold edits not saved yet. */
   onDirty: (dirty: boolean) => void;
 };
@@ -172,7 +172,7 @@ function GroupMappingsForm({
       const done = runSummary(i18n, run);
       setSummary(done);
       toast.success(t`The roles of ${name} are saved and applied.`);
-      onSaved();
+      onSaved(true);
     },
   });
 
@@ -199,7 +199,7 @@ function GroupMappingsForm({
       return;
     }
     if (dirty) save.mutate(bodyOf(rows));
-    else onSaved();
+    else onSaved(false);
   };
 
   const pointers = rows.flatMap((_, at) =>

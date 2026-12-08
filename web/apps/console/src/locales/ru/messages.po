@@ -577,6 +577,10 @@ msgid "{name} never set a password, so they join again through this link."
 msgstr "Участник {name} так и не задал пароль, поэтому присоединится заново по этой ссылке."
 
 #: src/components/test-sign-in-refusal.tsx
+msgid "{name} sent no list of groups. Check there that it sends them, and the name of the groups attribute in <0>step 2</0>."
+msgstr "{name} не передаёт список групп. Проверьте, что он настроен их передавать, а также имя атрибута с группами в <0>шаге 2</0>."
+
+#: src/components/test-sign-in-refusal.tsx
 msgid "{name} sent no list of groups. Check there that it sends them, and the scopes and the name of the groups claim in <0>step 2</0>."
 msgstr "{name} не передаёт список групп. Проверьте, что он настроен их передавать, а также области доступа и имя claim с группами в <0>шаге 2</0>."
 
@@ -2545,19 +2549,19 @@ msgstr "Проверьте, что у учётной записи там ест�
 
 #: src/components/auth-provider-detail.tsx
 msgid "Check the connection, or try a sign-in that changes nothing"
-msgstr "Проверьте соединение или войдите на пробу, ничего не меняя"
+msgstr "Проверьте соединение или вход: проверка ничего не изменит"
 
 #: src/components/test-sign-in-refusal.tsx
 msgid "Check the email that {name} sent, below."
 msgstr "Проверьте ниже адрес, который передал {name}."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
-msgstr "Проверьте, что провайдер настроен передавать адрес, а также области доступа и имя claim с почтой в <0>шаге 2</0>."
+msgid "Check there that it sends one, and the name of the email attribute in <0>step 2</0>."
+msgstr "Проверьте, что провайдер настроен передавать адрес, а также имя атрибута с почтой в <0>шаге 2</0>."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Check there that it sends the address of the person who signs in."
-msgstr "Проверьте, что провайдер настроен передавать адрес того, кто входит."
+msgid "Check there that it sends one, and the scopes and the name of the email claim in <0>step 2</0>."
+msgstr "Проверьте, что провайдер настроен передавать адрес, а также области доступа и имя claim с почтой в <0>шаге 2</0>."
 
 #: src/components/import-project.tsx
 msgid "Check what it would change"
@@ -5071,7 +5075,7 @@ msgstr "Сначала укажите адреса в шаге 2."
 
 #: src/components/test-sign-in.tsx
 msgid "Fill in the connection in step 2 first."
-msgstr "Сначала заполните соединение в шаге 2."
+msgstr "Сначала заполните подключение в шаге 2."
 
 #. {fields} is a list of field labels of the auth provider's form, joined as the language joins a list.
 #: src/lib/problem-messages.ts
@@ -7457,7 +7461,7 @@ msgstr "Нет"
 
 #: src/components/test-sign-in-result.tsx
 msgid "None through this provider"
-msgstr "Никаких через этого провайдера"
+msgstr "Нет ролей через этого провайдера"
 
 #: src/components/sink-recovery.tsx
 msgid "None ticked means every kind the sink exports."
@@ -10810,8 +10814,12 @@ msgid "The address could not be resolved"
 msgstr "Имя хоста не удалось разрешить в IP-адрес"
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "The address is in your domains, but the Google account is personal or of another organization. Such an account gets in only when the person is invited."
-msgstr "Адрес в ваших доменах, но аккаунт Google личный или другой организации. С таким аккаунтом войдёт только приглашённый."
+msgid "The address is in your domains, but the account is of the Workspace {workspace}. If that is your organization too, add {workspace} in <0>step 3</0>."
+msgstr "Адрес в ваших доменах, но аккаунт относится к Workspace {workspace}. Если это тоже ваша организация, добавьте {workspace} в <0>шаге 3</0>."
+
+#: src/components/test-sign-in-refusal.tsx
+msgid "The address is in your domains, but the Google account is personal. Such an account gets in only when the person is invited, or is a member who linked it in Personal settings."
+msgstr "Адрес в ваших доменах, но аккаунт Google личный. С таким аккаунтом войдёт только приглашённый или участник, который сам привязал его в личных настройках."
 
 #: src/lib/sinks.ts
 msgid "The address is one this instance does not reach"
@@ -12241,6 +12249,10 @@ msgstr "Эта ссылка-приглашение больше не работ�
 msgid "This invitation no longer works"
 msgstr "Это приглашение больше не действует"
 
+#: src/components/test-sign-in-refusal.tsx
+msgid "This is a personal Google account, so adding its domain would not let it in. Sign in with an account of your Workspace."
+msgstr "Это личный аккаунт Google, поэтому добавить его домен недостаточно для входа. Войдите с аккаунтом вашего Workspace."
+
 #: src/lib/problem-messages.ts
 msgid "This is already in the list."
 msgstr "Это уже есть в списке."
@@ -12534,7 +12546,7 @@ msgstr "Доверять адресу, только если провайдер 
 
 #: src/components/auth-provider-detail.tsx
 msgid "Try a sign-in that changes nothing, then enable"
-msgstr "Войдите на пробу, ничего не меняя, и включите"
+msgstr "Проверьте вход, это ничего не изменит, и включите провайдера"
 
 #: src/components/navigation.tsx
 #: src/components/pending-sign-in-step.tsx
@@ -12869,20 +12881,20 @@ msgid "Username"
 msgstr "Имя пользователя"
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0> ({codeShown})."
-msgstr "Обычно зарегистрированный там ACS URL или entity ID отличается от указанного в <0>шаге 1</0> ({codeShown})."
+msgid "Usually the ACS URL or the entity ID registered there differs from the one in <0>step 1</0>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Обычно зарегистрированный там ACS URL или entity ID отличается от указанного в <0>шаге 1</0>. Причина есть в журнале сервера, в записи «test sign-in failed» ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
 msgid "Usually the client secret in <0>step 2</0> is wrong. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-msgstr "Обычно дело в неверном секрете клиента в <0>шаге 2</0>. Причина есть в журнале сервера, в записи “test sign-in failed” ({codeShown})."
+msgstr "Обычно дело в неверном секрете клиента в <0>шаге 2</0>. Причина есть в журнале сервера, в записи «test sign-in failed» ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the metadata in <0>step 2</0> is out of date. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
-msgstr "Обычно дело в устаревших метаданных в <0>шаге 2</0>. Причина есть в журнале сервера, в записи “test sign-in failed” ({codeShown})."
+msgid "Usually the metadata in <0>step 2</0> is out of date, or the entity ID registered there differs from the one in <1>step 1</1>. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Обычно дело в устаревших метаданных в <0>шаге 2</0> или зарегистрированный там entity ID отличается от указанного в <1>шаге 1</1>. Причина есть в журнале сервера, в записи «test sign-in failed» ({codeShown})."
 
 #: src/components/test-sign-in-refusal.tsx
-msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app ({codeShown})."
-msgstr "Обычно зарегистрированный там URI перенаправления отличается от указанного в <0>шаге 1</0> или ID клиента в <1>шаге 2</1> от другого приложения ({codeShown})."
+msgid "Usually the redirect URI registered there differs from the one in <0>step 1</0>, or the client ID in <1>step 2</1> is of another app. The server's log has the cause, in the record “test sign-in failed” ({codeShown})."
+msgstr "Обычно зарегистрированный там URI перенаправления отличается от указанного в <0>шаге 1</0> или ID клиента в <1>шаге 2</1> от другого приложения. Причина есть в журнале сервера, в записи «test sign-in failed» ({codeShown})."
 
 #: src/components/tester-sheet.tsx
 #: src/components/variations-editor.tsx

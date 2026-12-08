@@ -13,7 +13,7 @@ import { type GuideStepNumber, providerType, sendsGroups } from "@/lib/auth-prov
 import { cn } from "@/lib/cn";
 import { projectLabel } from "@/lib/group-mappings";
 import { projectsQuery } from "@/lib/queries";
-import { matchedDomain, saidVerified, testedMember } from "@/lib/test-sign-in";
+import { linkedByAddress, matchedDomain, saidVerified, testedMember } from "@/lib/test-sign-in";
 
 type GoTo = (step: GuideStepNumber) => void;
 
@@ -198,7 +198,7 @@ function Admission({
             <Trans>Would sign in as the existing member {member}</Trans>
           </h3>
           <p>
-            {provider.link_by_email ? (
+            {linkedByAddress(provider, result) ? (
               <Trans>and link this {name} account to them, because the address matches</Trans>
             ) : (
               <Trans>
@@ -233,10 +233,10 @@ function Decision({ provider, result }: { provider: AuthProvider; result: TestSi
   const address =
     verdict.outcome === "sign_in" ? (
       <Trans>Not asked: the account is linked already</Trans>
+    ) : verdict.outcome === "link" && !linkedByAddress(provider, result) ? (
+      <Trans>Not asked: the directory created the member for this account</Trans>
     ) : matched !== undefined ? (
       <Trans>Matches {domain}</Trans>
-    ) : verdict.outcome === "link" ? (
-      <Trans>Not asked: the directory created the member for this account</Trans>
     ) : verdict.code === "email_not_allowed" ? (
       <span className="text-destructive">
         {provider.domains.length === 0 ? <Trans>No domain is set</Trans> : <Trans>No match</Trans>}

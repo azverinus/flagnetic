@@ -200,6 +200,13 @@ describe("the result of a test sign-in", () => {
       "Not asked: the directory created the member for this account",
     ],
     [
+      "link",
+      oidcProvider({ link_by_email: true, domains: ["other.example"] }),
+      "Would sign in as the existing member Ivan Petrov (ivan@acme.example)",
+      "because the directory created them for it",
+      "Not asked: the directory created the member for this account",
+    ],
+    [
       "activate_invitation",
       oidcProvider(),
       "Would accept the invitation of Ivan Petrov (ivan@acme.example)",
@@ -256,7 +263,30 @@ describe("the result of a test sign-in", () => {
       presetReady("google"),
       refusal("email_not_allowed"),
       "Would be refused: not a Workspace account of your domains",
-      /personal or of another organization/,
+      /the Google account is personal.*only when the person is invited, or is a member who linked it/,
+    ],
+    [
+      "an account of a Workspace whose own domain is not listed",
+      presetReady("google"),
+      refusal("email_not_allowed", { claims: { ...claims, hd: "acme-group.example" } }),
+      "Would be refused: not a Workspace account of your domains",
+      /of the Workspace acme-group\.example\..*add acme-group\.example in step 3/,
+    ],
+    [
+      "a personal Google account outside the domains",
+      presetReady("google"),
+      refusal("email_not_allowed", { claims: { ...claims, email: "ivan@mail.example" } }),
+      "Would be refused: the address is outside your domains",
+      /personal Google account, so adding its domain would not let it in/,
+    ],
+    [
+      "a Google account of another Workspace",
+      presetReady("google"),
+      refusal("email_not_allowed", {
+        claims: { ...claims, email: "ivan@other.example", hd: "other.example" },
+      }),
+      "Would be refused: the address is outside your domains",
+      /If ivan@other\.example should get in, add its domain in step 3/,
     ],
     [
       "a provider that sent no groups",
@@ -276,7 +306,7 @@ describe("the result of a test sign-in", () => {
         required_groups: { required: ["eng"], matched: [] },
       }),
       "Would be refused: not in eng",
-      /Acme SAML sent no list of groups\. Check there that it sends them\./,
+      /Acme SAML sent no list of groups\. .*name of the groups attribute in step 2/,
     ],
     [
       "groups required of a service that has none",
@@ -314,6 +344,13 @@ describe("the result of a test sign-in", () => {
       refusal("member_not_found", { claims: { ...claims, email: "" } }),
       "Would be refused: Acme sent no email address",
       /name of the email claim in step 2/,
+    ],
+    [
+      "a user name in place of the address",
+      samlProvider(),
+      refusal("member_not_found", { claims: { ...claims, email: "ivan" } }),
+      "Would be refused: Acme SAML sent no email address",
+      /name of the email attribute in step 2/,
     ],
     [
       "an address no member can have",
@@ -388,10 +425,22 @@ describe("the result of a test sign-in", () => {
   });
 
   it.each([
-    ["idp_error", oidcProvider(), /refused the sign-in.*redirect URI registered there.*idp_error/],
-    ["idp_error", samlProvider(), /refused the sign-in.*ACS URL.*idp_error/],
+    [
+      "idp_error",
+      oidcProvider(),
+      /redirect URI registered there.*server's log has the cause.*idp_error/,
+    ],
+    [
+      "idp_error",
+      samlProvider(),
+      /refused the sign-in.*ACS URL.*server's log has the cause.*idp_error/,
+    ],
     ["sso_failed", oidcProvider(), /failed\. Try again.*client secret in step 2.*sso_failed/],
-    ["sso_failed", samlProvider(), /failed\. Try again.*metadata in step 2.*sso_failed/],
+    [
+      "sso_failed",
+      samlProvider(),
+      /failed\. Try again.*metadata in step 2.*entity ID.*step 1.*sso_failed/,
+    ],
     ["attempt_mismatch", oidcProvider(), /started in another browser or window/],
   ])("explains %s, after which nobody came back", async (code, provider, why) => {
     const { region, verdict } = await comeBack(
@@ -452,6 +501,32 @@ describe("the result of a test sign-in", () => {
     await user.type(connection.getByLabelText("Client secret"), "again");
     await user.click(connection.getByRole("button", { name: "Save" }));
 
+    await waitFor(() => expect(screen.queryByText("What Acme sent")).toBeNull());
+  });
+
+  it("is forgotten once the roles are saved, and kept when there was nothing to save", async () => {
+    const draft = oidcProvider({ enabled: false, enabled_at: undefined });
+    const { user } = await comeBack(draft, result(), {
+      "GET /instance/auth-providers/acme/group-mappings": {
+        status: 200,
+        body: { items: [{ group: "eng", project: "checkout", role: "viewer" }] },
+        headers: { ETag: '"1"' },
+      },
+      "PUT /instance/auth-providers/acme/group-mappings": {
+        status: 200,
+        body: { granted: 0, revoked: 1, kept_instance_admin: 0 },
+        headers: { ETag: '"2"' },
+      },
+    });
+    const access = within(step(/^Access/));
+
+    await user.click(stepHeading("Access"));
+    await user.click(await access.findByRole("button", { name: "Save and continue" }));
+    expect(screen.getByText("What Acme sent")).toBeVisible();
+
+    await user.click(stepHeading("Access"));
+    await user.click(access.getByRole("button", { name: "Remove row 1" }));
+    await user.click(access.getByRole("button", { name: "Save and continue" }));
     await waitFor(() => expect(screen.queryByText("What Acme sent")).toBeNull());
   });
 

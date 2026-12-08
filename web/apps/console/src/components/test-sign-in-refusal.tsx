@@ -71,6 +71,7 @@ function useRefusal({
   const type = providerType(provider);
   const name = provider.display_name;
   const email = <Code>{claims?.email}</Code>;
+  const workspace = <Code>{claims?.hd}</Code>;
   const member = testedMember(result);
   const go = (step: GuideStepNumber) => ({ step, onGo });
   const required = (
@@ -99,19 +100,30 @@ function useRefusal({
     case "outside_domains":
       return {
         title: <Trans>Would be refused: the address is outside your domains</Trans>,
-        advice: (
-          <Trans>
-            If {email} should get in, add its domain in <StepLink {...go(3)}>step 3</StepLink>.
-          </Trans>
-        ),
+        advice:
+          type === "google" && !claims?.hd ? (
+            <Trans>
+              This is a personal Google account, so adding its domain would not let it in. Sign in
+              with an account of your Workspace.
+            </Trans>
+          ) : (
+            <Trans>
+              If {email} should get in, add its domain in <StepLink {...go(3)}>step 3</StepLink>.
+            </Trans>
+          ),
       };
     case "outside_workspace":
       return {
         title: <Trans>Would be refused: not a Workspace account of your domains</Trans>,
-        advice: (
+        advice: claims?.hd ? (
           <Trans>
-            The address is in your domains, but the Google account is personal or of another
-            organization. Such an account gets in only when the person is invited.
+            The address is in your domains, but the account is of the Workspace {workspace}. If that
+            is your organization too, add {workspace} in <StepLink {...go(3)}>step 3</StepLink>.
+          </Trans>
+        ) : (
+          <Trans>
+            The address is in your domains, but the Google account is personal. Such an account gets
+            in only when the person is invited, or is a member who linked it in Personal settings.
           </Trans>
         ),
       };
@@ -119,7 +131,12 @@ function useRefusal({
       return {
         title: <Trans>Would be refused: not in {required}</Trans>,
         advice:
-          type === "saml" || type === "github" ? (
+          type === "saml" ? (
+            <Trans>
+              {name} sent no list of groups. Check there that it sends them, and the name of the
+              groups attribute in <StepLink {...go(2)}>step 2</StepLink>.
+            </Trans>
+          ) : type === "github" ? (
             <Trans>{name} sent no list of groups. Check there that it sends them.</Trans>
           ) : (
             <Trans>
@@ -189,7 +206,10 @@ function useRefusal({
         advice: isPreset(type) ? (
           <Trans>Check that the account has a verified address there.</Trans>
         ) : type === "saml" ? (
-          <Trans>Check there that it sends the address of the person who signs in.</Trans>
+          <Trans>
+            Check there that it sends one, and the name of the email attribute in{" "}
+            <StepLink {...go(2)}>step 2</StepLink>.
+          </Trans>
         ) : (
           <Trans>
             Check there that it sends one, and the scopes and the name of the email claim in{" "}
@@ -255,20 +275,23 @@ function FailureAdvice({
       return saml ? (
         <Trans>
           Usually the ACS URL or the entity ID registered there differs from the one in{" "}
-          <StepLink {...go(1)}>step 1</StepLink> ({codeShown}).
+          <StepLink {...go(1)}>step 1</StepLink>. The server's log has the cause, in the record
+          “test sign-in failed” ({codeShown}).
         </Trans>
       ) : (
         <Trans>
           Usually the redirect URI registered there differs from the one in{" "}
           <StepLink {...go(1)}>step 1</StepLink>, or the client ID in{" "}
-          <StepLink {...go(2)}>step 2</StepLink> is of another app ({codeShown}).
+          <StepLink {...go(2)}>step 2</StepLink> is of another app. The server's log has the cause,
+          in the record “test sign-in failed” ({codeShown}).
         </Trans>
       );
     case "sso_failed":
       return saml ? (
         <Trans>
-          Usually the metadata in <StepLink {...go(2)}>step 2</StepLink> is out of date. The
-          server's log has the cause, in the record “test sign-in failed” ({codeShown}).
+          Usually the metadata in <StepLink {...go(2)}>step 2</StepLink> is out of date, or the
+          entity ID registered there differs from the one in <StepLink {...go(1)}>step 1</StepLink>.
+          The server's log has the cause, in the record “test sign-in failed” ({codeShown}).
         </Trans>
       ) : (
         <Trans>

@@ -423,8 +423,8 @@ An instance admin runs a test sign-in to see what the identity provider sends an
 
 In the console, press **Test sign-in** in the last step of the provider's page. The same tab goes to the identity provider and comes back to the result:
 
-- what a sign-in would do: create the member, accept their invitation, link the account to an existing member, sign them in, or refuse them. A refusal quotes what the sign-in page would say and names the step to change;
-- **How it was decided**: the email domain that matched, the required groups the person is in, and the roles they would get, each with the group that gives it;
+- what a sign-in would do: create the member, accept their invitation, link the account to an existing member, sign them in, or refuse them. A refusal quotes what the sign-in page would say and, where a setting decided it, says where to change it;
+- **How it was decided**: the email domain that matched, the required groups the person is in, and the roles they would get, each role in a project with the groups that give it or **every member**;
 - what the identity provider sent.
 
 Only the admin who ran the test can open the result, and reloading the page shows it again for ten minutes. Saving the connection, who may sign in or the access takes it off the page, since it was judged by the settings before: run the test again.

@@ -59,10 +59,42 @@ export function matchedDomain(
   provider: Pick<AuthProvider, "domains">,
   email: string,
 ): string | undefined {
-  const domain = emailDomain(email);
+  return coveringDomain(provider, emailDomain(email));
+}
+
+function coveringDomain(
+  provider: Pick<AuthProvider, "domains">,
+  domain: string,
+): string | undefined {
   return domain === ""
     ? undefined
-    : provider.domains.find((listed) => domainCovers(listed, domain));
+    : provider.domains.find((listed) => domainCovers(listed, domain.toLowerCase()));
+}
+
+/** Whether the account is of a Workspace of the provider's domains, which only Google is asked. */
+function inWorkspace(provider: AuthProvider, claims: TestSignInClaims): boolean {
+  return (
+    providerType(provider) !== "google" || coveringDomain(provider, claims.hd ?? "") !== undefined
+  );
+}
+
+/**
+ * Whether a link would be made for the address. The result does not say, and
+ * the other way to one is the directory having created the member for this
+ * account, which asks neither the address nor its domain.
+ */
+export function linkedByAddress(
+  provider: AuthProvider,
+  { claims, verdict }: Pick<TestSignIn, "claims" | "verdict">,
+): boolean {
+  return (
+    claims !== undefined &&
+    provider.link_by_email &&
+    verdict.member?.email.toLowerCase() === claims.email.toLowerCase() &&
+    matchedDomain(provider, claims.email) !== undefined &&
+    (claims.email_verified || !asksVerifiedEmail(provider)) &&
+    inWorkspace(provider, claims)
+  );
 }
 
 /**
@@ -95,10 +127,9 @@ export function testRefusal(
   switch (verdict.code) {
     case "email_not_allowed":
       if (provider.domains.length === 0) return "no_domains";
+      if (matchedDomain(provider, claims.email) === undefined) return "outside_domains";
       // Inside the domains, only Google asks for more than the address.
-      return type === "google" && matchedDomain(provider, claims.email)
-        ? "outside_workspace"
-        : "outside_domains";
+      return inWorkspace(provider, claims) ? "unknown" : "outside_workspace";
     case "group_not_allowed":
       return claims.groups === undefined && sendsGroups(type) ? "no_groups_sent" : "outside_groups";
     case "sso_required":
@@ -106,7 +137,8 @@ export function testRefusal(
     case "member_deactivated":
       return "deactivated";
     case "member_not_found":
-      if (claims.email === "") return "no_email";
+      // Such as a user name, read from a claim that is not the address.
+      if (!claims.email.includes("@")) return "no_email";
       if (!claims.email_verified && asksVerifiedEmail(provider)) return "unverified_email";
       if (verdict.member !== undefined) return provider.link_by_email ? "unknown" : "not_linked";
       return provider.auto_provision ? "unknown" : "not_a_member";
