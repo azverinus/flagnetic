@@ -304,6 +304,9 @@ import type {
   GetSinkData,
   GetSinkErrors,
   GetSinkResponses,
+  GetTestSignInData,
+  GetTestSignInErrors,
+  GetTestSignInResponses,
   GetUnitTypeData,
   GetUnitTypeErrors,
   GetUnitTypeResponses,
@@ -613,6 +616,9 @@ import type {
   StartExperimentData,
   StartExperimentErrors,
   StartExperimentResponses,
+  StartTestSignInData,
+  StartTestSignInErrors,
+  StartTestSignInResponses,
   StopExperimentData,
   StopExperimentErrors,
   StopExperimentResponses,
@@ -6580,6 +6586,70 @@ export const testAuthProvider = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/instance/auth-providers/{provider}/test",
+    ...options,
+  });
+
+/**
+ * Start a test sign-in through an auth provider
+ *
+ * Starts a sign-in through the provider that changes nothing, answered
+ * with the address to send the browser to. The person signs in at the
+ * identity provider as a member would; the browser then returns to the
+ * provider's page in the console, `/admin/auth-providers/{provider}`,
+ * with the identifier of the result in `test`, which
+ * `GET /instance/auth-providers/{provider}/test-sign-ins/{test}` reads.
+ * It returns there too when the sign-in fails at the identity provider
+ * or cannot be verified. No member, identity, grant, invitation or
+ * session changes, and nothing is audited.
+ *
+ * The provider may be disabled, and may lack its domains, but needs the
+ * rest of its connection: without it the test is refused 409
+ * `provider_incomplete`, with the fields in `missing`. Refused 403
+ * `experimental_feature_disabled`, with the `feature`, while the
+ * provider's experimental feature is off, 422 `base_url_required` as a
+ * creation is, and 502 `provider_unreachable` when the identity provider
+ * does not answer. Only a session may do this: the test is bound to it
+ * and to this browser, through the same cookie a sign-in sets.
+ *
+ */
+export const startTestSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<StartTestSignInData, ThrowOnError>,
+): RequestResult<StartTestSignInResponses, StartTestSignInErrors, ThrowOnError> =>
+  (options.client ?? client).post<StartTestSignInResponses, StartTestSignInErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/instance/auth-providers/{provider}/test-sign-in",
+    ...options,
+  });
+
+/**
+ * The result of a test sign-in
+ *
+ * What the identity provider sent in a test sign-in and what a sign-in
+ * would have done with it. Kept for 10 minutes and read only by the
+ * instance admin who started the test: it is not found by anybody else,
+ * nor later.
+ *
+ */
+export const getTestSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<GetTestSignInData, ThrowOnError>,
+): RequestResult<GetTestSignInResponses, GetTestSignInErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetTestSignInResponses, GetTestSignInErrors, ThrowOnError>({
+    security: [
+      { scheme: "bearer", type: "http" },
+      {
+        in: "cookie",
+        name: "flagnetic_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/instance/auth-providers/{provider}/test-sign-ins/{test}",
     ...options,
   });
 

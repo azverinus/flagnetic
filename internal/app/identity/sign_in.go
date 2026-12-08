@@ -66,6 +66,9 @@ type SignInFailure struct {
 	// on the settings of the member signed in; one that signs in lands on the
 	// sign-in page.
 	Intent identity.Intent
+	// TestPage is where the browser of a test sign-in lands, to read there why
+	// it failed; empty for any other intent.
+	TestPage string
 	// Provider is the slug of the provider to sign in through instead, for
 	// CodeSSORequired, or of the one that refused, for CodeGroupNotAllowed.
 	Provider string
@@ -138,8 +141,9 @@ type AttemptStore interface {
 	CreateAttempt(ctx context.Context, a identity.Attempt, now time.Time) error
 	// TakeCallback marks the live attempt with the state's hash as answered
 	// at now and returns it, in one step; ErrNotFound when there is none, it
-	// was answered already or it expired.
-	TakeCallback(ctx context.Context, state identity.SecretHash, now time.Time) (identity.Attempt, error)
+	// was answered already or it expired, or its intent is none of intents
+	// when any is named, and it is then left as it was.
+	TakeCallback(ctx context.Context, state identity.SecretHash, now time.Time, intents ...identity.Intent) (identity.Attempt, error)
 	// StoreClaims stores the verified claims on the attempt and the hash of
 	// the token its browser completes with.
 	StoreClaims(ctx context.Context, attempt identity.AttemptID, completion identity.SecretHash, c identity.VerifiedClaims) error
@@ -190,6 +194,9 @@ type Members interface {
 	// ProvisionMember creates an active member without a password and records
 	// that provider provisioned them.
 	ProvisionMember(ctx context.Context, email, displayName string, kind identity.Kind, provider, requestID string) (MemberRecord, error)
+	// PreviewMember returns the member ProvisionMember would create, creating
+	// nobody; its error when it would refuse them.
+	PreviewMember(ctx context.Context, email, displayName string) (MemberRecord, error)
 	// ActivateInvited makes the invited member active through provider, as
 	// accepting their invitation would, redeeming it and the grant it carries
 	// while it is open; identity.ErrMemberNotFound when they are no longer
@@ -324,16 +331,20 @@ type SignInDeps struct {
 	// map the groups they claim to.
 	Mappings MappingStore
 	Access   ProviderAccess
-	Logger   *slog.Logger
-	OIDC     OIDCClient
-	SAML     SAMLClient
-	OAuth2   OAuth2Client
-	Replays  ReplayStore
-	Opener   Opener
-	Audit    AuditLog
-	Clock    clock.Clock
-	IDs      *id.Source
-	Random   io.Reader
+	// SCIMGroups and Tests are for a test sign-in: the first to judge the
+	// groups a member would be in, the second to keep its result.
+	SCIMGroups MemberGroups
+	Tests      TestSignInStore
+	Logger     *slog.Logger
+	OIDC       OIDCClient
+	SAML       SAMLClient
+	OAuth2     OAuth2Client
+	Replays    ReplayStore
+	Opener     Opener
+	Audit      AuditLog
+	Clock      clock.Clock
+	IDs        *id.Source
+	Random     io.Reader
 	// BaseURL is the instance's public origin, nil when not configured.
 	BaseURL *url.URL
 }
@@ -414,8 +425,8 @@ func (h *StartSignIn) Handle(ctx context.Context, cmd StartCommand) (Started, er
 	return h.start(ctx, cmd.Slug, cmd.ReturnTo, nil)
 }
 
-// binding is what an attempt made while signed in is for, a link or a
-// re-authentication, and the member and session it is bound to.
+// binding is what an attempt made while signed in is for, a link, a
+// re-authentication or a test, and the member and session it is bound to.
 type binding struct {
 	intent  identity.Intent
 	member  identity.MemberID
@@ -423,14 +434,18 @@ type binding struct {
 }
 
 // attempt returns the bound attempt; requestID is the AuthnRequest's of a SAML
-// provider, empty for OIDC.
-func (b *binding) attempt(attemptID identity.AttemptID, provider identity.ProviderID, returnTo, requestID string,
+// provider, empty for OIDC. A test returns to the provider's page, whatever
+// returnTo is.
+func (b *binding) attempt(attemptID identity.AttemptID, p identity.Provider, returnTo, requestID string,
 	s identity.Secrets, now time.Time,
 ) identity.Attempt {
-	if b.reauthenticates() {
-		return identity.NewReauthenticationAttempt(attemptID, provider, b.member, b.session, returnTo, requestID, s, now)
+	switch b.intent {
+	case identity.IntentTest:
+		return identity.NewTestAttempt(attemptID, p, b.member, b.session, requestID, s, now)
+	case identity.IntentReauthenticate:
+		return identity.NewReauthenticationAttempt(attemptID, p.ID, b.member, b.session, returnTo, requestID, s, now)
 	}
-	return identity.NewLinkAttempt(attemptID, provider, b.member, b.session, returnTo, requestID, s, now)
+	return identity.NewLinkAttempt(attemptID, p.ID, b.member, b.session, returnTo, requestID, s, now)
 }
 
 // reauthenticates reports whether the provider must authenticate the person
@@ -441,11 +456,16 @@ func (b *binding) reauthenticates() bool {
 
 // start creates the attempt of a sign-in, or the one bound describes when it
 // is not nil, and answers where the browser goes.
-func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *binding) (started Started, err error) {
+func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *binding) (Started, error) {
 	p, err := h.d.enabledProvider(ctx, slug)
 	if err != nil {
 		return Started{}, err
 	}
+	return h.startAt(ctx, p, returnTo, bound)
+}
+
+// startAt is start at the provider p, whether it signs people in or not.
+func (h *StartSignIn) startAt(ctx context.Context, p identity.Provider, returnTo string, bound *binding) (started Started, err error) {
 	defer func() { err = inKind(p.Kind, err) }()
 	if p.Kind == identity.KindSAML {
 		return h.startSAML(ctx, p, returnTo, bound)
@@ -455,7 +475,7 @@ func (h *StartSignIn) start(ctx context.Context, slug, returnTo string, bound *b
 	attemptID := id.New[identity.Attempt](h.d.IDs)
 	attempt := identity.NewLoginAttempt(attemptID, p.ID, returnTo, secrets, now)
 	if bound != nil {
-		attempt = bound.attempt(attemptID, p.ID, returnTo, "", secrets, now)
+		attempt = bound.attempt(attemptID, p, returnTo, "", secrets, now)
 	}
 	redirect, err := h.d.authorizationURL(ctx, p, attempt, secrets.State)
 	if err != nil {
@@ -515,6 +535,57 @@ func (d SignInDeps) exchange(ctx context.Context, p identity.Provider, attempt i
 	return d.OIDC.Exchange(ctx, cfg, code, attempt.CodeVerifier, attempt.Nonce)
 }
 
+// takeAnswered returns the provider with slug, which is of one of kinds, and
+// the attempt its answer names by state, taken once. A provider that signs
+// nobody in is not found, so its endpoints answer as unknown ones do, unless
+// the attempt is a test, and no other attempt is taken there. A test whose
+// provider's experimental feature was switched off since it started ends
+// sso_failed, as a state that names no live attempt does, or one that belongs
+// to another provider.
+func (d SignInDeps) takeAnswered(ctx context.Context, slug, state string, kinds ...identity.Kind) (identity.Provider, identity.Attempt, error) {
+	var none identity.Attempt
+	p, err := providerOf(ctx, d.Providers, slug)
+	if err != nil {
+		return p, none, err
+	}
+	if !slices.Contains(kinds, p.Kind) {
+		return p, none, errProviderNotFound
+	}
+	on, err := d.Features.FeaturesOn(ctx)
+	if err != nil {
+		return p, none, err
+	}
+	var intents []identity.Intent
+	if !p.Works(on) {
+		intents = []identity.Intent{identity.IntentTest}
+	}
+	attempt, err := d.Attempts.TakeCallback(ctx, identity.HashSecret(state), d.now(), intents...)
+	switch {
+	case errors.Is(err, ErrNotFound) && !p.Works(on):
+		return p, none, errProviderNotFound
+	case errors.Is(err, ErrNotFound):
+		return p, none, fail(CodeSSOFailed, errors.New("the state names no live attempt"))
+	case err != nil:
+		return p, none, err
+	case attempt.Provider != p.ID:
+		return p, none, d.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the state belongs to another provider")))
+	case !p.Takes(attempt.Intent, on):
+		return p, none, d.end(ctx, attempt, fail(CodeSSOFailed, errFeatureSwitchedOff))
+	}
+	return p, attempt, nil
+}
+
+// errFeatureSwitchedOff ends a test sign-in overtaken by the switch of its
+// provider's experimental feature.
+var errFeatureSwitchedOff = errors.New("the provider's experimental feature was switched off meanwhile")
+
+// end deletes an attempt that cannot go on, and returns why; a test keeps it
+// as its result.
+func (d SignInDeps) end(ctx context.Context, a identity.Attempt, why error) error {
+	ctx = context.WithoutCancel(ctx)
+	return errors.Join(d.failTest(ctx, a, inIntent(a.Intent, why)), d.Attempts.DeleteAttempt(ctx, a.ID))
+}
+
 // CompleteCallback takes the answer of an OIDC or OAuth2 identity provider.
 type CompleteCallback struct{ d SignInDeps }
 
@@ -537,44 +608,29 @@ type CallbackCommand struct {
 // seen again, unknown or expired is SignInFailure sso_failed, and an answer
 // that does not verify ends the attempt.
 func (h *CompleteCallback) Handle(ctx context.Context, cmd CallbackCommand) (token string, err error) {
-	p, err := h.d.enabledProvider(ctx, cmd.Slug, identity.KindOIDC, identity.KindOAuth2)
-	if err != nil {
-		return "", err
-	}
+	p, attempt, err := h.d.takeAnswered(ctx, cmd.Slug, cmd.State, identity.KindOIDC, identity.KindOAuth2)
 	defer func() { err = inKind(p.Kind, err) }()
-	attempt, err := h.d.Attempts.TakeCallback(ctx, identity.HashSecret(cmd.State), h.d.now())
-	if errors.Is(err, ErrNotFound) {
-		return "", fail(CodeSSOFailed, errors.New("the state names no live attempt"))
-	}
 	if err != nil {
 		return "", err
-	}
-	if attempt.Provider != p.ID {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the state belongs to another provider")))
 	}
 	if cmd.IDPError != "" {
-		return "", h.end(ctx, attempt, fail(CodeIDPError, errors.New("the identity provider answered "+clip(cmd.IDPError, 100))))
+		return "", h.d.end(ctx, attempt, fail(CodeIDPError, errors.New("the identity provider answered "+clip(cmd.IDPError, 100))))
 	}
 	claims, err := h.d.exchange(ctx, p, attempt, cmd.Code)
 	if errors.Is(err, ErrIDPFailed) {
-		return "", h.end(ctx, attempt, fail(CodeIDPError, err))
+		return "", h.d.end(ctx, attempt, fail(CodeIDPError, err))
 	}
 	if err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
 	if err = attempt.CheckAuthentication(claims); err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
 	token = identity.NewToken(h.d.Random)
 	if err = h.d.Attempts.StoreClaims(ctx, attempt.ID, identity.HashSecret(token), claims); err != nil {
 		return "", err
 	}
 	return token, nil
-}
-
-// end deletes an attempt that cannot go on, and returns why.
-func (h *CompleteCallback) end(ctx context.Context, a identity.Attempt, why error) error {
-	return errors.Join(inIntent(a.Intent, why), h.d.Attempts.DeleteAttempt(context.WithoutCancel(ctx), a.ID))
 }
 
 // CompleteSignIn completes a sign-in in the browser that started it.
@@ -611,6 +667,9 @@ type SignedIn struct {
 	// Reauthenticated is true when the attempt had the member signed in prove
 	// again who they are, in the session they hold: Cookie is then empty.
 	Reauthenticated bool
+	// Tested is true when the attempt was a test, which changed nothing: Cookie
+	// is then empty, and ReturnTo is where its result is read.
+	Tested bool
 }
 
 // unresolved refuses a person no rule lets in; completion turns it into a
@@ -658,7 +717,7 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 	if err != nil {
 		return SignedIn{}, err
 	}
-	defer func() { err = inIntent(attempt.Intent, err) }()
+	defer func() { err = h.d.failTest(context.WithoutCancel(ctx), attempt, inIntent(attempt.Intent, err)) }()
 	if !attempt.Live(now) || attempt.Claims == nil {
 		return SignedIn{}, fail(CodeSSOFailed, errors.New("the attempt expired"))
 	}
@@ -670,7 +729,7 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 		return SignedIn{}, err
 	}
 	p, err := h.d.Providers.ProviderByID(ctx, attempt.Provider)
-	if errors.Is(err, ErrNotFound) || (err == nil && !p.Works(on)) {
+	if errors.Is(err, ErrNotFound) || (err == nil && !p.Takes(attempt.Intent, on)) {
 		return SignedIn{}, fail(CodeSSOFailed, errors.New("the provider is gone or disabled, or its experimental feature is off"))
 	}
 	if err != nil {
@@ -682,6 +741,8 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 		return h.link(ctx, p, attempt, cmd)
 	case identity.IntentReauthenticate:
 		return h.reauthenticate(ctx, p, attempt, cmd)
+	case identity.IntentTest:
+		return h.test(ctx, p, attempt, cmd)
 	}
 	out := SignedIn{Kind: p.Kind}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
@@ -705,30 +766,32 @@ func (h *CompleteSignIn) Handle(ctx context.Context, cmd CompleteCommand) (signe
 	return out, nil
 }
 
+// failure returns what the sign-in page is told of the refusal.
+func (u *unresolved) failure() error {
+	switch {
+	case errors.Is(u.err, identity.ErrGroupNotAllowed):
+		return u.err
+	case errors.Is(u.err, identity.ErrMemberDeactivated):
+		return fail(CodeMemberDeactivated, u.err)
+	case errors.Is(u.err, identity.ErrEmailNotAllowed):
+		return &SignInFailure{Code: CodeEmailNotAllowed, Email: u.email, Cause: u.err}
+	}
+	return fail(CodeMemberNotFound, u.err)
+}
+
 // refuse returns the failure for a person no rule lets in, recording the
 // failed sign-in of a member the instance knows them as. The reason is the
 // member's status when it is what refuses them, as a password sign-in
 // records it, not_linked for an active member, and group_not_allowed for one
 // outside the required groups, whatever their status.
 func (h *CompleteSignIn) refuse(ctx context.Context, p identity.Provider, u *unresolved, requestID string) error {
-	var refusal error
-	outside := errors.Is(u.err, identity.ErrGroupNotAllowed)
-	switch {
-	case outside:
-		refusal = u.err
-	case errors.Is(u.err, identity.ErrMemberDeactivated):
-		refusal = fail(CodeMemberDeactivated, u.err)
-	case errors.Is(u.err, identity.ErrEmailNotAllowed):
-		refusal = &SignInFailure{Code: CodeEmailNotAllowed, Email: u.email, Cause: u.err}
-	default:
-		refusal = fail(CodeMemberNotFound, u.err)
-	}
+	refusal := u.failure()
 	if !u.known {
 		return refusal
 	}
 	reason := string(u.member.Status)
 	switch {
-	case outside:
+	case errors.Is(u.err, identity.ErrGroupNotAllowed):
 		reason = reasonGroupNotAllowed
 	case u.member.Status == identity.MemberActive:
 		reason = reasonNotLinked
@@ -741,14 +804,84 @@ func (h *CompleteSignIn) refuse(ctx context.Context, p identity.Provider, u *unr
 	return refusal
 }
 
+// person is whom the claims of an attempt describe, as the instance knows them.
+type person struct {
+	// linked is the identity the subject is linked by, zero when it is not.
+	linked identity.Identity
+	// member is the member they were found to be, by their identity, the
+	// external ID a directory gave them or their email; zero unless found.
+	member MemberRecord
+	found  bool
+	// action is what a sign-in does with them, zero when it refuses them.
+	action identity.ResolveAction
+}
+
+// resolve finds the member claims describe and decides what a sign-in through
+// p, which the unit of work ctx carries holds, does with them. It changes
+// nothing. An error that refuses the person is an *unresolved or a
+// *SignInFailure, and comes with whom they were found to be.
+func (h *CompleteSignIn) resolve(ctx context.Context, p identity.Provider, claims identity.VerifiedClaims) (person, error) {
+	var who person
+	in := identity.ResolveInput{Provider: p, Claims: claims}
+	found, err := h.d.Identities.IdentityBySubject(ctx, p.ID, claims.Subject)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return who, err
+	}
+	if err == nil {
+		who.linked = found
+		m, ok, memberErr := h.d.Members.MemberByID(ctx, found.Member)
+		if memberErr != nil {
+			return who, memberErr
+		}
+		if ok {
+			who.member, who.found, in.Linked = m, true, &m.KnownMember
+		}
+	}
+	if !who.found && claims.Subject != "" {
+		m, ok, memberErr := h.d.Members.MemberByExternalID(ctx, p.Slug, claims.Subject)
+		if memberErr != nil {
+			return who, memberErr
+		}
+		if ok {
+			who.member, who.found, in.Provisioned = m, true, &m.KnownMember
+		}
+	}
+	if !who.found && claims.Email != "" {
+		m, ok, memberErr := h.d.Members.MemberByEmail(ctx, claims.Email)
+		if memberErr != nil {
+			return who, memberErr
+		}
+		if ok {
+			who.member, who.found, in.ByEmail = m, true, &m.KnownMember
+		}
+	}
+	// An email of an enforced domain signs in through its provider only:
+	// the email of the member the person resolves to, or the one they claim
+	// when they resolve to none.
+	email := claims.Email
+	if who.found {
+		email = who.member.Email
+	}
+	if err = refuseEnforced(ctx, h.d.Members, p, email); err != nil {
+		return who, err
+	}
+	known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && in.Vouched())
+	// The groups are judged by the provider as it is held, so a sign-in that
+	// waited for an edit requiring a group is held to it.
+	if err = refuseOutsideGroups(p, claims); err != nil {
+		return who, &unresolved{err: err, member: who.member, known: known}
+	}
+	res, err := identity.Resolve(in)
+	if err != nil {
+		return who, &unresolved{err: err, email: claims.Email, member: who.member, known: known}
+	}
+	who.action = res.Action
+	return who, nil
+}
+
 // signIn resolves the person claims describe, and makes every change the
 // sign-in asks for, in the unit of work ctx carries.
 func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims identity.VerifiedClaims, cmd CompleteCommand) (secret.String, error) {
-	in := identity.ResolveInput{Provider: p, Claims: claims}
-	var (
-		linked identity.Identity
-		member MemberRecord
-	)
 	// Every sign-in takes the locks in the one order every change of access
 	// takes: the provider, then the instance admins, then the identity and
 	// the member. Replacing the mappings holds the provider until it has run
@@ -762,78 +895,30 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 	// by an instance admin, by SCIM or by unlinking an identity holds them
 	// while it waits for the member or the identity this sign-in already
 	// holds, and a sign-in that gives the member access takes them after.
-	held, err := h.holdProvider(ctx, p.Slug)
+	held, err := h.holdProvider(ctx, p.Slug, identity.IntentLogin)
 	if err != nil {
 		return secret.String{}, err
 	}
 	if err = h.d.Members.LockInstanceAdmins(ctx); err != nil {
 		return secret.String{}, err
 	}
-	found, err := h.d.Identities.IdentityBySubject(ctx, p.ID, claims.Subject)
-	hasIdentity := err == nil
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		return secret.String{}, err
-	}
-	if hasIdentity {
-		linked = found
-		m, ok, memberErr := h.d.Members.MemberByID(ctx, linked.Member)
-		if memberErr != nil {
-			return secret.String{}, memberErr
-		}
-		if ok {
-			member, in.Linked = m, &m.KnownMember
-		}
-	}
-	if in.Linked == nil && claims.Subject != "" {
-		m, ok, memberErr := h.d.Members.MemberByExternalID(ctx, p.Slug, claims.Subject)
-		if memberErr != nil {
-			return secret.String{}, memberErr
-		}
-		if ok {
-			member, in.Provisioned = m, &m.KnownMember
-		}
-	}
-	if in.Linked == nil && in.Provisioned == nil && claims.Email != "" {
-		m, ok, memberErr := h.d.Members.MemberByEmail(ctx, claims.Email)
-		if memberErr != nil {
-			return secret.String{}, memberErr
-		}
-		if ok {
-			member, in.ByEmail = m, &m.KnownMember
-		}
-	}
-	// An email of an enforced domain signs in through its provider only:
-	// the email of the member the person resolves to, or the one they claim
-	// when they resolve to none.
-	email := claims.Email
-	if in.Linked != nil || in.Provisioned != nil || in.ByEmail != nil {
-		email = member.Email
-	}
-	if err = refuseEnforced(ctx, h.d.Members, p, email); err != nil {
-		return secret.String{}, err
-	}
-	known := in.Linked != nil || in.Provisioned != nil || (in.ByEmail != nil && in.Vouched())
-	// The groups are judged by the provider as it is held, so a sign-in that
-	// waited for an edit requiring a group is held to it.
-	if err = refuseOutsideGroups(held, claims); err != nil {
-		return secret.String{}, &unresolved{err: err, member: member, known: known}
-	}
-	res, err := identity.Resolve(in)
+	who, err := h.resolve(ctx, held, claims)
 	if err != nil {
-		return secret.String{}, &unresolved{err: err, email: claims.Email, member: member, known: known}
+		return secret.String{}, err
 	}
+	linked, member := who.linked, who.member
 	// A sign-in without a groups claim of a member the provider claimed groups
 	// for before stores an empty claim. The member is asked whichever way
 	// they were found: one whose identity was unlinked and who is linked again
 	// by email keeps the claim stored before.
 	claimedBefore := false
-	if !claims.HasGroups && (in.Linked != nil || in.Provisioned != nil || in.ByEmail != nil) {
+	if !claims.HasGroups && who.found {
 		if claimedBefore, err = h.d.Mappings.HasGroupClaim(ctx, p.ID, member.ID); err != nil {
 			return secret.String{}, err
 		}
 	}
 	now := h.d.now()
-	switch res.Action {
+	switch who.action {
 	case identity.ActivateInvited, identity.ActivateLinked:
 		activated, activateErr := h.d.Members.ActivateInvited(ctx, member.ID, p.Kind, p.Slug, cmd.RequestID)
 		if errors.Is(activateErr, identity.ErrMemberNotFound) {
@@ -850,7 +935,7 @@ func (h *CompleteSignIn) signIn(ctx context.Context, p identity.Provider, claims
 			return secret.String{}, err
 		}
 	}
-	switch res.Action {
+	switch who.action {
 	case identity.Provision, identity.ActivateInvited, identity.LinkByEmail, identity.LinkProvisioned:
 		linked = identity.Identity{
 			ID: id.New[identity.Identity](h.d.IDs), Provider: p.ID, Subject: claims.Subject, Member: member.ID, LinkedAt: now,

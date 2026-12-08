@@ -35,21 +35,21 @@ func (h *StartSignIn) startReauthentication(ctx context.Context, cmd StartComman
 	return started, inIntent(identity.IntentReauthenticate, err)
 }
 
-// holdProvider holds, until the unit of work ends, the provider a sign-in, a
-// link or a re-authentication completes through, and returns it as it is then,
-// so one that waited for an edit is held to it; an error when it was disabled
-// or its experimental feature switched off meanwhile: either ends the sessions
-// opened through it, and none may open after. The settings are held first, the
+// holdProvider holds, until the unit of work ends, the provider an attempt with
+// intent completes through, and returns it as it is then, so one that waited
+// for an edit is held to it; an error when it no longer takes such an attempt,
+// since it was disabled or its experimental feature switched off meanwhile:
+// either ends the sessions opened through it, and none may open after. The settings are held first, the
 // provider next. A link and a re-authentication then take the member before
 // the identity; a sign-in takes those two the other way round, but holds the
 // provider meanwhile.
-func (h *CompleteSignIn) holdProvider(ctx context.Context, slug string) (identity.Provider, error) {
+func (h *CompleteSignIn) holdProvider(ctx context.Context, slug string, intent identity.Intent) (identity.Provider, error) {
 	on, err := h.d.Members.HoldAuthSettings(ctx)
 	if err != nil {
 		return identity.Provider{}, err
 	}
 	held, err := lockProvider(ctx, h.d.Providers, slug)
-	if err == nil && !held.Works(on) {
+	if err == nil && !held.Takes(intent, on) {
 		err = errors.New("the provider was disabled, or its experimental feature switched off, meanwhile")
 	}
 	return held, err
@@ -71,7 +71,7 @@ func (h *CompleteSignIn) reauthenticate(ctx context.Context, p identity.Provider
 		return SignedIn{}, fail(CodeAttemptMismatch, errors.New("the session that started the re-authentication is not the one completing it"))
 	}
 	err = h.d.Tx.Within(ctx, func(ctx context.Context) error {
-		held, holdErr := h.holdProvider(ctx, p.Slug)
+		held, holdErr := h.holdProvider(ctx, p.Slug, attempt.Intent)
 		if holdErr != nil {
 			return holdErr
 		}

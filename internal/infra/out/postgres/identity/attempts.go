@@ -73,12 +73,16 @@ func scanAttempt(row pgx.Row) (identity.Attempt, error) {
 
 // TakeCallback marks the live attempt with state's hash as answered at now
 // and returns it; ErrNotFound when there is none, it was answered already or
-// it expired.
-func (s *Store) TakeCallback(ctx context.Context, state identity.SecretHash, now time.Time) (identity.Attempt, error) {
+// it expired, or when its intent is none of intents, if any is named.
+func (s *Store) TakeCallback(ctx context.Context, state identity.SecretHash, now time.Time, intents ...identity.Intent) (identity.Attempt, error) {
+	var only []string
+	for _, i := range intents {
+		only = append(only, string(i))
+	}
 	a, err := scanAttempt(s.db(ctx).QueryRow(ctx, `
 		UPDATE sso_attempts SET callback_at = $2
-		WHERE state_hash = $1 AND callback_at IS NULL AND expires_at > $2
-		RETURNING `+attemptColumns, state[:], now))
+		WHERE state_hash = $1 AND callback_at IS NULL AND expires_at > $2 AND ($3::text[] IS NULL OR intent = ANY($3))
+		RETURNING `+attemptColumns, state[:], now, only))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, appidentity.ErrNotFound
 	}

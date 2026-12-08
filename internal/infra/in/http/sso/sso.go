@@ -2,7 +2,8 @@
 // is sent through to sign in at an auth provider, outside the management
 // API because every step is a navigation, not a call. A failure never
 // answers a JSON body to a navigation: it redirects with a code, to the
-// sign-in page or, for a member already signed in, to their settings.
+// sign-in page or, for a member already signed in, to their settings. A test
+// sign-in, failed or not, returns to the provider's page with its result.
 package sso
 
 import (
@@ -52,8 +53,8 @@ type Options struct {
 	// SessionCookie returns the Set-Cookie value that carries a session
 	// cookie's value.
 	SessionCookie func(value string, secure bool) string
-	// SessionCookieName returns the name of the session cookie, which a link
-	// and a re-authentication are bound to; secure says whether cookies set to the request are Secure.
+	// SessionCookieName returns the name of the session cookie, which a link,
+	// a re-authentication and a test are bound to; secure says whether cookies set to the request are Secure.
 	SessionCookieName func(secure bool) string
 	// Metrics counts sign-ins; nil counts none.
 	Metrics *Metrics
@@ -228,6 +229,9 @@ func (e *edge) complete(w http.ResponseWriter, r *http.Request, token string) {
 		return
 	}
 	switch {
+	case res.Tested:
+		// A test signs nobody in: counting it would show in the metrics a
+		// sign-in no member made.
 	case res.Linked:
 		e.o.Metrics.count(string(res.Kind), "linked")
 	case res.Reauthenticated:
@@ -252,6 +256,10 @@ func (e *edge) refuse(w http.ResponseWriter, r *http.Request, err error) {
 		// The browser went away: nobody is left to redirect, and it is no
 		// failure to count or to log as one.
 		e.Logger().DebugContext(r.Context(), "request canceled by the client", "error", err)
+	case errors.As(err, &failure) && failure.TestPage != "":
+		// Nor is a test that fails a sign-in somebody could not make.
+		e.Logger().WarnContext(r.Context(), "test sign-in failed", "code", failure.Code, "error", err)
+		http.Redirect(w, r, failure.TestPage, http.StatusSeeOther)
 	case errors.As(err, &failure):
 		e.o.Metrics.count(string(failure.Kind), string(failure.Code))
 		e.Logger().WarnContext(r.Context(), "single sign-on failed", "code", failure.Code, "error", err)

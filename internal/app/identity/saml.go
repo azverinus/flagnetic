@@ -230,7 +230,7 @@ func (h *StartSignIn) startSAML(ctx context.Context, p identity.Provider, return
 	attemptID := id.New[identity.Attempt](h.d.IDs)
 	attempt := identity.NewSAMLLoginAttempt(attemptID, p.ID, returnTo, requestID, secrets, now)
 	if bound != nil {
-		attempt = bound.attempt(attemptID, p.ID, returnTo, requestID, secrets, now)
+		attempt = bound.attempt(attemptID, p, returnTo, requestID, secrets, now)
 	}
 	cfg.ForceAuthn = bound.reauthenticates()
 	redirect, err := h.d.SAML.AuthnRequestURL(cfg, requestID, secrets.State)
@@ -285,43 +285,34 @@ type ACSCommand struct {
 // SignInFailure sso_failed, as is a response that does not verify, which ends
 // the attempt. So is an assertion accepted before.
 func (h *CompleteACS) Handle(ctx context.Context, cmd ACSCommand) (token string, err error) {
-	p, err := h.d.enabledProvider(ctx, cmd.Slug, identity.KindSAML)
-	if err != nil {
-		return "", err
-	}
+	// The RelayState is the attempt's state.
+	p, attempt, err := h.d.takeAnswered(ctx, cmd.Slug, cmd.RelayState, identity.KindSAML)
 	defer func() { err = inKind(p.Kind, err) }()
-	now := h.d.now()
-	attempt, err := h.d.Attempts.TakeCallback(ctx, identity.HashSecret(cmd.RelayState), now)
-	if errors.Is(err, ErrNotFound) {
-		return "", fail(CodeSSOFailed, errors.New("the relay state names no live attempt"))
-	}
 	if err != nil {
 		return "", err
 	}
-	if attempt.Provider != p.ID {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the relay state belongs to another provider")))
-	}
+	now := h.d.now()
 	cfg, err := h.d.samlConfig(p, now)
 	if err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
 	assertion, err := h.d.SAML.VerifyResponse(cfg, cmd.Response, attempt.RequestID)
 	if errors.Is(err, ErrIDPRefused) {
-		return "", h.end(ctx, attempt, fail(CodeIDPError, err))
+		return "", h.d.end(ctx, attempt, fail(CodeIDPError, err))
 	}
 	if err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
 	fresh, err := h.d.Replays.RecordAssertion(ctx, p.ID, assertion.ID, assertion.ValidUntil, now)
 	if err != nil {
 		return "", err
 	}
 	if !fresh {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the assertion was accepted before")))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, errors.New("the assertion was accepted before")))
 	}
 	claims := assertion.Claims
 	if err = attempt.CheckAuthentication(claims); err != nil {
-		return "", h.end(ctx, attempt, fail(CodeSSOFailed, err))
+		return "", h.d.end(ctx, attempt, fail(CodeSSOFailed, err))
 	}
 	// A SAML provider has no verification of its own to read: it vouches for
 	// the emails in its domains, and for no other.
@@ -331,9 +322,4 @@ func (h *CompleteACS) Handle(ctx context.Context, cmd ACSCommand) (token string,
 		return "", err
 	}
 	return token, nil
-}
-
-// end deletes an attempt that cannot go on, and returns why.
-func (h *CompleteACS) end(ctx context.Context, a identity.Attempt, why error) error {
-	return errors.Join(inIntent(a.Intent, why), h.d.Attempts.DeleteAttempt(context.WithoutCancel(ctx), a.ID))
 }

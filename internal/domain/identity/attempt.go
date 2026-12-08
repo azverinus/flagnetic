@@ -32,6 +32,9 @@ const (
 	// IntentReauthenticate has the member signed in prove again who they are,
 	// in the session that started the attempt.
 	IntentReauthenticate Intent = "reauthenticate"
+	// IntentTest tries the provider for the instance admin signed in: the
+	// person is judged as a sign-in would judge them, and nothing changes.
+	IntentTest Intent = "test"
 )
 
 // googleIssuer is the issuer of Google's OpenID Connect provider.
@@ -127,8 +130,9 @@ type Attempt struct {
 	RequestID string
 	// CookieHash binds the attempt to the browser that started it.
 	CookieHash SecretHash
-	// Member and Session bind a link or a re-authentication to the member who
-	// started it and the session they started it in; zero for a login.
+	// Member and Session bind a link, a re-authentication or a test to the
+	// member who started it and the session they started it in; zero for a
+	// login.
 	Member  MemberID
 	Session SessionID
 	// ReturnTo is where the browser lands after signing in, already validated.

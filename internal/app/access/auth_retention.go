@@ -44,6 +44,14 @@ type AuthRetentionStore interface {
 	PurgePendingSignIns(ctx context.Context, expiredBy time.Time, limit int) (int, error)
 }
 
+// TestSignInRetention deletes the results of test sign-ins, which the identity
+// context keeps.
+type TestSignInRetention interface {
+	// PurgeTestSignIns deletes at most limit results that expired at or before
+	// expiredBy.
+	PurgeTestSignIns(ctx context.Context, expiredBy time.Time, limit int) (int, error)
+}
+
 // AuthRetentionBatch is how many rows one transaction of the purge deletes,
 // so a backlog never holds locks or a transaction open for long.
 const AuthRetentionBatch = 1000
@@ -59,23 +67,26 @@ type AuthPurged struct {
 	PasswordResets      int
 	Ceremonies          int
 	PendingSignIns      int
+	TestSignIns         int
 }
 
 // PurgeAuthRecords deletes ended sessions, emails' failures that no longer
 // count, sources' windows that are over, sources no longer known to their
-// members, invitations and password resets long past use, and ceremonies and
-// pending sign-ins nobody finished in time, so their tables do not grow forever.
+// members, invitations and password resets long past use, ceremonies and
+// pending sign-ins nobody finished in time, and the results of test sign-ins
+// past their reading, so their tables do not grow forever.
 type PurgeAuthRecords struct {
 	tx       Transactor
 	store    AuthRetentionStore
+	tests    TestSignInRetention
 	settings AuthSettingsReader
 	clock    clock.Clock
 }
 
 // NewPurgeAuthRecords returns the handler, which ends sessions by the
 // timeouts settings holds.
-func NewPurgeAuthRecords(tx Transactor, store AuthRetentionStore, settings AuthSettingsReader, c clock.Clock) *PurgeAuthRecords {
-	return &PurgeAuthRecords{tx: tx, store: store, settings: settings, clock: c}
+func NewPurgeAuthRecords(tx Transactor, store AuthRetentionStore, tests TestSignInRetention, settings AuthSettingsReader, c clock.Clock) *PurgeAuthRecords {
+	return &PurgeAuthRecords{tx: tx, store: store, tests: tests, settings: settings, clock: c}
 }
 
 // errPurgingElsewhere stops a purge when another replica holds the lock: it
@@ -125,6 +136,9 @@ func (h *PurgeAuthRecords) Handle(ctx context.Context) (AuthPurged, error) {
 		}},
 		{&purged.PendingSignIns, func(ctx context.Context) (int, error) {
 			return h.store.PurgePendingSignIns(ctx, now, AuthRetentionBatch)
+		}},
+		{&purged.TestSignIns, func(ctx context.Context) (int, error) {
+			return h.tests.PurgeTestSignIns(ctx, now, AuthRetentionBatch)
 		}},
 	} {
 		err = h.batches(ctx, step.count, step.purge)

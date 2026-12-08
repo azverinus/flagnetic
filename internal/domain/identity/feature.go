@@ -48,6 +48,13 @@ func (p Provider) Feature() Feature {
 // an instance admin chose for p, which outlives its feature being off.
 func (p Provider) Works(on FeaturesOn) bool { return p.Enabled && p.featureOn(on) }
 
+// Takes reports whether p takes an attempt with this intent with the features
+// on on. A test is how an instance admin tries a provider before enabling it,
+// so it asks for the feature alone; everything else needs p to work.
+func (p Provider) Takes(intent Intent, on FeaturesOn) bool {
+	return p.Works(on) || (intent == IntentTest && p.featureOn(on))
+}
+
 func (p Provider) featureOn(on FeaturesOn) bool {
 	f := p.Feature()
 	return f == "" || slices.Contains(on, f)
