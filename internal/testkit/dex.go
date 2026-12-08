@@ -100,7 +100,10 @@ func stopDex() {
 func runDex() (*Dex, testcontainers.Container, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	const configPath = "/etc/dex/config.yaml"
+	const (
+		configPath = "/etc/dex/config.yaml"
+		readyPath  = "/etc/dex/config.ready"
+	)
 	d := &Dex{ClientID: dexClientID, ClientSecret: dexClientSecret, Users: DexUsers}
 	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
@@ -108,8 +111,11 @@ func runDex() (*Dex, testcontainers.Container, error) {
 			ExposedPorts: []string{"5556/tcp"},
 			// Dex's issuer names the port Docker maps, known only once the
 			// container runs, so Dex waits for its configuration to be copied in.
+			// It waits for a second file, copied after the configuration: a copy
+			// creates its file before it writes it, so a configuration that exists
+			// can still be empty, and Dex exits on one.
 			Entrypoint: []string{"/bin/sh"},
-			Cmd:        []string{"-c", "while [ ! -f " + configPath + " ]; do sleep 0.1; done; exec dex serve " + configPath},
+			Cmd:        []string{"-c", "while [ ! -f " + readyPath + " ]; do sleep 0.1; done; exec dex serve " + configPath},
 			LifecycleHooks: []testcontainers.ContainerLifecycleHooks{{
 				PostStarts: []testcontainers.ContainerHook{func(ctx context.Context, c testcontainers.Container) error {
 					host, err := c.Host(ctx)
@@ -122,6 +128,9 @@ func runDex() (*Dex, testcontainers.Container, error) {
 					}
 					d.Issuer = fmt.Sprintf("http://%s:%s/dex", host, port.Port())
 					if err := c.CopyToContainer(ctx, []byte(dexConfig(d)), configPath, 0o644); err != nil {
+						return err
+					}
+					if err := c.CopyToContainer(ctx, []byte("ready\n"), readyPath, 0o644); err != nil {
 						return err
 					}
 					return wait.ForHTTP("/dex/.well-known/openid-configuration").WithPort("5556/tcp").
