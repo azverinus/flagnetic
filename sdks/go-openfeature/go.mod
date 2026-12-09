@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/azverinus/flagnetic/sdks/go v0.2.0
-	github.com/open-feature/go-sdk v1.20.0
+	github.com/open-feature/go-sdk v1.20.1
 )
 
 require (
