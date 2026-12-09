@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/azverinus/flagnetic/compare/sdks/python/v0.3.1...sdks/python/v0.3.2) (2026-12-09)
+
+
+### Dependencies
+
+* **sdk-python:** bump openfeature-sdk to 0.11.0 ([#523](https://github.com/azverinus/flagnetic/issues/523)) ([1d23895](https://github.com/azverinus/flagnetic/commit/1d2389515434298abeabc00f72951d27baa47908))
+
 ## [0.3.1](https://github.com/azverinus/flagnetic/compare/sdks/python/v0.3.0...sdks/python/v0.3.1) (2026-12-03)
 
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.2](https://github.com/azverinus/flagnetic/compare/sdks/js/v0.2.1...sdks/js/v0.2.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **sdk-js:** send a closing page's events once in Firefox ([#504](https://github.com/azverinus/flagnetic/issues/504)) ([f5c30ef](https://github.com/azverinus/flagnetic/commit/f5c30efeba1c0aef137f9a25d0816e7e1f97bbc4))
+
+
+### Dependencies
+
+* **console:** require a minimatch whose matcher cache cannot be poisoned ([#498](https://github.com/azverinus/flagnetic/issues/498)) ([f431c06](https://github.com/azverinus/flagnetic/commit/f431c06ce6e4b38614f4b4984539e3dbda1b7bb2))
+* **sdk-js:** Bump the sdk-js group in /sdks/js with 2 updates ([#524](https://github.com/azverinus/flagnetic/issues/524)) ([42ec5e8](https://github.com/azverinus/flagnetic/commit/42ec5e8160b15ca6bd6f5bbc60bd7c99cf230b88))
+
 ## [0.2.1](https://github.com/azverinus/flagnetic/compare/sdks/js/v0.2.0...sdks/js/v0.2.1) (2026-12-03)
 
 

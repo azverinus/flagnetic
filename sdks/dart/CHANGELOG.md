@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/azverinus/flagnetic/compare/sdks/dart/v0.2.0...sdks/dart/v0.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **sdk-dart:** send a closing page's events once in Firefox ([#505](https://github.com/azverinus/flagnetic/issues/505)) ([6c63891](https://github.com/azverinus/flagnetic/commit/6c63891f52e88a9555a40d3f70db6fec7265341f))
+
 ## [0.2.0](https://github.com/azverinus/flagnetic/compare/sdks/dart/v0.1.4...sdks/dart/v0.2.0) (2026-11-22)
 
 
