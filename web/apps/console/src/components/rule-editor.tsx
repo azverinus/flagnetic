@@ -740,7 +740,7 @@ function ServeEditor({
           <div className="flex flex-wrap items-center gap-2">
             {serve.salt ? (
               <>
-                <Label htmlFor={ids.salt} className="text-sm">
+                <Label htmlFor={ids.salt}>
                   <Trans>Salt (rule {position})</Trans>
                 </Label>
                 <Input id={ids.salt} readOnly value={serve.salt} className="w-48 font-mono" />
