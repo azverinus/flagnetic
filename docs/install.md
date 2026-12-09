@@ -31,7 +31,7 @@ Compose reads the secret key from `.env` and refuses to start without it. The se
 
 <!-- x-release-please-start-version -->
 ```bash
-echo "FLAGNETIC_VERSION=0.8.0" >> .env
+echo "FLAGNETIC_VERSION=0.9.0" >> .env
 ```
 <!-- x-release-please-end -->
 
@@ -87,7 +87,7 @@ From the release image, for Linux (add `--platform linux/arm64` to `docker creat
 
 <!-- x-release-please-start-version -->
 ```bash
-docker create --name flagnetic-binary ghcr.io/azverinus/flagnetic:0.8.0
+docker create --name flagnetic-binary ghcr.io/azverinus/flagnetic:0.9.0
 docker cp flagnetic-binary:/usr/local/bin/flagnetic ./flagnetic
 docker rm flagnetic-binary
 ```
@@ -97,7 +97,7 @@ Or built from source, for any platform Go supports, with Go, Node.js, pnpm and [
 
 <!-- x-release-please-start-version -->
 ```bash
-git clone --branch v0.8.0 https://github.com/azverinus/flagnetic.git
+git clone --branch v0.9.0 https://github.com/azverinus/flagnetic.git
 cd flagnetic
 task build        # the console, then bin/flagnetic embedding it
 ```

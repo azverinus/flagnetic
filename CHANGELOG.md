@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.9.0](https://github.com/azverinus/flagnetic/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+
+### Features
+
+* **access:** confirm a password with a passkey, and require one ([#507](https://github.com/azverinus/flagnetic/issues/507)) ([c7acec6](https://github.com/azverinus/flagnetic/commit/c7acec60e3cbd3188830a6e9e0f022a820fb9dd5))
+* **access:** create a member with a password ([#492](https://github.com/azverinus/flagnetic/issues/492)) ([9bb02ec](https://github.com/azverinus/flagnetic/commit/9bb02ec013fcdde5b678358b70dae7c30a54441e))
+* **access:** end a password its creator set when a provider takes over ([#526](https://github.com/azverinus/flagnetic/issues/526)) ([42f15c4](https://github.com/azverinus/flagnetic/commit/42f15c4149c008a3bbdf960881a877cda5fccd51))
+* **access:** experimental features, with passkeys off by default ([#510](https://github.com/azverinus/flagnetic/issues/510)) ([222d18a](https://github.com/azverinus/flagnetic/commit/222d18aefee53cf3e4b54d94c2384e0014c506e4))
+* **access:** fresh sign-ins and re-authentication ([#490](https://github.com/azverinus/flagnetic/issues/490)) ([60824f1](https://github.com/azverinus/flagnetic/commit/60824f1ae11888c921db70f843009abc4112df4c))
+* **access:** register and manage passkeys ([#497](https://github.com/azverinus/flagnetic/issues/497)) ([e5bfb6d](https://github.com/azverinus/flagnetic/commit/e5bfb6dd4331a8a143fe0183c8fef05f25968e28))
+* **access:** sign in with a passkey ([#503](https://github.com/azverinus/flagnetic/issues/503)) ([3f72de7](https://github.com/azverinus/flagnetic/commit/3f72de7dd2314a81679c118aaa514b4563d47db7))
+* **console:** finish a password sign-in with its passkey ([#512](https://github.com/azverinus/flagnetic/issues/512)) ([72b0cdf](https://github.com/azverinus/flagnetic/commit/72b0cdf9b60bcec22caf7db4bb5a7a01113342cd))
+* **console:** list environments, attributes and unit types with the flags ([#494](https://github.com/azverinus/flagnetic/issues/494)) ([60926e5](https://github.com/azverinus/flagnetic/commit/60926e577af0b1db7410c0bdd923a5ec7eac73cb))
+* **console:** manage passkeys and confirm it is you ([#502](https://github.com/azverinus/flagnetic/issues/502)) ([173e286](https://github.com/azverinus/flagnetic/commit/173e2867a351e3e8b765bce616871409da8f736f))
+* **console:** open a row from anywhere in it and list instance admins ([#489](https://github.com/azverinus/flagnetic/issues/489)) ([3f2a6fe](https://github.com/azverinus/flagnetic/commit/3f2a6feb5f57889b8f9455e282aff1462b907781))
+* **console:** set an auth provider up step by step ([#517](https://github.com/azverinus/flagnetic/issues/517)) ([ce41765](https://github.com/azverinus/flagnetic/commit/ce41765870b6746d3350461c9aa9abd32ba549ae))
+* **console:** set passkey sign-in and the requirement in auth settings ([#515](https://github.com/azverinus/flagnetic/issues/515)) ([917d6d5](https://github.com/azverinus/flagnetic/commit/917d6d52a285a806406c28733a43a98d441074e0))
+* **console:** sign in with a passkey, and provider marks ([#509](https://github.com/azverinus/flagnetic/issues/509)) ([3b9cdea](https://github.com/azverinus/flagnetic/commit/3b9cdeae989be28c2b3044c60ae896a52d1ee669))
+* **console:** switch experimental features, and hide passkeys while off ([#511](https://github.com/azverinus/flagnetic/issues/511)) ([1abaf4d](https://github.com/azverinus/flagnetic/commit/1abaf4d3d5fecd943426fcf28d9835c07d35be09))
+* **console:** test sign-in of an auth provider with its result ([#518](https://github.com/azverinus/flagnetic/issues/518)) ([659fea6](https://github.com/azverinus/flagnetic/commit/659fea68fda7929403b930590d074444cdbd00e9))
+* **identity:** auth provider drafts, presets, icons and domain masks ([#493](https://github.com/azverinus/flagnetic/issues/493)) ([3e4c966](https://github.com/azverinus/flagnetic/commit/3e4c96640a5d6b1838fccf634b466a140d4f5a80))
+* **identity:** GitHub, Google, Yandex and OAuth2 behind their features ([#513](https://github.com/azverinus/flagnetic/issues/513)) ([30ba0cb](https://github.com/azverinus/flagnetic/commit/30ba0cb287399593dbd493f85fb43896f14287e5))
+* **identity:** grant every member of a provider a project role ([#508](https://github.com/azverinus/flagnetic/issues/508)) ([0e5e349](https://github.com/azverinus/flagnetic/commit/0e5e3499cf9a3295924fd856bbe0948ba0860cfd))
+* **identity:** link and provision only Workspace accounts at Google ([#500](https://github.com/azverinus/flagnetic/issues/500)) ([96c9087](https://github.com/azverinus/flagnetic/commit/96c9087887e978c3a54683c89d493cd63641484c))
+* **identity:** required groups and refusals that say why ([#496](https://github.com/azverinus/flagnetic/issues/496)) ([91ec747](https://github.com/azverinus/flagnetic/commit/91ec74786ec3cb915704c1d2790788fac903c1b7))
+* **identity:** sign in through OAuth2 providers ([#501](https://github.com/azverinus/flagnetic/issues/501)) ([7147de3](https://github.com/azverinus/flagnetic/commit/7147de303f2a8327458817e8ba7c5a5122c2274a))
+* **identity:** sign in with GitHub and Yandex ID presets ([#506](https://github.com/azverinus/flagnetic/issues/506)) ([e966907](https://github.com/azverinus/flagnetic/commit/e9669071dc24fe88301d0515fd1665d1b8258eb5))
+* **identity:** test sign-in of an auth provider that changes nothing ([#516](https://github.com/azverinus/flagnetic/issues/516)) ([e6cf989](https://github.com/azverinus/flagnetic/commit/e6cf9895d9434e238256bb69ec20a62cc654f8c1))
+
+
+### Bug Fixes
+
+* **console:** line up the fields of a form and blur behind dialogs ([#488](https://github.com/azverinus/flagnetic/issues/488)) ([a38fde2](https://github.com/azverinus/flagnetic/commit/a38fde20d19e2b36f579cee5f0941a789c2b03e4))
+* **console:** open every screen and dialog whole, without jumps ([#495](https://github.com/azverinus/flagnetic/issues/495)) ([0b8ac96](https://github.com/azverinus/flagnetic/commit/0b8ac9675f62b05752d53c619b35abff26ac9208))
+* **console:** point members without a password to an instance admin ([#520](https://github.com/azverinus/flagnetic/issues/520)) ([9142e5b](https://github.com/azverinus/flagnetic/commit/9142e5b5723294a92dca4713bb3c272fdfa1a79e))
+* **postgres:** pin migrations 74 to 85 in released.sum ([#527](https://github.com/azverinus/flagnetic/issues/527)) ([66638a8](https://github.com/azverinus/flagnetic/commit/66638a852a0e2039189ae9e60d0621d6870e3e3b))
+
+
+### Dependencies
+
+* **console:** Bump the console group in /web with 16 updates ([#525](https://github.com/azverinus/flagnetic/issues/525)) ([aee4995](https://github.com/azverinus/flagnetic/commit/aee4995ca72e463437fc18d0dfc48bbf25ec8da6))
+* **console:** require a minimatch whose matcher cache cannot be poisoned ([#498](https://github.com/azverinus/flagnetic/issues/498)) ([f431c06](https://github.com/azverinus/flagnetic/commit/f431c06ce6e4b38614f4b4984539e3dbda1b7bb2))
+
 ## [0.8.0](https://github.com/azverinus/flagnetic/compare/v0.7.0...v0.8.0) (2026-12-06)
 
 
