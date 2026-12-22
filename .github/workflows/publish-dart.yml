@@ -48,13 +48,13 @@ jobs:
             echo "version=${REF#refs/tags/"$dir"/v}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
         if: steps.tag.outputs.dir == 'sdks/dart'
         with:
           sdk: stable
       # A Flutter package resolves and is scored with the Flutter SDK; the
       # flagnetic it requires is on pub.dev before it is released.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: steps.tag.outputs.dir == 'sdks/flutter'
         with:
           channel: stable
@@ -128,10 +128,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # setup-dart exchanges the job's OIDC token for a pub.dev credential.
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
         with:
           sdk: stable
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: needs.check.outputs.dir == 'sdks/flutter'
         with:
           channel: stable
